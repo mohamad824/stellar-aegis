@@ -66,12 +66,13 @@ maybe('multi-process reserve race: exactly one winner', async () => {
     const child = spawn(process.execPath,
       ['scripts/pg-reserve-child.mjs', SRC, key],
       { env: { ...process.env, AEGIS_PG_URL: url } });
-    let out = '';
+    let out = '', err = '';
     child.stdout.on('data', d => { out += d; });
+    child.stderr.on('data', d => { err += d; });
     child.on('error', reject);
     child.on('close', code => code === 0
       ? resolve(JSON.parse(out.trim().split('\n').at(-1)))
-      : reject(new Error(`child exit ${code}: ${out}`)));
+      : reject(new Error(`child exit ${code}: ${out} ${err}`)));
   });
   const results = await Promise.all(Array.from({ length: 8 }, run));
   assert.equal(results.filter(r => r.reserved).length, 1);
