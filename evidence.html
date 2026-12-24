@@ -1,7 +1,56 @@
-<!doctype html><html><head><meta charset=utf-8><title>Stellar Aegis evidence — Secure Every Payment. Recover Every Failure.</title></head>
-<body style="font-family:system-ui;margin:40px"><h1>Stellar Aegis — evidence</h1><p><b>Secure Every Payment. Recover Every Failure.</b></p>
-<p><b>Payment Assurance Infrastructure</b> — GateCheck + SettleBack = Stellar Aegis</p><ul><li>Aegis Validate — GateCheck engine</li><li>Aegis Execute — payment execution as unsigned handoff to operator signer (no custody, no keys, never self-executes)</li><li>Aegis Recover — SettleBack engine</li><li>Aegis Verify — cryptographic evidence receipt</li><li>TOP5: assurance+Monitor, P0-A ledger settlement, P0-B restart recovery, P0-C fork-proof chain (SQLite+PG), 12-scenario simulator, verification portal, real testnet 5 scenarios (docs/TESTNET-EVIDENCE.json)</li><li>Gatecheck: npm stellar-gatecheck@2.1.7, BUIDL 55075, demo60 live</li>
-<li>SettleBack: release v0.3.3, BUIDL 56196, 59 tests, PostgreSQL + multi-host simulation evidence</li>
-<li>Aegis: closed-loop orchestration in src/aegis.mjs, tests in test/</li>
-<li>Rush investigation: docs/RUSH.md — no Stellar Rush framework exists; Rush ECS is Sonic SVM</li>
-<li>Gaps: pilot zero, no independent reviewer, traction 0/0</li></ul></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stellar Aegis evidence — Secure Every Payment. Recover Every Failure.</title>
+<style>body{font-family:system-ui;background:#0b1020;color:#e8ecf8;margin:0;padding:32px;max-width:1000px;margin:auto}
+.tag{color:#6ee7a0}table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{border-bottom:1px solid #2a3468;padding:7px;text-align:left;vertical-align:top}
+a{color:#8ab4ff}pre{background:#141a33;padding:16px;border-radius:10px;white-space:pre-wrap;word-break:break-word}</style>
+</head><body>
+<h1>Stellar Aegis — evidence</h1>
+<p class="tag"><b>Secure Every Payment. Recover Every Failure.</b></p>
+<p><b>Payment Assurance Infrastructure</b> — GateCheck + SettleBack = Stellar Aegis.
+Rows below are fetched live from the committed evidence files and checked
+with the production verifier in your browser — nothing hardcoded.
+An internal receipt is not proof of payment; ledger hashes link out for
+independent checking.</p>
+<div id="out"><pre>Loading evidence…</pre></div>
+<ul>
+<li><a href="index.html">Dashboard + simulator</a></li>
+<li><a href="verify.html">Independent Verification Portal</a></li>
+<li>Downloads: <a href="docs/sample-receipt.json" download>sample receipt</a> ·
+<a href="docs/sample-evidence-bundle.json" download>sample evidence bundle</a> ·
+<a href="docs/TESTNET-EVIDENCE-10.json" download>testnet evidence (10)</a> ·
+<a href="docs/TESTNET-EVIDENCE.json" download>testnet evidence (legacy 5)</a></li>
+<li>Gaps, stated plainly: pilot 0, no independent reviewer, no audit, traction 0/0.</li>
+</ul>
+<script type="module">
+import { verifyEvidence } from './src/verifier.mjs';
+const out = document.getElementById('out');
+const esc = s => String(s ?? '').replace(/[&<>"]/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+try {
+  const [doc10, bundle] = await Promise.all([
+    fetch('docs/TESTNET-EVIDENCE-10.json').then(r => r.json()),
+    fetch('docs/sample-evidence-bundle.json').then(r => r.json()),
+  ]);
+  const r = verifyEvidence(doc10, { network: 'testnet',
+    expectedHead: doc10.chainVerification.head });
+  const rb = verifyEvidence(bundle, { network: 'testnet',
+    nowMs: bundle.exportedAtMs + 1000 });
+  const rows = doc10.scenarios.map(s => `<tr><td>${esc(s.name)}</td>
+    <td>${esc(s.kind)}</td>
+    <td>${s.hash ? `<a href="${esc(s.explorer)}">${esc(s.hash.slice(0,12))}…</a>` : '—'}</td>
+    <td>${s.binding?.ledger ?? s.ledger ?? '—'}</td>
+    <td>${esc(s.binding?.reservationId || '—')}</td>
+    <td>${s.settlementProven ? 'proven' : esc(s.verdict || s.outcome || '')}</td></tr>`).join('');
+  out.innerHTML = `<p>Testnet evidence: <b>${r.status}</b>, head
+    <code>${esc(r.headHash)}</code>, ${doc10.summary.provenSettlements}
+    proven settlements, all reservation-bound:
+    ${doc10.summary.allSettlementsReservationBound}.
+    Sample bundle: <b>${rb.status}</b> at export time.</p>
+    <table><tr><th>Scenario</th><th>Kind</th><th>Tx</th><th>Ledger</th>
+    <th>Reservation</th><th>Outcome</th></tr>${rows}</table>`;
+} catch (e) {
+  out.innerHTML = `<pre>Evidence load failed: ${esc(e.message)} — UNVERIFIED, never assumed valid.</pre>`;
+}
+</script></body></html>

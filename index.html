@@ -5,14 +5,14 @@
 :root{--bg:#0b1020;--card:#141a33;--line:#2a3468;--fg:#e8ecf8;--mut:#9aa7cc;--acc:#6ee7a0;--warn:#ffd166;--bad:#ff7b7b}
 *{box-sizing:border-box}body{font-family:system-ui;background:var(--bg);color:var(--fg);margin:0;padding:32px;max-width:1100px;margin:auto}
 h1{font-size:44px;margin:0}.tag{color:var(--acc);font-size:22px;margin:6px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:20px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:20px 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
 .card h3{margin:0 0 6px}.card p{color:var(--mut);margin:0;font-size:14px}
-button{font-size:16px;padding:11px 18px;border-radius:10px;border:0;background:var(--acc);cursor:pointer;margin:4px 4px 4px 0;font-weight:600}
+button{font-size:15px;padding:11px 16px;border-radius:10px;border:0;background:var(--acc);cursor:pointer;margin:4px 4px 4px 0;font-weight:600}
 button.alt{background:#24306b;color:var(--fg)}
 pre{background:var(--card);border:1px solid var(--line);padding:16px;border-radius:12px;white-space:pre-wrap;word-break:break-word;font-size:13px}
-table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:7px;text-align:left}
-a{color:#8ab4ff}.go{color:var(--acc)}.fail{color:var(--bad)}.risky{color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:7px;text-align:left;vertical-align:top}
+a{color:#8ab4ff}.GO{color:var(--acc)}.WILL_FAIL{color:var(--bad)}.RISKY,.UNVERIFIED{color:var(--warn)}
 @media(max-width:640px){body{padding:16px}h1{font-size:32px}}
 </style></head><body>
 <h1>Stellar Aegis</h1>
@@ -20,38 +20,132 @@ a{color:#8ab4ff}.go{color:var(--acc)}.fail{color:var(--bad)}.risky{color:var(--w
 <p><b>Payment Assurance Infrastructure</b> — GateCheck + SettleBack = Stellar Aegis.
 Validate → Execute (unsigned handoff, no custody, no keys, never signs/submits) →
 Monitor → Recover → Verify. One closed loop, one receipt chain.</p>
+<p><b>This page runs the production engine in your browser</b>
+(<code>src/assurance.mjs</code>, <code>src/chain.mjs</code>,
+<code>src/verifier.mjs</code> imported as ES modules — the same code the
+test suite and parity vectors exercise). Simulator outcomes are computed
+live from scenario inputs, never hardcoded. Testnet rows are fetched from
+the committed evidence file; hashes link to Horizon/explorer.</p>
 <div class="grid">
 <div class="card"><h3>Validate</h3><p>Deterministic GO / RISKY / WILL_FAIL / UNVERIFIED with reason codes, evidence expiry, remediation. GO is not a guarantee.</p></div>
 <div class="card"><h3>Execute</h3><p>Anti-duplicate reservation + final gate + one-time signing authorization. Operator signs outside Aegis.</p></div>
 <div class="card"><h3>Monitor</h3><p>Polling (not real-time): submitted / pending / expired / sequence change / uncertain / duplicate alerts, bounded backoff.</p></div>
 <div class="card"><h3>Recover</h3><p>Restart-resumable state machine. UNKNOWN never reissues; success only from ledger proof.</p></div>
-<div class="card"><h3>Verify</h3><p>SHA-256 hash chain, standalone CLI + browser portal. Verify without trusting us.</p></div>
+<div class="card"><h3>Verify</h3><p>SHA-256 hash chain, standalone CLI + browser portal. Internal receipt ≠ proof of payment.</p></div>
 </div>
-<button onclick="runSim()">▶ One-click: 12-scenario Failure Simulator</button>
-<button class="alt" onclick="loadTestnet()">Real testnet evidence (5 scenarios)</button>
+<button id="btn-sim">▶ Run 12-scenario Failure Simulator (live engine)</button>
+<button class="alt" id="btn-testnet">Real testnet evidence (10 scenarios)</button>
 <button class="alt" onclick="location.href='verify.html'">Independent Verification Portal</button>
-<button class="alt" onclick="liveHorizon()">Live Horizon check</button>
-<div id="out"><pre>Judge path (60s): run the simulator → open testnet evidence → verify the chain in the portal → tamper one character and watch it fail.
+<button class="alt" id="btn-live">Live Horizon check</button>
+<div id="out"><pre>Judge path (60s): run the simulator → open testnet evidence → verify in the portal → tamper one character and watch it fail.
 Honest limits: pilot 0 · no independent reviewer/audit · traction 0/0 · not production-ready · single-server PG simulation, not multi-host.</pre></div>
-<script>
-const SCEN=[['happy-path','GO','READY FOR HUMAN SIGNING'],['missing-trustline','WILL_FAIL','DESTINATION_NO_TRUSTLINE → unsigned repair'],
-['unauthorized-trustline','WILL_FAIL','TRUSTLINE_UNAUTHORIZED → issuer authorizes'],['insufficient-balance','WILL_FAIL','INSUFFICIENT_BALANCE_OR_RESERVE'],
-['look-alike-asset','RISKY','ASSET_LOOKALIKE → verify issuer out-of-band'],['stale-sequence','WILL_FAIL','SEQUENCE_MISMATCH → rebuild'],
-['duplicate-idempotency','WILL_FAIL','DUPLICATE_SEEN → reconcile original, never reissue'],['expired-timebounds','WILL_FAIL','TIMEBOUNDS_EXPIRED → rebuild'],
-['xdr-tamper','WILL_FAIL','XDR_TAMPER → discard envelope'],['stale-evidence','UNVERIFIED','EVIDENCE_STALE → re-read Horizon'],
-['unfunded-destination-issued','WILL_FAIL','DESTINATION_NO_TRUSTLINE'],['uncertain-outcome','UNKNOWN','fail-closed, reissue refused until ledger proof']];
-function runSim(){document.getElementById('out').innerHTML='<p><b>SIMULATION</b> — deterministic fixtures (src/simulator12.mjs, tested), not live funds.</p><table><tr><th>Scenario</th><th>Detection</th><th>Decision → Remediation</th></tr>'
- +SCEN.map(s=>`<tr><td>${s[0]}</td><td class="${s[1]==='GO'?'go':s[1]==='RISKY'?'risky':'fail'}">${s[1]}</td><td>${s[2]}</td></tr>`).join('')+'</table>'
- +'<p>Lifecycle: DRAFT→VALIDATED→RESERVED→READY_TO_SIGN→SIGNED_BY_OPERATOR→SUBMITTED→PENDING→SETTLED / FAILED / UNKNOWN→RECOVERY. Illegal transitions rejected.</p>';}
-async function loadTestnet(){const o=document.getElementById('out');o.innerHTML='<pre>Loading docs/TESTNET-EVIDENCE.json…</pre>';
- try{const j=await(await fetch('docs/TESTNET-EVIDENCE.json')).json();
- o.innerHTML='<p><b>REAL TESTNET</b> '+j.generatedAt+' — operator-signed outside Aegis, ephemeral accounts.</p><table><tr><th>Scenario</th><th>Kind</th><th>Hash / explorer</th><th>Proven</th></tr>'
- +j.scenarios.map(s=>`<tr><td>${s.name}</td><td>${s.kind}</td><td>${s.hash?`<a href="${s.explorer}">${s.hash.slice(0,16)}…</a>`:'—'}</td><td>${s.settlementProven??s.duplicateRejected??s.recoveryState??''}</td></tr>`).join('')
- +'</table><p>Chain head '+j.chain.head+' · <a href="verify.html">verify it yourself</a></p>';}
- catch(e){o.innerHTML='<pre>Evidence fetch failed: '+e.message+'</pre>';}}
-async function liveHorizon(){const o=document.getElementById('out');o.innerHTML='<pre>Reading live Horizon mainnet…</pre>';
- try{const j=await(await fetch('https://horizon.stellar.org/transactions?limit=200&order=desc')).json();
- const f=j._embedded.records.filter(t=>!t.successful);
- o.innerHTML='<pre>Live Horizon mainnet: '+j._embedded.records.length+' recent tx, '+f.length+' failed (atomic rollback, nobody paid).\nAegis prevents what it can, recovers what it cannot, proves both.</pre>';}
- catch(e){o.innerHTML='<pre>Horizon unreachable: '+e.message+' — offline result is UNVERIFIED, never GO.</pre>';}}
+<script type="module">
+import { validateAssurance, lifecycleTransition } from './src/assurance.mjs';
+import { appendEntry, verifyChain } from './src/chain.mjs';
+import { verifyEvidence } from './src/verifier.mjs';
+const out = document.getElementById('out');
+const esc = s => String(s ?? '').replace(/[&<>"]/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let A = null;
+async function accounts() {
+  if (A) return A;
+  const doc = await (await fetch('docs/TESTNET-EVIDENCE-10.json')).json();
+  A = doc.accounts; return A;
+}
+async function runSim() {
+  const a = await accounts();
+  const nowMs = Date.now();
+  const base = { sender: a.sender, destination: a.destination, asset: 'XLM',
+    amount: '10', memo: 'pay-1', networkPassphrase: 'Test SDF Network ; September 2015',
+    expectedNetwork: 'testnet', feeStroops: 100,
+    timebounds: { minTime: 0, maxTime: Math.floor(nowMs/1000) + 300 },
+    sequence: '101', idempotencyKey: 'sim-1' };
+  const acct = (over = {}) => ({ exists: true, sequence: '100',
+    balanceXlm: '1000', subentryCount: 1, balances: {}, ...over });
+  const ev = (over = {}) => ({ fetchedAtMs: nowMs,
+    senderAccount: acct(), destAccount: acct(), ...over });
+  const issued = `USDC:${a.issuer}`;
+  const trust = (authorized = true) => acct({ balances:
+    { [issued]: { balance: '100', limit: '1000', authorized } } });
+  const cases = [
+    ['happy-path', base, ev()],
+    ['missing-trustline', { ...base, asset: issued },
+      ev({ senderAccount: trust(), destAccount: acct() })],
+    ['unauthorized-trustline', { ...base, asset: issued },
+      ev({ senderAccount: trust(), destAccount: trust(false) })],
+    ['insufficient-balance', { ...base, amount: '99999' }, ev()],
+    ['look-alike-asset', { ...base, asset: issued },
+      ev({ senderAccount: trust(), destAccount: trust(),
+        knownIssuers: { USDC: a.sender } })],
+    ['stale-sequence', { ...base, sequence: '99' }, ev()],
+    ['duplicate-idempotency', base, ev({ duplicate: { seen: true } })],
+    ['expired-timebounds',
+      { ...base, timebounds: { minTime: 0, maxTime: Math.floor(nowMs/1000) - 10 } }, ev()],
+    ['xdr-tamper', { ...base, xdrHash: 'aa', expectedXdrHash: 'bb' }, ev()],
+    ['stale-evidence', base,
+      { fetchedAtMs: nowMs - 3600000, senderAccount: acct(), destAccount: acct() }],
+    ['unfunded-destination-issued', { ...base, asset: issued },
+      ev({ senderAccount: trust(), destAccount: { exists: false } })],
+    ['uncertain-outcome', base, ev(), 'unknown'],
+  ];
+  let chain = [];
+  const rows = cases.map(([name, input, evidence, special]) => {
+    const v = validateAssurance(input, evidence, { nowMs });
+    let decision = v.verdict === 'GO' ? 'READY FOR HUMAN SIGNING (unsigned handoff)'
+      : v.verdict === 'RISKY' ? 'manual review before signing'
+      : 'DRAFT — DO NOT SIGN';
+    if (special === 'unknown') {
+      const reissue = lifecycleTransition('UNKNOWN', 'DRAFT');
+      decision = `UNKNOWN fail-closed; direct reissue refused (${!reissue.ok})`;
+    }
+    chain = appendEntry(chain, { type: 'simulation', atMs: nowMs,
+      payload: { name, verdict: v.verdict, codes: v.reasonCodes, simulation: true } });
+    return `<tr><td>${esc(name)}</td><td class="${v.verdict}"><b>${v.verdict}</b></td>
+      <td>${esc(v.reasonCodes.join(', ') || '—')}</td><td>${esc(decision)}</td>
+      <td>${esc(v.remediation.map(r => r.action).join('; ') || 'none')}</td></tr>`;
+  }).join('');
+  const check = verifyChain(chain, { nowMs });
+  out.innerHTML = `<p><b>SIMULATION</b> — deterministic fixtures computed live by
+    <code>validateAssurance</code>, not live funds or testnet proof.
+    Evidence chain: ${chain.length} entries, head <code>${check.head}</code>,
+    verify ok=${check.ok}.</p>
+    <table><tr><th>Scenario</th><th>Verdict</th><th>Reason codes</th>
+    <th>Decision</th><th>Remediation</th></tr>${rows}</table>`;
+}
+async function loadTestnet() {
+  const doc = await (await fetch('docs/TESTNET-EVIDENCE-10.json')).json();
+  const r = verifyEvidence(doc, { network: 'testnet',
+    expectedHead: doc.chainVerification.head });
+  const rows = doc.scenarios.map(s => `<tr><td>${esc(s.name)}</td>
+    <td>${esc(s.kind)}</td>
+    <td>${s.hash ? `<a href="${esc(s.explorer)}">${esc(s.hash.slice(0,12))}…</a>` : '—'}</td>
+    <td>${s.ledger ?? s.binding?.ledger ?? '—'}</td>
+    <td>${esc(s.binding?.reservationId || s.reservationId || '—')}</td>
+    <td>${s.settlementProven ? 'proven' : esc(s.verdict || s.outcome || '')}</td></tr>`).join('');
+  out.innerHTML = `<p>Real testnet evidence fetched from
+    <code>docs/TESTNET-EVIDENCE-10.json</code> (generated ${esc(doc.generatedAt)}).
+    Verifier: <b>${r.status}</b>, head <code>${esc(r.headHash)}</code>.
+    ${esc(r.disclaimer)}</p>
+    <table><tr><th>Scenario</th><th>Kind</th><th>Tx</th><th>Ledger</th>
+    <th>Reservation</th><th>Outcome</th></tr>${rows}</table>`;
+}
+async function liveHorizon() {
+  const a = await accounts();
+  try {
+    const r = await fetch(`https://horizon-testnet.stellar.org/accounts/${a.sender}`);
+    const j = await r.json();
+    out.innerHTML = `<pre>Live Horizon testnet read for ${esc(a.sender)}\n` +
+      esc(JSON.stringify({ sequence: j.sequence,
+        balances: j.balances?.map(b => b.balance + ' ' + (b.asset_code || 'XLM')),
+        subentry_count: j.subentry_count }, null, 2)) +
+      `\nFetched ${new Date().toISOString()} — live read, not cached evidence.</pre>`;
+  } catch (e) {
+    out.innerHTML = `<pre>Horizon unreachable: ${esc(e.message)} — offline result is UNVERIFIED, never GO.</pre>`;
+  }
+}
+document.getElementById('btn-sim').onclick = () =>
+  runSim().catch(e => out.innerHTML = `<pre>Simulator error: ${esc(e.message)}</pre>`);
+document.getElementById('btn-testnet').onclick = () =>
+  loadTestnet().catch(e => out.innerHTML = `<pre>Evidence load error: ${esc(e.message)}</pre>`);
+document.getElementById('btn-live').onclick = liveHorizon;
 </script></body></html>
