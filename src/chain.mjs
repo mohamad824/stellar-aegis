@@ -46,7 +46,8 @@ export function exportChain(chain) {
 }
 export function importAndVerifyChain(json, opts = {}) {
   let doc; try { doc = JSON.parse(json); } catch { return { ok: false, errors: ['invalid JSON'] }; }
-  const chain = doc.chain || doc;
-  return verifyChain(chain, { expectedHead: opts.expectedHead ?? doc.head ?? null,
-    expectedLength: opts.expectedLength ?? doc.length ?? null, nowMs: opts.nowMs });
+  const inner = doc.chain && !Array.isArray(doc.chain) ? doc.chain : doc;
+  const chain = inner.chain || inner;
+  return verifyChain(chain, { expectedHead: opts.expectedHead ?? inner.head ?? doc.head ?? null,
+    expectedLength: opts.expectedLength ?? inner.length ?? doc.length ?? null, nowMs: opts.nowMs });
 }

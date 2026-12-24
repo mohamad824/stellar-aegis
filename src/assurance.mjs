@@ -89,7 +89,7 @@ export function validateAssurance(input = {}, evidence = {}, { nowMs = Date.now(
         if (bal - reserve < need) add('INSUFFICIENT_BALANCE_OR_RESERVE', 'fail',
           `available ${bal - reserve} XLM < need ${need} (reserve ${reserve})`, 'fund sender or reduce amount');
       } else add('BALANCE_UNVERIFIED', 'unverified', 'sender XLM balance unknown', 're-read sender');
-      if (!asset.native && amt) {
+      if (!asset.native && amt && input.sender !== asset.issuer) { // issuer needs no trustline/balance
         const b = s.balances?.[input.asset];
         if (!b) add('SENDER_NO_TRUSTLINE', 'fail', 'sender holds no trustline for asset', 'sender must add trustline + acquire asset');
         else if (stroops(b.balance) !== null && stroops(b.balance) < amt)
