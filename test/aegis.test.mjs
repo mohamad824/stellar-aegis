@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert';
-import { TAGLINE, STAGES, gatePlan, receipt } from '../src/aegis.mjs';
+import { TAGLINE, POSITIONING, MODULES, STAGES, gatePlan, receipt } from '../src/aegis.mjs';
 import { DuplicateGuard, MemoryGuardStore } from '../src/engines/guard.mjs';
 const SRC='GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
 const DST='GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ';
@@ -13,3 +13,13 @@ test('gate: plan tanpa XDR = DRAFT dan reservasi dilepas', () => {
   const again = gatePlan(plan, { guard }); assert.equal(again.reserved, 1);
 });
 test('receipt menyatakan no custody/no keys', () => { const r = receipt({}); assert.equal(r.custody,'none'); assert.match(r.execution,/unsigned/); });
+
+test('struktur Zul: Payment Assurance Infrastructure, empat modul', () => {
+  assert.equal(POSITIONING, 'Payment Assurance Infrastructure');
+  assert.match(MODULES.validate, /Aegis Validate — GateCheck engine/);
+  assert.match(MODULES.execute, /unsigned handoff/);
+  assert.match(MODULES.execute, /never self-executes/);
+  assert.match(MODULES.recover, /Aegis Recover — SettleBack engine/);
+  assert.match(MODULES.verify, /Aegis Verify — cryptographic evidence/);
+  const r = receipt({}); assert.equal(r.positioning, POSITIONING);
+});

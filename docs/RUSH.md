@@ -45,8 +45,9 @@ none can be Aegis's main engine:
    syntax highlighting only; no maintained compiler release suitable as a
    production engine.
 
-Conclusion unchanged: no Rush claim is made. The nearest viable alternative
-is **Rust** — Stellar's own Soroban contracts and several official SDKs are
-Rust, and a Rust port of the Aegis decision kernel (verdict, reservation,
-final gate) is feasible. That port is Zul's decision; until then the engine
-stays JavaScript on @stellar/stellar-sdk 17.4.0.
+Conclusion: no Rush claim is made. Zul confirmed he meant **Rust**
+(24 Dec 2026) — Stellar's own Soroban contracts and several official SDKs
+are Rust. Rust is now the main engine of Aegis: the decision kernel in
+`rust/` (crate `aegis-kernel`) owns verdict, anti-duplicate reservation,
+final gate, diagnosis/recovery decision and fee-bump pricing, with the
+JavaScript layer as Horizon/XDR transport on @stellar/stellar-sdk 17.4.0.

@@ -1,9 +1,14 @@
-// Stellar Aegis — Secure Every Payment. Recover Every Failure.
-// Combined prevent+recover layer built on Stellar Gatecheck (preflight
-// verdict + unsigned repair BEFORE sending) and Stellar SettleBack
-// (duplicate-guarded recovery + reconciliation AFTER failure).
-// No custody, no keys, no signing, no execution: every action is an
-// unsigned XDR for a human signer outside Aegis.
+// STELLAR AEGIS — Payment Assurance Infrastructure
+// Secure Every Payment. Recover Every Failure.
+// GateCheck + SettleBack = Stellar Aegis
+//   Aegis Validate — GateCheck engine (preflight verdict + unsigned repair)
+//   Aegis Execute — payment execution as UNSIGNED HANDOFF to the operator
+//     signer: reservation + final gate. Aegis never signs, never submits,
+//     holds no keys; it does not execute payments itself.
+//   Aegis Recover — SettleBack engine (diagnosis + recovery + reconciliation)
+//   Aegis Verify — cryptographic evidence receipt
+// Rust decision kernel (rust/, aegis-kernel) is the main engine; this JS
+// layer is the Horizon/XDR transport.
 import { gatecheckOne, HorizonProvider } from 'stellar-gatecheck';
 import { buildRepairPlan } from 'stellar-gatecheck/repair';
 import { diagnoseTx } from './engines/root-cause.mjs';
@@ -12,6 +17,13 @@ import { DuplicateGuard, MemoryGuardStore, reservePlan, releasePlanReservations 
 import { reconcile } from './engines/reconciler.mjs';
 import { fetchTx, sequencesFor } from './horizon.mjs';
 export const TAGLINE = 'Secure Every Payment. Recover Every Failure.';
+export const POSITIONING = 'Payment Assurance Infrastructure';
+export const MODULES = {
+  validate: 'Aegis Validate — GateCheck engine',
+  execute: 'Aegis Execute — payment execution as unsigned handoff to operator signer (no custody, no keys, never self-executes)',
+  recover: 'Aegis Recover — SettleBack engine',
+  verify: 'Aegis Verify — cryptographic evidence',
+};
 export const STAGES = ['preflight','verdict','repair','reserve','final_gate','monitor','diagnose','recover','reconcile','receipt'];
 // Stage 1-3 (prevent): recipient check -> GO/RISKY/WILL FAIL -> unsigned repair.
 export async function preflight(input, { provider } = {}) {
@@ -43,7 +55,7 @@ export async function recover(hash, { fetchRecord, sequences } = {}) {
 // Stage 9-10: reconcile expected vs on-chain, emit receipt.
 export function receipt({ preflight: pf = null, gate = null, recovery = null, expected = [], onchain = [], claimables = [] } = {}) {
   const reconciliation = reconcile(expected, onchain, claimables);
-  return { product:'Stellar Aegis', tagline: TAGLINE, stages: STAGES, preflight: pf && { verdict: pf.verdict },
+  return { product:'Stellar Aegis', positioning: POSITIONING, modules: MODULES, tagline: TAGLINE, stages: STAGES, preflight: pf && { verdict: pf.verdict },
     gate: gate && { ok: gate.gate.ok, label: gate.label }, recovery: recovery && { status: recovery.status },
     reconciliation, custody:'none', keys:'never enter Aegis', execution:'none — unsigned XDR, human signer outside Aegis' };
 }
