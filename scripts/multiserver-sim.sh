@@ -56,7 +56,7 @@ import('pg').then(async ({default: pg}) => {
     asset: 'XLM', amount: '25', memo: 'sim-1', idempotencyKey: 'multiserver-sim-1' };
   const r = await guard.reserve(payout, 'sim-operator');
   if (!r.reserved) { console.error('reserve failed', r); process.exit(1); }
-  console.log('MULTISERVER SIM: reserved on primary', r.reservationIds[0]);
+  console.log('MULTISERVER SIM: reserved on primary', r.reservationId);
   await c.end();
 });"
 # Kill primary, promote standby, duplicate must still be refused.
