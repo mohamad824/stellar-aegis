@@ -35,6 +35,10 @@ import { validateLedgerEvidence, evidenceIdentity, SETTLEMENT_NETWORKS,
   networkFromPassphrase, HASH_RE } from './settlement-evidence.mjs';
 export { normalizeAssetLabel } from './settlement-evidence.mjs';
 import { readFileSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync, renameSync, statSync } from 'node:fs';
+// SHA-256 here binds public plan/payout data (incl. the network
+// passphrase, a public network identifier — not a password or secret;
+// Aegis holds no keys). Integrity binding, not password storage.
+// codeql[js/insufficient-password-hash]
 const sha = s => createHash('sha256').update(s).digest('hex');
 // Similarity fingerprint only — never used as a hard identity on its own.
 export function payoutDigest({ destination, asset, amount, memo = '' }) {
