@@ -29,7 +29,7 @@ docker exec aegis-primary bash -c "printf 'host replication replicator all trust
 docker exec aegis-primary psql -U postgres -d aegis -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET synchronous_standby_names = '*';" -c 'SELECT pg_reload_conf();'
 docker run -d --name aegis-standby --network aegis-sim-net \
   -e POSTGRES_PASSWORD=aegis -p 55433:5432 "$IMG" sleep infinity
-docker exec aegis-standby bash -c 'rm -rf $PGDATA/* && PGPASSWORD=aegis pg_basebackup -h aegis-primary -U replicator -D $PGDATA -Fp -Xs -P -R && chown -R postgres:postgres $PGDATA'
+docker exec aegis-standby bash -c 'rm -rf $PGDATA/* && PGPASSWORD=aegis pg_basebackup -h aegis-primary -U replicator -D $PGDATA -Fp -Xs -P -R && chown -R postgres:postgres $PGDATA && chmod 700 $PGDATA'
 docker exec -d -u postgres aegis-standby bash -c 'postgres -D $PGDATA > /tmp/standby.log 2>&1'
 for i in $(seq 1 30); do docker exec aegis-standby pg_isready -U postgres -d aegis && break; sleep 2; done
 # Standby must actually be streaming before a remote_apply write,
