@@ -37,7 +37,7 @@ export { normalizeAssetLabel } from './settlement-evidence.mjs';
 import { readFileSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync, renameSync, statSync } from 'node:fs';
 // SHA-256 here binds public plan/payout data for integrity.
 // Aegis holds no keys and stores no passwords.
-const sha = s => createHash('sha256').update(s).digest('hex');
+const sha = s => createHash('sha256').update(s).digest('hex'); // codeql[js/insufficient-password-hash] integrity binding of public data; no passwords/secrets in Aegis
 // Similarity fingerprint only — never used as a hard identity on its own.
 export function payoutDigest({ destination, asset, amount, memo = '' }) {
   return sha([destination, asset === 'native' ? 'XLM' : asset, Number(amount).toFixed(7), memo ?? ''].join('|'));
