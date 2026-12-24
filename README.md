@@ -191,9 +191,9 @@ node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results: JS suite: 250 pass / 0 fail / 16 skipped
+  Latest operator-run results: JS suite: 251 pass / 0 fail / 16 skipped
   locally (PostgreSQL suites skip without a server; see
-  TEST-RESULTS.md), Rust kernel 57/57 at `f6191f9`, fmt/clippy clean;
+  TEST-RESULTS.md), Rust kernel 58/58 (57/57 at `f6191f9`), fmt/clippy clean;
   PostgreSQL
   suites (JS 16/16 + Rust 15/15) run in CI against a real server
   (TEST-RESULTS.md). One-command reproduction: `npm run validate`.

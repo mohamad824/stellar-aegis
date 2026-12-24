@@ -33,9 +33,9 @@ hardening evidence), [ADVERSARIAL-VALIDATION.md](ADVERSARIAL-VALIDATION.md)
 (every claim mapped to evidence and its limit),
 [../SECURITY.md](../SECURITY.md), [../ARCHITECTURE.md](../ARCHITECTURE.md),
 [../THREAT-MODEL.md](../THREAT-MODEL.md),
-[../TEST-RESULTS.md](../TEST-RESULTS.md) (final operator-run results at
-commit `f6191f9`: JS 123 pass / 16 skipped locally, Rust 57/57;
-PostgreSQL JS 16/16 + Rust 15/15 in CI),
+[../TEST-RESULTS.md](../TEST-RESULTS.md) (latest operator-run results:
+JS 251 pass / 16 skipped locally, Rust 58/58; PostgreSQL JS 16/16 +
+Rust 15/15 against a real server; historical `f6191f9`: JS 123, Rust 57),
 and the machine-readable report
 [INDEPENDENT-VALIDATION.json](INDEPENDENT-VALIDATION.json) (schema,
 controls, states, test counts, reproduce commands, limitations).

@@ -10,7 +10,7 @@ One-command reproduction: `npm run validate` (see
 
 ## Distributed 2.0 / Sentinel outcomes / Proof stages — 25 Dec 2026 (current)
 
-JS suite: 250 pass / 0 fail / 16 skipped (PostgreSQL suites run in CI
+JS suite: 251 pass / 0 fail / 16 skipped (PostgreSQL suites run in CI
 against a real server). Pilot 0, no independent reviewer, not
 production-ready.
 

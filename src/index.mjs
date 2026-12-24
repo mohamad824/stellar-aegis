@@ -58,4 +58,4 @@ export { measureRecoveryMetrics, computeRecoveryMetrics, runReconciliationBenchm
 export { runDistributed2Sweep, classifyDistributedOutcome, formatDistributed2Markdown, DISTRIBUTED2_OUTCOMES } from './distributed2.mjs';
 export { verifyIndependentBundle, buildExampleBundles, INDEPENDENT_FORMAT } from './independent-verifier.mjs';
 export { checkClaimConsistency, CLAIM_DOCS } from './claim-consistency.mjs';
-export { validateApiKey } from './rest.mjs';
+export { validateApiKey, assertRestExposure } from './rest.mjs';

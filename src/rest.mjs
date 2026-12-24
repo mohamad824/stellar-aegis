@@ -68,6 +68,25 @@ export function validateApiKey(apiKey) {
       + 'start with auth silently disabled or coerced');
   return apiKey;
 }
+// Exposure guard (independent adversarial finding, 25 Dec 2026):
+// the CLI defaults to loopback, but HOST=0.0.0.0 without an API key
+// previously started an unauthenticated state-changing REST surface
+// while logging "local use only". Non-loopback binds now refuse to
+// start without a valid apiKey. Loopback = 127.0.0.0/8, ::1,
+// localhost. Anything else (0.0.0.0, ::, LAN/public hostnames) is
+// exposed and requires auth.
+export function assertRestExposure(host, apiKey) {
+  const key = validateApiKey(apiKey ?? null);
+  const h = String(host ?? '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const loopback = h === 'localhost' || h === '::1'
+    || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
+  if (!loopback && !key)
+    throw new TypeError(
+      `refusing to bind REST to non-loopback host "${host}" without `
+      + 'an API key (set AEGIS_API_KEY); unauthenticated exposure of '
+      + 'state-changing routes is never a silent default');
+  return { host: h, loopback, authenticated: key !== null };
+}
 function bearerMatches(auth, apiKey) {
   if (typeof auth !== 'string') return false;
   const m = /^Bearer ([^ ](?:.*[^ ])?)$/i.exec(auth);

@@ -3,7 +3,7 @@
 // apiKey, with 401 for a bad header, before body parsing on the wire.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRestHandler, createAegisServer, validateApiKey }
+import { createRestHandler, createAegisServer, validateApiKey, assertRestExposure }
   from '../src/rest.mjs';
 
 const KEY = 'test-key-0123456789';
@@ -89,4 +89,15 @@ test('wire: 401 before body parse, www-authenticate, byte-accurate cap', async (
   }
   assert.throws(() => createAegisServer({ maxBodyBytes: 0 }), /maxBodyBytes/);
   assert.throws(() => createAegisServer({ maxBodyBytes: 1.5 }), /maxBodyBytes/);
+});
+
+test('exposure guard: non-loopback bind without apiKey refused', () => {
+  // Independent adversarial finding 25 Dec 2026: HOST=0.0.0.0 with no
+  // AEGIS_API_KEY started unauthenticated state-changing routes.
+  for (const host of ['0.0.0.0', '::', '192.168.1.10', 'example.com', ''])
+    assert.throws(() => assertRestExposure(host, null), /non-loopback/, host);
+  for (const host of ['127.0.0.1', '127.5.0.9', '::1', '[::1]', 'localhost'])
+    assert.equal(assertRestExposure(host, null).loopback, true, host);
+  assert.equal(assertRestExposure('0.0.0.0', KEY).authenticated, true);
+  assert.throws(() => assertRestExposure('0.0.0.0', ''), /apiKey/);
 });

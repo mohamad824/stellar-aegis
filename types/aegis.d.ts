@@ -571,6 +571,7 @@ declare module 'stellar-aegis' {
   export function checkClaimConsistency(docs: Record<string, string>): { ok: boolean; errors: string[]; headlines: AnyRecord };
   /** Throws on a present-but-invalid apiKey instead of disabling auth. */
   export function validateApiKey(apiKey: string | null | undefined): string | null;
+  export function assertRestExposure(host: string, apiKey: string | null | undefined): { host: string; loopback: boolean; authenticated: boolean };
 }
 
 declare module 'stellar-aegis/top5' {

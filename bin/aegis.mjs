@@ -15,10 +15,12 @@ else if (cmd === 'demo') {
 }
 else if (cmd === 'rest') {
   // Minimal REST API (decision/read only; no sign/submit endpoint).
-  const { createAegisServer } = await import('../src/rest.mjs');
+  const { createAegisServer, assertRestExposure } = await import('../src/rest.mjs');
   const port = Number(args[0] || process.env.PORT || 8787);
-  const server = createAegisServer({ apiKey: process.env.AEGIS_API_KEY || null });
   const host = process.env.HOST || '127.0.0.1';
+  try { assertRestExposure(host, process.env.AEGIS_API_KEY || null); }
+  catch (e) { console.error(`Stellar Aegis REST refused: ${e.message}`); process.exit(2); }
+  const server = createAegisServer({ apiKey: process.env.AEGIS_API_KEY || null });
   server.listen(port, host, () => console.log(
     `Stellar Aegis REST on http://${host}:${port} (GET /health; no sign/submit endpoint; AEGIS_API_KEY ${process.env.AEGIS_API_KEY ? 'required' : 'not set — local use only'})`));
 }
