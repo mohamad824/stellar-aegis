@@ -17,5 +17,8 @@
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0",
     "stellar-gatecheck": "2.1.7"
+  },
+  "overrides": {
+    "axios": "1.23.0"
   }
 }
