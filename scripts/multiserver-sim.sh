@@ -67,7 +67,7 @@ sleep 3; echo 'SIM STAGE: duplicate check on promoted standby'
 timeout 90 env AEGIS_PG_URL=postgres://postgres:aegis@localhost:55433/aegis node -e "
 import('pg').then(async ({default: pg}) => {
   const { PostgresGuardStore, AsyncDuplicateGuard } = await import('./src/stores/postgres-store.mjs');
-  const c = new pg.Pool({ connectionString: process.env.AEGIS_PG_URL });
+  const c = new pg.Pool({ connectionString: process.env.AEGIS_PG_URL, options: '-c synchronous_commit=local -c statement_timeout=30000' });
   const store = new PostgresGuardStore(c); await store.init();
   const guard = new AsyncDuplicateGuard(store);
   const payout = { sender: 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF',
