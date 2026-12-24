@@ -47,15 +47,38 @@ impl Payout {
         ])
     }
     fn matches(&self, other: &Payout) -> bool {
-        self.destination == other.destination
+        // Exact identity, fail-closed: no empty-sender wildcard (an
+        // empty sender matched every sender), no keyless reservation
+        // binding a keyed payout, and malformed amounts never match
+        // (None == None used to bind two invalid payouts).
+        let amount = parse_stroops(&self.amount);
+        self.sender == other.sender
+            && !self.sender.is_empty()
+            && self.destination == other.destination
+            && !self.destination.is_empty()
             && normalize_asset(&self.asset) == normalize_asset(&other.asset)
-            && parse_stroops(&self.amount) == parse_stroops(&other.amount)
+            && amount.is_some_and(|a| a > 0)
+            && amount == parse_stroops(&other.amount)
             && self.memo == other.memo
-            && (self.sender.is_empty() || other.sender.is_empty() || self.sender == other.sender)
-            && match &other.idempotency_key {
-                None => true,
-                Some(k) => self.idempotency_key.as_ref() == Some(k),
-            }
+            && self.idempotency_key == other.idempotency_key
+    }
+
+    /// Malformed payouts are never reservable, checkable as allowed,
+    /// or bindable at the gate.
+    pub fn is_well_formed(&self) -> bool {
+        let clean = |s: &str| {
+            !s.is_empty()
+                && s.len() <= 128
+                && !s.chars().any(|c| c.is_whitespace() || c.is_control())
+        };
+        clean(&self.sender)
+            && clean(&self.destination)
+            && clean(&self.asset)
+            && parse_stroops(&self.amount).is_some_and(|a| a > 0)
+            && self
+                .idempotency_key
+                .as_deref()
+                .is_none_or(|k| !k.is_empty() && k.len() <= 256)
     }
 }
 
@@ -109,6 +132,8 @@ pub enum SettleOutcome {
     Settled,
     AlreadySettled,
     Unknown,
+    /// Malformed settlement assertion (e.g. empty hash): nothing settled.
+    Rejected,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -142,6 +167,12 @@ impl DuplicateGuard {
     }
 
     pub fn check(&mut self, payout: &Payout, now_ms: i64) -> Check {
+        if !payout.is_well_formed() || now_ms < 0 {
+            return Check::Blocked {
+                detail: "Malformed payout (empty identity, non-positive/unparsable amount,                          empty idempotency key or negative clock); refusing fail-closed."
+                    .into(),
+            };
+        }
         self.purge_expired(now_ms);
         if payout.idempotency_key.is_some() {
             return match self.hard_conflict(payout) {
@@ -192,6 +223,17 @@ impl DuplicateGuard {
         ttl_ms: Option<i64>,
         now_ms: i64,
     ) -> ReserveOutcome {
+        if reserved_by.is_empty() || ttl_ms.is_some_and(|t| t <= 0) {
+            // A non-positive TTL would expire the lease instantly and
+            // silently re-allow duplicates: fail closed instead.
+            return ReserveOutcome {
+                reserved: false,
+                reservation_id: None,
+                check: Check::Blocked {
+                    detail: "Reservation requires an operator id and a positive TTL.".into(),
+                },
+            };
+        }
         let check = self.check(&payout, now_ms);
         let confirmed_similar = matches!(check, Check::NeedsConfirmation { .. });
         match &check {
@@ -211,7 +253,16 @@ impl DuplicateGuard {
             }
             _ => {}
         }
-        self.counter += 1;
+        let Some(next_counter) = self.counter.checked_add(1) else {
+            return ReserveOutcome {
+                reserved: false,
+                reservation_id: None,
+                check: Check::Blocked {
+                    detail: "Reservation counter exhausted; refusing to reuse ids.".into(),
+                },
+            };
+        };
+        self.counter = next_counter;
         let reservation_id = format!(
             "rsv-{}-{}",
             self.counter,
@@ -226,7 +277,7 @@ impl DuplicateGuard {
             status: Status::Reserved,
             reserved_by: reserved_by.into(),
             reserved_at_ms: now_ms,
-            expires_at_ms: ttl_ms.map(|t| now_ms + t),
+            expires_at_ms: ttl_ms.map(|t| now_ms.saturating_add(t)),
             confirmed_similar,
             hash: None,
             payout,
@@ -251,8 +302,14 @@ impl DuplicateGuard {
         reservation_id: &str,
         hash: &str,
     ) -> SettleOutcome {
+        if hash.is_empty() {
+            return SettleOutcome::Rejected;
+        }
         match self.by_id.get_mut(reservation_id) {
             None => SettleOutcome::Unknown,
+            Some(r) if r.status == Status::Settled && r.hash.as_deref() != Some(hash) => {
+                SettleOutcome::Rejected
+            }
             Some(r) if r.status == Status::Settled => SettleOutcome::AlreadySettled,
             Some(r) => {
                 r.status = Status::Settled;
@@ -325,5 +382,19 @@ impl DuplicateGuard {
             .get(reservation_id)
             .map(|r| r.status == Status::Reserved && r.payout.matches(payout))
             .unwrap_or(false)
+    }
+
+    /// Expiry-aware binding the final gate requires: a reservation
+    /// whose lease has expired no longer holds the payout, even if
+    /// no `check` call has purged it yet (stale authorization).
+    pub fn holds_at(&self, reservation_id: &str, payout: &Payout, now_ms: i64) -> bool {
+        now_ms >= 0
+            && self
+                .by_id
+                .get(reservation_id)
+                .map(|r| {
+                    r.status == Status::Reserved && !r.expired(now_ms) && r.payout.matches(payout)
+                })
+                .unwrap_or(false)
     }
 }

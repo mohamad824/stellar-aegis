@@ -178,6 +178,7 @@ fn gate_requires_binding_fresh_sequence_and_xdr() {
         std::slice::from_ref(&id),
         &seqs,
         true,
+        1,
     );
     assert!(ok.ok && ok.bound);
     assert_eq!(ok.label, "READY FOR HUMAN SIGNING");
@@ -189,6 +190,7 @@ fn gate_requires_binding_fresh_sequence_and_xdr() {
         &[],
         &seqs,
         true,
+        1,
     );
     assert!(!un.ok && !un.bound);
 
@@ -199,6 +201,7 @@ fn gate_requires_binding_fresh_sequence_and_xdr() {
         std::slice::from_ref(&id),
         &seqs,
         true,
+        1,
     );
     assert!(!stale.ok && stale.stale_steps == vec![1]);
 
@@ -209,6 +212,7 @@ fn gate_requires_binding_fresh_sequence_and_xdr() {
         std::slice::from_ref(&id),
         &seqs,
         true,
+        1,
     );
     assert!(!draft.ok);
     assert_eq!(draft.label, "DRAFT — DO NOT SIGN");
@@ -301,7 +305,7 @@ fn gate_missing_sequence_metadata_fails_closed_unverified() {
     let seqs: HashMap<String, i64> = [(SRC.into(), 100)].into_iter().collect();
     let mut plan = plan_with(pay(SRC, Some("k")), 100, true);
     plan.steps[0].sequence_used = None;
-    let v = verify_before_signing(&plan, &g, std::slice::from_ref(&id), &seqs, true);
+    let v = verify_before_signing(&plan, &g, std::slice::from_ref(&id), &seqs, true, 1);
     assert!(!v.ok);
     assert_eq!(v.label, "DRAFT — DO NOT SIGN");
     assert_eq!(v.unverified_steps, vec![1]);
@@ -314,6 +318,7 @@ fn gate_missing_sequence_metadata_fails_closed_unverified() {
         &[id],
         &HashMap::new(),
         true,
+        1,
     );
     assert!(!v2.ok && v2.unverified_steps == vec![1]);
 }
@@ -414,7 +419,7 @@ fn gate_block_matrix_all_sequence_conditions() {
     // XDR present, sequence_used empty -> BLOCK
     let mut p = plan_with(pay(SRC, Some("k")), 100, true);
     p.steps[0].sequence_used = None;
-    let v = verify_before_signing(&p, &g, std::slice::from_ref(&id), &seqs, true);
+    let v = verify_before_signing(&p, &g, std::slice::from_ref(&id), &seqs, true, 1);
     assert!(!v.ok && v.unverified_steps == vec![1] && v.label == "DRAFT — DO NOT SIGN");
 
     // signer sequence unavailable (empty map) -> BLOCK
@@ -424,11 +429,12 @@ fn gate_block_matrix_all_sequence_conditions() {
         std::slice::from_ref(&id),
         &HashMap::new(),
         true,
+        1,
     );
     assert!(!v.ok && v.unverified_steps == vec![1]);
 
     // both missing -> BLOCK
-    let v = verify_before_signing(&p, &g, std::slice::from_ref(&id), &HashMap::new(), true);
+    let v = verify_before_signing(&p, &g, std::slice::from_ref(&id), &HashMap::new(), true, 1);
     assert!(!v.ok && v.unverified_steps == vec![1]);
 
     // multi-step: second step missing metadata blocks whole plan
@@ -438,7 +444,7 @@ fn gate_block_matrix_all_sequence_conditions() {
     s2.sequence_used = None;
     s2.payouts = vec![];
     p2.steps.push(s2);
-    let v = verify_before_signing(&p2, &g, std::slice::from_ref(&id), &seqs, true);
+    let v = verify_before_signing(&p2, &g, std::slice::from_ref(&id), &seqs, true, 1);
     assert!(!v.ok && v.unverified_steps == vec![2]);
 
     // multi-signer: second signer sequence not fetched -> BLOCK
@@ -449,7 +455,7 @@ fn gate_block_matrix_all_sequence_conditions() {
     s3.sequence_used = Some(7);
     s3.payouts = vec![];
     p3.steps.push(s3);
-    let v = verify_before_signing(&p3, &g, std::slice::from_ref(&id), &seqs, true);
+    let v = verify_before_signing(&p3, &g, std::slice::from_ref(&id), &seqs, true, 1);
     assert!(!v.ok && v.unverified_steps == vec![2]);
 
     // stale (metadata present, wrong value) -> BLOCK, not unverified
@@ -459,6 +465,7 @@ fn gate_block_matrix_all_sequence_conditions() {
         std::slice::from_ref(&id),
         &seqs,
         true,
+        1,
     );
     assert!(!v.ok && v.stale_steps == vec![1] && v.unverified_steps.is_empty());
 
@@ -469,6 +476,7 @@ fn gate_block_matrix_all_sequence_conditions() {
         &[id],
         &seqs,
         true,
+        1,
     );
     assert!(v.ok && v.label == "READY FOR HUMAN SIGNING");
 }
@@ -656,7 +664,8 @@ fn adversarial_concurrent_stale_ambiguous_duplicate() {
             &g,
             std::slice::from_ref(&id),
             &seqs,
-            true
+            true,
+            1
         )
         .ok
     );
@@ -676,8 +685,14 @@ fn adversarial_concurrent_stale_ambiguous_duplicate() {
         g.mark_settled_unverified_test_only(&id, "h1"),
         SettleOutcome::Settled
     );
+    // conflicting hash on a settled record is rejected, not masked
+    // as idempotent AlreadySettled (same-hash replay stays idempotent)
     assert_eq!(
         g.mark_settled_unverified_test_only(&id, "h2"),
+        SettleOutcome::Rejected
+    );
+    assert_eq!(
+        g.mark_settled_unverified_test_only(&id, "h1"),
         SettleOutcome::AlreadySettled
     );
     assert_eq!(g.release(&id), ReleaseOutcome::Settled);
@@ -722,6 +737,7 @@ fn acceptance_incomplete_metadata_and_duplicate_evidence_fail_closed() {
         &[id],
         &seqs,
         true,
+        1,
     );
     assert!(!v.ok && v.unverified_steps == vec![1]);
     // Same operation cited twice / omitted payout cannot prove recovery.

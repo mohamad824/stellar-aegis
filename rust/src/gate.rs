@@ -69,7 +69,12 @@ pub fn stale_steps(plan: &Plan, current_sequences: &HashMap<String, i64>) -> Vec
             None => stale.push(s.step),
             Some(cur) if *cur < 0 || used < 0 => stale.push(s.step),
             Some(cur) => {
-                let expected = cur + offset.get(s.signer.as_str()).copied().unwrap_or(0);
+                let Some(expected) =
+                    cur.checked_add(offset.get(s.signer.as_str()).copied().unwrap_or(0))
+                else {
+                    stale.push(s.step);
+                    continue;
+                };
                 *offset.entry(s.signer.as_str()).or_insert(0) += 1;
                 if expected != used {
                     stale.push(s.step);
@@ -101,8 +106,47 @@ pub fn verify_before_signing(
     reservation_ids: &[String],
     current_sequences: &HashMap<String, i64>,
     simulation_safe: bool,
+    now_ms: i64,
 ) -> GateVerdict {
     let stale = stale_steps(plan, current_sequences);
+    // Structural fail-closed checks: an empty plan is never READY
+    // (vacuous pass), steps must be in strictly increasing execution
+    // order (sequence allocation follows step order), an XDR step
+    // needs a signer, an operator-only step carries no payouts (no
+    // XDR exists to pay them), and every payout's sender must be the
+    // step signer whose sequence the XDR consumes.
+    let mut structural: Vec<String> = Vec::new();
+    if plan.steps.is_empty() || plan.payouts().is_empty() {
+        structural.push("empty plan: nothing to sign is never READY".into());
+    }
+    if now_ms < 0 {
+        structural.push("negative clock: reservation freshness unverifiable".into());
+    }
+    if plan.steps.windows(2).any(|w| w[1].step <= w[0].step) {
+        structural.push("plan steps are not in strictly increasing order".into());
+    }
+    for s in &plan.steps {
+        if s.has_xdr && s.signer.is_empty() {
+            structural.push(format!("step {} has XDR but no signer", s.step));
+        }
+        if !s.has_xdr && OPERATOR_ONLY_ACTIONS.contains(&s.action.as_str()) && !s.payouts.is_empty()
+        {
+            structural.push(format!(
+                "operator-only step {} carries payouts but no XDR",
+                s.step
+            ));
+        }
+        for payout in &s.payouts {
+            if !payout.is_well_formed() {
+                structural.push(format!("step {} carries a malformed payout", s.step));
+            } else if payout.sender != s.signer {
+                structural.push(format!(
+                    "step {} payout sender does not match step signer",
+                    s.step
+                ));
+            }
+        }
+    }
     let blocked: Vec<u32> = plan
         .steps
         .iter()
@@ -121,7 +165,7 @@ pub fn verify_before_signing(
     for payout in &payouts {
         match reservation_ids
             .iter()
-            .find(|id| !used.contains(id.as_str()) && guard.holds(id, payout))
+            .find(|id| !used.contains(id.as_str()) && guard.holds_at(id, payout, now_ms))
         {
             Some(id) => {
                 used.insert(id.as_str());
@@ -133,7 +177,7 @@ pub fn verify_before_signing(
     let bound = missing == 0 && invalid == 0;
 
     let unverified = unverified_steps(plan, current_sequences);
-    let mut reasons = Vec::new();
+    let mut reasons = structural;
     if !unverified.is_empty() {
         reasons.push("UNVERIFIED sequence metadata — fail-closed".into());
     } else if !stale.is_empty() {

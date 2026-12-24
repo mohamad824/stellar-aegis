@@ -2,8 +2,35 @@
 // Stellar Aegis — Secure Every Payment. Recover Every Failure.
 import { preflight, closedLoop, TAGLINE } from '../src/aegis.mjs';
 const [cmd, ...args] = process.argv.slice(2);
-if (cmd === '--version') console.log('stellar-aegis 0.1.0');
+if (cmd === '--version') console.log('stellar-aegis 0.2.0');
 else if (cmd === 'check') { const [destination, amount, asset] = args; const [code, issuer] = (asset||'XLM').split(':');
   console.log(JSON.stringify(await preflight({ destination, amount, assetCode: code, assetIssuer: issuer || '' }), null, 2)); }
 else if (cmd === 'recover') console.log(JSON.stringify(await closedLoop(args[0]), null, 2));
-else console.log(`Stellar Aegis — ${TAGLINE}\nUsage: aegis check <destination> <amount> [CODE:ISSUER] | aegis recover <txHash> | aegis demo`);
+else if (cmd === 'demo') {
+  // Offline simulated end-to-end demo: no network, no keys, nothing
+  // signed/submitted, no fabricated success (see src/demo.mjs).
+  const { runDemo } = await import('../src/demo.mjs');
+  const result = await runDemo({ log: line => console.log(line) });
+  if (args.includes('--json')) console.log(JSON.stringify(result, null, 2));
+}
+else if (cmd === 'rest') {
+  // Minimal REST API (decision/read only; no sign/submit endpoint).
+  const { createAegisServer } = await import('../src/rest.mjs');
+  const port = Number(args[0] || process.env.PORT || 8787);
+  const server = createAegisServer({ apiKey: process.env.AEGIS_API_KEY || null });
+  server.listen(port, () => console.log(
+    `Stellar Aegis REST on http://localhost:${port} (GET /health; no sign/submit endpoint; AEGIS_API_KEY ${process.env.AEGIS_API_KEY ? 'required' : 'not set — local use only'})`));
+}
+else if (cmd === 'benchmark') {
+  const { runBenchmarks, formatBenchmarkMarkdown } = await import('../src/benchmark.mjs');
+  const result = await runBenchmarks({ quick: args.includes('--quick') });
+  const markdown = formatBenchmarkMarkdown(result);
+  const outIdx = args.indexOf('--out');
+  if (outIdx >= 0 && args[outIdx + 1]) {
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync(args[outIdx + 1], markdown);
+    console.log(`benchmark written to ${args[outIdx + 1]}`);
+  }
+  console.log(markdown);
+}
+else console.log(`Stellar Aegis — ${TAGLINE}\nUsage: aegis check <destination> <amount> [CODE:ISSUER] | aegis recover <txHash> | aegis demo [--json] | aegis rest [port] | aegis benchmark [--quick] [--out docs/BENCHMARKS.md]`);

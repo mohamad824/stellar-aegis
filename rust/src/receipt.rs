@@ -199,9 +199,39 @@ impl PaymentReceipt {
         if parse_stroops(&self.amount).is_none_or(|a| a <= 0) {
             return Err("receipt amount must be a positive Stellar amount".into());
         }
-        if self.evidence_freshness_ms < 0
+        // Empty-but-present optional fields canonicalize identically
+        // to absent ones; reject them so two different receipts can
+        // never share a digest. Verdict/gate vocabularies are closed:
+        // a garbage verdict string is not a passed preflight.
+        if self.idempotency_key.as_deref() == Some("")
+            || self.transaction_hash.as_deref() == Some("")
+        {
+            return Err("receipt optional identity fields must be absent or non-empty".into());
+        }
+        if !matches!(
+            self.preflight_verdict.as_str(),
+            "GO" | "RISKY" | "WILL FAIL"
+        ) {
+            return Err("receipt preflight verdict is not a known verdict".into());
+        }
+        if !matches!(
+            self.final_gate_result.as_str(),
+            "READY FOR HUMAN SIGNING" | "DRAFT — DO NOT SIGN"
+        ) {
+            return Err("receipt final gate result is not a known gate label".into());
+        }
+        if self.operation_index.is_some_and(|i| i >= 100) {
+            return Err("receipt operation index out of range (max 100 operations)".into());
+        }
+        if self.ledger.is_some_and(|l| l <= 0) {
+            return Err("receipt ledger must be positive when present".into());
+        }
+        if self.issued_at_ms < 0
+            || self.evidence_fetched_at_ms < 0
+            || self.evidence_freshness_ms < 0
             || self.evidence_fetched_at_ms > self.issued_at_ms
-            || self.issued_at_ms - self.evidence_fetched_at_ms > self.evidence_freshness_ms
+            || self.issued_at_ms as i128 - self.evidence_fetched_at_ms as i128
+                > self.evidence_freshness_ms as i128
         {
             return Err("receipt evidence is stale or timestamps are inconsistent".into());
         }
@@ -222,8 +252,13 @@ impl PaymentReceipt {
                 }
             }
             ReceiptStatus::Executed => {
-                if self.transaction_hash.as_deref().is_none_or(str::is_empty) {
-                    return Err("EXECUTED receipt requires a transaction hash".into());
+                if self.transaction_hash.as_deref().is_none_or(str::is_empty)
+                    || self.operation_index.is_none()
+                {
+                    return Err(
+                        "EXECUTED receipt requires a transaction hash and operation index                          (an unbound hash cannot be replay-checked)"
+                            .into(),
+                    );
                 }
                 if self.ledger_verification_result == "proven" {
                     return Err(
@@ -232,11 +267,20 @@ impl PaymentReceipt {
                     );
                 }
             }
-            ReceiptStatus::Proposed | ReceiptStatus::Unknown => {
-                if self.ledger_verification_result == "proven" {
+            ReceiptStatus::Proposed => {
+                if self.ledger_verification_result == "proven"
+                    || self.transaction_hash.is_some()
+                    || self.ledger.is_some()
+                {
                     return Err(
-                        "a proposed/unknown action must never claim proven settlement".into(),
+                        "a proposed action must never claim a transaction, ledger or proven settlement"
+                            .into(),
                     );
+                }
+            }
+            ReceiptStatus::Unknown => {
+                if self.ledger_verification_result == "proven" {
+                    return Err("an unknown action must never claim proven settlement".into());
                 }
             }
             ReceiptStatus::Failed => {
@@ -245,7 +289,13 @@ impl PaymentReceipt {
                 }
             }
         }
-        if self.integrity_digest.is_empty() || self.integrity_digest != self.compute_digest() {
+        if self.integrity_digest.len() != 64
+            || !self
+                .integrity_digest
+                .bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+            || self.integrity_digest != self.compute_digest()
+        {
             return Err("receipt integrity digest mismatch (tampered or unsealed)".into());
         }
         Ok(())
@@ -275,6 +325,7 @@ pub struct ReplayRegistry {
     digests: HashSet<String>,
     by_payment: HashMap<String, String>,
     by_operation: HashMap<(String, usize), String>,
+    by_idempotency: HashMap<(String, String), String>,
 }
 
 impl ReplayRegistry {
@@ -306,6 +357,19 @@ impl ReplayRegistry {
                 }
             }
             self.by_operation.insert(key, receipt.payment_id.clone());
+        }
+        if let Some(key) = &receipt.idempotency_key {
+            let identity = (receipt.sender.clone(), key.clone());
+            if let Some(existing) = self.by_idempotency.get(&identity) {
+                if existing != &receipt.payment_id {
+                    return Err(
+                        "idempotency conflict: one sender+idempotency key cannot prove two payments"
+                            .into(),
+                    );
+                }
+            }
+            self.by_idempotency
+                .insert(identity, receipt.payment_id.clone());
         }
         self.digests.insert(receipt.integrity_digest.clone());
         self.by_payment

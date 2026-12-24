@@ -9,7 +9,62 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '${{ matrix.node }}' }
       - run: npm install
+      # JS lint: syntax check of every shipped/test module.
+      # No ESLint dependency is added (package.json is out of this
+      # slice); node --check catches syntax errors only, it is not
+      # a style/correctness linter. See docs/INDEPENDENT-VALIDATION.md.
+      - name: JS lint (node --check, syntax only)
+        run: |
+          fail=0
+          for f in $(find src bin test -name '*.mjs' | sort); do
+            echo "check $f"
+            node --check "$f" || fail=1
+          done
+          exit $fail
       - run: npm test
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.13.0' }
+      - name: Install JS dependencies (lockfile-exact)
+        run: npm ci
+      # Known-advisory audit at run time; a clean result is not a
+      # supply-chain guarantee. Fail on high/critical only so a new
+      # low/moderate advisory is visible in the log without masking
+      # the rest of CI; tighten deliberately, not silently.
+      - name: npm audit (production deps, high+ fails)
+        run: npm audit --omit=dev --audit-level=high
+      - name: npm audit (all deps, report only)
+        if: always()
+        continue-on-error: true
+        run: npm audit
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with: { tool: cargo-audit }
+      # Audits rust/Cargo.lock (incl. optional postgres feature deps).
+      - name: cargo audit (RustSec advisories)
+        run: cargo audit --file rust/Cargo.lock
+  fuzz-regression:
+    # Deterministic property/adversarial regression, NOT
+    # coverage-guided fuzzing: re-runs the existing seeded suites
+    # (1,000 property cases, adversarial gate/recovery/settlement/
+    # receipt, fault injection, replay) as their own job so a
+    # regression here is attributable at a glance. No new fuzz
+    # harness or corpus is claimed.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.13.0' }
+      - run: npm ci
+      - name: JS property/adversarial regression (existing suites)
+        run: node --test test/final-hardening.test.mjs test/critical-fixes.test.mjs
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust property/adversarial regression (1,000 seeded cases)
+        run: cargo test --manifest-path rust/Cargo.toml --test final_hardening -- --nocapture
   rust-kernel:
     runs-on: ubuntu-latest
     steps:

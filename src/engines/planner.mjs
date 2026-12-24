@@ -6,11 +6,20 @@ import * as S from '@stellar/stellar-sdk';
 import { NETWORK } from '../horizon.mjs';
 import { simulatePlan } from './simulator.mjs';
 import { guardPlan, planPayouts, normalizeAssetLabel } from './guard.mjs';
+import { validateAssetLabel } from '../validate.mjs';
 export function assetFromLabel(label) {
-  if (!label || label === 'XLM') return S.Asset.native();
-  const [code, issuer] = label.split(':'); return new S.Asset(code, issuer);
+  // Fail closed: an empty/missing label must never silently become
+  // native XLM (wrong-asset payment). Only explicit XLM/native is native.
+  if (label === 'native') return S.Asset.native();
+  const v = validateAssetLabel(label);
+  if (!v.ok) throw new Error(`invalid asset label: ${v.errors.join('; ')}`);
+  return v.native ? S.Asset.native() : new S.Asset(v.code, v.issuer);
 }
 export function buildUnsigned({ source, sequence, operations, memo, networkPassphrase = NETWORK }) {
+  if (!Array.isArray(operations) || operations.length === 0) {
+    throw new Error('buildUnsigned: at least one operation is required');
+  }
+  if (!networkPassphrase) throw new Error('buildUnsigned: networkPassphrase is required; refusing to default');
   let b = new S.TransactionBuilder(new S.Account(source, sequence),
     { fee: String(100 * operations.length), networkPassphrase });
   for (const op of operations) b = b.addOperation(op);

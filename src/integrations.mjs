@@ -5,6 +5,10 @@
 // facilitator the operator already trusts.
 import { recoveryPlan, validatePlanSequences } from './engines/planner.mjs';
 import { receipt } from './aegis.mjs';
+import { validatePaymentInput } from './validate.mjs';
+import { verifyReceipt } from './evidence-receipt.mjs';
+import { reconcile } from './engines/reconciler.mjs';
+import { verifySettlement } from './engines/settlement.mjs';
 
 const SECRET_RE = /^S[A-Z2-7]{55}$/;
 export function assertNoSecret(value, where = 'input') {
@@ -75,19 +79,31 @@ export const MCP_TOOLS = [
   { name: 'aegis_recovery_plan', description: 'Unsigned recovery plan from a diagnosis (allowlist reissue, unknown = manual review)', inputSchema: { type: 'object', required: ['diagnosis'], properties: { diagnosis: { type: 'object' }, sequences: { type: 'object' } } } },
   { name: 'aegis_validate_sequences', description: 'Final-gate sequence freshness; missing metadata fails closed UNVERIFIED', inputSchema: { type: 'object', required: ['plan', 'currentSequences'], properties: { plan: { type: 'object' }, currentSequences: { type: 'object' } } } },
   { name: 'aegis_receipt', description: 'Aegis Verify receipt (no custody, no keys, unsigned handoff)', inputSchema: { type: 'object', properties: { expected: { type: 'array' }, onchain: { type: 'array' } } } },
+  { name: 'aegis_validate_payment', description: 'Fail-closed destination/issuer/asset/amount/network-passphrase shape validation (no network read)', inputSchema: { type: 'object', required: ['destination', 'amount'], properties: { destination: { type: 'string' }, amount: { type: 'string' }, assetCode: { type: 'string' }, assetIssuer: { type: 'string' }, source: { type: 'string' }, networkPassphrase: { type: 'string' }, expectedNetwork: { type: 'string' } } } },
+  { name: 'aegis_verify_receipt', description: 'Verify a sealed Aegis Verify receipt integrity digest (tamper/replay evidence check)', inputSchema: { type: 'object', required: ['receipt'], properties: { receipt: { type: 'object' }, expectedDigest: { type: 'string' } } } },
+  { name: 'aegis_reconcile', description: 'One-to-one reconciliation of expected payouts vs on-chain payments', inputSchema: { type: 'object', required: ['expected'], properties: { expected: { type: 'array' }, onchain: { type: 'array' }, claimables: { type: 'array' } } } },
+  { name: 'aegis_verify_settlement', description: 'Ledger-proof settlement check: successful tx + exactly matching payment operation', inputSchema: { type: 'object', required: ['payout', 'tx'], properties: { payout: { type: 'object' }, tx: { type: 'object' }, operations: { type: 'array' }, operationIndex: { type: 'integer' } } } },
 ];
 export function handleMcpRequest(req = {}) {
   const reply = result => ({ jsonrpc: '2.0', id: req.id ?? null, result });
   const fail = (code, message) => ({ jsonrpc: '2.0', id: req.id ?? null, error: { code, message } });
   try {
+    if (String(req.method || '').startsWith('notifications/')) return null;
+    if (req.method === 'ping') return reply({});
     if (req.method === 'initialize') return reply({ protocolVersion: '2024-11-05', serverInfo: { name: 'stellar-aegis', version: '0.2.0' }, capabilities: { tools: {} } });
     if (req.method === 'tools/list') return reply({ tools: MCP_TOOLS });
     if (req.method === 'tools/call') {
       const { name, arguments: a = {} } = req.params || {};
+      if (/(^|[^A-Z2-7])S[A-Z2-7]{55}([^A-Z2-7]|$)/.test(JSON.stringify(a)))
+        return fail(-32602, 'secret key refused — keys never enter Aegis');
       let out;
       if (name === 'aegis_recovery_plan') out = recoveryPlan(a.diagnosis, { sequences: a.sequences || {} });
       else if (name === 'aegis_validate_sequences') out = validatePlanSequences(a.plan, a.currentSequences || {});
       else if (name === 'aegis_receipt') out = receipt({ expected: a.expected || [], onchain: a.onchain || [] });
+      else if (name === 'aegis_validate_payment') out = validatePaymentInput(a, { expectedNetwork: a.expectedNetwork || null });
+      else if (name === 'aegis_verify_receipt') out = verifyReceipt(a.receipt, a.expectedDigest || null);
+      else if (name === 'aegis_reconcile') out = reconcile(a.expected || [], a.onchain || [], a.claimables || []);
+      else if (name === 'aegis_verify_settlement') out = verifySettlement(a.payout, a.tx, a.operations || [], a.operationIndex ?? null);
       else return fail(-32602, `unknown tool ${name}`);
       return reply({ content: [{ type: 'text', text: JSON.stringify(out) }], structuredContent: out });
     }

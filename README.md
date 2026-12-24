@@ -27,6 +27,104 @@ facilitators; it does not replace them.
 
 Demo60: https://mohamad824.github.io/stellar-aegis/ · Evidence: https://mohamad824.github.io/stellar-aegis/evidence.html
 
+## Why Aegis exists (competition positioning)
+
+**The problem.** Sending a Stellar payment is easy; knowing it landed
+exactly once is not. A payout can fail before submission (missing
+trustline, insufficient balance, unauthorized asset), fail on-chain,
+or — the dangerous case — end in an **uncertain** state: the
+transaction was submitted, the response was lost, and nobody can say
+whether the recipient was paid. Most tooling stops at "submit and
+check the hash." Operators are left reconciling spreadsheets against
+Horizon by hand, and every manual retry is a chance to pay twice.
+
+**Why validation alone is insufficient.** A preflight check
+(GateCheck's GO / RISKY / WILL FAIL) answers "should this payment
+work *right now*?" State moves between the check and the signature:
+trustlines are removed, balances drain, sequence numbers are
+consumed by other transactions. A GO verdict is a snapshot, not a
+guarantee — so Aegis re-checks at the final gate immediately before
+signing (`verifyBeforeSigning`: sequence freshness + reservation
+binding), and fails closed (DRAFT — DO NOT SIGN) when sequence
+metadata is missing. Validation without a final gate and without
+recovery is a warning label, not payment assurance.
+
+**The uncertain-outcome danger.** The worst payout state is not
+FAILED, it is UNKNOWN. Reissue an UNKNOWN payout that actually
+settled and the recipient is paid twice; abandon one that did not
+settle and the recipient is never paid. Aegis treats UNKNOWN as a
+first-class state: settlement is proven from the ledger (successful
+transaction + exactly matching payment operation + bound operation
+index + exact memo), never from a bare hash or an operator's say-so,
+and unknown/ambiguous failure classes escalate to manual review
+instead of auto-reissuing.
+
+**Duplicate prevention.** Every payout reserves against
+`(sender, idempotency_key)` before it can reach a signer — in the
+Rust Duplicate Guard, and transactionally in PostgreSQL
+(`UNIQUE(sender, idempotency_key)`) where 8- and 20-client concurrent
+races in CI produce exactly one winner. Retries, double-clicks,
+queue redeliveries and racing workers collapse to one reservation;
+everything else is rejected before signing, not detected after
+paying twice. (Honest limit: multi-client simulation on one server,
+not production multi-server deployment — and an async-replication
+failover can lose a committed reservation; see
+docs/INDEPENDENT-VALIDATION.md §9.)
+
+**Recovery, staged and verified.** When a payout does fail, Aegis
+Recover diagnoses the root cause per operation and walks a staged
+state machine (diagnosed → repair required → repair proposed →
+repair executed by operator → repair verified → reissue eligible →
+reissue proposed → settlement verified). A generated plan proves
+nothing; a submitted repair proves only submission. Reissue
+eligibility requires fresh trustline/balance/authorization evidence
+re-read from the ledger, revalidated immediately before reissue.
+Unknown, stale or ambiguous evidence fails closed. Every transition
+writes an audit event with an evidence digest.
+
+**Independent verification.** Every claim in CLAIMS.md maps to a
+reproducible test, and docs/INDEPENDENT-VALIDATION.md gives an
+outside reviewer the threat model, assumptions, exact reproduce
+commands, expected results and known limitations to check us without
+our help. Receipts bind verdict, gate, recovery and reconciliation
+with SHA-256 integrity and a replay registry, including a
+cross-language Rust/JS digest vector — evidence a third party can
+recompute, not a dashboard they must trust. Stated plainly: **no
+independent reviewer has done this yet, customer pilot is 0, and
+there is no security audit.** The package exists so that can change.
+
+**Aegis vs GateCheck vs SettleBack.** GateCheck (BUIDL 55075)
+*prevents*: preflight verdict and unsigned repair before you sign.
+SettleBack (BUIDL 56196) *recovers*: diagnosis, staged repair
+verification and reconciliation after a payout fails or goes
+uncertain. Stellar Aegis is the combined closed loop above both —
+Validate (GateCheck engine) → Execute as unsigned handoff with
+anti-duplicate reservation and final gate → Recover (SettleBack
+engine) → Verify (cryptographic receipt) — one loop, one receipt,
+sitting beside SDP, wallets and x402 facilitators rather than
+replacing them. Neither predecessor alone covers the uncertain
+middle: GateCheck cannot tell you whether a submitted payout
+settled; SettleBack alone does not stop the duplicate before
+signing. Aegis exists to close that gap.
+
+**Concrete use case.** A remittance or payroll operator sends 500
+USDC payouts on Stellar every Friday. One recipient removed their
+USDC trustline on Thursday; another payout times out after
+submission; a worker restarts and redelivers a batch. With Aegis:
+preflight flags the missing trustline with an unsigned repair plan
+for the recipient; the final gate blocks any payout whose sequence
+went stale while the batch was prepared; the redelivered batch hits
+existing reservations and is rejected instead of paying twice; the
+timed-out payout stays UNKNOWN until ledger evidence proves whether
+it settled, and only then is it marked settled or made
+reissue-eligible after verified repair; the operator signs each
+surviving unsigned XDR with their own keys (Aegis never signs,
+never submits, holds no custody) and files one receipt per payout
+binding verdict, gate, recovery and reconciliation. This scenario is
+exercised in simulation (including a 100-payment recovery
+simulation) — it is **not** a customer pilot, and no operator runs
+Aegis in production today.
+
 ## Rust decision kernel (main engine)
 
 Rust is the main engine of Aegis (`rust/`, crate `aegis-kernel`): verdict
@@ -70,6 +168,9 @@ node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
   tests, 100-payment recovery simulation, receipt SHA-256 integrity
   with cross-language Rust/JS digest vector. CI also runs rustfmt,
   clippy (-D warnings) and rustdoc. Independent reviewer package:
+  docs/INDEPENDENT-VALIDATION.md (threat model, assumptions, exact
+  reproduce commands, expected results, limitations, production
+  risks incl. async-replication data-loss window) and
   docs/VALIDATION.md — **no independent reviewer yet**.
 - **P3 ecosystem:** adapters in `src/integrations.mjs` — Stellar wallets
   (Freighter-style sign handoff), Soroban invocation descriptor, x402

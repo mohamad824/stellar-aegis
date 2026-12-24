@@ -28,9 +28,15 @@ export const STAGES = ['preflight','verdict','repair','reserve','final_gate','mo
 // Stage 1-3 (prevent): recipient check -> GO/RISKY/WILL FAIL -> unsigned repair.
 export async function preflight(input, { provider } = {}) {
   const client = provider || new HorizonProvider('mainnet');
-  const verdict = await gatecheckOne(input, client);
-  const repair = verdict.verdict === 'GO' ? null : buildRepairPlan(verdict, { source: input.source });
-  return { stage:'preflight', verdict: verdict.verdict, findings: verdict.findings, provenance: verdict.provenance, repair, goIsNotGuarantee: true };
+  const result = await gatecheckOne(input, client);
+  // stellar-gatecheck reports `status` (GO/RISKY/WILL_FAIL/ERROR), not
+  // `verdict` — reading the wrong field once made every verdict
+  // undefined here. Normalize WILL_FAIL to the display form used by
+  // receipts, keep the raw status alongside.
+  const status = result.status ?? 'ERROR';
+  const verdict = status === 'WILL_FAIL' ? 'WILL FAIL' : status;
+  const repair = status === 'GO' ? null : buildRepairPlan(result, { source: input.source });
+  return { stage:'preflight', verdict, status, findings: result.findings, provenance: result.provenance, repair, goIsNotGuarantee: true };
 }
 // Stage 4-5 (gate): bind payouts to anti-duplicate reservations, then the
 // final gate. A failed gate releases this run's reservations (DRAFT).

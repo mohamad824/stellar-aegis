@@ -49,6 +49,18 @@ pub fn classify(raw: &str) -> &'static str {
         "invokeHostFunctionTrapped" => "op_contract_trapped",
         "opNoAccount" => "op_no_account",
         "opBadAuth" => "op_bad_auth",
+        // Transaction-level codes are never payout-reissuable as-is:
+        // bad auth/sequence/fee and fee-bump inner failure each need
+        // their own handling (fee_bump::fee_bump_recovery), not a
+        // blind reissue of the same envelope.
+        "txBadAuth" => "tx_bad_auth",
+        "txBadSeq" => "tx_bad_seq",
+        "txTooEarly" => "tx_too_early",
+        "txTooLate" => "tx_too_late",
+        "txInsufficientFee" => "tx_insufficient_fee",
+        "txInsufficientBalance" => "tx_insufficient_balance",
+        "txNoAccount" => "tx_no_account",
+        "txFeeBumpInnerFailed" => "tx_fee_bump_inner_failed",
         _ if raw.ends_with("Success") => "success",
         _ if raw.ends_with("SrcNoTrust")
             || raw.ends_with("SellNoTrust")
@@ -165,9 +177,15 @@ pub fn recovery_decision(ops: &[FailedOp]) -> Vec<RecoveryAction> {
     for o in ops {
         if o.class == "op_no_destination" {
             if let (Some(d), Some(a), Some(amt)) = (&o.destination, &o.asset, &o.amount) {
-                let e = claimable.entry((d.clone(), a.clone())).or_insert((0, 0));
-                e.0 += parse_stroops(amt).unwrap_or(0);
-                e.1 += 1;
+                // Malformed amounts never park a guessed/zero
+                // claimable; the op escalates in the loop below.
+                if let Some(stroops) = parse_stroops(amt).filter(|v| *v > 0) {
+                    if !d.is_empty() && !a.is_empty() {
+                        let e = claimable.entry((d.clone(), a.clone())).or_insert((0, 0));
+                        e.0 = e.0.saturating_add(stroops);
+                        e.1 += 1;
+                    }
+                }
             }
         }
     }
@@ -190,6 +208,26 @@ pub fn recovery_decision(ops: &[FailedOp]) -> Vec<RecoveryAction> {
             });
             continue;
         };
+        // A malformed no-destination op escalates without consuming
+        // the dedup slot, so a valid sibling payment to the same
+        // destination still parks its claimable (order-independent).
+        if o.class == "op_no_destination"
+            && o.amount
+                .as_deref()
+                .and_then(parse_stroops)
+                .is_none_or(|a| a <= 0)
+        {
+            let key = format!("malformed:{dest}:{asset}:{:?}", o.amount);
+            if !seen.contains(&key) {
+                seen.push(key);
+                actions.push(RecoveryAction::Escalate {
+                    class: o.class.clone(),
+                    detail: "no-destination op with malformed amount; manual review,                              no claimable parked on guessed amounts"
+                        .into(),
+                });
+            }
+            continue;
+        }
         let key = format!("{}:{dest}:{asset}", o.class);
         if seen.contains(&key) {
             continue;
@@ -209,6 +247,14 @@ pub fn recovery_decision(ops: &[FailedOp]) -> Vec<RecoveryAction> {
                     .get(&(dest.clone(), asset.clone()))
                     .copied()
                     .unwrap_or((0, 0));
+                if stroops <= 0 || count == 0 {
+                    actions.push(RecoveryAction::Escalate {
+                        class: o.class.clone(),
+                        detail: "no-destination op with malformed amount; manual review,                                  no claimable parked on guessed amounts"
+                            .into(),
+                    });
+                    continue;
+                }
                 actions.push(RecoveryAction::SenderParksClaimable {
                     destination: dest.clone(),
                     asset: asset.clone(),
@@ -252,4 +298,33 @@ pub fn recovery_decision(ops: &[FailedOp]) -> Vec<RecoveryAction> {
         });
     }
     actions
+}
+
+/// Recovery decision over operation-indexed failures. Replay-safe:
+/// the same operation index reported twice with identical content
+/// (retried diagnosis, duplicated export) is counted once — without
+/// this, a replayed op list would reissue/park every payment twice.
+/// The same index with *different* content is conflicting evidence:
+/// escalate everything, act on nothing. Legitimately identical
+/// payments in one batch keep distinct indexes and are all counted.
+pub fn recovery_decision_indexed(ops: &[(usize, FailedOp)]) -> Vec<RecoveryAction> {
+    let mut by_index: BTreeMap<usize, &FailedOp> = BTreeMap::new();
+    for (index, op) in ops {
+        match by_index.get(index) {
+            Some(existing) if *existing != op => {
+                return vec![RecoveryAction::Escalate {
+                    class: "conflicting_evidence".into(),
+                    detail: format!(
+                        "operation index {index} reported with conflicting content;                          manual review, no automatic recovery"
+                    ),
+                }];
+            }
+            Some(_) => {}
+            None => {
+                by_index.insert(*index, op);
+            }
+        }
+    }
+    let deduped: Vec<FailedOp> = by_index.values().map(|op| (*op).clone()).collect();
+    recovery_decision(&deduped)
 }

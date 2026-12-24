@@ -46,12 +46,17 @@ pub enum SettlementProof {
     Ambiguous { hash: String, matches: usize },
     /// Evidence transaction hash differs from the expected hash.
     HashMismatch { expected: String, actual: String },
+    /// Evidence itself is malformed (empty hash, non-positive
+    /// ledger, mismatched inner/outer binding): proves nothing.
+    Malformed { detail: String },
 }
 
 fn operation_matches(payout: &Payout, tx: &LedgerTransaction, op: &LedgerOperation) -> bool {
     let want_amount = parse_stroops(&payout.amount);
     op.op_type == "payment"
-        && !payout.sender.is_empty()
+        && payout.is_well_formed()
+        && !tx.hash.is_empty()
+        && tx.ledger > 0
         && op.destination.as_deref() == Some(payout.destination.as_str())
         && op.asset.as_deref().map(normalize_asset) == Some(normalize_asset(&payout.asset))
         && op.amount.as_deref().and_then(parse_stroops) == want_amount
@@ -157,9 +162,9 @@ pub fn recovery_outcome(entries: &[EvidenceEntry], expected_total: usize) -> Rec
         .filter_map(|e| match &e.proof {
             SettlementProof::Proven {
                 hash,
+                ledger,
                 operation_index,
-                ..
-            } if !hash.is_empty() => Some((hash.clone(), *operation_index)),
+            } if !hash.is_empty() && *ledger > 0 => Some((hash.clone(), *operation_index)),
             _ => None,
         })
         .filter(|identity| seen.insert(identity.clone()))
@@ -180,5 +185,70 @@ pub fn evidence_entry(payout: &Payout, tx: &LedgerTransaction) -> EvidenceEntry 
         asset: payout.asset.clone(),
         amount: payout.amount.clone(),
         proof: verify_settlement(payout, tx),
+    }
+}
+
+/// Fee-bump settlement evidence: the outer envelope that landed on
+/// the ledger and the inner transaction whose operations pay out.
+/// Horizon reports operations under the inner transaction; the
+/// receipt binds the outer hash + inner operation index, and both
+/// hashes are recorded so neither can be swapped after the fact.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeeBumpLedgerEvidence {
+    pub outer_hash: String,
+    pub outer_successful: bool,
+    pub inner_hash: String,
+    /// Inner transaction as read from the ledger; its `hash` must
+    /// equal `inner_hash` and its operations are the payout ops.
+    pub inner: LedgerTransaction,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeeBumpProof {
+    pub outer_hash: String,
+    pub inner_hash: String,
+    pub ledger: i64,
+    pub operation_index: usize,
+}
+
+/// Verify settlement through a fee-bump envelope. Fail-closed:
+/// outer failure proves the inner was not included by this envelope
+/// (never settle, never fresh-reissue — re-bump the same inner);
+/// inner failure is `txFeeBumpInnerFailed` (sequence consumed,
+/// diagnose inner ops); hash binding mismatches are malformed
+/// evidence. Only outer+inner success with exactly one matching
+/// inner payment operation proves settlement.
+pub fn verify_fee_bump_settlement(
+    payout: &Payout,
+    evidence: &FeeBumpLedgerEvidence,
+) -> Result<FeeBumpProof, SettlementProof> {
+    if evidence.outer_hash.is_empty()
+        || evidence.inner_hash.is_empty()
+        || evidence.outer_hash == evidence.inner_hash
+        || evidence.inner.hash != evidence.inner_hash
+    {
+        return Err(SettlementProof::Malformed {
+            detail: "fee-bump evidence needs distinct outer/inner hashes and an inner                      transaction bound to the inner hash"
+                .into(),
+        });
+    }
+    if !evidence.outer_successful {
+        return Err(SettlementProof::FailedOnChain {
+            hash: evidence.outer_hash.clone(),
+            ledger: evidence.inner.ledger,
+        });
+    }
+    match verify_settlement(payout, &evidence.inner) {
+        SettlementProof::Proven {
+            ledger,
+            operation_index,
+            ..
+        } => Ok(FeeBumpProof {
+            outer_hash: evidence.outer_hash.clone(),
+            inner_hash: evidence.inner_hash.clone(),
+            ledger,
+            operation_index,
+        }),
+        proof => Err(proof),
     }
 }

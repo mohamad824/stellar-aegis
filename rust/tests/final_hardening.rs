@@ -71,6 +71,8 @@ fn evidence(now_ms: i64) -> PreconditionEvidence {
         max_age_ms: 60_000,
         operator_authorized: true,
         authorization_id: "auth-1".into(),
+        authorized_at_ms: now_ms,
+        authorization_expires_at_ms: now_ms + 60_000,
     }
 }
 
@@ -98,7 +100,7 @@ fn repaired_case() -> RecoveryCase {
         RecoveryState::RepairRequired
     );
     assert_eq!(
-        case.propose_repair(2, true).unwrap(),
+        case.propose_repair(2, true, "auth-1").unwrap(),
         RecoveryState::RepairProposed
     );
     case
@@ -188,7 +190,7 @@ fn recovery_unverified_trustline_balance_unknown_stale_all_fail_closed() {
     // Sender balance insufficient after top-up.
     let mut case = RecoveryCase::new(payout(), "op_underfunded", 0);
     case.classify_repair(1).unwrap();
-    case.propose_repair(2, true).unwrap();
+    case.propose_repair(2, true, "auth-1").unwrap();
     executed(&mut case);
     let mut ev = evidence(10);
     ev.sender = Some(account(SRC, 10, vec![balance(ASSET, "10", Some("1000"))]));
@@ -434,7 +436,8 @@ fn gate_adversarial_incorrect_signer_expired_evidence_mismatched_payout() {
             &guard,
             std::slice::from_ref(&id),
             &sequences,
-            true
+            true,
+            1
         )
         .ok
     );
@@ -445,7 +448,8 @@ fn gate_adversarial_incorrect_signer_expired_evidence_mismatched_payout() {
             &guard,
             std::slice::from_ref(&id),
             &sequences,
-            true
+            true,
+            1
         )
         .ok
     );
@@ -456,7 +460,8 @@ fn gate_adversarial_incorrect_signer_expired_evidence_mismatched_payout() {
             &guard,
             std::slice::from_ref(&id),
             &sequences,
-            true
+            true,
+            1
         )
         .ok
     );
@@ -467,7 +472,8 @@ fn gate_adversarial_incorrect_signer_expired_evidence_mismatched_payout() {
             &guard,
             &[],
             &sequences,
-            true
+            true,
+            1
         )
         .ok
     );
@@ -480,7 +486,8 @@ fn gate_adversarial_incorrect_signer_expired_evidence_mismatched_payout() {
             &guard,
             &[id],
             &sequences,
-            true
+            true,
+            1
         )
         .ok
     );
@@ -497,7 +504,8 @@ fn gate_adversarial_incorrect_signer_expired_evidence_mismatched_payout() {
                 &g,
                 std::slice::from_ref(&reserved),
                 &sequences,
-                false
+                false,
+                1
             )
             .ok
         );

@@ -13,7 +13,16 @@ export { parseCsv, reconcile, classifyClaimable } from './engines/reconciler.mjs
 export { simulatePlan, simulateBatch } from './engines/simulator.mjs';
 export { runFlow, feeBumpQuote, buildFeeBumpXdr } from './flow.mjs';
 export { analyzeBatch } from './batch.mjs';
-export { walletAdapter, sorobanInvocation, x402RequirementToPreflight, x402SettleToRecovery, pspBatchToPayouts, pspWebhookToEvent, handleMcpRequest, MCP_TOOLS } from './integrations.mjs';
+export { assertNoSecret, walletAdapter, sorobanInvocation, x402RequirementToPreflight, x402SettleToRecovery, pspBatchToPayouts, pspWebhookToEvent, handleMcpRequest, MCP_TOOLS } from './integrations.mjs';
 export { RecoveryCase, RECOVERY_STATES, REISSUE_ALLOWLIST, collectPreconditionEvidence } from './engines/recovery-verification.mjs';
 export { verifySettlement, fetchSettlementProof, settleWithLedgerProof } from './engines/settlement.mjs';
 export { RECEIPT_STATUSES, canonicalReceiptBytes, receiptDigest, sealReceipt, verifyReceipt, ReceiptReplayRegistry } from './evidence-receipt.mjs';
+// Aegis core surface (Validate / Execute-handoff / Recover / Verify).
+export { TAGLINE, POSITIONING, MODULES, STAGES, preflight, gatePlan, recover, receipt, closedLoop } from './aegis.mjs';
+// Fail-closed input validation (passphrase / issuer / destination).
+export { KNOWN_NETWORK_PASSPHRASES, addressKind, validateDestination, validateIssuer, validateAsset, validateAssetLabel, validateNetworkPassphrase, validatePaymentInput } from './validate.mjs';
+// Minimal REST API (decision/read only; no sign/submit endpoint).
+export { REST_ROUTES, createRestHandler, createAegisServer } from './rest.mjs';
+// Offline end-to-end demo + local benchmarks (simulated fixtures).
+export { runDemo, DEMO_FIXTURE } from './demo.mjs';
+export { runBenchmarks, formatBenchmarkMarkdown, summarize } from './benchmark.mjs';

@@ -436,11 +436,28 @@ impl PgGuardStore {
         reservation_id: &str,
         payout: &Payout,
     ) -> Result<bool, postgres::Error> {
+        self.holds_at(reservation_id, payout, i64::MIN)
+    }
+
+    /// Expiry-aware binding (parity with the in-memory guard): an
+    /// expired lease no longer holds the payout at the final gate,
+    /// even if no purge has run yet. The gate must call this with a
+    /// real clock; `holds` above is binding-only legacy behaviour.
+    pub fn holds_at(
+        &mut self,
+        reservation_id: &str,
+        payout: &Payout,
+        now_ms: i64,
+    ) -> Result<bool, postgres::Error> {
+        if !payout.is_well_formed() {
+            return Ok(false);
+        }
         let rows = self.client.query(
             "SELECT count(*) FROM aegis_reservations WHERE reservation_id=$1 \
              AND status='reserved' AND sender=$2 AND destination=$3 AND asset=$4 \
              AND amount=$5 AND memo=$6 \
-             AND idempotency_key IS NOT DISTINCT FROM $7",
+             AND idempotency_key IS NOT DISTINCT FROM $7 \
+             AND (expires_at_ms IS NULL OR expires_at_ms > $8)",
             &[
                 &reservation_id,
                 &payout.sender,
@@ -449,6 +466,7 @@ impl PgGuardStore {
                 &payout.amount,
                 &payout.memo,
                 &payout.idempotency_key,
+                &now_ms,
             ],
         )?;
         let n: i64 = rows[0].get(0);

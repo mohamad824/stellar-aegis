@@ -39,7 +39,7 @@ fn p0_missing_sequence_metadata_never_ready() {
             payouts: vec![payout()],
         }],
     };
-    let v = verify_before_signing(&plan, &g, &[id], &seqs, true);
+    let v = verify_before_signing(&plan, &g, &[id], &seqs, true, 1);
     assert!(!v.ok, "XDR without sequence metadata must fail closed");
     assert_ne!(v.label, "READY FOR HUMAN SIGNING");
 }

@@ -25,6 +25,7 @@
 //! unsigned-action decisions for a human signer outside Aegis.
 
 pub mod diagnosis;
+pub mod evidence;
 pub mod fee_bump;
 pub mod gate;
 pub mod guard;
@@ -77,7 +78,7 @@ pub fn normalize_asset(asset: &str) -> &str {
 /// Format stroops as a Stellar decimal amount with 7 places.
 pub fn format_stroops(stroops: i128) -> String {
     let sign = if stroops < 0 { "-" } else { "" };
-    let a = stroops.abs();
+    let a = stroops.unsigned_abs();
     format!("{sign}{}.{:07}", a / 10_000_000, a % 10_000_000)
 }
 
@@ -88,15 +89,20 @@ pub fn parse_stroops(amount: &str) -> Option<i128> {
         Some(rest) => (true, rest),
         None => (false, amount),
     };
+    // Strict Stellar decimal shape, matching the JS mirror: digits
+    // before the point, 1..=7 digits after it. ".5", "5.", "+5",
+    // whitespace and exponent forms are malformed, never guessed.
+    if s.is_empty() || s.len() > 40 {
+        return None;
+    }
     let (whole, frac) = match s.split_once('.') {
         Some((w, f)) => (w, f),
         None => (s, ""),
     };
-    if whole.is_empty() && frac.is_empty() {
-        return None;
-    }
-    if frac.len() > 7
+    if whole.is_empty()
         || !whole.bytes().all(|b| b.is_ascii_digit())
+        || frac.len() > 7
+        || (s.contains('.') && frac.is_empty())
         || !frac.bytes().all(|b| b.is_ascii_digit())
     {
         return None;
