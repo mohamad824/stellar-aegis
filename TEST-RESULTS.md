@@ -118,3 +118,5 @@ does not yet have.
   CLI exit 0 on docs/TESTNET-EVIDENCE.json.
 - npm audit endpoint error locally (network); CI dependency-audit job
   is authoritative. No independent reviewer; pilot 0.
+
+Clean-clone (workspace clone, npm ci): JS 88/88, Rust 48/48. First attempt in /tmp failed from tmpfs disk-full, not code.
