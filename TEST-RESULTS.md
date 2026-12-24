@@ -6,18 +6,24 @@ Machine-readable companion:
 [docs/INDEPENDENT-VALIDATION.json](docs/INDEPENDENT-VALIDATION.json).
 Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.md).
 
-## Latest run (Task C: signing security + recovery states)
+## Latest run (clean-clone validation + CodeQL stack-trace fix)
 
-- Date: 24 Dec 2026, 19:46 WIB (2026-12-24T12:46Z)
-- Base commit before this change: `345bd66` (Task C started at
-  `feea156`; parallel hardening commits landed during the work)
-- Environment: local VM, Node v24.22.1, cargo 1.100.1
+- Date: 24 Dec 2026, 19:50 WIB (2026-12-24T12:50Z)
+- Commit validated: `fec9863` (CodeQL `js/stack-trace-exposure`
+  fix on top of Task C `39e09f4`; Task C started at `feea156`,
+  base before it `345bd66`)
+- Method: fresh `git clone https://github.com/mohamad824/stellar-aegis`
+  into an empty directory, then `npm ci` (42 packages, lockfile-exact),
+  `npm test`, `cargo test --manifest-path rust/Cargo.toml` — no
+  pre-existing `node_modules` or build cache carried over.
+- Environment: local VM, Node v24.22.1, npm 10.9.4, cargo 1.100.1
   (`~/.cargo/bin`), offline fixtures — no live Horizon, no keys,
-  nothing signed or submitted.
+  nothing signed or submitted. Operator-run clean clone, still
+  **not independent validation**.
 
 | Suite | Command | Result |
 |---|---|---|
-| JS (all) | `npm test` | **66 pass / 0 fail / 0 skipped** (was 45; +21 Task C adversarial) |
+| JS (all) | `npm test` | **67 pass / 0 fail / 0 skipped** (66 at Task C; +1 REST stack-trace-exposure regression) |
 | JS signing + recovery states | `node --test test/signing-and-recovery-states.test.mjs` | **21 pass / 0 fail** |
 | Rust kernel | `cargo test --manifest-path rust/Cargo.toml` | **43 pass / 0 fail** (evidence_verifier 10, final_hardening 7, kernel 20, p0_regression 2, signing_recovery_states 4) |
 | Rust format | `cargo fmt --manifest-path rust/Cargo.toml -- --check` | clean |
@@ -82,7 +88,7 @@ Property tests (deterministic seeds), XDR fuzz corpus (500 mutations),
 adversarial gate/recovery/settlement/receipt tests, fault injection,
 replay/idempotency, 100-payment recovery simulation, receipt
 cross-language digest vector, REST/MCP/SDK surface tests — all inside
-the 66 JS / 43 Rust counts above. PostgreSQL races/settlement/
+the 67 JS / 43 Rust counts above. PostgreSQL races/settlement/
 partition simulation: CI-only in this verification (see table).
 
 ## Reproduce
@@ -90,7 +96,7 @@ partition simulation: CI-only in this verification (see table).
 ```
 git clone https://github.com/mohamad824/stellar-aegis
 cd stellar-aegis
-npm install && npm test
+npm ci && npm test
 cargo test --manifest-path rust/Cargo.toml
 cargo fmt --manifest-path rust/Cargo.toml -- --check
 cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
