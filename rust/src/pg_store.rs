@@ -47,7 +47,16 @@ pub struct PgGuardStore {
 impl PgGuardStore {
     pub fn connect(url: &str) -> Result<Self, postgres::Error> {
         let mut client = Client::connect(url, NoTls)?;
-        client.batch_execute(POSTGRES_SCHEMA_SQL)?;
+        // Serialize schema creation across hosts: concurrent
+        // CREATE TABLE IF NOT EXISTS races on pg_type otherwise.
+        client.batch_execute(
+            "SELECT pg_advisory_lock(hashtext('aegis_reservations_schema'))",
+        )?;
+        let created = client.batch_execute(POSTGRES_SCHEMA_SQL);
+        let _ = client.batch_execute(
+            "SELECT pg_advisory_unlock(hashtext('aegis_reservations_schema'))",
+        );
+        created?;
         Ok(Self { client })
     }
 
