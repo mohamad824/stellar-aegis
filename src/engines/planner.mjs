@@ -69,7 +69,9 @@ export function recoveryPlan(diag, { sequences = {}, networkPassphrase = NETWORK
   // Reissue ALLOWLIST (audit 24 Dec 2026): only classes explicitly safe
   // after their repair step. Unknown/ambiguous/unconfirmed classes go to
   // manual review and are never reissued automatically.
-  const REISSUE_ALLOWLIST = new Set(['op_no_trust','op_line_full','op_underfunded','op_not_authorized','op_src_no_trust']);
+  // Only classes with an ordered repair step above; op_not_authorized /
+  // op_src_no_trust have none, so they ESCALATE to manual review.
+  const REISSUE_ALLOWLIST = new Set(['op_no_trust','op_line_full','op_underfunded']);
   const manualReview = failed.filter(o => o.type === 'payment' && o.class !== 'op_no_destination' && !REISSUE_ALLOWLIST.has(o.class));
   for (const o of manualReview)
     step({ action: 'manual_review_required', signer: diag.source, signerRole: 'sender/operator', xdr: null,

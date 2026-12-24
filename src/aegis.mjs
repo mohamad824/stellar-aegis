@@ -53,11 +53,18 @@ export async function recover(hash, { fetchRecord, sequences } = {}) {
   return { stage:'recover', status:'failed', diagnosis, plan };
 }
 // Stage 9-10: reconcile expected vs on-chain, emit receipt.
-export function receipt({ preflight: pf = null, gate = null, recovery = null, expected = [], onchain = [], claimables = [] } = {}) {
+export function receipt({ preflight: pf = null, gate = null, recovery = null, expected = [], onchain = [], claimables = [], evidence = [] } = {}) {
   const reconciliation = reconcile(expected, onchain, claimables);
   return { product:'Stellar Aegis', positioning: POSITIONING, modules: MODULES, tagline: TAGLINE, stages: STAGES, preflight: pf && { verdict: pf.verdict },
     gate: gate && { ok: gate.gate.ok, label: gate.label }, recovery: recovery && { status: recovery.status },
-    reconciliation, custody:'none', keys:'never enter Aegis', execution:'none — unsigned XDR, human signer outside Aegis' };
+    reconciliation,
+    // Unified evidence (Critical Fix 4): tx hash + operation-level proof.
+    // A created plan is NOT a successful recovery; only ledger-proven
+    // evidence for every expected payout is.
+    evidence,
+    recoveryOutcome: evidence.length && evidence.every(e => e.proven)
+      ? 'proven' : evidence.some(e => e.proven) ? 'partially_proven' : 'planned_not_proven',
+    custody:'none', keys:'never enter Aegis', execution:'none — unsigned XDR, human signer outside Aegis' };
 }
 // Full closed loop for a failed transaction: diagnose -> plan -> reserve ->
 // final gate -> reconcile -> receipt. Preflight runs before sending via

@@ -30,6 +30,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --manifest-path rust/Cargo.toml --features postgres
+      - run: cargo test --manifest-path rust/Cargo.toml --features postgres -- --nocapture
         env:
           AEGIS_PG_URL: postgres://postgres:aegis@localhost:5432/aegis

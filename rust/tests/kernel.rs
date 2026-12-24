@@ -272,3 +272,155 @@ fn settlement_proof_requires_successful_ledger_match() {
     assert_eq!(g.mark_settled_verified(&id, &tx(true, "5")).unwrap(), SettleOutcome::Settled);
     assert_eq!(g.release(&id), ReleaseOutcome::Settled);
 }
+
+#[test]
+fn gate_block_matrix_all_sequence_conditions() {
+    // Critical Fix 1 (Zul 24 Dec 2026): every missing-sequence condition
+    // BLOCKS; only complete fresh metadata passes.
+    let mut g = DuplicateGuard::new();
+    let id = g.reserve(pay(SRC, Some("k")), "op", false, Some(DEFAULT_TTL_MS), 0)
+        .reservation_id.unwrap();
+    let seqs: HashMap<String, i64> = [(SRC.into(), 100)].into_iter().collect();
+
+    // XDR present, sequence_used empty -> BLOCK
+    let mut p = plan_with(pay(SRC, Some("k")), 100, true);
+    p.steps[0].sequence_used = None;
+    let v = verify_before_signing(&p, &g, &[id.clone()], &seqs, true);
+    assert!(!v.ok && v.unverified_steps == vec![1] && v.label == "DRAFT — DO NOT SIGN");
+
+    // signer sequence unavailable (empty map) -> BLOCK
+    let v = verify_before_signing(&plan_with(pay(SRC, Some("k")), 100, true), &g, &[id.clone()], &HashMap::new(), true);
+    assert!(!v.ok && v.unverified_steps == vec![1]);
+
+    // both missing -> BLOCK
+    let v = verify_before_signing(&p, &g, &[id.clone()], &HashMap::new(), true);
+    assert!(!v.ok && v.unverified_steps == vec![1]);
+
+    // multi-step: second step missing metadata blocks whole plan
+    let mut p2 = plan_with(pay(SRC, Some("k")), 100, true);
+    let mut s2 = p2.steps[0].clone();
+    s2.step = 2; s2.sequence_used = None; s2.payouts = vec![];
+    p2.steps.push(s2);
+    let v = verify_before_signing(&p2, &g, &[id.clone()], &seqs, true);
+    assert!(!v.ok && v.unverified_steps == vec![2]);
+
+    // multi-signer: second signer sequence not fetched -> BLOCK
+    let mut p3 = plan_with(pay(SRC, Some("k")), 100, true);
+    let mut s3 = p3.steps[0].clone();
+    s3.step = 2; s3.signer = DST.into(); s3.sequence_used = Some(7); s3.payouts = vec![];
+    p3.steps.push(s3);
+    let v = verify_before_signing(&p3, &g, &[id.clone()], &seqs, true);
+    assert!(!v.ok && v.unverified_steps == vec![2]);
+
+    // stale (metadata present, wrong value) -> BLOCK, not unverified
+    let v = verify_before_signing(&plan_with(pay(SRC, Some("k")), 101, true), &g, &[id.clone()], &seqs, true);
+    assert!(!v.ok && v.stale_steps == vec![1] && v.unverified_steps.is_empty());
+
+    // complete fresh metadata -> passes (control)
+    let v = verify_before_signing(&plan_with(pay(SRC, Some("k")), 100, true), &g, &[id], &seqs, true);
+    assert!(v.ok && v.label == "READY FOR HUMAN SIGNING");
+}
+
+#[test]
+fn reissue_every_class_matrix() {
+    // Critical Fix 2 (Zul 24 Dec 2026): only eligible classes reissue;
+    // unknown / bad-auth / ambiguous / no-repair classes ESCALATE.
+    let op = |class: &str| FailedOp {
+        class: class.into(), op_type: "payment".into(),
+        destination: Some(DST.into()), asset: Some("XLM".into()),
+        amount: Some("1".into()),
+    };
+    let reissues = |a: &[RecoveryAction]| a.iter()
+        .filter_map(|x| match x { RecoveryAction::SenderReissues { payments, .. } => Some(*payments), _ => None })
+        .sum::<usize>();
+    let escalates = |a: &[RecoveryAction], class: &str| a.iter()
+        .any(|x| matches!(x, RecoveryAction::Escalate { class: c, .. } if c == class));
+
+    // eligible: reissue exactly 1, no escalate
+    for class in ["success", "op_no_trust", "op_line_full", "op_underfunded"] {
+        let a = recovery_decision(&[op(class)]);
+        assert_eq!(reissues(&a), 1, "{class} must reissue");
+        assert!(!escalates(&a, class), "{class} must not escalate");
+        assert!(REISSUE_ALLOWLIST.contains(&class));
+    }
+    // ineligible: never reissue, always escalate
+    for class in ["unknown", "op_bad_auth", "op_no_account", "op_not_authorized",
+                  "op_src_no_trust", "op_under_destmin", "op_over_sendmax",
+                  "op_too_few_offers", "op_low_reserve", "op_already_exist",
+                  "op_invalid_limit", "op_no_issuer", "op_offer_not_found",
+                  "op_cross_self", "op_claimable_missing", "op_contract_trapped",
+                  "ambiguous", "unconfirmed", ""] {
+        let a = recovery_decision(&[op(class)]);
+        assert_eq!(reissues(&a), 0, "{class} must never reissue");
+        assert!(escalates(&a, class), "{class} must escalate");
+        assert!(!REISSUE_ALLOWLIST.contains(&class));
+    }
+    // op_no_destination parks claimable, never reissues, never escalates
+    let a = recovery_decision(&[op("op_no_destination")]);
+    assert_eq!(reissues(&a), 0);
+    assert!(a.iter().any(|x| matches!(x, RecoveryAction::SenderParksClaimable { .. })));
+    // mixed batch: only eligible counted
+    let a = recovery_decision(&[op("success"), op("op_no_trust"), op("unknown"),
+                                op("op_bad_auth"), op("op_no_destination")]);
+    assert_eq!(reissues(&a), 2);
+    assert!(escalates(&a, "unknown") && escalates(&a, "op_bad_auth"));
+    // non-payment op types never reissue even if class allowlisted
+    let mut o = op("op_no_trust"); o.op_type = "manage_sell_offer".into();
+    assert_eq!(reissues(&recovery_decision(&[o])), 0);
+}
+
+#[test]
+fn evidence_receipt_binds_hash_and_operation_plan_alone_not_proven() {
+    use aegis_kernel::settlement::*;
+    let payout = pay(SRC, Some("k"));
+    let tx = LedgerTransaction {
+        hash: "deadbeef".into(), successful: true, ledger: 999,
+        source: SRC.into(), memo: "salary".into(),
+        operations: vec![
+            LedgerOperation { op_type: "payment".into(), source: Some(SRC.into()),
+                destination: Some(DST.into()), asset: Some("native".into()), amount: Some("6".into()) },
+            LedgerOperation { op_type: "payment".into(), source: Some(SRC.into()),
+                destination: Some(DST.into()), asset: Some("native".into()), amount: Some("5".into()) },
+        ],
+    };
+    // binds exact operation index 1, not just the hash
+    assert_eq!(verify_settlement(&payout, &tx),
+        SettlementProof::Proven { hash: "deadbeef".into(), ledger: 999, operation_index: 1 });
+    // plan alone / no entries: not proven
+    assert_eq!(recovery_outcome(&[]), RecoveryOutcome::PlannedNotProven);
+    let proven = evidence_entry(&payout, &tx);
+    assert_eq!(recovery_outcome(&[proven.clone()]), RecoveryOutcome::Proven { proven: 1 });
+    let mut failed_tx = tx.clone(); failed_tx.successful = false;
+    let unproven = evidence_entry(&payout, &failed_tx);
+    assert_eq!(recovery_outcome(&[unproven.clone()]), RecoveryOutcome::PlannedNotProven);
+    assert_eq!(recovery_outcome(&[proven, unproven]),
+        RecoveryOutcome::PartiallyProven { proven: 1, total: 2 });
+}
+
+#[test]
+fn adversarial_concurrent_stale_ambiguous_duplicate() {
+    // Critical Fix 5 (Zul 24 Dec 2026), operator-run adversarial suite.
+    use std::sync::{Arc, Mutex};
+    // concurrent payment: 16 threads, one key, exactly one reservation
+    let guard = Arc::new(Mutex::new(DuplicateGuard::new()));
+    let handles: Vec<_> = (0..16).map(|i| {
+        let g = Arc::clone(&guard);
+        std::thread::spawn(move || g.lock().unwrap()
+            .reserve(pay(SRC, Some("adv")), &format!("op-{i}"), false, Some(DEFAULT_TTL_MS), 0).reserved)
+    }).collect();
+    assert_eq!(handles.into_iter().map(|h| h.join().unwrap()).filter(|r| *r).count(), 1);
+    // stale XDR: sequence moved on -> BLOCK
+    let mut g = DuplicateGuard::new();
+    let id = g.reserve(pay(SRC, Some("k")), "op", false, Some(DEFAULT_TTL_MS), 0).reservation_id.unwrap();
+    let seqs: HashMap<String, i64> = [(SRC.into(), 105)].into_iter().collect();
+    assert!(!verify_before_signing(&plan_with(pay(SRC, Some("k")), 100, true), &g, &[id.clone()], &seqs, true).ok);
+    // ambiguous transaction: unknown class escalates, never reissues
+    let a = recovery_decision(&[FailedOp { class: "unknown".into(), op_type: "payment".into(),
+        destination: Some(DST.into()), asset: Some("XLM".into()), amount: Some("1".into()) }]);
+    assert!(a.iter().all(|x| !matches!(x, RecoveryAction::SenderReissues { .. })));
+    // duplicate settlement: settled replay blocked, release refused
+    assert_eq!(g.mark_settled(&id, "h1"), SettleOutcome::Settled);
+    assert_eq!(g.mark_settled(&id, "h2"), SettleOutcome::AlreadySettled);
+    assert_eq!(g.release(&id), ReleaseOutcome::Settled);
+    assert!(!g.reserve(pay(SRC, Some("k")), "op2", false, Some(DEFAULT_TTL_MS), 1).reserved);
+}

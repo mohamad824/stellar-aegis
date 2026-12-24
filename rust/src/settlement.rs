@@ -31,7 +31,7 @@ pub struct LedgerTransaction {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SettlementProof {
     /// Successful ledger tx with an exactly matching payment operation.
-    Proven { hash: String, ledger: i64 },
+    Proven { hash: String, ledger: i64, operation_index: usize },
     /// Transaction exists but failed on-chain: proves non-settlement.
     FailedOnChain { hash: String, ledger: i64 },
     /// No matching payment operation: unproven, manual review.
@@ -43,7 +43,7 @@ pub fn verify_settlement(payout: &Payout, tx: &LedgerTransaction) -> SettlementP
         return SettlementProof::FailedOnChain { hash: tx.hash.clone(), ledger: tx.ledger };
     }
     let want_amount = parse_stroops(&payout.amount);
-    let matched = tx.operations.iter().any(|op| {
+    let matched = tx.operations.iter().position(|op| {
         op.op_type == "payment"
             && op.destination.as_deref() == Some(payout.destination.as_str())
             && op.asset.as_deref().map(normalize_asset)
@@ -56,9 +56,50 @@ pub fn verify_settlement(payout: &Payout, tx: &LedgerTransaction) -> SettlementP
             }
             && (payout.memo.is_empty() || tx.memo == payout.memo)
     });
-    if matched {
-        SettlementProof::Proven { hash: tx.hash.clone(), ledger: tx.ledger }
+    if let Some(operation_index) = matched {
+        SettlementProof::Proven { hash: tx.hash.clone(), ledger: tx.ledger, operation_index }
     } else {
         SettlementProof::NoMatchingOperation { hash: tx.hash.clone() }
+    }
+}
+
+/// Unified evidence receipt (Critical Fix 4, Zul 24 Dec 2026): binds the
+/// tx hash AND the exact operation that proves settlement. A recovery
+/// plan existing proves nothing — outcome is Proven only with ledger
+/// evidence for every payout.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EvidenceEntry {
+    pub destination: String,
+    pub asset: String,
+    pub amount: String,
+    pub proof: SettlementProof,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RecoveryOutcome {
+    /// Plan created, no ledger proof yet: NOT a successful recovery.
+    PlannedNotProven,
+    PartiallyProven { proven: usize, total: usize },
+    Proven { proven: usize },
+}
+
+pub fn recovery_outcome(entries: &[EvidenceEntry]) -> RecoveryOutcome {
+    let proven = entries.iter()
+        .filter(|e| matches!(e.proof, SettlementProof::Proven { .. })).count();
+    if proven == 0 {
+        RecoveryOutcome::PlannedNotProven
+    } else if proven < entries.len() {
+        RecoveryOutcome::PartiallyProven { proven, total: entries.len() }
+    } else {
+        RecoveryOutcome::Proven { proven }
+    }
+}
+
+pub fn evidence_entry(payout: &Payout, tx: &LedgerTransaction) -> EvidenceEntry {
+    EvidenceEntry {
+        destination: payout.destination.clone(),
+        asset: payout.asset.clone(),
+        amount: payout.amount.clone(),
+        proof: verify_settlement(payout, tx),
     }
 }

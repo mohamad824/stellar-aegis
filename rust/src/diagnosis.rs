@@ -96,13 +96,16 @@ pub fn is_payout_relevant_raw(raw: &str) -> bool {
 /// Classes explicitly safe to reissue once their ordered repair step has
 /// run. Everything else — unknown, ambiguous, unconfirmed, or a known
 /// class with no automatic recovery — goes to manual review.
-pub const REISSUE_ALLOWLIST: [&str; 6] = [
+/// Only classes with an ordered repair step in `recovery_decision`
+/// (trustline added / limit raised / sender topped up), plus healthy
+/// payments rolled back by the atomic batch. `op_not_authorized` and
+/// `op_src_no_trust` have NO automatic repair step here, so they
+/// ESCALATE — reissuing them unchanged would just fail again.
+pub const REISSUE_ALLOWLIST: [&str; 4] = [
     "success",
     "op_no_trust",
     "op_line_full",
     "op_underfunded",
-    "op_not_authorized",
-    "op_src_no_trust",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]

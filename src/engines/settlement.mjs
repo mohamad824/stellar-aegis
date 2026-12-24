@@ -10,15 +10,16 @@ export function verifySettlement(payout, tx, operations) {
   if (!tx) return { proven: false, outcome: 'not_found', hash: null };
   if (!tx.successful) return { proven: false, outcome: 'failed_on_chain', hash: tx.hash, ledger: tx.ledger };
   const want = normalizeAssetLabel(payout.asset);
-  const matched = (operations || []).some(op =>
+  const operationIndex = (operations || []).findIndex(op =>
     op.type === 'payment' &&
     op.to === payout.destination &&
     normalizeAssetLabel(op.asset_type === 'native' ? 'XLM' : `${op.asset_code}:${op.asset_issuer}`) === want &&
     Number(op.amount) === Number(payout.amount) &&
     (op.source_account || tx.source_account) === payout.sender &&
     (!payout.memo || (tx.memo ?? '') === payout.memo));
-  return matched
-    ? { proven: true, outcome: 'proven', hash: tx.hash, ledger: tx.ledger }
+  return operationIndex >= 0
+    ? { proven: true, outcome: 'proven', hash: tx.hash, ledger: tx.ledger,
+        operationIndex, operation: operations[operationIndex] }
     : { proven: false, outcome: 'no_matching_operation', hash: tx.hash, ledger: tx.ledger };
 }
 

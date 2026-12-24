@@ -11,6 +11,21 @@ use aegis_kernel::pg_store::PgGuardStore;
 const SRC: &str = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 const DST: &str = "GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ";
 
+/// In CI a missing AEGIS_PG_URL is a hard failure, never a silent skip:
+/// the race test must actually execute against the PostgreSQL service.
+fn pg_url() -> String {
+    match std::env::var("AEGIS_PG_URL") {
+        Ok(url) => url,
+        Err(_) if std::env::var_os("CI").is_some() => {
+            panic!("AEGIS_PG_URL unset in CI; PostgreSQL race test must not be skipped")
+        }
+        Err(_) => {
+            eprintln!("AEGIS_PG_URL unset; skipping PostgreSQL integration test locally");
+            std::process::exit(0);
+        }
+    }
+}
+
 fn pay(key: &str) -> Payout {
     Payout {
         sender: SRC.into(),
@@ -24,10 +39,7 @@ fn pay(key: &str) -> Payout {
 
 #[test]
 fn postgres_eight_clients_one_winner_settled_never_released() {
-    let Ok(url) = std::env::var("AEGIS_PG_URL") else {
-        eprintln!("AEGIS_PG_URL unset; skipping PostgreSQL integration test");
-        return;
-    };
+    let url = pg_url();
     let key = format!("race-{}", std::process::id());
     let handles: Vec<_> = (0..8)
         .map(|i| {
@@ -44,6 +56,7 @@ fn postgres_eight_clients_one_winner_settled_never_released() {
     let outcomes: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
     let winners: Vec<_> = outcomes.iter().filter(|o| o.reserved).collect();
     assert_eq!(winners.len(), 1, "exactly one host may win the race");
+    println!("PG RACE EXECUTED: 8 clients, {} winner(s)", winners.len());
     let winner_id = winners[0].reservation_id.clone().unwrap();
 
     let mut store = PgGuardStore::connect(&url).unwrap();
@@ -63,7 +76,7 @@ fn postgres_partition_fail_closed_then_heal_blocked() {
     // PostgreSQL) must fail closed — never reserve locally. After heal, the
     // winner's reservation blocks the healed host. Simulation against one
     // real PostgreSQL server; not production multi-server/failover proof.
-    let Ok(url) = std::env::var("AEGIS_PG_URL") else { return; };
+    let url = pg_url();
     let key = format!("partition-{}", std::process::id());
     let mut host_a = PgGuardStore::connect(&url).unwrap();
     assert!(host_a.reserve(&pay(&key), "host-a", false, Some(DEFAULT_TTL_MS), 0).unwrap().reserved);
@@ -73,4 +86,5 @@ fn postgres_partition_fail_closed_then_heal_blocked() {
     // healed host B: blocked by host A's reservation
     let mut host_b = PgGuardStore::connect(&url).unwrap();
     assert!(!host_b.reserve(&pay(&key), "host-b", false, Some(DEFAULT_TTL_MS), 1).unwrap().reserved);
+    println!("PG PARTITION EXECUTED: fail-closed, heal blocked");
 }
