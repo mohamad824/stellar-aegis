@@ -1,12 +1,41 @@
 # Test results — Stellar Aegis
 
 Operator-run results, **not independent validation**: no independent
-reviewer, no security audit, customer pilot 0 (24 Dec 2026).
+reviewer, no security audit, customer pilot 0 (25 Dec 2026).
 Machine-readable companion:
 [docs/INDEPENDENT-VALIDATION.json](docs/INDEPENDENT-VALIDATION.json).
 Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.md).
+One-command reproduction: `npm run validate` (see
+[docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)).
 
-## Latest run (clean-clone validation + CodeQL stack-trace fix)
+## FINAL result — commit `f6191f9` (merge PR #4 to main, 25 Dec 2026)
+
+These are the current, authoritative numbers. Every older number in
+this file is a historical stage result (timeline below), not the
+final state.
+
+| Suite | Command | Final result |
+|---|---|---|
+| JS | `npm test` | **123 pass / 0 fail / 16 skipped** (16 PostgreSQL tests skip without `AEGIS_PG_URL`; they run in CI) |
+| Rust kernel | `cargo test --manifest-path rust/Cargo.toml` | **57 pass / 0 fail** |
+| PostgreSQL (CI, real server) | `rust-postgres` job | JS 16/16 + Rust 15/15, EXECUTED markers required |
+| CI on main | run 51658706873 | success (CodeQL + Pages also success) |
+
+Verified 25 Dec 2026 by re-running `npm ci && npm test` (123/0/16)
+and `cargo test` (57/0) on `f6191f9` locally, plus the green CI run
+above. Operator-run — still not independent validation.
+
+### How the numbers grew (historical stages, oldest first)
+
+| Stage | Commit / branch | JS | Rust | Note |
+|---|---|---|---|---|
+| Clean-clone + CodeQL fix | `fec9863` | 67 pass | 43 pass | "Latest run" section below |
+| TOP5 upgrade | main, 24 Dec | 88/88 | 48/48 | Monitor, simulator, portal added |
+| Top-5 final hardening Fase 1–5 | branch `top5-final-hardening` | 96 pass / 16 skipped | 48/48 | Settlement/binding/PostgreSQL/recovery |
+| Fase 6–11 = final | merged as `f6191f9` | **123 pass / 16 skipped** | **57/57** | Parity, verifier, testnet-10, dashboard |
+
+---
+## Historical: clean-clone run at `fec9863` (JS 67 / Rust 43 — superseded by final above)
 
 - Date: 24 Dec 2026, 19:50 WIB (2026-12-24T12:50Z)
 - Commit validated: `fec9863` (CodeQL `js/stack-trace-exposure`

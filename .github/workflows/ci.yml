@@ -253,3 +253,20 @@ jobs:
           set -o pipefail
           cargo test --manifest-path rust/Cargo.toml --test parity_vectors -- --nocapture 2>&1 | tee /tmp/parity.log
           grep -Fq "PARITY VECTORS EXECUTED: 1200 cases" /tmp/parity.log
+
+  multiserver-sim:
+    # Primary + streaming-replication standby, two containers, ONE
+    # runner: simulation only, not physical multi-host proof.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with: { node-version: '24', cache: npm }
+      - run: npm ci
+      - name: Multi-server simulation (primary kill + standby promotion)
+        run: |
+          set -o pipefail
+          bash scripts/multiserver-sim.sh 2>&1 | tee /tmp/multiserver-sim.log
+          grep -q "MULTISERVER SIM EXECUTED" /tmp/multiserver-sim.log

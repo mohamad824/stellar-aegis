@@ -190,9 +190,12 @@ node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results: JS 66/66, Rust kernel 43/43, fmt/clippy
-  clean; PostgreSQL suite (13 tests) runs in CI against a real server
-  and was not run in the latest local verification (TEST-RESULTS.md).
+  Latest operator-run results (final commit `f6191f9`): JS 123 pass /
+  16 skipped locally, Rust kernel 57/57, fmt/clippy clean; PostgreSQL
+  suites (JS 16/16 + Rust 15/15) run in CI against a real server
+  (TEST-RESULTS.md). One-command reproduction: `npm run validate`.
+  Self-serve pilot kit: `npm run pilot` (docs/PILOT-KIT.md) — pilot
+  count is still 0.
 - **P3 ecosystem:** adapters in `src/integrations.mjs` — Stellar wallets
   (Freighter-style sign handoff), Soroban invocation descriptor, x402
   facilitator mapping, PSP batch/webhook mapping, MCP server

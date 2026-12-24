@@ -7,7 +7,7 @@ attack, and judge Stellar Aegis without help from its author. It is
 written *for* independent validation; it is not itself independent
 validation.
 
-Status, stated plainly (24 Dec 2026):
+Status, stated plainly (25 Dec 2026):
 
 - **Customer pilot: 0.** No operator has run Aegis on a real payout.
 - **No independent reviewer, no independent validation, no security
@@ -33,8 +33,9 @@ hardening evidence), [ADVERSARIAL-VALIDATION.md](ADVERSARIAL-VALIDATION.md)
 (every claim mapped to evidence and its limit),
 [../SECURITY.md](../SECURITY.md), [../ARCHITECTURE.md](../ARCHITECTURE.md),
 [../THREAT-MODEL.md](../THREAT-MODEL.md),
-[../TEST-RESULTS.md](../TEST-RESULTS.md) (latest operator-run results:
-JS 66/66, Rust 43/43; PostgreSQL suite CI-only in that verification),
+[../TEST-RESULTS.md](../TEST-RESULTS.md) (final operator-run results at
+commit `f6191f9`: JS 123 pass / 16 skipped locally, Rust 57/57;
+PostgreSQL JS 16/16 + Rust 15/15 in CI),
 and the machine-readable report
 [INDEPENDENT-VALIDATION.json](INDEPENDENT-VALIDATION.json) (schema,
 controls, states, test counts, reproduce commands, limitations).
@@ -454,3 +455,17 @@ No independent reviewer has done this yet.
   computed by `src/assurance.mjs` in-browser (view source: module
   imports, no outcome table).
 - Still true: no independent reviewer has done any of this yet.
+
+## Multi-server simulation + pilot kit (25 Dec 2026)
+
+- `scripts/multiserver-sim.sh` (CI job `multiserver-sim`): PostgreSQL
+  primary + streaming-replication standby in two containers on one
+  runner; reservation survives primary kill + standby promotion and
+  still blocks duplicates, with `synchronous_commit=remote_apply`.
+  **Simulation on one host — not physical multi-host production
+  proof.** Async replication loss window: a locally-acknowledged
+  commit can be lost if the primary dies before standby apply;
+  window = replication lag at kill time, unbounded under partition.
+  A lost reservation can allow a duplicate after failover; production
+  mitigation is synchronous commit, trading latency/availability.
+- Pilot kit: `npm run pilot` (docs/PILOT-KIT.md). Pilot count: 0.
