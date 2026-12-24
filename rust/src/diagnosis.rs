@@ -10,16 +10,25 @@ use std::collections::BTreeMap;
 
 pub fn classify(raw: &str) -> &'static str {
     match raw {
-        "paymentNoTrust" | "pathPaymentStrictSendNoTrust" | "pathPaymentStrictReceiveNoTrust"
+        "paymentNoTrust"
+        | "pathPaymentStrictSendNoTrust"
+        | "pathPaymentStrictReceiveNoTrust"
         | "claimClaimableBalanceNoTrust" => "op_no_trust",
-        "paymentSrcNoTrust" | "pathPaymentStrictSendSrcNoTrust"
+        "paymentSrcNoTrust"
+        | "pathPaymentStrictSendSrcNoTrust"
         | "pathPaymentStrictReceiveSrcNoTrust" => "op_src_no_trust",
-        "paymentUnderfunded" | "pathPaymentStrictSendUnderfunded"
-        | "pathPaymentStrictReceiveUnderfunded" | "createAccountUnderfunded"
-        | "manageSellOfferUnderfunded" | "manageBuyOfferUnderfunded" => "op_underfunded",
-        "paymentLineFull" | "pathPaymentStrictSendLineFull"
-        | "pathPaymentStrictReceiveLineFull" | "claimClaimableBalanceLineFull" => "op_line_full",
-        "paymentNoDestination" | "pathPaymentStrictSendNoDestination"
+        "paymentUnderfunded"
+        | "pathPaymentStrictSendUnderfunded"
+        | "pathPaymentStrictReceiveUnderfunded"
+        | "createAccountUnderfunded"
+        | "manageSellOfferUnderfunded"
+        | "manageBuyOfferUnderfunded" => "op_underfunded",
+        "paymentLineFull"
+        | "pathPaymentStrictSendLineFull"
+        | "pathPaymentStrictReceiveLineFull"
+        | "claimClaimableBalanceLineFull" => "op_line_full",
+        "paymentNoDestination"
+        | "pathPaymentStrictSendNoDestination"
         | "pathPaymentStrictReceiveNoDestination" => "op_no_destination",
         "paymentNotAuthorized" => "op_not_authorized",
         "pathPaymentStrictSendUnderDestmin" => "op_under_destmin",
@@ -27,7 +36,9 @@ pub fn classify(raw: &str) -> &'static str {
         "pathPaymentStrictSendTooFewOffers" | "pathPaymentStrictReceiveTooFewOffers" => {
             "op_too_few_offers"
         }
-        "createAccountLowReserve" | "changeTrustLowReserve" | "manageSellOfferLowReserve"
+        "createAccountLowReserve"
+        | "changeTrustLowReserve"
+        | "manageSellOfferLowReserve"
         | "manageBuyOfferLowReserve" => "op_low_reserve",
         "createAccountAlreadyExist" => "op_already_exist",
         "changeTrustInvalidLimit" => "op_invalid_limit",
@@ -39,7 +50,8 @@ pub fn classify(raw: &str) -> &'static str {
         "opNoAccount" => "op_no_account",
         "opBadAuth" => "op_bad_auth",
         _ if raw.ends_with("Success") => "success",
-        _ if raw.ends_with("SrcNoTrust") || raw.ends_with("SellNoTrust")
+        _ if raw.ends_with("SrcNoTrust")
+            || raw.ends_with("SellNoTrust")
             || raw.ends_with("BuyNoTrust") =>
         {
             "op_src_no_trust"
@@ -67,8 +79,7 @@ pub fn failure_family(raw: &str) -> &'static str {
         || raw.starts_with("createPassiveSellOffer")
     {
         "trading_offer"
-    } else if raw.starts_with("createClaimableBalance")
-        || raw.starts_with("claimClaimableBalance")
+    } else if raw.starts_with("createClaimableBalance") || raw.starts_with("claimClaimableBalance")
     {
         "claimable"
     } else if raw.starts_with("changeTrust") {
@@ -101,12 +112,8 @@ pub fn is_payout_relevant_raw(raw: &str) -> bool {
 /// payments rolled back by the atomic batch. `op_not_authorized` and
 /// `op_src_no_trust` have NO automatic repair step here, so they
 /// ESCALATE — reissuing them unchanged would just fail again.
-pub const REISSUE_ALLOWLIST: [&str; 4] = [
-    "success",
-    "op_no_trust",
-    "op_line_full",
-    "op_underfunded",
-];
+pub const REISSUE_ALLOWLIST: [&str; 4] =
+    ["success", "op_no_trust", "op_line_full", "op_underfunded"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FailedOp {
@@ -119,16 +126,35 @@ pub struct FailedOp {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RecoveryAction {
-    RecipientAddsTrustline { destination: String, asset: String },
-    RecipientRaisesTrustlineLimit { destination: String, asset: String },
+    RecipientAddsTrustline {
+        destination: String,
+        asset: String,
+    },
+    RecipientRaisesTrustlineLimit {
+        destination: String,
+        asset: String,
+    },
     /// Aggregated per destination+asset: 5 + 7 XLM to one missing account
     /// parks ONE claimable of 12 — never dedup the second amount away.
-    SenderParksClaimable { destination: String, asset: String, amount: String, payments: usize },
-    OperatorTopsUpSender { asset: String },
+    SenderParksClaimable {
+        destination: String,
+        asset: String,
+        amount: String,
+        payments: usize,
+    },
+    OperatorTopsUpSender {
+        asset: String,
+    },
     /// Healthy-but-rolled-back payments plus previously failed payments
     /// (except no-destination, parked above), chunked at 100 per tx.
-    SenderReissues { payments: usize, chunks: usize },
-    Escalate { class: String, detail: String },
+    SenderReissues {
+        payments: usize,
+        chunks: usize,
+    },
+    Escalate {
+        class: String,
+        detail: String,
+    },
 }
 
 /// The recovery decision: safest ordered actions, each unsigned and for a
@@ -150,7 +176,10 @@ pub fn recovery_decision(ops: &[FailedOp]) -> Vec<RecoveryAction> {
         if o.class == "success"
             && o.destination.as_deref().is_some_and(|d| !d.is_empty())
             && o.asset.as_deref().is_some_and(|a| !a.is_empty())
-            && o.amount.as_deref().and_then(parse_stroops).is_some_and(|a| a > 0)
+            && o.amount
+                .as_deref()
+                .and_then(parse_stroops)
+                .is_some_and(|a| a > 0)
         {
             continue;
         }
@@ -187,9 +216,9 @@ pub fn recovery_decision(ops: &[FailedOp]) -> Vec<RecoveryAction> {
                     payments: count,
                 });
             }
-            "op_underfunded" => {
-                actions.push(RecoveryAction::OperatorTopsUpSender { asset: asset.clone() })
-            }
+            "op_underfunded" => actions.push(RecoveryAction::OperatorTopsUpSender {
+                asset: asset.clone(),
+            }),
             other => actions.push(RecoveryAction::Escalate {
                 class: other.into(),
                 detail: "no automatic recovery decision for this class; operator decides".into(),

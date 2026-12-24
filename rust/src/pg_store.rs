@@ -17,6 +17,10 @@
 //! remains operator validation, not a claim.
 
 use crate::guard::{Check, Payout, ReleaseOutcome, ReserveOutcome, SettleOutcome};
+use crate::receipt::sha256_hex;
+use crate::settlement::{
+    verify_settlement, verify_settlement_at, LedgerTransaction, SettlementProof,
+};
 use postgres::{Client, GenericClient, NoTls};
 
 pub const POSTGRES_SCHEMA_SQL: &str = "
@@ -35,10 +39,16 @@ CREATE TABLE IF NOT EXISTS aegis_reservations (
   expires_at_ms BIGINT,
   confirmed_similar BOOLEAN NOT NULL DEFAULT FALSE,
   hash TEXT,
+  settled_ledger BIGINT,
+  settled_operation_index BIGINT,
+  settlement_evidence_digest TEXT,
   UNIQUE (sender, idempotency_key)
 );
 CREATE INDEX IF NOT EXISTS idx_aegis_fingerprint
-  ON aegis_reservations (fingerprint);";
+  ON aegis_reservations (fingerprint);
+ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS settled_ledger BIGINT;
+ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS settled_operation_index BIGINT;
+ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS settlement_evidence_digest TEXT;";
 
 pub struct PgGuardStore {
     client: Client,
@@ -49,13 +59,10 @@ impl PgGuardStore {
         let mut client = Client::connect(url, NoTls)?;
         // Serialize schema creation across hosts: concurrent
         // CREATE TABLE IF NOT EXISTS races on pg_type otherwise.
-        client.batch_execute(
-            "SELECT pg_advisory_lock(hashtext('aegis_reservations_schema'))",
-        )?;
+        client.batch_execute("SELECT pg_advisory_lock(hashtext('aegis_reservations_schema'))")?;
         let created = client.batch_execute(POSTGRES_SCHEMA_SQL);
-        let _ = client.batch_execute(
-            "SELECT pg_advisory_unlock(hashtext('aegis_reservations_schema'))",
-        );
+        let _ = client
+            .batch_execute("SELECT pg_advisory_unlock(hashtext('aegis_reservations_schema'))");
         created?;
         Ok(Self { client })
     }
@@ -73,7 +80,11 @@ impl PgGuardStore {
         Self::check_with(&mut self.client, payout, now_ms)
     }
 
-    fn check_with(client: &mut impl GenericClient, payout: &Payout, now_ms: i64) -> Result<Check, postgres::Error> {
+    fn check_with(
+        client: &mut impl GenericClient,
+        payout: &Payout,
+        now_ms: i64,
+    ) -> Result<Check, postgres::Error> {
         Self::purge_expired(client, now_ms)?;
         if let Some(key) = &payout.idempotency_key {
             let rows = client.query(
@@ -145,11 +156,19 @@ impl PgGuardStore {
         match &check {
             Check::Blocked { .. } => {
                 tx.commit()?;
-                return Ok(ReserveOutcome { reserved: false, reservation_id: None, check });
+                return Ok(ReserveOutcome {
+                    reserved: false,
+                    reservation_id: None,
+                    check,
+                });
             }
             Check::NeedsConfirmation { .. } if !confirm_similar => {
                 tx.commit()?;
-                return Ok(ReserveOutcome { reserved: false, reservation_id: None, check });
+                return Ok(ReserveOutcome {
+                    reserved: false,
+                    reservation_id: None,
+                    check,
+                });
             }
             _ => {}
         }
@@ -192,7 +211,10 @@ impl PgGuardStore {
         Ok(outcome)
     }
 
-    pub fn mark_settled(
+    /// UNSAFE / TEST-ONLY: settles on a bare hash assertion with no
+    /// ledger verification. Never expose as a production settlement
+    /// API; production settlement is `mark_settled_verified`.
+    pub fn mark_settled_unverified_test_only(
         &mut self,
         reservation_id: &str,
         hash: &str,
@@ -215,10 +237,159 @@ impl PgGuardStore {
         })
     }
 
-    pub fn release(
+    /// Verified PostgreSQL settlement (final hardening): the ONLY
+    /// production settlement path. One atomic transaction locks the
+    /// reservation row (SELECT ... FOR UPDATE, serializing concurrent
+    /// settlement and settlement-vs-release), verifies structured
+    /// ledger evidence against the reservation's own payout — success,
+    /// expected hash, sender, destination, asset, amount, memo and
+    /// (when bound) operation index — and only then transitions state.
+    /// Missing, ambiguous, mismatched or unsuccessful evidence is
+    /// rejected with the reservation left reserved. Duplicate
+    /// settlement with the same proven evidence is idempotent;
+    /// conflicting evidence after settlement is rejected.
+    pub fn mark_settled_verified(
         &mut self,
         reservation_id: &str,
-    ) -> Result<ReleaseOutcome, postgres::Error> {
+        expected_hash: &str,
+        tx: &LedgerTransaction,
+        expected_operation_index: Option<usize>,
+    ) -> Result<Result<SettleOutcome, SettlementProof>, postgres::Error> {
+        if expected_hash.is_empty() || expected_hash != tx.hash {
+            return Ok(Err(SettlementProof::HashMismatch {
+                expected: expected_hash.into(),
+                actual: tx.hash.clone(),
+            }));
+        }
+        let mut db_tx = self.client.transaction()?;
+        let rows = db_tx.query(
+            "SELECT sender, destination, asset, amount, memo, idempotency_key, \
+                    status, hash, settled_operation_index \
+             FROM aegis_reservations WHERE reservation_id=$1 FOR UPDATE",
+            &[&reservation_id],
+        )?;
+        let Some(row) = rows.first() else {
+            db_tx.commit()?;
+            return Ok(Ok(SettleOutcome::Unknown));
+        };
+        let payout = Payout {
+            sender: row.get(0),
+            destination: row.get(1),
+            asset: row.get(2),
+            amount: row.get(3),
+            memo: row.get(4),
+            idempotency_key: row.get(5),
+        };
+        let status: String = row.get(6);
+        let stored_hash: Option<String> = row.get(7);
+        let stored_operation: Option<i64> = row.get(8);
+        let proof = match expected_operation_index {
+            Some(index) => verify_settlement_at(&payout, tx, index),
+            None => verify_settlement(&payout, tx),
+        };
+        let SettlementProof::Proven {
+            hash,
+            ledger,
+            operation_index,
+        } = proof
+        else {
+            // Rejected: roll back by dropping the transaction; the
+            // reservation stays exactly as it was.
+            return Ok(Err(proof));
+        };
+        if status == "settled" {
+            db_tx.commit()?;
+            return Ok(
+                if stored_hash.as_deref() == Some(hash.as_str())
+                    && stored_operation == Some(operation_index as i64)
+                {
+                    Ok(SettleOutcome::AlreadySettled)
+                } else {
+                    Err(SettlementProof::HashMismatch {
+                        expected: stored_hash.unwrap_or_default(),
+                        actual: hash,
+                    })
+                },
+            );
+        }
+        let evidence_digest = sha256_hex(
+            format!(
+                "{reservation_id}|{}|{}|{}|{}|{}|{}|{hash}|{ledger}|{operation_index}",
+                payout.sender,
+                payout.destination,
+                payout.asset,
+                payout.amount,
+                payout.memo,
+                payout.idempotency_key.as_deref().unwrap_or("")
+            )
+            .as_bytes(),
+        );
+        let n = db_tx.execute(
+            "UPDATE aegis_reservations SET status='settled', hash=$2, \
+                    settled_ledger=$3, settled_operation_index=$4, \
+                    settlement_evidence_digest=$5, expires_at_ms=NULL \
+             WHERE reservation_id=$1 AND status='reserved'",
+            &[
+                &reservation_id,
+                &hash,
+                &ledger,
+                &(operation_index as i64),
+                &evidence_digest,
+            ],
+        )?;
+        db_tx.commit()?;
+        Ok(Ok(if n == 1 {
+            SettleOutcome::Settled
+        } else {
+            SettleOutcome::AlreadySettled
+        }))
+    }
+
+    /// Backend pid of this connection (connection-interruption tests
+    /// terminate it from another client and assert fail-closed).
+    pub fn backend_pid(&mut self) -> Result<i32, postgres::Error> {
+        let rows = self.client.query("SELECT pg_backend_pid()", &[])?;
+        Ok(rows[0].get(0))
+    }
+
+    /// Terminate another backend (test/operator resilience probe).
+    pub fn terminate_backend(&mut self, pid: i32) -> Result<bool, postgres::Error> {
+        let rows = self
+            .client
+            .query("SELECT pg_terminate_backend($1)", &[&pid])?;
+        Ok(rows[0].get(0))
+    }
+
+    /// Insert a reservation inside a transaction and roll it back.
+    /// Proves a rolled-back reservation leaves no residue: the same
+    /// sender+key can reserve cleanly afterwards.
+    #[doc(hidden)]
+    pub fn transaction_rollback_probe(
+        &mut self,
+        payout: &Payout,
+        now_ms: i64,
+    ) -> Result<(), postgres::Error> {
+        let mut tx = self.client.transaction()?;
+        tx.execute(
+            "INSERT INTO aegis_reservations \
+               (sender, idempotency_key, fingerprint, destination, asset, amount, memo, \
+                status, reserved_by, reserved_at_ms) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,'reserved','rollback-probe',$8)",
+            &[
+                &payout.sender,
+                &payout.idempotency_key,
+                &payout.fingerprint(),
+                &payout.destination,
+                &payout.asset,
+                &payout.amount,
+                &payout.memo,
+                &now_ms,
+            ],
+        )?;
+        tx.rollback()
+    }
+
+    pub fn release(&mut self, reservation_id: &str) -> Result<ReleaseOutcome, postgres::Error> {
         let n = self.client.execute(
             "DELETE FROM aegis_reservations WHERE reservation_id=$1 AND status='reserved'",
             &[&reservation_id],

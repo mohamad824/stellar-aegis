@@ -19,7 +19,9 @@ printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | node bin/aegis-mcp.m
 
 PostgreSQL transactional store (real server, CI service):
 `AEGIS_PG_URL=postgres://... cargo test --manifest-path rust/Cargo.toml --features postgres`
-— 8-client race (exactly one winner) + partition fail-closed/heal-blocked
+— verified settlement acceptance matrix, 8/20-client races (exactly one
+winner), concurrent settlement, settlement-vs-release race, expiration,
+rollback, reconnect, connection interruption and partition fail-closed
 simulation. One server; not production multi-server deployment.
 
 ## Reviewer checklist
@@ -27,7 +29,9 @@ simulation. One server; not production multi-server deployment.
 - [ ] Final gate fails closed on missing sequence metadata (UNVERIFIED)
 - [ ] Reissue allowlist only; unknown classes = manual review
 - [ ] Same sender + idempotency key never reserves twice, incl. concurrent
-- [ ] Settlement proven from ledger, not markSettled alone
+- [ ] Settlement proven from ledger (`mark_settled_verified`), not a bare hash alone
+- [ ] Staged recovery: unverified/stale repair never permits reissue
+- [ ] Receipt integrity/replay: tampered or replayed receipt rejected
 - [ ] No signing/submission/key handling anywhere in product path
 - [ ] Adapters (wallet/Soroban/x402/PSP/MCP) are unsigned handoffs only
 

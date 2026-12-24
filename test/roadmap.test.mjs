@@ -54,7 +54,7 @@ test('P2 replay/idempotency: receipt deterministic; settled replay blocked', () 
   const g = new DuplicateGuard(new MemoryGuardStore());
   const p = { sender: SRC, destination: DST, asset: 'XLM', amount: '5', memo: 's', idempotencyKey: 'pay-1' };
   const r1 = g.reserve(p); assert.equal(r1.reserved, true);
-  g.markSettled(r1.reservationId, 'hash1');
+  g.markSettledUnverifiedTestOnly(r1.reservationId, 'hash1');
   assert.equal(g.reserve(p).reserved, false);
   assert.equal(g.release(r1.reservationId).released, false);
 });

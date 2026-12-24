@@ -39,7 +39,12 @@ impl Payout {
         let amount = parse_stroops(&self.amount)
             .map(|s| s.to_string())
             .unwrap_or_else(|| self.amount.clone());
-        fnv1a(&[&self.destination, normalize_asset(&self.asset), &amount, &self.memo])
+        fnv1a(&[
+            &self.destination,
+            normalize_asset(&self.asset),
+            &amount,
+            &self.memo,
+        ])
     }
     fn matches(&self, other: &Payout) -> bool {
         self.destination == other.destination
@@ -74,8 +79,7 @@ pub struct Record {
 
 impl Record {
     fn expired(&self, now_ms: i64) -> bool {
-        self.status == Status::Reserved
-            && self.expires_at_ms.map(|e| e <= now_ms).unwrap_or(false)
+        self.status == Status::Reserved && self.expires_at_ms.map(|e| e <= now_ms).unwrap_or(false)
     }
 }
 
@@ -83,9 +87,14 @@ impl Record {
 pub enum Check {
     Allowed,
     /// Hard block: same sender + idempotency key already reserved/settled.
-    Blocked { detail: String },
+    Blocked {
+        detail: String,
+    },
     /// Similar prior payout without a key: operator must confirm.
-    NeedsConfirmation { similar: usize, detail: String },
+    NeedsConfirmation {
+        similar: usize,
+        detail: String,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -128,8 +137,7 @@ impl DuplicateGuard {
     fn hard_conflict(&self, payout: &Payout) -> Option<&Record> {
         let key = payout.idempotency_key.as_ref()?;
         self.by_id.values().find(|r| {
-            r.payout.sender == payout.sender
-                && r.payout.idempotency_key.as_ref() == Some(key)
+            r.payout.sender == payout.sender && r.payout.idempotency_key.as_ref() == Some(key)
         })
     }
 
@@ -188,10 +196,18 @@ impl DuplicateGuard {
         let confirmed_similar = matches!(check, Check::NeedsConfirmation { .. });
         match &check {
             Check::Blocked { .. } => {
-                return ReserveOutcome { reserved: false, reservation_id: None, check }
+                return ReserveOutcome {
+                    reserved: false,
+                    reservation_id: None,
+                    check,
+                }
             }
             Check::NeedsConfirmation { .. } if !confirm_similar => {
-                return ReserveOutcome { reserved: false, reservation_id: None, check }
+                return ReserveOutcome {
+                    reserved: false,
+                    reservation_id: None,
+                    check,
+                }
             }
             _ => {}
         }
@@ -199,7 +215,11 @@ impl DuplicateGuard {
         let reservation_id = format!(
             "rsv-{}-{}",
             self.counter,
-            fnv1a(&[&payout.sender, payout.idempotency_key.as_deref().unwrap_or(""), &self.counter.to_string()])
+            fnv1a(&[
+                &payout.sender,
+                payout.idempotency_key.as_deref().unwrap_or(""),
+                &self.counter.to_string()
+            ])
         );
         let record = Record {
             reservation_id: reservation_id.clone(),
@@ -212,14 +232,25 @@ impl DuplicateGuard {
             payout,
         };
         self.by_id.insert(reservation_id.clone(), record);
-        ReserveOutcome { reserved: true, reservation_id: Some(reservation_id), check }
+        ReserveOutcome {
+            reserved: true,
+            reservation_id: Some(reservation_id),
+            check,
+        }
     }
 
     pub fn get(&self, reservation_id: &str) -> Option<&Record> {
         self.by_id.get(reservation_id)
     }
 
-    pub fn mark_settled(&mut self, reservation_id: &str, hash: &str) -> SettleOutcome {
+    /// UNSAFE / TEST-ONLY: settles on a bare hash assertion with no
+    /// ledger verification. Never expose as a production settlement
+    /// API; production settlement is `mark_settled_verified`.
+    pub fn mark_settled_unverified_test_only(
+        &mut self,
+        reservation_id: &str,
+        hash: &str,
+    ) -> SettleOutcome {
         match self.by_id.get_mut(reservation_id) {
             None => SettleOutcome::Unknown,
             Some(r) if r.status == Status::Settled => SettleOutcome::AlreadySettled,
@@ -233,9 +264,11 @@ impl DuplicateGuard {
     }
 
     /// Settle ONLY with ledger proof (audit 24 Dec 2026): the supplied
-    /// transaction must be successful on-chain and contain a payment
-    /// operation matching this reservation's payout exactly. A bare
-    /// `mark_settled` hash assertion is not settlement proof.
+    /// transaction must be successful on-chain and contain exactly one
+    /// payment operation matching this reservation's payout, or the
+    /// bound operation index must match. A bare hash assertion is not
+    /// settlement proof. Duplicate settlement with the same proven
+    /// hash is idempotent; conflicting evidence is rejected.
     pub fn mark_settled_verified(
         &mut self,
         reservation_id: &str,
@@ -244,12 +277,22 @@ impl DuplicateGuard {
         let Some(record) = self.by_id.get(reservation_id) else {
             return Ok(SettleOutcome::Unknown);
         };
-        if record.status == Status::Settled {
-            return Ok(SettleOutcome::AlreadySettled);
-        }
+        let already = record.status == Status::Settled;
+        let stored_hash = record.hash.clone();
         match crate::settlement::verify_settlement(&record.payout, tx) {
             crate::settlement::SettlementProof::Proven { hash, .. } => {
-                Ok(self.mark_settled(reservation_id, &hash))
+                if already {
+                    if stored_hash.as_deref() == Some(hash.as_str()) {
+                        Ok(SettleOutcome::AlreadySettled)
+                    } else {
+                        Err(crate::settlement::SettlementProof::HashMismatch {
+                            expected: stored_hash.unwrap_or_default(),
+                            actual: hash,
+                        })
+                    }
+                } else {
+                    Ok(self.mark_settled_unverified_test_only(reservation_id, &hash))
+                }
             }
             proof => Err(proof),
         }

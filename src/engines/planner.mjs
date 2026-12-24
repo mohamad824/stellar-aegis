@@ -145,7 +145,7 @@ export function validatePlanSequences(plan, currentSequences, diag = null) {
 // Final gate immediately before signing. Safe flow, in order:
 //   reservePlan(plan, guard, by, {confirmSimilar, confirmedBy})
 //   -> verifyBeforeSigning(plan, {guard, reservationIds, confirmations, ...})
-//   -> sign -> guard.markSettled(reservationId, hash) per payout.
+//   -> sign -> settleWithLedgerProof(guard, reservationId, payout, hash) per payout.
 // The gate BINDS the reservations: every payout in the plan must be held by
 // exactly one supplied reservationId whose recorded payout matches, still in
 // 'reserved' status. An unreserved plan never passes — check-only verdicts
@@ -190,7 +190,7 @@ export function verifyBeforeSigning(plan, { currentSequences = {}, states = {}, 
   const reservations = { bound: missing.length === 0 && invalid.length === 0,
     reservationIds: ids, payouts: payouts.length, missing, invalid,
     detail: missing.length || invalid.length
-      ? 'DO NOT SIGN: plan is not fully reserved. reserve() -> verify with reservationIds -> sign -> markSettled(reservationId).'
+      ? 'DO NOT SIGN: plan is not fully reserved. reserve() -> verify with reservationIds -> sign -> settleWithLedgerProof(reservationId).'
       : payouts.length ? `All ${payouts.length} payout(s) bound to supplied reservationIds.`
       : 'Plan carries no payouts; no reservation required.' };
   const guardVerdict = guardPlan(plan, onchainSettled, guard, { reservationIds: ids, confirmations });
@@ -202,6 +202,6 @@ export function verifyBeforeSigning(plan, { currentSequences = {}, states = {}, 
   return { ok, sign: ok, sequences: seq, simulation: sim, guard: guardVerdict, blockedSteps, reservations,
     confirmations: guardVerdict.verdicts.filter(v => v.confirmation)
       .map(v => ({ destination: v.destination, asset: v.asset, amount: v.amount, memo: v.memo, ...v.confirmation })),
-    warning: ok ? 'Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation — operator may sign, then markSettled(reservationId, hash).'
+    warning: ok ? 'Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation — operator may sign, then settleWithLedgerProof(reservationId, payout, hash).'
       : `DO NOT SIGN: ${reasons.join(', ')}.` };
 }

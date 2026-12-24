@@ -11,7 +11,7 @@
 //  * every path uses the payout's REAL memo (per-payment, else plan memo).
 //  * a settled record can never be released — it is permanent proof of payment.
 //  * every reservation carries a unique reservationId returned by reserve();
-//    markSettled()/release() take ONLY that ID. Lookup by fingerprint is
+//    markSettledUnverifiedTestOnly()/release() take ONLY that ID. Lookup by fingerprint is
 //    forbidden: among several similar payouts it can pick the wrong record.
 //  * persistence is a store interface (see below): in-memory, single-host
 //    JSON file with lockfile, or a shared transactional database whose
@@ -211,10 +211,10 @@ export class DuplicateGuard {
   }
   // Settle/release address a reservation ONLY by the unique ID reserve()
   // returned. No fingerprint fallback.
-  markSettled(reservationId, hash) { return this.store.transact(() => {
+  markSettledUnverifiedTestOnly(reservationId, hash) { return this.store.transact(() => {
     const { outcome, record: e } = this.store.settle(reservationId, hash);
     if (outcome === 'unknown') return { reservationId, settled: false,
-      detail: 'Unknown reservationId. markSettled requires the ID returned by reserve(); fingerprint lookup is not accepted.' };
+      detail: 'Unknown reservationId. markSettledUnverifiedTestOnly requires the ID returned by reserve(); fingerprint lookup is not accepted.' };
     if (outcome === 'already') return { reservationId, digest: e.storeKey, settled: false, status: 'settled', hash: e.hash,
       detail: `Already settled (tx ${e.hash}); refusing to overwrite the settlement record.` };
     return { reservationId, digest: e.storeKey, settled: true, status: 'settled', hash };
@@ -326,7 +326,7 @@ export function reservePlan(plan, guard, reservedBy = 'operator', { confirmSimil
       amount: payout.amount, memo: payout.memo, confirmedBy: r.confirmedBy ?? null });
   }
   return { reserved: true, reservationIds: made.map(m => m.reservationId), reservations: made,
-    detail: `Reserved ${made.length} payout(s). Verify with these reservationIds, sign, then markSettled(reservationId, hash) per payout.` };
+    detail: `Reserved ${made.length} payout(s). Verify with these reservationIds, sign, then markSettledUnverifiedTestOnly(reservationId, hash) per payout.` };
 }
 
 // Release reservations this caller made when the final gate fails (stale

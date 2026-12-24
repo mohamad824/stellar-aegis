@@ -20,7 +20,11 @@ pub struct Finding {
 
 impl Finding {
     pub fn new(code: &str, severity: Severity, detail: &str) -> Self {
-        Finding { code: code.into(), severity, detail: detail.into() }
+        Finding {
+            code: code.into(),
+            severity,
+            detail: detail.into(),
+        }
     }
 }
 

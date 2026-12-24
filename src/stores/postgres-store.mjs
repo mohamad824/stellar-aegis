@@ -145,10 +145,10 @@ export class AsyncDuplicateGuard {
     return { released: results.filter(r => r.released).map(r => r.reservationId),
       refused: results.filter(r => !r.released) };
   }
-  async markSettled(reservationId, hash) {
+  async markSettledUnverifiedTestOnly(reservationId, hash) {
     const { outcome, record: e } = await this.store.settle(reservationId, hash);
     if (outcome === 'unknown') return { reservationId, settled: false,
-      detail: 'Unknown reservationId. markSettled requires the ID returned by reserve(); fingerprint lookup is not accepted.' };
+      detail: 'Unknown reservationId. markSettledUnverifiedTestOnly requires the ID returned by reserve(); fingerprint lookup is not accepted.' };
     if (outcome === 'already') return { reservationId, digest: e.storeKey, settled: false, status: 'settled', hash: e.hash,
       detail: `Already settled (tx ${e.hash}); refusing to overwrite the settlement record.` };
     return { reservationId, digest: e.storeKey, settled: true, status: 'settled', hash };

@@ -57,3 +57,49 @@ export async function fetchAccountStates(accounts, fetchFn = fetch) {
   }
   return out;
 }
+
+// Account evidence for staged recovery verification. Distinguishes
+// three states the older helpers collapsed: exists, definitively
+// missing (Horizon 404) and UNKNOWN (timeout/network/other error).
+// Unknown is never treated as exists or as missing — the Rust kernel
+// fails closed on it. Balances carry trustline limit, authorization
+// and issuer auth-required flags (null when unknown).
+export async function fetchAccountEvidence(account, fetchFn = fetch, nowMs = Date.now()) {
+  let response;
+  try {
+    response = await fetchFn(`${HORIZON}/accounts/${account}`,
+      fetchFn === fetch && typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+        ? { signal: AbortSignal.timeout(8000) } : undefined);
+  } catch {
+    return { account, exists: null, sequence: null, ledger: null,
+      fetchedAtMs: nowMs, balances: [] };
+  }
+  if (response.status === 404) {
+    return { account, exists: false, sequence: null, ledger: null,
+      fetchedAtMs: nowMs, balances: [] };
+  }
+  if (!response.ok) {
+    return { account, exists: null, sequence: null, ledger: null,
+      fetchedAtMs: nowMs, balances: [] };
+  }
+  const json = await response.json();
+  const issuerFlags = {};
+  const issuers = [...new Set((json.balances || [])
+    .filter(b => b.asset_type !== 'native').map(b => b.asset_issuer))];
+  for (const issuer of issuers) {
+    try {
+      const r = await fetchFn(`${HORIZON}/accounts/${issuer}`);
+      issuerFlags[issuer] = r.ok ? (await r.json())?.flags?.auth_required === true : null;
+    } catch { issuerFlags[issuer] = null; }
+  }
+  const balances = (json.balances || []).map(b => b.asset_type === 'native'
+    ? { asset: 'XLM', balance: b.balance, limit: null, authorized: true, authRequired: false }
+    : { asset: `${b.asset_code}:${b.asset_issuer}`, balance: b.balance,
+        limit: b.limit ?? null,
+        authorized: typeof b.is_authorized === 'boolean' ? b.is_authorized : null,
+        authRequired: issuerFlags[b.asset_issuer] ?? null });
+  return { account, exists: true,
+    sequence: json.sequence == null ? null : Number(json.sequence),
+    ledger: json.last_modified_ledger ?? null,
+    fetchedAtMs: nowMs, balances };
+}

@@ -1,7 +1,7 @@
 // Stellar SettleBack — Autonomous Payment Recovery & Reconciliation
 // Infrastructure. Independent layer beside SDP/wallets/x402 facilitators,
 // not a replacement for SDP. Individual + mass scope, same six engines.
-export { HORIZON, NETWORK, fetchTx, fetchAccount, sequencesFor, fetchAccountStates } from './horizon.mjs';
+export { HORIZON, NETWORK, fetchTx, fetchAccount, sequencesFor, fetchAccountStates, fetchAccountEvidence } from './horizon.mjs';
 export { classifyTxStatus, detectTx, detectRetryStorms } from './engines/detector.mjs';
 export { classify, failureFamily, isPayoutRelevantRaw, payoutBreakdown, PAYOUT_FAMILIES, PAYOUT_CLASSES, PAYOUT_DEFINITION, EXPLAIN, decodeResultCodes, diagnoseTx, scanRecent } from './engines/root-cause.mjs';
 export { recoveryPlan, reportMarkdown, buildUnsigned, assetFromLabel, validatePlanSequences, verifyBeforeSigning } from './engines/planner.mjs';
@@ -14,3 +14,6 @@ export { simulatePlan, simulateBatch } from './engines/simulator.mjs';
 export { runFlow, feeBumpQuote, buildFeeBumpXdr } from './flow.mjs';
 export { analyzeBatch } from './batch.mjs';
 export { walletAdapter, sorobanInvocation, x402RequirementToPreflight, x402SettleToRecovery, pspBatchToPayouts, pspWebhookToEvent, handleMcpRequest, MCP_TOOLS } from './integrations.mjs';
+export { RecoveryCase, RECOVERY_STATES, REISSUE_ALLOWLIST, collectPreconditionEvidence } from './engines/recovery-verification.mjs';
+export { verifySettlement, fetchSettlementProof, settleWithLedgerProof } from './engines/settlement.mjs';
+export { RECEIPT_STATUSES, canonicalReceiptBytes, receiptDigest, sealReceipt, verifyReceipt, ReceiptReplayRegistry } from './evidence-receipt.mjs';

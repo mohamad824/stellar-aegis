@@ -10,7 +10,13 @@
 //! * anti-duplicate reservation (Duplicate Guard),
 //! * the final gate before signing (`verify_before_signing`),
 //! * failure diagnosis classification and the recovery decision,
+//! * staged recovery repair verification (plan != proof),
+//! * Aegis Verify receipts (canonical serialization, SHA-256 integrity,
+//!   replay detection),
 //! * fee-bump replace-by-fee pricing.
+//!
+//! The Rust core has zero mandatory external dependencies; PostgreSQL
+//! is an optional feature (`postgres`) with additional dependencies.
 //!
 //! The JavaScript layer remains the Horizon/XDR transport (live reads,
 //! unsigned XDR construction via the official Stellar JS SDK); it must not
@@ -24,6 +30,8 @@ pub mod gate;
 pub mod guard;
 #[cfg(feature = "postgres")]
 pub mod pg_store;
+pub mod receipt;
+pub mod recovery;
 pub mod settlement;
 pub mod verdict;
 
@@ -87,17 +95,26 @@ pub fn parse_stroops(amount: &str) -> Option<i128> {
     if whole.is_empty() && frac.is_empty() {
         return None;
     }
-    if frac.len() > 7 || !whole.bytes().all(|b| b.is_ascii_digit())
+    if frac.len() > 7
+        || !whole.bytes().all(|b| b.is_ascii_digit())
         || !frac.bytes().all(|b| b.is_ascii_digit())
     {
         return None;
     }
-    let whole: i128 = if whole.is_empty() { 0 } else { whole.parse().ok()? };
+    let whole: i128 = if whole.is_empty() {
+        0
+    } else {
+        whole.parse().ok()?
+    };
     let mut frac_padded = frac.to_string();
     while frac_padded.len() < 7 {
         frac_padded.push('0');
     }
-    let frac: i128 = if frac_padded.is_empty() { 0 } else { frac_padded.parse().ok()? };
+    let frac: i128 = if frac_padded.is_empty() {
+        0
+    } else {
+        frac_padded.parse().ok()?
+    };
     let total = whole.checked_mul(10_000_000)?.checked_add(frac)?;
     Some(if neg { -total } else { total })
 }

@@ -29,10 +29,12 @@ Demo60: https://mohamad824.github.io/stellar-aegis/ · Evidence: https://mohamad
 
 ## Rust decision kernel (main engine)
 
-Rust is the main engine of Aegis (`rust/`, crate `aegis-kernel`, zero
-external dependencies): verdict aggregation, anti-duplicate reservation,
-final gate, diagnosis classification, recovery decision and fee-bump
-replace-by-fee pricing. The JavaScript layer is the Horizon/XDR transport
+Rust is the main engine of Aegis (`rust/`, crate `aegis-kernel`): verdict
+aggregation, anti-duplicate reservation, final gate, diagnosis
+classification, staged recovery repair verification, Aegis Verify
+receipts and fee-bump replace-by-fee pricing. The Rust core has zero
+mandatory external dependencies, while PostgreSQL is an optional
+feature (`postgres`) with additional dependencies. The JavaScript layer is the Horizon/XDR transport
 (live reads, unsigned XDR via the official Stellar JS SDK) and must not
 re-decide what the kernel decides.
 
@@ -52,13 +54,22 @@ node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
   reissue explicit allowlist (unknown = manual review); regression tests
   in Rust + JS.
 - **P1 payment safety:** PostgreSQL transactional reservation
-  (UNIQUE(sender, idempotency_key)), 8-client concurrent race exactly one
-  winner, partition fail-closed then heal-blocked simulation in CI against
-  real PostgreSQL, ledger-backed settlement verification. Simulation on
-  one server — not production multi-server deployment.
-- **P2 verification:** deterministic property-based tests (1,000 cases),
-  fault injection (Horizon missing/timeout), replay/idempotency tests,
-  100-payment recovery simulation. Independent reviewer package:
+  (UNIQUE(sender, idempotency_key)), 8- and 20-client concurrent races
+  exactly one winner, different-key/missing-key/expiration/rollback/
+  connection-interruption/partition fail-closed tests in CI against real
+  PostgreSQL, and verified settlement (`mark_settled_verified`: atomic
+  row-locked transition only on ledger evidence matching the
+  reservation exactly; the bare-hash helper is explicitly
+  test-only). Staged recovery: plan and repair submission prove
+  nothing — reissue eligibility requires fresh trustline/balance/
+  authorization evidence re-read from the ledger. Simulation on one
+  server — not production multi-server deployment.
+- **P2 verification:** deterministic property-based tests (1,000 cases,
+  reproducible seed), adversarial gate/recovery/settlement/receipt
+  tests, fault injection (Horizon missing/timeout), replay/idempotency
+  tests, 100-payment recovery simulation, receipt SHA-256 integrity
+  with cross-language Rust/JS digest vector. CI also runs rustfmt,
+  clippy (-D warnings) and rustdoc. Independent reviewer package:
   docs/VALIDATION.md — **no independent reviewer yet**.
 - **P3 ecosystem:** adapters in `src/integrations.mjs` — Stellar wallets
   (Freighter-style sign handoff), Soroban invocation descriptor, x402
@@ -76,7 +87,7 @@ Infrastructure above both.
 No customer pilot. No independent reviewer, validation, or security audit. Traction 0.
 Final gate fails closed on missing sequence metadata (UNVERIFIED);
 reissue is an explicit allowlist (unknown classes = manual review);
-settlement is proven from the ledger, not by markSettled alone;
+settlement is proven from the ledger, not by a bare hash alone;
 the Rust Duplicate Guard has a PostgreSQL transactional store
 (feature `postgres`) integration-tested in CI — multi-client
 simulation on one server, not production multi-server deployment.

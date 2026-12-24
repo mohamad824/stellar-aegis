@@ -15,7 +15,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --manifest-path rust/Cargo.toml
+        with: { components: rustfmt, clippy }
+      - name: Formatting check
+        run: cargo fmt --manifest-path rust/Cargo.toml --check
+      - name: Clippy (kernel + PostgreSQL feature, warnings denied)
+        run: cargo clippy --manifest-path rust/Cargo.toml --all-targets --features postgres -- -D warnings
+      - name: Rust kernel tests (incl. P0 regression, recovery, settlement, adversarial/property)
+        run: cargo test --manifest-path rust/Cargo.toml -- --nocapture
+      - name: Documentation build
+        run: cargo doc --manifest-path rust/Cargo.toml --no-deps --features postgres
+        env: { RUSTDOCFLAGS: -D warnings }
       - run: cargo run --manifest-path rust/Cargo.toml -- demo
   rust-postgres:
     runs-on: ubuntu-latest
@@ -30,6 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --manifest-path rust/Cargo.toml --features postgres -- --nocapture
+      - name: PostgreSQL integration (verified settlement, concurrency, resilience)
+        run: cargo test --manifest-path rust/Cargo.toml --features postgres -- --nocapture
         env:
           AEGIS_PG_URL: postgres://postgres:aegis@localhost:5432/aegis

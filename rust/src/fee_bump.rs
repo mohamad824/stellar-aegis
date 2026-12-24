@@ -24,9 +24,8 @@ pub fn fee_bump_quote(
     replacing_queued: bool,
 ) -> FeeBumpQuote {
     let total_ops = inner_ops + 1;
-    let validity_min = (100 * total_ops).max(
-        ceil_div(inner_fee_stroops as i128, inner_ops as i128) as i64 * total_ops,
-    );
+    let validity_min = (100 * total_ops)
+        .max(ceil_div(inner_fee_stroops as i128, inner_ops as i128) as i64 * total_ops);
     let replacement_min = ceil_div(
         10 * inner_fee_stroops as i128 * total_ops as i128,
         inner_ops as i128,

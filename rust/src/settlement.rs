@@ -1,6 +1,6 @@
 //! Settlement proof from the ledger (audit 24 Dec 2026).
 //!
-//! `mark_settled(id, hash)` alone is an operator assertion, not proof.
+//! `mark_settled_unverified_test_only(id, hash)` alone is an operator assertion, not proof.
 //! A payout is proven settled only when a SUCCESSFUL ledger transaction
 //! contains a payment operation matching sender, destination, asset and
 //! amount exactly. Failed transactions, missing operations and amount
@@ -31,35 +31,94 @@ pub struct LedgerTransaction {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SettlementProof {
     /// Successful ledger tx with an exactly matching payment operation.
-    Proven { hash: String, ledger: i64, operation_index: usize },
+    Proven {
+        hash: String,
+        ledger: i64,
+        operation_index: usize,
+    },
     /// Transaction exists but failed on-chain: proves non-settlement.
     FailedOnChain { hash: String, ledger: i64 },
     /// No matching payment operation: unproven, manual review.
     NoMatchingOperation { hash: String },
+    /// More than one matching operation and no operation index was
+    /// bound: ambiguous evidence proves nothing until the exact
+    /// operation is identified.
+    Ambiguous { hash: String, matches: usize },
+    /// Evidence transaction hash differs from the expected hash.
+    HashMismatch { expected: String, actual: String },
 }
 
+fn operation_matches(payout: &Payout, tx: &LedgerTransaction, op: &LedgerOperation) -> bool {
+    let want_amount = parse_stroops(&payout.amount);
+    op.op_type == "payment"
+        && !payout.sender.is_empty()
+        && op.destination.as_deref() == Some(payout.destination.as_str())
+        && op.asset.as_deref().map(normalize_asset) == Some(normalize_asset(&payout.asset))
+        && op.amount.as_deref().and_then(parse_stroops) == want_amount
+        && want_amount.is_some_and(|amount| amount > 0)
+        && match &op.source {
+            Some(src) => src == &payout.sender,
+            None => tx.source == payout.sender,
+        }
+        && tx.memo == payout.memo
+}
+
+/// Verify settlement binding the EXACT operation index. Use this when a
+/// batch legitimately contains identical payments: the index, not
+/// similarity, identifies which operation proves this reservation.
+pub fn verify_settlement_at(
+    payout: &Payout,
+    tx: &LedgerTransaction,
+    operation_index: usize,
+) -> SettlementProof {
+    if !tx.successful {
+        return SettlementProof::FailedOnChain {
+            hash: tx.hash.clone(),
+            ledger: tx.ledger,
+        };
+    }
+    match tx.operations.get(operation_index) {
+        Some(op) if operation_matches(payout, tx, op) => SettlementProof::Proven {
+            hash: tx.hash.clone(),
+            ledger: tx.ledger,
+            operation_index,
+        },
+        _ => SettlementProof::NoMatchingOperation {
+            hash: tx.hash.clone(),
+        },
+    }
+}
+
+/// Verify settlement without a bound operation index: exactly one
+/// matching operation must exist. Zero proves nothing; more than one
+/// is ambiguous and proves nothing until an index is bound.
 pub fn verify_settlement(payout: &Payout, tx: &LedgerTransaction) -> SettlementProof {
     if !tx.successful {
-        return SettlementProof::FailedOnChain { hash: tx.hash.clone(), ledger: tx.ledger };
+        return SettlementProof::FailedOnChain {
+            hash: tx.hash.clone(),
+            ledger: tx.ledger,
+        };
     }
-    let want_amount = parse_stroops(&payout.amount);
-    let matched = tx.operations.iter().position(|op| {
-        op.op_type == "payment"
-            && op.destination.as_deref() == Some(payout.destination.as_str())
-            && op.asset.as_deref().map(normalize_asset)
-                == Some(normalize_asset(&payout.asset))
-            && op.amount.as_deref().and_then(parse_stroops) == want_amount
-            && want_amount.is_some()
-            && match &op.source {
-                Some(src) => src == &payout.sender,
-                None => tx.source == payout.sender,
-            }
-            && (payout.memo.is_empty() || tx.memo == payout.memo)
-    });
-    if let Some(operation_index) = matched {
-        SettlementProof::Proven { hash: tx.hash.clone(), ledger: tx.ledger, operation_index }
-    } else {
-        SettlementProof::NoMatchingOperation { hash: tx.hash.clone() }
+    let matches: Vec<usize> = tx
+        .operations
+        .iter()
+        .enumerate()
+        .filter(|(_, op)| operation_matches(payout, tx, op))
+        .map(|(index, _)| index)
+        .collect();
+    match matches.as_slice() {
+        [operation_index] => SettlementProof::Proven {
+            hash: tx.hash.clone(),
+            ledger: tx.ledger,
+            operation_index: *operation_index,
+        },
+        [] => SettlementProof::NoMatchingOperation {
+            hash: tx.hash.clone(),
+        },
+        many => SettlementProof::Ambiguous {
+            hash: tx.hash.clone(),
+            matches: many.len(),
+        },
     }
 }
 
@@ -79,8 +138,13 @@ pub struct EvidenceEntry {
 pub enum RecoveryOutcome {
     /// Plan created, no ledger proof yet: NOT a successful recovery.
     PlannedNotProven,
-    PartiallyProven { proven: usize, total: usize },
-    Proven { proven: usize },
+    PartiallyProven {
+        proven: usize,
+        total: usize,
+    },
+    Proven {
+        proven: usize,
+    },
 }
 
 pub fn recovery_outcome(entries: &[EvidenceEntry], expected_total: usize) -> RecoveryOutcome {
@@ -91,11 +155,11 @@ pub fn recovery_outcome(entries: &[EvidenceEntry], expected_total: usize) -> Rec
     let proven = entries
         .iter()
         .filter_map(|e| match &e.proof {
-            SettlementProof::Proven { hash, operation_index, .. }
-                if !hash.is_empty() =>
-            {
-                Some((hash.clone(), *operation_index))
-            }
+            SettlementProof::Proven {
+                hash,
+                operation_index,
+                ..
+            } if !hash.is_empty() => Some((hash.clone(), *operation_index)),
             _ => None,
         })
         .filter(|identity| seen.insert(identity.clone()))

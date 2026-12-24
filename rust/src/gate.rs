@@ -151,7 +151,11 @@ pub fn verify_before_signing(
     let ok = reasons.is_empty();
     GateVerdict {
         ok,
-        label: if ok { "READY FOR HUMAN SIGNING" } else { "DRAFT — DO NOT SIGN" },
+        label: if ok {
+            "READY FOR HUMAN SIGNING"
+        } else {
+            "DRAFT — DO NOT SIGN"
+        },
         reasons,
         stale_steps: stale,
         unverified_steps: unverified,
