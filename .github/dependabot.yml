@@ -1,0 +1,25 @@
+# Weekly update proposals for every pinned surface: GitHub
+# Actions commit SHAs, npm dependencies (package-lock.json),
+# and Rust crates (rust/Cargo.lock). Proposals arrive as PRs;
+# nothing auto-merges, and CI (including dependency-audit and
+# CodeQL) must pass before a human merges.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5

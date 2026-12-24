@@ -1,14 +1,35 @@
 name: CI
 on: [push, pull_request]
+# Least privilege: CI only reads the repository. No job pushes,
+# publishes, or comments, so no write scope is granted.
+permissions:
+  contents: read
+# Every third-party action is pinned to an immutable commit SHA
+# (version in the trailing comment) so a moved tag cannot change
+# what runs. actions/checkout v6.1.0 and actions/setup-node
+# v6.5.0 run on Node 24 (the v4 line targeted deprecated Node 20);
+# dtolnay/rust-toolchain and taiki-e/install-action are composite.
+# Dependabot (.github/dependabot.yml) proposes SHA updates.
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy: { matrix: { node: ['22.13.0', '24'] } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '${{ matrix.node }}' }
-      - run: npm install
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '${{ matrix.node }}'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      # Lockfile-exact install: npm ci installs exactly
+      # package-lock.json and fails if it disagrees with
+      # package.json, so CI tests the committed dependency set
+      # (including the axios 1.23.0 override), never a fresh
+      # resolution.
+      - name: Install JS dependencies (lockfile-exact)
+        run: npm ci
       # JS lint: syntax check of every shipped/test module.
       # No ESLint dependency is added (package.json is out of this
       # slice); node --check catches syntax errors only, it is not
@@ -24,12 +45,25 @@ jobs:
       - run: npm test
   dependency-audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22.13.0' }
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22.13.0'
+          cache: npm
+          cache-dependency-path: package-lock.json
       - name: Install JS dependencies (lockfile-exact)
         run: npm ci
+      # Reproducibility evidence: the lockfile-exact install must
+      # leave package.json/package-lock.json byte-identical, and
+      # the axios override must resolve to 1.23.0 on every path
+      # (npm ls exits non-zero on an invalid/overridden mismatch).
+      - name: Verify lockfile unchanged and axios override resolved
+        run: |
+          git diff --exit-code -- package.json package-lock.json
+          npm ls axios
       # Known-advisory audit at run time; a clean result is not a
       # supply-chain guarantee. Fail on high/critical only so a new
       # low/moderate advisory is visible in the log without masking
@@ -40,9 +74,10 @@ jobs:
         if: always()
         continue-on-error: true
         run: npm audit
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with: { toolchain: stable }
       - name: Install cargo-audit
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         with: { tool: cargo-audit }
       # Audits rust/Cargo.lock (incl. optional postgres feature deps).
       - name: cargo audit (RustSec advisories)
@@ -55,22 +90,30 @@ jobs:
     # regression here is attributable at a glance. No new fuzz
     # harness or corpus is claimed.
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22.13.0' }
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22.13.0'
+          cache: npm
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - name: JS property/adversarial regression (existing suites)
         run: node --test test/final-hardening.test.mjs test/critical-fixes.test.mjs
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with: { toolchain: stable }
       - name: Rust property/adversarial regression (1,000 seeded cases)
         run: cargo test --manifest-path rust/Cargo.toml --test final_hardening -- --nocapture
   rust-kernel:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with: { components: 'rustfmt, clippy' }
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with: { toolchain: stable, components: 'rustfmt, clippy' }
       - name: Formatting check
         run: cargo fmt --manifest-path rust/Cargo.toml --check
       - name: Clippy (kernel + PostgreSQL feature, warnings denied)
@@ -83,17 +126,22 @@ jobs:
       - run: cargo run --manifest-path rust/Cargo.toml -- demo
   rust-postgres:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17
+        # Pinned by manifest digest (postgres:17 as of 2026-12-22)
+        # so the service image cannot change under a moved tag.
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
         env: { POSTGRES_PASSWORD: aegis, POSTGRES_DB: aegis }
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s
           --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with: { toolchain: stable }
       - name: PostgreSQL integration (verified settlement, concurrency, resilience)
         run: cargo test --manifest-path rust/Cargo.toml --features postgres -- --nocapture
         env:
