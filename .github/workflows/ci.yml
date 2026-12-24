@@ -125,24 +125,67 @@ jobs:
         env: { RUSTDOCFLAGS: -D warnings }
       - run: cargo run --manifest-path rust/Cargo.toml -- demo
   rust-postgres:
+    # Real PostgreSQL 17, one server: multi-client/multi-process
+    # simulation (8/32/100-client races, crash-killed client
+    # processes, lease expiry, settlement races). NOT production
+    # multi-server/partition/failover proof. max_connections=300
+    # because the 100-client race holds 100 simultaneous connections
+    # (the postgres:17 default of 100 leaves no headroom).
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        # Pinned by manifest digest (postgres:17 as of 2026-12-22)
-        # so the service image cannot change under a moved tag.
-        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
-        env: { POSTGRES_PASSWORD: aegis, POSTGRES_DB: aegis }
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s
-          --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with: { persist-credentials: false }
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with: { toolchain: stable }
-      - name: PostgreSQL integration (verified settlement, concurrency, resilience)
-        run: cargo test --manifest-path rust/Cargo.toml --features postgres -- --nocapture
+      - name: Start PostgreSQL 17 (max_connections=300)
+        run: |
+          # Image pinned by manifest digest (postgres:17 as of 2026-12-22).
+          docker run -d --name aegis-postgres \
+            -e POSTGRES_PASSWORD=aegis -e POSTGRES_DB=aegis \
+            -p 5432:5432 postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57 -c max_connections=300
+          for i in $(seq 1 30); do
+            docker exec aegis-postgres pg_isready -U postgres -d aegis && break
+            sleep 2
+          done
+          docker exec aegis-postgres pg_isready -U postgres -d aegis
+          docker exec aegis-postgres psql -U postgres -d aegis -tc 'SHOW max_connections;'
+      - name: PostgreSQL integration (EXECUTED markers required, no silent skip)
         env:
           AEGIS_PG_URL: postgres://postgres:aegis@localhost:5432/aegis
+          AEGIS_PG_REQUIRE: '1'
+        run: |
+          set -o pipefail
+          cargo test --manifest-path rust/Cargo.toml --features postgres -- --nocapture 2>&1 | tee /tmp/postgres-tests.log
+          for marker in \
+            "PG RACE EXECUTED: 8 clients" \
+            "PG RACE EXECUTED: 32 clients" \
+            "PG RACE EXECUTED: 100 clients" \
+            "PG MULTI-PROCESS RACE EXECUTED" \
+            "PG DIFFERENT-KEYS EXECUTED" \
+            "PG MISSING-KEY SIMILAR EXECUTED" \
+            "PG VERIFIED SETTLEMENT EXECUTED" \
+            "PG CONCURRENT SETTLEMENT EXECUTED" \
+            "PG SETTLEMENT-RELEASE RACE EXECUTED" \
+            "PG SETTLEMENT-VS-MANY-RELEASES EXECUTED" \
+            "PG SETTLEMENT-EXPIRY RACE EXECUTED" \
+            "PG EXPIRATION EXECUTED" \
+            "PG LEASE BOUNDARY EXECUTED" \
+            "PG SETTLED-NEVER-EXPIRES EXECUTED" \
+            "PG SIMILAR-EXPIRY EXECUTED" \
+            "PG MALFORMED FAIL-CLOSED EXECUTED" \
+            "PG UNVERIFIED-SETTLE PARITY EXECUTED" \
+            "PG HOLDS NORMALIZATION EXECUTED" \
+            "PG ROLLBACK EXECUTED" \
+            "PG RECONNECT EXECUTED" \
+            "PG CONNECTION INTERRUPTION EXECUTED" \
+            "PG PARTITION EXECUTED" \
+            "PG CRASH UNCOMMITTED RESERVE EXECUTED" \
+            "PG CRASH UNCOMMITTED SETTLEMENT EXECUTED" \
+            "PG CRASH UNCOMMITTED RELEASE EXECUTED" \
+            "PG CRASH COMMITTED RESERVE EXECUTED" \
+            "PG CRASH COMMITTED SETTLEMENT EXECUTED"
+          do
+            grep -Fq "$marker" /tmp/postgres-tests.log || { echo "MISSING EXECUTED MARKER: $marker"; exit 1; }
+          done
+          echo "All 27 required PostgreSQL EXECUTED markers present"

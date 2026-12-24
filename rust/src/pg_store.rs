@@ -11,16 +11,24 @@
 //! before checks; settled records never expire.
 //!
 //! Honest scope: semantics are integration-tested against a real
-//! PostgreSQL server in CI (8 concurrent clients, one winner). That is
-//! a multi-client simulation against one server, not a production
-//! multi-server deployment with network partition/failover — that
-//! remains operator validation, not a claim.
+//! PostgreSQL server in CI (8/32/100 concurrent clients and separate
+//! client processes racing one key, crash-killed client processes
+//! mid-transition, lease expiry, settlement-vs-release/expiry races).
+//! That is a multi-client/multi-process simulation against ONE
+//! server, not a production multi-server deployment with network
+//! partition, failover, replication lag or clock-skew proof — those
+//! remain operator validation, not a claim. Expiry uses the caller's
+//! `now_ms`, so instances must run synchronized clocks; anyone
+//! holding database credentials is inside the trust boundary (they
+//! could write the table directly), this store arbitrates between
+//! cooperating instances, not against credential holders.
 
 use crate::guard::{Check, Payout, ReleaseOutcome, ReserveOutcome, SettleOutcome};
 use crate::receipt::sha256_hex;
 use crate::settlement::{
     verify_settlement, verify_settlement_at, LedgerTransaction, SettlementProof,
 };
+use crate::{normalize_asset, parse_stroops};
 use postgres::{Client, GenericClient, NoTls};
 
 pub const POSTGRES_SCHEMA_SQL: &str = "
@@ -109,6 +117,16 @@ impl PgGuardStore {
         payout: &Payout,
         now_ms: i64,
     ) -> Result<Check, postgres::Error> {
+        // Parity with the in-memory guard, fail-closed BEFORE any
+        // purge: a malformed payout or negative clock must never
+        // reserve, read as allowed, or purge other instances' leases.
+        if !payout.is_well_formed() || now_ms < 0 {
+            return Ok(Check::Blocked {
+                detail: "Malformed payout (empty identity, non-positive/unparsable amount, \
+                         empty idempotency key or negative clock); refusing fail-closed."
+                    .into(),
+            });
+        }
         Self::purge_expired(client, now_ms)?;
         if let Some(key) = &payout.idempotency_key {
             let rows = client.query(
@@ -164,6 +182,46 @@ impl PgGuardStore {
         ttl_ms: Option<i64>,
         now_ms: i64,
     ) -> Result<ReserveOutcome, postgres::Error> {
+        // Fail-closed parity with the in-memory guard: an empty
+        // operator id, a non-positive TTL (lease born expired, which
+        // would silently re-allow duplicates) or an overflowing
+        // expiry never reserves.
+        let expires_at_ms = match ttl_ms {
+            None => None,
+            Some(t) if t > 0 => match now_ms.checked_add(t) {
+                Some(e) => Some(e),
+                None => {
+                    return Ok(ReserveOutcome {
+                        reserved: false,
+                        reservation_id: None,
+                        check: Check::Blocked {
+                            detail: "Lease expiry overflows the clock; refusing fail-closed."
+                                .into(),
+                        },
+                    })
+                }
+            },
+            Some(_) => {
+                return Ok(ReserveOutcome {
+                    reserved: false,
+                    reservation_id: None,
+                    check: Check::Blocked {
+                        detail: "Reservation requires a positive TTL.".into(),
+                    },
+                })
+            }
+        };
+        if reserved_by.trim().is_empty() || now_ms < 0 || !payout.is_well_formed() {
+            return Ok(ReserveOutcome {
+                reserved: false,
+                reservation_id: None,
+                check: Check::Blocked {
+                    detail: "Reservation requires an operator id, a well-formed payout \
+                             and a non-negative clock; refusing fail-closed."
+                        .into(),
+                },
+            });
+        }
         // One transaction per reservation. The advisory xact lock
         // serializes check+insert for the hard key AND for no-key
         // similarity (NULL idempotency keys never conflict in UNIQUE,
@@ -213,7 +271,7 @@ impl PgGuardStore {
                 &payout.memo,
                 &reserved_by,
                 &now_ms,
-                &ttl_ms.map(|t| now_ms + t),
+                &expires_at_ms,
                 &confirmed_similar,
             ],
         )?;
@@ -243,6 +301,12 @@ impl PgGuardStore {
         reservation_id: &str,
         hash: &str,
     ) -> Result<SettleOutcome, postgres::Error> {
+        // Parity with the in-memory guard: an empty hash settles
+        // nothing, and a conflicting hash after settlement is
+        // rejected, never reported as idempotent success.
+        if hash.is_empty() {
+            return Ok(SettleOutcome::Rejected);
+        }
         let n = self.client.execute(
             "UPDATE aegis_reservations SET status='settled', hash=$2, expires_at_ms=NULL \
              WHERE reservation_id=$1 AND status='reserved'",
@@ -252,12 +316,19 @@ impl PgGuardStore {
             return Ok(SettleOutcome::Settled);
         }
         let rows = self.client.query(
-            "SELECT status FROM aegis_reservations WHERE reservation_id=$1",
+            "SELECT status, hash FROM aegis_reservations WHERE reservation_id=$1",
             &[&reservation_id],
         )?;
         Ok(match rows.first() {
             None => SettleOutcome::Unknown,
-            Some(_) => SettleOutcome::AlreadySettled,
+            Some(row) => {
+                let stored: Option<String> = row.get(1);
+                if stored.as_deref() == Some(hash) {
+                    SettleOutcome::AlreadySettled
+                } else {
+                    SettleOutcome::Rejected
+                }
+            }
         })
     }
 
@@ -436,7 +507,7 @@ impl PgGuardStore {
         reservation_id: &str,
         payout: &Payout,
     ) -> Result<bool, postgres::Error> {
-        self.holds_at(reservation_id, payout, i64::MIN)
+        self.holds_inner(reservation_id, payout, None)
     }
 
     /// Expiry-aware binding (parity with the in-memory guard): an
@@ -449,27 +520,154 @@ impl PgGuardStore {
         payout: &Payout,
         now_ms: i64,
     ) -> Result<bool, postgres::Error> {
+        if now_ms < 0 {
+            return Ok(false);
+        }
+        self.holds_inner(reservation_id, payout, Some(now_ms))
+    }
+
+    fn holds_inner(
+        &mut self,
+        reservation_id: &str,
+        payout: &Payout,
+        now_ms: Option<i64>,
+    ) -> Result<bool, postgres::Error> {
         if !payout.is_well_formed() {
             return Ok(false);
         }
         let rows = self.client.query(
-            "SELECT count(*) FROM aegis_reservations WHERE reservation_id=$1 \
-             AND status='reserved' AND sender=$2 AND destination=$3 AND asset=$4 \
-             AND amount=$5 AND memo=$6 \
-             AND idempotency_key IS NOT DISTINCT FROM $7 \
-             AND (expires_at_ms IS NULL OR expires_at_ms > $8)",
+            "SELECT sender, destination, asset, amount, memo, idempotency_key, \
+                    status, expires_at_ms \
+             FROM aegis_reservations WHERE reservation_id=$1",
+            &[&reservation_id],
+        )?;
+        let Some(row) = rows.first() else {
+            return Ok(false);
+        };
+        // Same binding as the in-memory guard: exact sender/
+        // destination/memo/key, asset normalized (native == XLM),
+        // amount compared in stroops ("5" binds "5.0000000"), never
+        // a malformed amount matching another malformed amount.
+        let sender: String = row.get(0);
+        let destination: String = row.get(1);
+        let asset: String = row.get(2);
+        let amount: String = row.get(3);
+        let memo: String = row.get(4);
+        let key: Option<String> = row.get(5);
+        let status: String = row.get(6);
+        let expires_at_ms: Option<i64> = row.get(7);
+        let stroops = parse_stroops(&payout.amount);
+        Ok(status == "reserved"
+            && now_ms.is_none_or(|now| expires_at_ms.is_none_or(|e| e > now))
+            && sender == payout.sender
+            && destination == payout.destination
+            && normalize_asset(&asset) == normalize_asset(&payout.asset)
+            && stroops.is_some_and(|a| a > 0)
+            && stroops == parse_stroops(&amount)
+            && memo == payout.memo
+            && key == payout.idempotency_key)
+    }
+
+    /// Read-only operator/test probe: rows held for one hard
+    /// identity. Race and crash-recovery tests assert this is
+    /// exactly 0 or 1, never more.
+    #[doc(hidden)]
+    pub fn reservation_count_for_key(
+        &mut self,
+        sender: &str,
+        idempotency_key: &str,
+    ) -> Result<i64, postgres::Error> {
+        let rows = self.client.query(
+            "SELECT count(*) FROM aegis_reservations \
+             WHERE sender=$1 AND idempotency_key=$2",
+            &[&sender, &idempotency_key],
+        )?;
+        Ok(rows[0].get(0))
+    }
+
+    /// TEST-ONLY crash probe: insert a reservation inside a
+    /// transaction, signal `ready`, then hold the transaction open.
+    /// The integration test kills this process mid-hold; PostgreSQL
+    /// must roll the uncommitted reservation back with no residue
+    /// and no leaked advisory/row locks. Never a production API.
+    #[doc(hidden)]
+    pub fn crash_probe_hold_uncommitted_reserve(
+        &mut self,
+        payout: &Payout,
+        now_ms: i64,
+        hold_ms: u64,
+        ready: impl FnOnce(),
+    ) -> Result<(), postgres::Error> {
+        let mut tx = self.client.transaction()?;
+        tx.execute(
+            "SELECT pg_advisory_xact_lock(hashtext($1))",
+            &[&format!(
+                "aegis:key:{}:{}",
+                payout.sender,
+                payout.idempotency_key.as_deref().unwrap_or("")
+            )],
+        )?;
+        tx.execute(
+            "INSERT INTO aegis_reservations \
+               (sender, idempotency_key, fingerprint, destination, asset, amount, memo, \
+                status, reserved_by, reserved_at_ms) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,'reserved','crash-probe',$8)",
             &[
-                &reservation_id,
                 &payout.sender,
+                &payout.idempotency_key,
+                &payout.fingerprint(),
                 &payout.destination,
                 &payout.asset,
                 &payout.amount,
                 &payout.memo,
-                &payout.idempotency_key,
                 &now_ms,
             ],
         )?;
-        let n: i64 = rows[0].get(0);
-        Ok(n == 1)
+        ready();
+        std::thread::sleep(std::time::Duration::from_millis(hold_ms));
+        tx.rollback()
+    }
+
+    /// TEST-ONLY crash probe: transition a reservation to settled
+    /// inside a transaction, signal `ready`, hold it open. Killed
+    /// mid-hold, the reservation must remain reserved. Never a
+    /// production settlement API (see `mark_settled_verified`).
+    #[doc(hidden)]
+    pub fn crash_probe_hold_uncommitted_settlement(
+        &mut self,
+        reservation_id: &str,
+        hash: &str,
+        hold_ms: u64,
+        ready: impl FnOnce(),
+    ) -> Result<(), postgres::Error> {
+        let mut tx = self.client.transaction()?;
+        tx.execute(
+            "UPDATE aegis_reservations SET status='settled', hash=$2, expires_at_ms=NULL \
+             WHERE reservation_id=$1 AND status='reserved'",
+            &[&reservation_id, &hash],
+        )?;
+        ready();
+        std::thread::sleep(std::time::Duration::from_millis(hold_ms));
+        tx.rollback()
+    }
+
+    /// TEST-ONLY crash probe: delete (release) a reservation inside
+    /// a transaction, signal `ready`, hold it open. Killed
+    /// mid-hold, the reservation must remain reserved.
+    #[doc(hidden)]
+    pub fn crash_probe_hold_uncommitted_release(
+        &mut self,
+        reservation_id: &str,
+        hold_ms: u64,
+        ready: impl FnOnce(),
+    ) -> Result<(), postgres::Error> {
+        let mut tx = self.client.transaction()?;
+        tx.execute(
+            "DELETE FROM aegis_reservations WHERE reservation_id=$1 AND status='reserved'",
+            &[&reservation_id],
+        )?;
+        ready();
+        std::thread::sleep(std::time::Duration::from_millis(hold_ms));
+        tx.rollback()
     }
 }
