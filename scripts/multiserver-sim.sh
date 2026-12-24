@@ -37,8 +37,8 @@ for i in $(seq 1 30); do docker exec aegis-standby pg_isready -U postgres -d aeg
 AEGIS_PG_URL=postgres://postgres:aegis@localhost:55432/aegis node -e "
 import('pg').then(async ({default: pg}) => {
   const { PostgresGuardStore, AsyncDuplicateGuard } = await import('./src/stores/postgres-store.mjs');
-  const c = new pg.Client(process.env.AEGIS_PG_URL); await c.connect();
-  await c.query(\"SET synchronous_commit = 'remote_apply'\");
+  const c = new pg.Pool({ connectionString: process.env.AEGIS_PG_URL,
+    options: '-c synchronous_commit=remote_apply' });
   const store = new PostgresGuardStore(c); await store.init();
   const guard = new AsyncDuplicateGuard(store);
   const payout = { sender: 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF',
@@ -57,7 +57,7 @@ sleep 3
 AEGIS_PG_URL=postgres://postgres:aegis@localhost:55433/aegis node -e "
 import('pg').then(async ({default: pg}) => {
   const { PostgresGuardStore, AsyncDuplicateGuard } = await import('./src/stores/postgres-store.mjs');
-  const c = new pg.Client(process.env.AEGIS_PG_URL); await c.connect();
+  const c = new pg.Pool({ connectionString: process.env.AEGIS_PG_URL });
   const store = new PostgresGuardStore(c); await store.init();
   const guard = new AsyncDuplicateGuard(store);
   const payout = { sender: 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF',
