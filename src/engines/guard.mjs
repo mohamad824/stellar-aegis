@@ -35,10 +35,8 @@ import { validateLedgerEvidence, evidenceIdentity, SETTLEMENT_NETWORKS,
   networkFromPassphrase, HASH_RE } from './settlement-evidence.mjs';
 export { normalizeAssetLabel } from './settlement-evidence.mjs';
 import { readFileSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync, renameSync, statSync } from 'node:fs';
-// SHA-256 here binds public plan/payout data (incl. the network
-// passphrase, a public network identifier — not a password or secret;
-// Aegis holds no keys). Integrity binding, not password storage.
-// codeql[js/insufficient-password-hash]
+// SHA-256 here binds public plan/payout data for integrity.
+// Aegis holds no keys and stores no passwords.
 const sha = s => createHash('sha256').update(s).digest('hex');
 // Similarity fingerprint only — never used as a hard identity on its own.
 export function payoutDigest({ destination, asset, amount, memo = '' }) {
@@ -84,8 +82,15 @@ export function planPayouts(plan) {
 // the plan (new sequence/XDR) changes the digest, so a reservation for
 // the old plan can never authorize the new one.
 export function planDigest(plan) {
-  return sha('stellar-aegis/plan/v1\n' + canonicalJson({
-    networkPassphrase: plan?.networkPassphrase ?? null, memo: plan?.memo ?? '',
+  // Bind the network by resolved name (public/testnet), never by
+  // hashing the passphrase string itself. Custom networks bind as
+  // 'custom'; their envelope bytes (which embed the network id)
+  // still distinguish plans via envelopeDigest, and the signing
+  // gate pins the exact passphrase separately.
+  const network = networkFromPassphrase(plan?.networkPassphrase)
+    ?? (plan?.networkPassphrase ? 'custom' : null);
+  return sha('stellar-aegis/plan/v2\n' + canonicalJson({
+    network, memo: plan?.memo ?? '',
     sender: plan?.sender ?? null,
     steps: (plan?.steps || []).map(s => ({ step: s.step ?? null, action: s.action ?? null,
       signer: s.signer ?? null, payments: s.payments ?? [],
