@@ -32,7 +32,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { canonicalJson } from '../chain.mjs';
 import { validateLedgerEvidence, evidenceIdentity, SETTLEMENT_NETWORKS,
-  networkFromPassphrase, HASH_RE } from './settlement-evidence.mjs';
+  resolveNetworkName, HASH_RE } from './settlement-evidence.mjs';
 export { normalizeAssetLabel } from './settlement-evidence.mjs';
 import { readFileSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync, renameSync, statSync } from 'node:fs';
 // SHA-256 here binds public plan/payout data for integrity.
@@ -446,7 +446,7 @@ export function reservePlan(plan, guard, reservedBy = 'operator', { confirmSimil
   if (intra.length) return { reserved: false, reservationIds: [], verdicts: intra,
     detail: 'Plan contains identical payouts; refusing to reserve any of it until each legitimate payment carries a distinct idempotency key.' };
   const made = [];
-  const network = networkFromPassphrase(plan.networkPassphrase);
+  const network = resolveNetworkName(plan.networkPassphrase);
   const digest = planDigest(plan, network ?? (plan.networkPassphrase ? 'custom' : null));
   for (const { payout, stepRef, paymentIndex } of planPayouts(plan)) {
     // Bind the reservation to this exact plan/network/envelope. The

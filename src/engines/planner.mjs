@@ -6,7 +6,7 @@ import * as S from '@stellar/stellar-sdk';
 import { NETWORK } from '../horizon.mjs';
 import { simulatePlan } from './simulator.mjs';
 import { guardPlan, planPayouts, normalizeAssetLabel, planDigest, envelopeDigest } from './guard.mjs';
-import { networkFromPassphrase } from './settlement-evidence.mjs';
+import { resolveNetworkName } from './settlement-evidence.mjs';
 import { validateAssetLabel } from '../validate.mjs';
 import { bindPlanXdr, issueSigningAuthorization } from '../signing-gate.mjs';
 export function assetFromLabel(label) {
@@ -189,7 +189,7 @@ export function verifyBeforeSigning(plan, { currentSequences = {}, states = {}, 
   const used = new Set(), missing = [], invalid = [];
   // Duplicate supplied IDs are invalid even when the ID itself is the
   // right one: exactly one supplied ID per payout, no repeats.
-  const planNetwork = networkFromPassphrase(expectedNetworkPassphrase);
+  const planNetwork = resolveNetworkName(expectedNetworkPassphrase);
   // Digest network binding mirrors reservePlan: bound only when the
   // plan itself carries a passphrase; the XDR binding + reservation
   // network check still pin the expected network at the gate.

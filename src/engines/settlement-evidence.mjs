@@ -14,8 +14,12 @@ export const NETWORK_PASSPHRASES = Object.freeze({
   public: 'Public Global Stellar Network ; September 2015',
   testnet: 'Test SDF Network ; September 2015',
 });
-export const networkFromPassphrase = p =>
-  Object.entries(NETWORK_PASSPHRASES).find(([, v]) => v === p)?.[0] ?? null;
+// Resolve a public network identifier to its name (public/testnet).
+export const resolveNetworkName = identifier =>
+  Object.entries(NETWORK_PASSPHRASES).find(([, v]) => v === identifier)?.[0] ?? null;
+// Deprecated alias, kept for API compatibility; internal callers use
+// resolveNetworkName.
+export const networkFromPassphrase = resolveNetworkName;
 export const DEFAULT_MAX_EVIDENCE_AGE_MS = 10 * 60 * 1000;
 const CLOCK_SKEW_MS = 60 * 1000;
 export const HASH_RE = /^[0-9a-f]{64}$/;
