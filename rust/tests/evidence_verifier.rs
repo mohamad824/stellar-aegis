@@ -729,3 +729,30 @@ fn fuzz_malformed_evidence_never_panics_or_accepts() {
     // accept far more. Bound it tightly.
     assert!(accepted <= 5, "fuzz accepted {accepted}/1500 mutations");
 }
+
+#[test]
+fn sample_bundle_from_js_verifies_in_rust() {
+    // Fase 7 cross-check: the downloadable JS-built sample bundle
+    // (real testnet S1 binding) verifies in the Rust kernel, and a
+    // one-character tamper is rejected.
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../docs/sample-evidence-bundle.json"
+    );
+    let text = std::fs::read_to_string(path).expect("sample bundle");
+    let options = VerifyOptions {
+        expected_network: TESTNET_PASSPHRASE.into(),
+        expected_head: None,
+        expected_count: Some(1),
+    };
+    let summary = verify_evidence(&text, &options).expect("sample bundle verifies");
+    assert_eq!(summary.receipts, 1);
+    assert_eq!(summary.verified, 1);
+    let tampered = text.replacen("5.0000000", "9.0000000", 1);
+    assert!(verify_evidence(&tampered, &options).is_err());
+    let wrong_network = VerifyOptions {
+        expected_network: MAINNET_PASSPHRASE.into(),
+        ..options
+    };
+    assert!(verify_evidence(&text, &wrong_network).is_err());
+}

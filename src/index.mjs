@@ -38,3 +38,6 @@ export { appendEntry, verifyChain, exportChain, importAndVerifyChain, canonicalJ
 export { RecoveryMachine, RECOVERY_MACHINE_STATES } from './recovery-machine.mjs';
 export { fetchHorizonSettlement, settleReservationFromLedger, explorerTxUrl, HORIZON_URLS } from './ledger-settlement.mjs';
 export { runSimulator } from './simulator12.mjs';
+export { verifyEvidence, buildEvidenceBundle, VERIFIER_STATUSES } from './verifier.mjs';
+export { aggregateRisk } from './assurance.mjs';
+export { sha256Hex } from './sha256.mjs';

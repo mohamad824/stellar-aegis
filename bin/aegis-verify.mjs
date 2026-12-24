@@ -1,19 +1,28 @@
 #!/usr/bin/env node
-// Standalone verifier — no trust in the app. Verifies a hash-chain export
-// and/or a sealed receipt JSON file. Exit 0 = valid, 1 = invalid.
-// Usage: node bin/aegis-verify.mjs <file.json> [--expected-head <hash>]
+// Standalone verifier — no trust in the app, no network.
+// Usage: node bin/aegis-verify.mjs <file.json|file.jsonl>
+//   [--expected-head <hash>] [--expected-count <n>]
+//   [--network testnet|public] [--max-age-ms <ms>] [--now-ms <ms>]
+// Exit: 0 VERIFIED · 1 INVALID · 3 INCOMPLETE/EXPIRED/UNVERIFIED · 2 usage
+// VERIFIED = internal integrity/binding/freshness only, NOT proof of
+// payment; check each ledger hash on Horizon/explorer independently.
 import { readFileSync } from 'node:fs';
-import { importAndVerifyChain } from '../src/chain.mjs';
-import { verifyReceipt } from '../src/evidence-receipt.mjs';
-const file = process.argv[2];
-if (!file) { console.error('usage: aegis-verify <file.json> [--expected-head <hash>]'); process.exit(2); }
-const headIdx = process.argv.indexOf('--expected-head');
-const expectedHead = headIdx >= 0 ? process.argv[headIdx + 1] : null;
-const text = readFileSync(file, 'utf8');
-let doc; try { doc = JSON.parse(text); } catch { console.log(JSON.stringify({ ok: false, errors: ['invalid JSON'] })); process.exit(1); }
-let result;
-if (doc.chain || Array.isArray(doc)) result = importAndVerifyChain(text, { expectedHead });
-else if (doc.receipt) result = verifyReceipt(doc.receipt, doc.expectedDigest || null);
-else result = verifyReceipt(doc);
+import { verifyEvidence } from '../src/verifier.mjs';
+const args = process.argv.slice(2);
+const file = args.find(a => !a.startsWith('--'));
+if (!file) { console.error('usage: aegis-verify <file> [--expected-head h] [--expected-count n] [--network testnet|public]'); process.exit(2); }
+const flag = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
+const num = name => { const v = flag(name); return v == null ? null : Number(v); };
+let text;
+try { text = readFileSync(file, 'utf8'); }
+catch (e) { console.log(JSON.stringify({ status: 'UNVERIFIED', ok: false, errors: [String(e.message)] }, null, 2)); process.exit(3); }
+const result = verifyEvidence(text, {
+  expectedHead: flag('--expected-head'),
+  expectedCount: num('--expected-count'),
+  expectedNetwork: flag('--network'),
+  network: flag('--network'),
+  maxAgeMs: num('--max-age-ms'),
+  nowMs: num('--now-ms') ?? Date.now(),
+});
 console.log(JSON.stringify(result, null, 2));
-process.exit(result.ok ? 0 : 1);
+process.exit(result.status === 'VERIFIED' ? 0 : result.status === 'INVALID' ? 1 : 3);
