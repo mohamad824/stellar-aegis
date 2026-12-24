@@ -26,8 +26,21 @@
 use crate::guard::{Check, Payout, ReleaseOutcome, ReserveOutcome, SettleOutcome};
 use crate::receipt::sha256_hex;
 use crate::settlement::{
-    verify_settlement, verify_settlement_at, LedgerTransaction, SettlementProof,
+    validate_evidence_context, verify_settlement, verify_settlement_at, LedgerEvidence,
+    LedgerTransaction, SettlementProof,
 };
+
+/// Reservation binding (Fase 3): network/plan/envelope/receipt the
+/// reservation was made for. Settlement evidence from another
+/// network is refused; digests are stored for audit.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReservationBinding {
+    pub network: Option<String>,
+    pub plan_digest: Option<String>,
+    pub envelope_digest: Option<String>,
+    pub receipt_digest: Option<String>,
+    pub operation_index: Option<i64>,
+}
 use crate::{normalize_asset, parse_stroops};
 use postgres::{Client, GenericClient, NoTls};
 
@@ -56,7 +69,21 @@ CREATE INDEX IF NOT EXISTS idx_aegis_fingerprint
   ON aegis_reservations (fingerprint);
 ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS settled_ledger BIGINT;
 ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS settled_operation_index BIGINT;
-ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS settlement_evidence_digest TEXT;";
+ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS settlement_evidence_digest TEXT;
+ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS binding_network TEXT;
+ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS plan_digest TEXT;
+ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS envelope_digest TEXT;
+ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS receipt_digest TEXT;
+ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS bound_operation_index BIGINT;
+ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS settlement_network TEXT;
+ALTER TABLE aegis_reservations ADD COLUMN IF NOT EXISTS settled_at_ms BIGINT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_aegis_evidence_identity
+  ON aegis_reservations (settlement_network, hash, settled_operation_index)
+  WHERE hash IS NOT NULL AND settled_operation_index IS NOT NULL;
+CREATE TABLE IF NOT EXISTS aegis_chain (
+  idx BIGINT PRIMARY KEY, prev_hash TEXT NOT NULL UNIQUE,
+  hash TEXT NOT NULL UNIQUE, type TEXT NOT NULL,
+  payload TEXT NOT NULL, at_ms BIGINT NOT NULL);";
 
 pub struct PgGuardStore {
     client: Client,
@@ -92,11 +119,13 @@ impl PgGuardStore {
              ('reservation_id','sender','idempotency_key','fingerprint','destination', \
               'asset','amount','memo','status','reserved_by','reserved_at_ms', \
               'expires_at_ms','confirmed_similar','hash','settled_ledger', \
-              'settled_operation_index','settlement_evidence_digest')",
+              'settled_operation_index','settlement_evidence_digest', \
+              'binding_network','plan_digest','envelope_digest','receipt_digest', \
+              'bound_operation_index','settlement_network','settled_at_ms')",
             &[],
         )?;
         let n: i64 = rows[0].get(0);
-        Ok(n == 17)
+        Ok(n == 24)
     }
 
     fn purge_expired(client: &mut impl GenericClient, now_ms: i64) -> Result<(), postgres::Error> {
@@ -182,6 +211,39 @@ impl PgGuardStore {
         ttl_ms: Option<i64>,
         now_ms: i64,
     ) -> Result<ReserveOutcome, postgres::Error> {
+        self.reserve_with_binding(payout, reserved_by, confirm_similar, ttl_ms, now_ms, None)
+    }
+
+    pub fn reserve_with_binding(
+        &mut self,
+        payout: &Payout,
+        reserved_by: &str,
+        confirm_similar: bool,
+        ttl_ms: Option<i64>,
+        now_ms: i64,
+        binding: Option<&ReservationBinding>,
+    ) -> Result<ReserveOutcome, postgres::Error> {
+        if let Some(b) = binding {
+            let hex64 = |v: &Option<String>| {
+                v.as_deref().is_none_or(|h| {
+                    h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit())
+                })
+            };
+            if b.network.as_deref().is_some_and(|n| n != "public" && n != "testnet")
+                || !hex64(&b.plan_digest)
+                || !hex64(&b.envelope_digest)
+                || !hex64(&b.receipt_digest)
+                || b.operation_index.is_some_and(|i| i < 0)
+            {
+                return Ok(ReserveOutcome {
+                    reserved: false,
+                    reservation_id: None,
+                    check: Check::Blocked {
+                        detail: "Malformed reservation binding; refusing fail-closed.".into(),
+                    },
+                });
+            }
+        }
         // Fail-closed parity with the in-memory guard: an empty
         // operator id, a non-positive TTL (lease born expired, which
         // would silently re-allow duplicates) or an overflowing
@@ -257,8 +319,10 @@ impl PgGuardStore {
         let rows = tx.query(
             "INSERT INTO aegis_reservations \
                (sender, idempotency_key, fingerprint, destination, asset, amount, memo, \
-                status, reserved_by, reserved_at_ms, expires_at_ms, confirmed_similar) \
-             VALUES ($1,$2,$3,$4,$5,$6,$7,'reserved',$8,$9,$10,$11) \
+                status, reserved_by, reserved_at_ms, expires_at_ms, confirmed_similar, \
+                binding_network, plan_digest, envelope_digest, receipt_digest, \
+                bound_operation_index) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,'reserved',$8,$9,$10,$11,$12,$13,$14,$15,$16) \
              ON CONFLICT (sender, idempotency_key) DO NOTHING \
              RETURNING reservation_id",
             &[
@@ -273,6 +337,11 @@ impl PgGuardStore {
                 &now_ms,
                 &expires_at_ms,
                 &confirmed_similar,
+                &binding.and_then(|b| b.network.as_ref()),
+                &binding.and_then(|b| b.plan_digest.as_ref()),
+                &binding.and_then(|b| b.envelope_digest.as_ref()),
+                &binding.and_then(|b| b.receipt_digest.as_ref()),
+                &binding.and_then(|b| b.operation_index),
             ],
         )?;
         let outcome = match rows.first() {
@@ -350,6 +419,38 @@ impl PgGuardStore {
         tx: &LedgerTransaction,
         expected_operation_index: Option<usize>,
     ) -> Result<Result<SettleOutcome, SettlementProof>, postgres::Error> {
+        self.settle_verified_core(reservation_id, expected_hash, tx, expected_operation_index, None)
+    }
+
+    /// Production settlement from structured ledger evidence
+    /// (Fase 2): network binding, 64-hex hash, freshness,
+    /// completeness and memo type are validated in addition to the
+    /// operation match; expired leases refuse; the evidence identity
+    /// unique index makes one ledger operation settle at most one
+    /// reservation; settled_at_ms + evidence digest are stored.
+    pub fn mark_settled_verified_evidence(
+        &mut self,
+        reservation_id: &str,
+        evidence: &LedgerEvidence,
+        now_ms: i64,
+    ) -> Result<Result<SettleOutcome, SettlementProof>, postgres::Error> {
+        self.settle_verified_core(
+            reservation_id,
+            &evidence.tx.hash.clone(),
+            &evidence.tx,
+            evidence.operation_index,
+            Some((evidence, now_ms)),
+        )
+    }
+
+    fn settle_verified_core(
+        &mut self,
+        reservation_id: &str,
+        expected_hash: &str,
+        tx: &LedgerTransaction,
+        expected_operation_index: Option<usize>,
+        evidence: Option<(&LedgerEvidence, i64)>,
+    ) -> Result<Result<SettleOutcome, SettlementProof>, postgres::Error> {
         if expected_hash.is_empty() || expected_hash != tx.hash {
             return Ok(Err(SettlementProof::HashMismatch {
                 expected: expected_hash.into(),
@@ -359,7 +460,8 @@ impl PgGuardStore {
         let mut db_tx = self.client.transaction()?;
         let rows = db_tx.query(
             "SELECT sender, destination, asset, amount, memo, idempotency_key, \
-                    status, hash, settled_operation_index \
+                    status, hash, settled_operation_index, binding_network, \
+                    bound_operation_index, expires_at_ms, settlement_network \
              FROM aegis_reservations WHERE reservation_id=$1 FOR UPDATE",
             &[&reservation_id],
         )?;
@@ -378,7 +480,34 @@ impl PgGuardStore {
         let status: String = row.get(6);
         let stored_hash: Option<String> = row.get(7);
         let stored_operation: Option<i64> = row.get(8);
-        let proof = match expected_operation_index {
+        let binding_network: Option<String> = row.get(9);
+        let bound_operation: Option<i64> = row.get(10);
+        let expires_at_ms: Option<i64> = row.get(11);
+        let stored_network: Option<String> = row.get(12);
+        // Bound operation index wins; a conflicting claimed index is
+        // ambiguous evidence and proves nothing.
+        let operation_index = match (bound_operation, expected_operation_index) {
+            (Some(bound), Some(claimed)) if bound != claimed as i64 => {
+                return Ok(Err(SettlementProof::Malformed {
+                    detail: "evidence operation index differs from reservation binding".into(),
+                }));
+            }
+            (Some(bound), _) => Some(bound as usize),
+            (None, claimed) => claimed,
+        };
+        if let Some((ev, now_ms)) = evidence {
+            if let Err(proof) =
+                validate_evidence_context(&payout, ev, binding_network.as_deref(), now_ms)
+            {
+                return Ok(Err(proof));
+            }
+            if status == "reserved" && expires_at_ms.is_some_and(|e| e <= now_ms) {
+                return Ok(Err(SettlementProof::Malformed {
+                    detail: "reservation lease expired before settlement; manual review".into(),
+                }));
+            }
+        }
+        let proof = match operation_index {
             Some(index) => verify_settlement_at(&payout, tx, index),
             None => verify_settlement(&payout, tx),
         };
@@ -388,28 +517,32 @@ impl PgGuardStore {
             operation_index,
         } = proof
         else {
-            // Rejected: roll back by dropping the transaction; the
-            // reservation stays exactly as it was.
             return Ok(Err(proof));
         };
+        let network: String = evidence
+            .map(|(ev, _)| ev.network.clone())
+            .or_else(|| binding_network.clone())
+            .unwrap_or_else(|| "unspecified".into());
         if status == "settled" {
             db_tx.commit()?;
-            return Ok(
-                if stored_hash.as_deref() == Some(hash.as_str())
-                    && stored_operation == Some(operation_index as i64)
-                {
-                    Ok(SettleOutcome::AlreadySettled)
-                } else {
-                    Err(SettlementProof::HashMismatch {
-                        expected: stored_hash.unwrap_or_default(),
-                        actual: hash,
-                    })
-                },
-            );
+            let same = stored_hash.as_deref() == Some(hash.as_str())
+                && stored_operation == Some(operation_index as i64)
+                && stored_network
+                    .as_deref()
+                    .is_none_or(|n| n == network || n == "unspecified");
+            return Ok(if same {
+                Ok(SettleOutcome::AlreadySettled)
+            } else {
+                Err(SettlementProof::HashMismatch {
+                    expected: stored_hash.unwrap_or_default(),
+                    actual: hash,
+                })
+            });
         }
+        let settled_at_ms: Option<i64> = evidence.map(|(_, now_ms)| now_ms);
         let evidence_digest = sha256_hex(
             format!(
-                "{reservation_id}|{}|{}|{}|{}|{}|{}|{hash}|{ledger}|{operation_index}",
+                "{reservation_id}|{}|{}|{}|{}|{}|{}|{network}|{hash}|{ledger}|{operation_index}",
                 payout.sender,
                 payout.destination,
                 payout.asset,
@@ -419,10 +552,11 @@ impl PgGuardStore {
             )
             .as_bytes(),
         );
-        let n = db_tx.execute(
+        let updated = db_tx.execute(
             "UPDATE aegis_reservations SET status='settled', hash=$2, \
                     settled_ledger=$3, settled_operation_index=$4, \
-                    settlement_evidence_digest=$5, expires_at_ms=NULL \
+                    settlement_evidence_digest=$5, settlement_network=$6, \
+                    settled_at_ms=$7, expires_at_ms=NULL \
              WHERE reservation_id=$1 AND status='reserved'",
             &[
                 &reservation_id,
@@ -430,8 +564,21 @@ impl PgGuardStore {
                 &ledger,
                 &(operation_index as i64),
                 &evidence_digest,
+                &network,
+                &settled_at_ms,
             ],
-        )?;
+        );
+        let n = match updated {
+            Ok(n) => n,
+            Err(e) if e.code() == Some(&postgres::error::SqlState::UNIQUE_VIOLATION) => {
+                // Evidence identity already settled another reservation.
+                return Ok(Err(SettlementProof::EvidenceReused {
+                    hash,
+                    operation_index,
+                }));
+            }
+            Err(e) => return Err(e),
+        };
         db_tx.commit()?;
         Ok(Ok(if n == 1 {
             SettleOutcome::Settled
@@ -682,12 +829,6 @@ impl PgGuardStore {
         at_ms: i64,
     ) -> Result<(i64, String), postgres::Error> {
         let mut tx = self.client.transaction()?;
-        tx.batch_execute(
-            "CREATE TABLE IF NOT EXISTS aegis_chain (\
-             idx BIGINT PRIMARY KEY, prev_hash TEXT NOT NULL UNIQUE,\
-             hash TEXT NOT NULL UNIQUE, type TEXT NOT NULL,\
-             payload TEXT NOT NULL, at_ms BIGINT NOT NULL)",
-        )?;
         tx.execute("SELECT pg_advisory_xact_lock(hashtext('aegis_chain'))", &[])?;
         let rows = tx.query(
             "SELECT idx, hash FROM aegis_chain ORDER BY idx DESC LIMIT 1",

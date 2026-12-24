@@ -49,6 +49,9 @@ pub enum SettlementProof {
     /// Evidence itself is malformed (empty hash, non-positive
     /// ledger, mismatched inner/outer binding): proves nothing.
     Malformed { detail: String },
+    /// This ledger operation already settled a different
+    /// reservation: one operation settles at most one reservation.
+    EvidenceReused { hash: String, operation_index: usize },
 }
 
 fn operation_matches(payout: &Payout, tx: &LedgerTransaction, op: &LedgerOperation) -> bool {
@@ -251,4 +254,70 @@ pub fn verify_fee_bump_settlement(
         }),
         proof => Err(proof),
     }
+}
+
+/// Structured ledger evidence for production settlement (Fase 2):
+/// the transaction plus the context a bare transaction cannot carry
+/// — which network it was read from, when it was fetched, whether
+/// the operation list is proven complete, and the memo type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LedgerEvidence {
+    pub tx: LedgerTransaction,
+    /// "public" or "testnet".
+    pub network: String,
+    pub fetched_at_ms: i64,
+    pub operations_complete: bool,
+    /// Horizon memo_type: "text", "none", "hash", "id", "return".
+    pub memo_type: String,
+    pub expected_hash: Option<String>,
+    pub operation_index: Option<usize>,
+}
+
+pub const MAX_EVIDENCE_AGE_MS: i64 = 10 * 60 * 1000;
+
+/// Validate evidence context (network/hash/freshness/completeness/
+/// memo type) before operation matching. Any failure is Malformed
+/// or HashMismatch — never Proven.
+pub fn validate_evidence_context(
+    payout: &Payout,
+    evidence: &LedgerEvidence,
+    bound_network: Option<&str>,
+    now_ms: i64,
+) -> Result<(), SettlementProof> {
+    let malformed = |detail: &str| SettlementProof::Malformed { detail: detail.into() };
+    let hash = evidence.tx.hash.to_lowercase();
+    if hash.len() != 64 || !hash.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(malformed("evidence hash must be 64 hex characters"));
+    }
+    if let Some(expected) = &evidence.expected_hash {
+        if expected.to_lowercase() != hash {
+            return Err(SettlementProof::HashMismatch {
+                expected: expected.clone(),
+                actual: evidence.tx.hash.clone(),
+            });
+        }
+    }
+    if evidence.network != "public" && evidence.network != "testnet" {
+        return Err(malformed("evidence network must be public or testnet"));
+    }
+    if let Some(bound) = bound_network {
+        if bound != evidence.network {
+            return Err(malformed("evidence network differs from reservation binding"));
+        }
+    }
+    if !evidence.operations_complete {
+        return Err(malformed("operation list not proven complete; partial evidence never settles"));
+    }
+    if evidence.fetched_at_ms > now_ms + 60_000 || now_ms - evidence.fetched_at_ms > MAX_EVIDENCE_AGE_MS {
+        return Err(malformed("evidence is stale or from the future; re-fetch before settling"));
+    }
+    let memo_ok = if payout.memo.is_empty() {
+        evidence.memo_type == "none" && evidence.tx.memo.is_empty()
+    } else {
+        evidence.memo_type == "text" && evidence.tx.memo == payout.memo
+    };
+    if !memo_ok {
+        return Err(malformed("evidence memo or memo type does not match reservation"));
+    }
+    Ok(())
 }
