@@ -61,6 +61,7 @@ export function payoutWellFormed(payout) {
   const stroops = amt ? BigInt(amt[1]) * 10000000n + BigInt((amt[2] || '').padEnd(7, '0') || '0') : null;
   return !!payout && clean(payout.sender) && clean(payout.destination)
     && clean(payout.asset) && stroops !== null && stroops > 0n
+    && stroops <= 9223372036854775807n // Stellar int64 stroop ceiling (Rust parity)
     && (payout.idempotencyKey == null
       || (typeof payout.idempotencyKey === 'string' && payout.idempotencyKey.length > 0
         && payout.idempotencyKey.length <= 256));

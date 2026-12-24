@@ -16,7 +16,7 @@ cost paid by a team that has not yet bought its first user.
   bottleneck in any real deployment is Horizon/network/signing UX,
   which a language swap does not move.
 - **Parity burden triples.** Decision rules already exist twice
-  (Rust authoritative + JS mirror) held together by 1,200 parity
+  (Rust authoritative + JS mirror) held together by 2,000 parity
   vectors and a CI differential job. A third implementation must
   join that regime or silently diverge — divergence in a payment
   gate is a safety bug, not a style issue.

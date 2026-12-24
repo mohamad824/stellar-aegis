@@ -29,7 +29,7 @@ Execute is unsigned handoff only, not self-execution.
 Submit only after Zul preview + explicit confirmation.
 
 ## Fase 6–11 update (draft only — NOT submitted, video held by Zul)
-- 1,200 shared Rust↔JS parity vectors, differential, CI-gated.
+- 2,000 shared Rust↔JS parity vectors, differential, CI-gated.
 - Independent verifier: VERIFIED/INVALID/INCOMPLETE/EXPIRED/
   UNVERIFIED, head/binding/ledger links/network, duplicate/missing/
   tamper/replay; sample receipt + bundle downloads. Internal receipt

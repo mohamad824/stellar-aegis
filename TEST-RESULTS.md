@@ -8,6 +8,22 @@ Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.m
 One-command reproduction: `npm run validate` (see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)).
 
+## CI run 51674362880 fix — 25 Dec 2026
+
+Root cause: commit `aa595fe` grew parity vectors 1,200 → 2,000 but
+`.github/workflows/ci.yml` still grepped the stale marker
+`PARITY VECTORS EXECUTED: 1200 cases`; all 8 Rust parity tests passed
+(marker printed `2000 cases`), the grep exited 1. Reproduced locally
+with the exact CI step. Fix: CI derives the expected count from
+`test-vectors/parity-vectors.json` (floor 2,000), requires the JS and
+Rust EXECUTED markers plus non-zero pass / zero skipped-ignored
+summaries. Edge regression added both languages (malformed, missing,
+boundary, overflow, duplicate, UNKNOWN); it exposed an amount-overflow
+parity gap — JS `payoutWellFormed` now caps stroops at the Stellar
+int64 ceiling, matching Rust `Payout::is_well_formed`.
+Reproduce: `node --test test/parity-vectors.test.mjs` and
+`cargo test --manifest-path rust/Cargo.toml --test parity_vectors -- --nocapture`.
+
 ## ELITE transformation — 25 Dec 2026 (supersedes final below)
 
 | Suite | Result |

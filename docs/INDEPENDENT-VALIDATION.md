@@ -441,7 +441,7 @@ No independent reviewer has done this yet.
 - Parity: `node scripts/generate-parity-vectors.mjs --check`,
   `node --test test/parity-vectors.test.mjs`,
   `cargo test --manifest-path rust/Cargo.toml --test parity_vectors`
-  — identical 1,200 vectors; any disagreement is a finding.
+  — identical 2,000 vectors; any disagreement is a finding.
 - Verifier: `node bin/aegis-verify.mjs docs/sample-evidence-bundle.json
   --network testnet` (VERIFIED), tamper one character (INVALID),
   truncate with `--expected-count 3` (INCOMPLETE), wrong

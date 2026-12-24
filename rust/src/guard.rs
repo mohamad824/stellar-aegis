@@ -74,7 +74,7 @@ impl Payout {
         clean(&self.sender)
             && clean(&self.destination)
             && clean(&self.asset)
-            && parse_stroops(&self.amount).is_some_and(|a| a > 0)
+            && parse_stroops(&self.amount).is_some_and(|a| a > 0 && a <= i64::MAX as i128)
             && self
                 .idempotency_key
                 .as_deref()

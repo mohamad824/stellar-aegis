@@ -6,7 +6,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { aggregateRisk, lifecycleTransition } from '../src/assurance.mjs';
-import { DuplicateGuard, MemoryGuardStore } from '../src/engines/guard.mjs';
+import { DuplicateGuard, MemoryGuardStore, payoutWellFormed } from '../src/engines/guard.mjs';
 import { validatePlanSequences } from '../src/engines/planner.mjs';
 import { verifySettlement } from '../src/engines/settlement.mjs';
 import { sealReceipt, verifyReceipt, receiptDigest } from '../src/evidence-receipt.mjs';
@@ -15,6 +15,7 @@ import { appendEntry, verifyChain } from '../src/chain.mjs';
 const doc = JSON.parse(readFileSync(
   new URL('../test-vectors/parity-vectors.json', import.meta.url), 'utf8'));
 const byCat = c => doc.cases.filter(x => x.category === c);
+let executed = 0; const run = c => { const v = byCat(c); executed += v.length; return v; };
 
 test('parity vectors: exactly 2000 deterministic cases, 8 categories x 250', () => {
   assert.equal(doc.count, 2000, `count ${doc.count}`);
@@ -25,7 +26,7 @@ test('parity vectors: exactly 2000 deterministic cases, 8 categories x 250', () 
 });
 
 test('parity verdict (250)', () => {
-  for (const c of byCat('verdict')) {
+  for (const c of run('verdict')) {
     const v = aggregateRisk(c.input.severities);
     assert.equal(v, c.expected.verdict, c.id);
     assert.equal(v === 'GO', c.expected.maySign, c.id);
@@ -41,16 +42,16 @@ function guardOutcomes(attempts) {
   });
 }
 test('parity reservation (250)', () => {
-  for (const c of byCat('reservation'))
+  for (const c of run('reservation'))
     assert.deepEqual(guardOutcomes(c.input.attempts), c.expected.outcomes, c.id);
 });
 test('parity idempotency (250)', () => {
-  for (const c of byCat('idempotency'))
+  for (const c of run('idempotency'))
     assert.deepEqual(guardOutcomes(c.input.attempts), c.expected.outcomes, c.id);
 });
 
 test('parity gate sequence+binding (250)', () => {
-  for (const c of byCat('gate')) {
+  for (const c of run('gate')) {
     const { steps, currentSequence, bindingMode, simulationSafe } = c.input;
     const plan = { steps: steps.map(s => ({ step: s.step, action: s.action,
       signer: s.signer, xdr: s.hasXdr ? 'AAAA' : null, blocked: s.blocked,
@@ -91,7 +92,7 @@ test('parity gate sequence+binding (250)', () => {
 });
 
 test('parity settlement (250)', () => {
-  for (const c of byCat('settlement')) {
+  for (const c of run('settlement')) {
     const { payout, tx, operationIndex } = c.input;
     const ops = tx.operations.map(op => ({ type: op.type,
       source_account: op.source, to: op.to, amount: op.amount,
@@ -113,13 +114,13 @@ test('parity settlement (250)', () => {
 });
 
 test('parity recovery lifecycle (250)', () => {
-  for (const c of byCat('recovery'))
+  for (const c of run('recovery'))
     assert.equal(lifecycleTransition(c.input.from, c.input.to).ok,
       c.expected.ok, c.id);
 });
 
 test('parity receipt digest+validity (250)', () => {
-  for (const c of byCat('receipt')) {
+  for (const c of run('receipt')) {
     const sealed = sealReceipt(c.input.receipt);
     assert.equal(receiptDigest(c.input.receipt), c.expected.digest, c.id);
     const candidate = c.input.tamper
@@ -129,7 +130,7 @@ test('parity receipt digest+validity (250)', () => {
 });
 
 test('parity hashchain (250)', () => {
-  for (const c of byCat('hashchain')) {
+  for (const c of run('hashchain')) {
     let chain = [];
     for (const e of c.input.entries)
       chain = appendEntry(chain, { type: e.type, payload: e.payload,
@@ -142,4 +143,34 @@ test('parity hashchain (250)', () => {
     assert.equal(v.ok, c.expected.ok, c.id);
     if (c.expected.ok) assert.equal(v.head, c.expected.head, c.id);
   }
+});
+
+// Regression (CI run 51674362880): malformed / missing / boundary /
+// overflow / duplicate / UNKNOWN inputs fail closed identically to Rust.
+test('parity edge regression: malformed, missing, boundary, overflow, duplicate, UNKNOWN', () => {
+  const base = { sender: 'GAAA', destination: 'GBBB', asset: 'XLM',
+    amount: '1', memo: '', idempotencyKey: 'edge-1' };
+  for (const amount of ['0', '-5', '1.00000001', '1e3', 'NaN', '', '.5', '5.',
+    '922337203685.4775808', '999999999999999999999999999999999999999999'])
+    assert.equal(payoutWellFormed({ ...base, amount }), false, amount);
+  assert.equal(payoutWellFormed({ ...base, amount: '922337203685.4775807' }), true);
+  assert.equal(payoutWellFormed({ ...base, amount: '0.0000001' }), true);
+  for (const bad of [{ sender: '' }, { destination: undefined },
+    { asset: null }, { idempotencyKey: '' }])
+    assert.equal(payoutWellFormed({ ...base, ...bad }), false, JSON.stringify(bad));
+  assert.equal(payoutWellFormed({}), false);
+  assert.equal(payoutWellFormed(null), false);
+  const g = new DuplicateGuard(new MemoryGuardStore());
+  assert.equal(g.reserve(base, 'edge').reserved, true);
+  assert.equal(g.reserve(base, 'edge').reserved, false, 'duplicate blocked');
+  assert.equal(aggregateRisk(['unverified']), 'UNVERIFIED');
+  assert.equal(lifecycleTransition('UNKNOWN', 'RESERVED').ok, false);
+  assert.equal(lifecycleTransition('UNKNOWN', 'DRAFT').ok, false);
+  assert.equal(lifecycleTransition('NOPE', 'SETTLED').ok, false);
+});
+
+test('parity vectors: all cases executed (marker)', () => {
+  assert.equal(executed, doc.count, `executed ${executed} of ${doc.count}`);
+  assert.ok(executed >= 2000, 'zero/short execution must fail');
+  console.log(`PARITY VECTORS EXECUTED: ${executed} cases`);
 });

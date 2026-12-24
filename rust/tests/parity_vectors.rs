@@ -616,3 +616,83 @@ fn parity_hashchain() {
         }
     }
 }
+
+// Regression (CI run 51674362880): malformed / missing / boundary /
+// overflow / duplicate / UNKNOWN inputs fail closed identically to JS.
+#[test]
+fn parity_edge_regression() {
+    let base = Payout {
+        sender: "GAAA".into(),
+        destination: "GBBB".into(),
+        asset: "XLM".into(),
+        amount: "1".into(),
+        memo: String::new(),
+        idempotency_key: Some("edge-1".into()),
+    };
+    for amount in [
+        "0",
+        "-5",
+        "1.00000001",
+        "1e3",
+        "NaN",
+        "",
+        ".5",
+        "5.",
+        "922337203685.4775808",
+        "999999999999999999999999999999999999999999",
+    ] {
+        assert!(
+            !Payout {
+                amount: amount.into(),
+                ..base.clone()
+            }
+            .is_well_formed(),
+            "{amount}"
+        );
+    }
+    assert!(Payout {
+        amount: "922337203685.4775807".into(),
+        ..base.clone()
+    }
+    .is_well_formed());
+    assert!(Payout {
+        amount: "0.0000001".into(),
+        ..base.clone()
+    }
+    .is_well_formed());
+    assert!(!Payout {
+        sender: String::new(),
+        ..base.clone()
+    }
+    .is_well_formed());
+    assert!(!Payout {
+        destination: String::new(),
+        ..base.clone()
+    }
+    .is_well_formed());
+    assert!(!Payout {
+        asset: String::new(),
+        ..base.clone()
+    }
+    .is_well_formed());
+    assert!(!Payout {
+        idempotency_key: Some(String::new()),
+        ..base.clone()
+    }
+    .is_well_formed());
+    let mut g = DuplicateGuard::new();
+    assert!(
+        g.reserve(base.clone(), "edge", false, None, 1_766_534_400_000)
+            .reserved
+    );
+    assert!(
+        !g.reserve(base, "edge", false, None, 1_766_534_400_000)
+            .reserved
+    );
+    assert_eq!(
+        aggregate_risk(&[FindingSeverity::Unverified]).label(),
+        "UNVERIFIED"
+    );
+    assert!(!LifecycleState::Unknown.can_transition(LifecycleState::Reserved));
+    assert!(!LifecycleState::Unknown.can_transition(LifecycleState::Draft));
+}
