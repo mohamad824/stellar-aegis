@@ -26,6 +26,7 @@
 //! execution anywhere in this crate: outputs are verdicts, reservations and
 //! unsigned-action decisions for a human signer outside Aegis.
 
+pub mod assurance;
 pub mod diagnosis;
 pub mod evidence;
 pub mod fee_bump;
