@@ -5,7 +5,7 @@
 // sender, destination, asset, amount to the stroop, and text memo.
 // Forged, mismatched, ambiguous, partial, stale or expired evidence
 // proves nothing and leaves the reservation untouched (fail-closed).
-import { createHash } from 'node:crypto';
+import { sha256Hex } from '../sha256.mjs';
 import { canonicalJson } from '../chain.mjs';
 
 export const normalizeAssetLabel = a => (a === 'native' ? 'XLM' : a);
@@ -32,8 +32,7 @@ const opAsset = op => op.asset_type === 'native' ? 'XLM'
 // settlement so any later swap of hash/ledger/index/network/amount
 // is detectable against the record.
 export function settlementEvidenceDigest(binding, core) {
-  return createHash('sha256').update(
-    'stellar-aegis/settlement-evidence/v1\n' + canonicalJson({ binding, core }), 'utf8').digest('hex');
+  return sha256Hex('stellar-aegis/settlement-evidence/v1\n' + canonicalJson({ binding, core }));
 }
 export const evidenceIdentity = core => `${core.network}:${core.hash}:${core.operationIndex}`;
 

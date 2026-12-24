@@ -1,16 +1,55 @@
 // Input validation — network passphrase / issuer / destination / asset.
-// Fail-closed and pure (no network): a value that cannot be proven
-// well-formed is rejected with a reason, never coerced to a default.
-// In particular a custom/unknown network passphrase is never silently
-// treated as PUBLIC, and a secret seed (S...) is never accepted where
-// a public address belongs. Aegis holds no keys.
-import * as S from '@stellar/stellar-sdk';
+// Fail-closed and pure (no network, no platform imports — identical in
+// Node and the browser so the dashboard runs production validation):
+// a value that cannot be proven well-formed is rejected with a reason,
+// never coerced to a default. In particular a custom/unknown network
+// passphrase is never silently treated as PUBLIC, and a secret seed
+// (S...) is never accepted where a public address belongs. Aegis
+// holds no keys. StrKey decoding (RFC4648 base32 + CRC16-XModem
+// checksum) is implemented here and parity-tested against the
+// official Stellar SDK; the SDK remains the XDR transport.
 
 export const KNOWN_NETWORK_PASSPHRASES = Object.freeze({
-  public: S.Networks.PUBLIC,
-  testnet: S.Networks.TESTNET,
-  futurenet: S.Networks.FUTURENET,
+  public: 'Public Global Stellar Network ; September 2015',
+  testnet: 'Test SDF Network ; September 2015',
+  futurenet: 'Test SDF Future Network ; October 2022',
 });
+
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function base32Decode(str) {
+  let bits = 0, value = 0; const out = [];
+  for (const ch of str) {
+    const idx = B32.indexOf(ch);
+    if (idx < 0) return null;
+    value = (value << 5) | idx; bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  if (bits >= 5 || (value & ((1 << bits) - 1)) !== 0) return null;
+  return Uint8Array.from(out);
+}
+function crc16Xmodem(bytes) {
+  let crc = 0;
+  for (const b of bytes) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++)
+      crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc;
+}
+// version byte -> [kind, payloadBytes]
+const STRKEY_KINDS = { 48: ['account', 32], 96: ['muxed', 40],
+  16: ['contract', 32], 144: ['secret', 32] };
+export function strKeyKind(address) {
+  if (typeof address !== 'string' || !/^[A-Z2-7]+$/.test(address)) return null;
+  const raw = base32Decode(address);
+  if (!raw || raw.length < 3) return null;
+  const spec = STRKEY_KINDS[raw[0]];
+  if (!spec || raw.length !== 1 + spec[1] + 2) return null;
+  const body = raw.subarray(0, raw.length - 2);
+  const want = crc16Xmodem(body);
+  const got = raw[raw.length - 2] | (raw[raw.length - 1] << 8);
+  return want === got ? spec[0] : null;
+}
 
 const isStr = v => typeof v === 'string' && v.length > 0;
 const fail = (errors, extra = {}) => ({ ok: false, errors, ...extra });
@@ -18,12 +57,7 @@ const pass = (extra = {}) => ({ ok: true, errors: [], ...extra });
 
 export function addressKind(address) {
   if (!isStr(address)) return null;
-  const a = address.trim();
-  if (S.StrKey.isValidEd25519PublicKey(a)) return 'account'; // G...
-  if (S.StrKey.isValidMed25519PublicKey(a)) return 'muxed'; // M...
-  if (S.StrKey.isValidContract(a)) return 'contract'; // C...
-  if (S.StrKey.isValidEd25519SecretSeed(a)) return 'secret'; // S... — never an address
-  return null;
+  return strKeyKind(address.trim());
 }
 
 // Destination for a classic payment: G... account, or M... muxed when

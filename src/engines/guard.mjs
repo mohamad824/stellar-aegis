@@ -49,6 +49,20 @@ export const DEFAULT_RESERVATION_TTL_MS = 24 * 60 * 60 * 1000;
 export const reservationExpired = (e, now = Date.now()) =>
   !!e && e.status === 'reserved' && !!e.expiresAt && Date.parse(e.expiresAt) <= now;
 export const senderOf = r => r?.sender ?? r?.source ?? r?.from ?? null;
+// Malformed payouts are never reservable (Rust Payout::is_well_formed
+// parity): empty/oversized/whitespace identity, non-positive or
+// unparsable amount, empty/oversized idempotency key fail closed.
+export function payoutWellFormed(payout) {
+  const clean = v => typeof v === 'string' && v.length > 0 && v.length <= 128
+    && !/[\s\u0000-\u001f\u007f]/.test(v);
+  const amt = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(payout?.amount ?? ''));
+  const stroops = amt ? BigInt(amt[1]) * 10000000n + BigInt((amt[2] || '').padEnd(7, '0') || '0') : null;
+  return !!payout && clean(payout.sender) && clean(payout.destination)
+    && clean(payout.asset) && stroops !== null && stroops > 0n
+    && (payout.idempotencyKey == null
+      || (typeof payout.idempotencyKey === 'string' && payout.idempotencyKey.length > 0
+        && payout.idempotencyKey.length <= 256));
+}
 const senderCompat = (a, b) => !a || !b || a === b;
 // Single source for extracting a plan's payouts with sender/memo/key resolved.
 export function planPayouts(plan) {
@@ -220,6 +234,9 @@ export class DuplicateGuard {
     this.file = typeof fileOrStore === 'string' ? fileOrStore : null;
   }
   check(payout) {
+    if (!payoutWellFormed(payout)) return { key: null, digest: null, fingerprint: null,
+      allowed: false, blocked: true, requiresConfirmation: false,
+      detail: 'Malformed payout (empty identity, non-positive/unparsable amount, empty idempotency key); refusing fail-closed.' };
     this.store.refresh?.();
     const key = payoutKey(payout), fingerprint = payoutDigest(payout);
     if (key) {

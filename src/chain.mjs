@@ -1,14 +1,14 @@
 // Hash-chained evidence log (Aegis Verify): canonical JSON, SHA-256 chain.
 // Tamper / reorder / truncate / replay / missing-entry all detectable by a
 // standalone verifier with no trust in the app. Genesis prev = 64 zeros.
-import { createHash } from 'node:crypto';
+import { sha256Hex as pureSha256Hex } from './sha256.mjs';
 export const GENESIS_HASH = '0'.repeat(64);
 export function canonicalJson(value) {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
   return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonicalJson(value[k])).join(',') + '}';
 }
-export const sha256Hex = s => createHash('sha256').update(s, 'utf8').digest('hex');
+export const sha256Hex = pureSha256Hex;
 export function chainEntryHash(entry) {
   const { hash, ...rest } = entry;
   return sha256Hex('stellar-aegis/chain/v1\n' + canonicalJson(rest));

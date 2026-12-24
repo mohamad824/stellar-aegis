@@ -225,3 +225,31 @@ jobs:
             grep -Fq "$marker" /tmp/js-postgres-tests.log || { echo "MISSING EXECUTED MARKER: $marker"; exit 1; }
           done
           echo "All 14 required JS PostgreSQL EXECUTED markers present"
+
+  parity-differential:
+    # Fase 6: identical 1,200 shared vectors (independent spec
+    # oracle) against production JS and the Rust kernel. Any
+    # Rust<->JS disagreement on verdict/reservation/gate/settlement/
+    # recovery/idempotency/receipt/hashchain fails this job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22.13.0'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Vectors match generator (no drift)
+        run: node scripts/generate-parity-vectors.mjs --check
+      - name: JS parity (1,200 shared vectors)
+        run: node --test test/parity-vectors.test.mjs
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with: { toolchain: stable }
+      - name: Rust parity (identical vectors, EXECUTED marker required)
+        run: |
+          set -o pipefail
+          cargo test --manifest-path rust/Cargo.toml --test parity_vectors -- --nocapture 2>&1 | tee /tmp/parity.log
+          grep -Fq "PARITY VECTORS EXECUTED: 1200 cases" /tmp/parity.log
