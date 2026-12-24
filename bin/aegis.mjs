@@ -18,8 +18,9 @@ else if (cmd === 'rest') {
   const { createAegisServer } = await import('../src/rest.mjs');
   const port = Number(args[0] || process.env.PORT || 8787);
   const server = createAegisServer({ apiKey: process.env.AEGIS_API_KEY || null });
-  server.listen(port, () => console.log(
-    `Stellar Aegis REST on http://localhost:${port} (GET /health; no sign/submit endpoint; AEGIS_API_KEY ${process.env.AEGIS_API_KEY ? 'required' : 'not set — local use only'})`));
+  const host = process.env.HOST || '127.0.0.1';
+  server.listen(port, host, () => console.log(
+    `Stellar Aegis REST on http://${host}:${port} (GET /health; no sign/submit endpoint; AEGIS_API_KEY ${process.env.AEGIS_API_KEY ? 'required' : 'not set — local use only'})`));
 }
 else if (cmd === 'benchmark') {
   const { runBenchmarks, formatBenchmarkMarkdown } = await import('../src/benchmark.mjs');

@@ -16,6 +16,7 @@
 // is a minimal shared-secret check, not production auth (no users,
 // no scopes, no rate limiting: put a real gateway in front).
 import { createServer } from 'node:http';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { preflight, MODULES, TAGLINE } from './aegis.mjs';
 import { validatePaymentInput } from './validate.mjs';
 import { DuplicateGuard, MemoryGuardStore, reservePlan } from './engines/guard.mjs';
@@ -44,6 +45,11 @@ function assertNoSecretDeep(value, path = 'body', depth = 0) {
 // Pure-ish request handler (method, path, body, headers) →
 // {status, body}; the HTTP server below is a thin shell over it, so
 // the surface is testable without sockets.
+function bearerMatches(auth, apiKey) {
+  const a = createHash('sha256').update(String(auth)).digest();
+  const b = createHash('sha256').update(`Bearer ${apiKey}`).digest();
+  return timingSafeEqual(a, b);
+}
 export function createRestHandler({ guard, provider, apiKey = null } = {}) {
   const g = guard || new DuplicateGuard(new MemoryGuardStore());
   return async function handleRestRequest({ method, path, body = {}, headers = {} } = {}) {
@@ -58,7 +64,7 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
       }
       if (apiKey) {
         const auth = headers.authorization || headers.Authorization || '';
-        if (auth !== `Bearer ${apiKey}`) return reply(401, { ok: false, error: 'unauthorized' });
+        if (!bearerMatches(auth, apiKey)) return reply(401, { ok: false, error: 'unauthorized' });
       }
       if (!REST_ROUTES.includes(route)) {
         const knownPath = REST_ROUTES.some(r => r.endsWith(` ${path}`));
