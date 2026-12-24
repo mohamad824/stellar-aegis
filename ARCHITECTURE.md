@@ -141,3 +141,16 @@ ledger evidence, revalidated immediately before reissue.
 3. Every claim in CLAIMS.md maps to a reproducible test; see
    [TEST-RESULTS.md](TEST-RESULTS.md) and
    [docs/INDEPENDENT-VALIDATION.json](docs/INDEPENDENT-VALIDATION.json).
+
+## TOP5 modules + diagram
+```mermaid
+flowchart LR
+  V[Validate assurance] --> E[Execute reserve+gate unsigned]
+  E --> M[Monitor polling] --> R[Recover restart-resumable]
+  R --> VF[Verify hash chain + portal]
+  E -. operator signs outside .-> L[(Stellar ledger / Horizon)]
+  L --> M
+  VF --> C[(SQLite / PostgreSQL chain UNIQUE prev_hash)]
+```
+New modules: assurance, chain, recovery-machine, ledger-settlement,
+hashchain-store, simulator12; Rust assurance.rs parity mirror.

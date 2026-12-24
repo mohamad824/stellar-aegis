@@ -184,3 +184,9 @@ issue would expose live funds). Include the exact commit, a
 reproduction, and the invariant you believe is broken. A failed
 reproduction of our own claims is as valuable as a vulnerability:
 publish it with commands and outputs.
+
+## TOP5 security notes
+See docs/SECURITY-TEST-RESULTS.md: confirmed/fixed defects, attack
+coverage, residual risks, untested areas. No custody/keys/auto-sign
+in product; testnet demo keys are ephemeral, operator-side, never
+committed.

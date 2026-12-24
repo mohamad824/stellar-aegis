@@ -217,3 +217,33 @@ Aegis Execute is unsigned handoff only — Aegis does not execute payments
 itself. Signing authorization and the duplicate-signing burn are
 in-process only; out-of-band signing bypassing Aegis cannot be prevented
 (no custody). See CLAIMS.md, SECURITY.md and THREAT-MODEL.md.
+
+## TOP5 upgrade (24 Dec 2026)
+- **Assurance engine** (`src/assurance.mjs`): deterministic
+  GO/RISKY/WILL_FAIL/UNVERIFIED, reason codes, evidence expiry,
+  remediation; lifecycle state machine; **Monitor** (polling, not
+  real-time, bounded backoff + checkpoints + alerts).
+- **P0-A ledger-verified settlement** (`src/ledger-settlement.mjs`):
+  settlement only from Horizon tx+operations bound to the reservation
+  (hash/success/sender/dest/asset/amount/memo/op-index); forged,
+  mismatched and ambiguous evidence rejected.
+- **P0-B restart-resumable recovery** (`src/recovery-machine.mjs`):
+  persisted hash-chained state; in-flight at restart → UNKNOWN,
+  never auto-reissue; success only from ledger proof.
+- **P0-C fork-proof hash chain** (`src/chain.mjs`,
+  `src/hashchain-store.mjs`, Rust `pg_store::append_chain`): SQLite
+  BEGIN IMMEDIATE + UNIQUE(prev_hash); PostgreSQL advisory lock +
+  UNIQUE(prev_hash), 32-writer CI test. Standalone verifier
+  `node bin/aegis-verify.mjs <file.json>` and browser portal
+  `verify.html` (no trust in the app).
+- **Real testnet, 5 scenarios** (`demo/testnet-demo.mjs`,
+  `docs/TESTNET-EVIDENCE.json`): operator-signed outside the product
+  with ephemeral testnet accounts; hashes verified on Horizon.
+  Simulation parts labelled. Soroban decision: `docs/SOROBAN-DECISION.md`.
+- **Simulator + dashboard**: 12 deterministic scenarios
+  (`src/simulator12.mjs`), `index.html` judge path, `verify.html`.
+- Docs: `docs/TOP5_GAP_ANALYSIS.md`, `docs/DEMO-SCRIPT.md`,
+  `docs/SECURITY-TEST-RESULTS.md`, `docs/BENCHMARKS-TOP5.md`,
+  `docs/RUST-JS-CONTRACT.md`. Honest limits unchanged: pilot 0, no
+  independent reviewer/audit, traction 0/0, not production-ready,
+  single-server PG simulation not multi-host production.

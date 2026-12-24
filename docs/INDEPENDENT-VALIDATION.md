@@ -427,3 +427,11 @@ Publish, anywhere public and linkable:
 Until such a report exists, the correct summary of Stellar Aegis
 remains: **operator-verified, pilot 0, no independent reviewer, no
 audit, single-server simulation — promising, unproven.**
+
+## TOP5 verification addendum
+`node bin/aegis-verify.mjs docs/TESTNET-EVIDENCE.json` (exit 0, head
+published in file); open verify.html and tamper one character (must
+fail); re-check each testnet hash on Horizon/stellar.expert;
+`node --test test/top5-assurance.test.mjs test/top5-adversarial.test.mjs
+test/top5-parity.test.mjs`; Rust parity `cargo test --test top5_parity`.
+No independent reviewer has done this yet.

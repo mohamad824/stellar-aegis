@@ -66,3 +66,11 @@ accept it.
 4. Ledger evidence is eventually readable from Horizon or equivalent.
 5. The signing process runs the gate in-process (authorization is
    not transferable) and the wallet signs the bytes it displays.
+
+## TOP5 additions
+Forged Horizon evidence (hash mismatch rejected), chain fork by
+concurrent writers (UNIQUE prev_hash), restart duplicate reissue
+(in-flight → UNKNOWN), stale evidence reuse (UNVERIFIED + expiry),
+look-alike asset (registry + heuristics labelled). Residual: lying
+Horizon mirror, DB credential holder, compromised operator host.
+See docs/SECURITY-TEST-RESULTS.md.

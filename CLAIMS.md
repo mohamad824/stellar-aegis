@@ -25,3 +25,8 @@ docs/INDEPENDENT-VALIDATION.md (reviewer packages: threat model,
 assumptions, exact reproduce commands, expected results, limitations,
 failed/skipped, production risks, async-replication data-loss window;
 no independent reviewer yet). JS suite 66 tests (incl. 21 signing-security/recovery-state adversarial tests). Latest operator-run results in TEST-RESULTS.md; machine-readable report docs/INDEPENDENT-VALIDATION.json; SECURITY.md / ARCHITECTURE.md / THREAT-MODEL.md at repo root. The Rust core has zero mandatory external dependencies; PostgreSQL is an optional feature with additional dependencies.
+| TOP5 assurance + Monitor | Deterministic verdict incl. UNVERIFIED, lifecycle, polling monitor | src/assurance.mjs, test/top5-assurance.test.mjs | Polling not real-time; GO not a guarantee |
+| P0-A ledger settlement | Settle only on Horizon evidence bound to reservation | src/ledger-settlement.mjs + testnet S1/S2/S5 hashes in docs/TESTNET-EVIDENCE.json | Horizon trusted; compare independent mirror |
+| P0-B restart recovery | Persisted machine, UNKNOWN fail-closed, reissue once | src/recovery-machine.mjs + restart test | File persistence; PG-backed recovery state not yet |
+| P0-C hash chain | No fork SQLite+PG, standalone + browser verifier | src/chain.mjs, hashchain-store, Rust pg chain CI marker, verify.html | Tamper detection needs published head |
+| Testnet evidence | 5 scenarios real hashes where tx involved | docs/TESTNET-EVIDENCE.json, demo/testnet-demo.mjs | Testnet only; ephemeral accounts; S4 local guard, S5 lost-response simulated |
