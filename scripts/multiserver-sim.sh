@@ -25,7 +25,7 @@ docker run -d --name aegis-primary --network aegis-sim-net \
 for i in $(seq 1 30); do docker exec aegis-primary pg_isready -U postgres -d aegis && break; sleep 2; done
 docker exec aegis-primary psql -U postgres -d aegis -v ON_ERROR_STOP=1 -c \
   "CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD 'aegis';"
-docker exec aegis-primary bash -c "echo 'host replication replicator all md5' >> \$PGDATA/pg_hba.conf && echo 'host all all all md5' >> \$PGDATA/pg_hba.conf"
+docker exec aegis-primary bash -c "echo 'host replication replicator all trust' >> \$PGDATA/pg_hba.conf && echo 'host all all all trust' >> \$PGDATA/pg_hba.conf"
 docker exec aegis-primary psql -U postgres -d aegis -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET synchronous_standby_names = '*';" -c 'SELECT pg_reload_conf();'
 docker run -d --name aegis-standby --network aegis-sim-net \
   -e POSTGRES_PASSWORD=aegis -p 55433:5432 "$IMG" sleep infinity
@@ -38,7 +38,7 @@ AEGIS_PG_URL=postgres://postgres:aegis@localhost:55432/aegis node -e "
 import('pg').then(async ({default: pg}) => {
   const { PostgresGuardStore, AsyncDuplicateGuard } = await import('./src/stores/postgres-store.mjs');
   const c = new pg.Pool({ connectionString: process.env.AEGIS_PG_URL,
-    options: '-c synchronous_commit=remote_apply' });
+    options: '-c synchronous_commit=remote_apply -c statement_timeout=60000' });
   const store = new PostgresGuardStore(c); await store.init();
   const guard = new AsyncDuplicateGuard(store);
   const payout = { sender: 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF',
