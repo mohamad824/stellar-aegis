@@ -17,3 +17,36 @@ Conclusion: Aegis is built on the real Stellar stack — @stellar/stellar-sdk
 17.4.0, Horizon, Gatecheck, and SettleBack engines. If Zul meant Rust, that
 is a possible future port; the current engine is JavaScript on the official
 Stellar JS SDK. No Rush claim is made anywhere in this repo.
+
+## Rush as a programming language (checked 24 Dec 2026)
+
+Zul clarified: Rush the programming language. Real languages named Rush exist,
+none can be Aegis's main engine:
+
+1. **rush (rush-rs/rush)** — a real research language (CFG Wuppertal school
+   project, Mik Müller & Silas Groh): lexer/parser, tree-walking + VM
+   interpreters, Wasm/LLVM/RISC-V/x86-64 compilers, rush CLI.
+   https://github.com/rush-rs/rush — 35 stars, last push 1 Oct 2024,
+   GPL-3.0, README states verbatim it "cannot be considered
+   production-ready". Verified limits from its own samples
+   (samples/main.rush): types are only int (i64), float (f64), bool, and
+   ASCII char (u8); strings and arrays exist only in a commented-out
+   "PART TWO" future sketch. No string type, no arrays/structs, no file or
+   network I/O, no JSON, no HTTP client. Aegis's engine must call Horizon
+   over HTTPS, parse JSON, build/parse Stellar XDR, and handle account IDs,
+   asset codes, and memos as strings — none of that is expressible in rush
+   today. Porting the main engine to rush is therefore not possible without
+   first writing a string/IO/HTTP layer for the language itself.
+2. **Rush (1993/1994, Sah & Blow)** — Tcl-like compiled scripting language
+   from the Tcl'93/'94 workshops. Its source code is lost, confirmed by the
+   authors (Tcl wiki, 2014). Nothing to install or run.
+   https://wiki.tcl-lang.org/page/Rush
+3. **Rush (natiiix, since 2018)** — WIP C++-based language, basic VS Code
+   syntax highlighting only; no maintained compiler release suitable as a
+   production engine.
+
+Conclusion unchanged: no Rush claim is made. The nearest viable alternative
+is **Rust** — Stellar's own Soroban contracts and several official SDKs are
+Rust, and a Rust port of the Aegis decision kernel (verdict, reservation,
+final gate) is feasible. That port is Zul's decision; until then the engine
+stays JavaScript on @stellar/stellar-sdk 17.4.0.
