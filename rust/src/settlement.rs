@@ -51,7 +51,10 @@ pub enum SettlementProof {
     Malformed { detail: String },
     /// This ledger operation already settled a different
     /// reservation: one operation settles at most one reservation.
-    EvidenceReused { hash: String, operation_index: usize },
+    EvidenceReused {
+        hash: String,
+        operation_index: usize,
+    },
 }
 
 fn operation_matches(payout: &Payout, tx: &LedgerTransaction, op: &LedgerOperation) -> bool {
@@ -284,7 +287,9 @@ pub fn validate_evidence_context(
     bound_network: Option<&str>,
     now_ms: i64,
 ) -> Result<(), SettlementProof> {
-    let malformed = |detail: &str| SettlementProof::Malformed { detail: detail.into() };
+    let malformed = |detail: &str| SettlementProof::Malformed {
+        detail: detail.into(),
+    };
     let hash = evidence.tx.hash.to_lowercase();
     if hash.len() != 64 || !hash.chars().all(|c| c.is_ascii_hexdigit()) {
         return Err(malformed("evidence hash must be 64 hex characters"));
@@ -302,14 +307,22 @@ pub fn validate_evidence_context(
     }
     if let Some(bound) = bound_network {
         if bound != evidence.network {
-            return Err(malformed("evidence network differs from reservation binding"));
+            return Err(malformed(
+                "evidence network differs from reservation binding",
+            ));
         }
     }
     if !evidence.operations_complete {
-        return Err(malformed("operation list not proven complete; partial evidence never settles"));
+        return Err(malformed(
+            "operation list not proven complete; partial evidence never settles",
+        ));
     }
-    if evidence.fetched_at_ms > now_ms + 60_000 || now_ms - evidence.fetched_at_ms > MAX_EVIDENCE_AGE_MS {
-        return Err(malformed("evidence is stale or from the future; re-fetch before settling"));
+    if evidence.fetched_at_ms > now_ms + 60_000
+        || now_ms - evidence.fetched_at_ms > MAX_EVIDENCE_AGE_MS
+    {
+        return Err(malformed(
+            "evidence is stale or from the future; re-fetch before settling",
+        ));
     }
     let memo_ok = if payout.memo.is_empty() {
         evidence.memo_type == "none" && evidence.tx.memo.is_empty()
@@ -317,7 +330,9 @@ pub fn validate_evidence_context(
         evidence.memo_type == "text" && evidence.tx.memo == payout.memo
     };
     if !memo_ok {
-        return Err(malformed("evidence memo or memo type does not match reservation"));
+        return Err(malformed(
+            "evidence memo or memo type does not match reservation",
+        ));
     }
     Ok(())
 }

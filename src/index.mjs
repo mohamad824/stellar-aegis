@@ -10,6 +10,7 @@ export { validateLedgerEvidence, settlementEvidenceDigest, evidenceIdentity, net
 // Shared transactional stores live outside this browser-safe entry:
 //   src/stores/sqlite-store.mjs   (SqliteGuardStore, reference backend)
 //   src/stores/postgres-store.mjs (PostgresGuardStore + AsyncDuplicateGuard)
+//   src/stores/postgres-recovery.mjs (PostgresRecoveryRepository)
 export { parseCsv, reconcile, classifyClaimable } from './engines/reconciler.mjs';
 export { simulatePlan, simulateBatch } from './engines/simulator.mjs';
 export { runFlow, feeBumpQuote, buildFeeBumpXdr } from './flow.mjs';

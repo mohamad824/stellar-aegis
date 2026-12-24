@@ -37,7 +37,7 @@ jobs:
       - name: JS lint (node --check, syntax only)
         run: |
           fail=0
-          for f in $(find src bin test -name '*.mjs' | sort); do
+          for f in $(find src bin test scripts -name '*.mjs' | sort); do
             echo "check $f"
             node --check "$f" || fail=1
           done
@@ -161,6 +161,8 @@ jobs:
             "PG RACE EXECUTED: 8 clients" \
             "PG RACE EXECUTED: 32 clients" \
             "PG RACE EXECUTED: 100 clients" \
+            "PG RACE EXECUTED: 200 clients" \
+            "PG VERIFIED EVIDENCE BINDING EXECUTED" \
             "PG MULTI-PROCESS RACE EXECUTED" \
             "PG DIFFERENT-KEYS EXECUTED" \
             "PG MISSING-KEY SIMILAR EXECUTED" \
@@ -189,4 +191,37 @@ jobs:
           do
             grep -Fq "$marker" /tmp/postgres-tests.log || { echo "MISSING EXECUTED MARKER: $marker"; exit 1; }
           done
-          echo "All 28 required PostgreSQL EXECUTED markers present"
+          echo "All 30 required PostgreSQL EXECUTED markers present"
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22.13.0'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: JS PostgreSQL integration (EXECUTED markers required, no silent skip)
+        env:
+          AEGIS_PG_URL: postgres://postgres:aegis@localhost:5432/aegis
+          AEGIS_PG_REQUIRE: '1'
+        run: |
+          npm ci
+          set -o pipefail
+          node --test test/postgres-final-hardening.test.mjs 2>&1 | tee /tmp/js-postgres-tests.log
+          for marker in \
+            "JS PG RACE EXECUTED: 8 clients" \
+            "JS PG RACE EXECUTED: 32 clients" \
+            "JS PG RACE EXECUTED: 100 clients" \
+            "JS PG RACE EXECUTED: 200 clients" \
+            "JS PG SIMILAR RACE EXECUTED" \
+            "JS PG MULTI-PROCESS RACE EXECUTED" \
+            "JS PG VERIFIED SETTLEMENT EXECUTED" \
+            "JS PG SETTLE-RELEASE RACE EXECUTED" \
+            "JS PG CHAIN NO-FORK EXECUTED" \
+            "JS PG RECOVERY LIFECYCLE EXECUTED" \
+            "JS PG RECOVERY SUCCESS-LOST EXECUTED" \
+            "JS PG RECOVERY TWO-WORKER EXECUTED" \
+            "JS PG RECOVERY RESTART EXECUTED" \
+            "JS PG RECOVERY CRASH EXECUTED"
+          do
+            grep -Fq "$marker" /tmp/js-postgres-tests.log || { echo "MISSING EXECUTED MARKER: $marker"; exit 1; }
+          done
+          echo "All 14 required JS PostgreSQL EXECUTED markers present"

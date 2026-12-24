@@ -64,7 +64,7 @@ maybe('multi-process reserve race: exactly one winner', async () => {
   const key = `${tag}-mp`;
   const run = () => new Promise((resolve, reject) => {
     const child = spawn(process.execPath,
-      ['test/helpers/pg-reserve-child.mjs', SRC, key],
+      ['scripts/pg-reserve-child.mjs', SRC, key],
       { env: { ...process.env, AEGIS_PG_URL: url } });
     let out = '';
     child.stdout.on('data', d => { out += d; });

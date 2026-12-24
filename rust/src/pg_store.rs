@@ -225,11 +225,12 @@ impl PgGuardStore {
     ) -> Result<ReserveOutcome, postgres::Error> {
         if let Some(b) = binding {
             let hex64 = |v: &Option<String>| {
-                v.as_deref().is_none_or(|h| {
-                    h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit())
-                })
+                v.as_deref()
+                    .is_none_or(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()))
             };
-            if b.network.as_deref().is_some_and(|n| n != "public" && n != "testnet")
+            if b.network
+                .as_deref()
+                .is_some_and(|n| n != "public" && n != "testnet")
                 || !hex64(&b.plan_digest)
                 || !hex64(&b.envelope_digest)
                 || !hex64(&b.receipt_digest)
@@ -419,7 +420,13 @@ impl PgGuardStore {
         tx: &LedgerTransaction,
         expected_operation_index: Option<usize>,
     ) -> Result<Result<SettleOutcome, SettlementProof>, postgres::Error> {
-        self.settle_verified_core(reservation_id, expected_hash, tx, expected_operation_index, None)
+        self.settle_verified_core(
+            reservation_id,
+            expected_hash,
+            tx,
+            expected_operation_index,
+            None,
+        )
     }
 
     /// Production settlement from structured ledger evidence
