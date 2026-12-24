@@ -136,9 +136,19 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
           return reply(404, { ok: false, error: `unknown route: ${route}` });
       }
     } catch (e) {
+      // Never echo exception text to the client: internal messages can
+      // carry stack traces, file paths, or provider detail
+      // (CodeQL js/stack-trace-exposure). The two client-caused
+      // refusals get fixed strings; everything else is a generic 500.
       const message = String(e?.message || e);
-      const status = /secret key refused/.test(message) ? 400 : 500;
-      return reply(status, { ok: false, error: message });
+      if (/secret key refused/.test(message)) {
+        return reply(400, { ok: false,
+          error: 'secret key refused — keys never enter Aegis' });
+      }
+      if (/nesting too deep/.test(message)) {
+        return reply(400, { ok: false, error: 'request body nesting too deep' });
+      }
+      return reply(500, { ok: false, error: 'internal error' });
     }
   };
 }
@@ -170,8 +180,10 @@ export function createAegisServer(opts = {}) {
       const { status, body: payload } = await handle(
         { method: req.method, path, body, headers: req.headers });
       send(status, payload);
-    } catch (e) {
-      send(500, { ok: false, error: String(e?.message || e) });
+    } catch {
+      // Generic on purpose — see handler catch: no exception text,
+      // stack trace, or path ever reaches the client.
+      send(500, { ok: false, error: 'internal error' });
     }
   });
   return server;

@@ -150,6 +150,38 @@ test('REST server: real HTTP round-trip, auth, body cap, secret refusal', async 
   }
 });
 
+test('REST errors: internal exception text/stack never reaches the client (CodeQL js/stack-trace-exposure)', async () => {
+  const handle = createRestHandler({});
+  // Force an internal throw carrying a marker + fake stack/path.
+  const marker = 'LEAK-MARKER /srv/private/path.mjs:42';
+  const plan = { steps: [] };
+  Object.defineProperty(plan, 'memo', {
+    enumerable: true,
+    get() { const e = new Error(marker); e.stack = `Error: ${marker}\n at secretFn`; throw e; },
+  });
+  const boom = await handle({ method: 'POST', path: '/v1/reserve', body: { plan } });
+  assert.equal(boom.status, 500);
+  assert.equal(boom.body.error, 'internal error');
+  assert.ok(!JSON.stringify(boom.body).includes('LEAK-MARKER'));
+  assert.ok(!JSON.stringify(boom.body).includes('secretFn'));
+
+  // Client-caused refusals stay 400 with a fixed string (no echo of
+  // the submitted value or its path).
+  const secret = S.Keypair.random().secret();
+  const refused = await handle({ method: 'POST', path: '/v1/validate',
+    body: { destination: secret, amount: '1', shapeOnly: true } });
+  assert.equal(refused.status, 400);
+  assert.equal(refused.body.error, 'secret key refused — keys never enter Aegis');
+  assert.ok(!JSON.stringify(refused.body).includes(secret));
+
+  let deep = {}; let cursor = deep;
+  for (let i = 0; i < 20; i++) { cursor.next = {}; cursor = cursor.next; }
+  const tooDeep = await handle({ method: 'POST', path: '/v1/reconcile',
+    body: { expected: [], deep } });
+  assert.equal(tooDeep.status, 400);
+  assert.equal(tooDeep.body.error, 'request body nesting too deep');
+});
+
 test('MCP: initialize/list/call new tools, ping, notification, secret + unknown refusal', async () => {
   const init = handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize' });
   assert.equal(init.result.serverInfo.name, 'stellar-aegis');
