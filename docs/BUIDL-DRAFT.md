@@ -20,9 +20,10 @@ GateCheck + SettleBack = Stellar Aegis
   recovery and reconciliation, claims mapped to reproducible evidence.
 
 Rust is the main engine (decision kernel: verdict, reservation, final
-gate, diagnosis/recovery decision, fee-bump pricing; 12 Rust tests, CI).
+gate, diagnosis/recovery decision, fee-bump pricing; 15 Rust tests, CI).
 Distinct from the two submitted entries: Gatecheck prevents, SettleBack
 recovers, Aegis is the combined Payment Assurance Infrastructure.
-Honest limits: pilot zero, no independent reviewer, traction 0/0,
+Honest limits: pilot zero, no independent reviewer/validation/audit, traction 0/0,
+production multi-host deployment not proven (PostgreSQL multi-client simulation only),
 Execute is unsigned handoff only, not self-execution.
 Submit only after Zul preview + explicit confirmation.

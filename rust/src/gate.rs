@@ -42,13 +42,18 @@ pub struct GateVerdict {
     pub label: &'static str,
     pub reasons: Vec<String>,
     pub stale_steps: Vec<u32>,
+    pub unverified_steps: Vec<u32>,
     pub blocked_steps: Vec<u32>,
     pub bound: bool,
     pub payouts: usize,
 }
 
 /// Sequence freshness: each signer's steps must consume consecutive
-/// sequences starting at that signer's current sequence.
+/// sequences starting at that signer's current sequence. FAIL-CLOSED
+/// (audit 24 Dec 2026): a step carrying XDR but no `sequence_used`
+/// metadata is UNVERIFIED — it counts as stale and fails the gate.
+/// Missing metadata is never skipped; incomplete proof cannot produce
+/// READY FOR HUMAN SIGNING.
 pub fn stale_steps(plan: &Plan, current_sequences: &HashMap<String, i64>) -> Vec<u32> {
     let mut offset: HashMap<&str, i64> = HashMap::new();
     let mut stale = Vec::new();
@@ -56,7 +61,10 @@ pub fn stale_steps(plan: &Plan, current_sequences: &HashMap<String, i64>) -> Vec
         if !s.has_xdr {
             continue;
         }
-        let Some(used) = s.sequence_used else { continue };
+        let Some(used) = s.sequence_used else {
+            stale.push(s.step); // UNVERIFIED: no sequence metadata
+            continue;
+        };
         match current_sequences.get(&s.signer) {
             None => stale.push(s.step),
             Some(cur) => {
@@ -69,6 +77,18 @@ pub fn stale_steps(plan: &Plan, current_sequences: &HashMap<String, i64>) -> Vec
         }
     }
     stale
+}
+
+/// Steps whose XDR lacks sequence metadata (or whose signer sequence was
+/// not fetched): freshness cannot be verified for them at all.
+pub fn unverified_steps(plan: &Plan, current_sequences: &HashMap<String, i64>) -> Vec<u32> {
+    plan.steps
+        .iter()
+        .filter(|s| {
+            s.has_xdr && (s.sequence_used.is_none() || !current_sequences.contains_key(&s.signer))
+        })
+        .map(|s| s.step)
+        .collect()
 }
 
 pub fn verify_before_signing(
@@ -108,8 +128,11 @@ pub fn verify_before_signing(
     let invalid = reservation_ids.len() - used.len();
     let bound = missing == 0 && invalid == 0;
 
+    let unverified = unverified_steps(plan, current_sequences);
     let mut reasons = Vec::new();
-    if !stale.is_empty() {
+    if !unverified.is_empty() {
+        reasons.push("UNVERIFIED sequence metadata — fail-closed".into());
+    } else if !stale.is_empty() {
         reasons.push("stale sequence".into());
     }
     if !blocked.is_empty() {
@@ -127,6 +150,7 @@ pub fn verify_before_signing(
         label: if ok { "READY FOR HUMAN SIGNING" } else { "DRAFT — DO NOT SIGN" },
         reasons,
         stale_steps: stale,
+        unverified_steps: unverified,
         blocked_steps: blocked,
         bound,
         payouts: payouts.len(),

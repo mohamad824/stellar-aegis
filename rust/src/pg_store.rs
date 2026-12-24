@@ -1,0 +1,226 @@
+//! Transactional PostgreSQL store for the Rust Duplicate Guard
+//! (audit 24 Dec 2026: the in-memory kernel store alone cannot prove
+//! multi-host safety).
+//!
+//! The race arbiter is the database itself: UNIQUE(sender,
+//! idempotency_key) — concurrent INSERTs of the same sender+key from
+//! different hosts, exactly one commits, the rest conflict and are
+//! refused. Settle/release are conditional UPDATE/DELETE ...
+//! WHERE status='reserved', so a settled record can never be released
+//! or overwritten by a racing host. Expired reserved leases are purged
+//! before checks; settled records never expire.
+//!
+//! Honest scope: semantics are integration-tested against a real
+//! PostgreSQL server in CI (8 concurrent clients, one winner). That is
+//! a multi-client simulation against one server, not a production
+//! multi-server deployment with network partition/failover — that
+//! remains operator validation, not a claim.
+
+use crate::guard::{Check, Payout, ReleaseOutcome, ReserveOutcome, SettleOutcome};
+use postgres::{Client, NoTls};
+
+pub const POSTGRES_SCHEMA_SQL: &str = "
+CREATE TABLE IF NOT EXISTS aegis_reservations (
+  reservation_id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  sender TEXT NOT NULL DEFAULT '',
+  idempotency_key TEXT,
+  fingerprint TEXT NOT NULL,
+  destination TEXT NOT NULL,
+  asset TEXT NOT NULL,
+  amount TEXT NOT NULL,
+  memo TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL CHECK (status IN ('reserved','settled')),
+  reserved_by TEXT NOT NULL,
+  reserved_at_ms BIGINT NOT NULL,
+  expires_at_ms BIGINT,
+  confirmed_similar BOOLEAN NOT NULL DEFAULT FALSE,
+  hash TEXT,
+  UNIQUE (sender, idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS idx_aegis_fingerprint
+  ON aegis_reservations (fingerprint);";
+
+pub struct PgGuardStore {
+    client: Client,
+}
+
+impl PgGuardStore {
+    pub fn connect(url: &str) -> Result<Self, postgres::Error> {
+        let mut client = Client::connect(url, NoTls)?;
+        client.batch_execute(POSTGRES_SCHEMA_SQL)?;
+        Ok(Self { client })
+    }
+
+    fn purge_expired(&mut self, now_ms: i64) -> Result<(), postgres::Error> {
+        self.client.execute(
+            "DELETE FROM aegis_reservations WHERE status='reserved' \
+             AND expires_at_ms IS NOT NULL AND expires_at_ms <= $1",
+            &[&now_ms],
+        )?;
+        Ok(())
+    }
+
+    pub fn check(&mut self, payout: &Payout, now_ms: i64) -> Result<Check, postgres::Error> {
+        self.purge_expired(now_ms)?;
+        if let Some(key) = &payout.idempotency_key {
+            let rows = self.client.query(
+                "SELECT status, reserved_by, hash FROM aegis_reservations \
+                 WHERE sender=$1 AND idempotency_key=$2",
+                &[&payout.sender, key],
+            )?;
+            return Ok(match rows.first() {
+                None => Check::Allowed,
+                Some(row) => {
+                    let status: String = row.get(0);
+                    let reserved_by: String = row.get(1);
+                    let hash: Option<String> = row.get(2);
+                    Check::Blocked {
+                        detail: if status == "settled" {
+                            format!(
+                                "Already settled (tx {}) under this idempotency key; sending again would double-pay.",
+                                hash.as_deref().unwrap_or("?")
+                            )
+                        } else {
+                            format!(
+                                "Already reserved by {reserved_by} under this idempotency key; a second send would risk double-pay."
+                            )
+                        },
+                    }
+                }
+            });
+        }
+        let fp = payout.fingerprint();
+        let rows = self.client.query(
+            "SELECT count(*) FROM aegis_reservations WHERE fingerprint=$1 \
+             AND ($2='' OR sender='' OR sender=$2)",
+            &[&fp, &payout.sender],
+        )?;
+        let similar: i64 = rows[0].get(0);
+        Ok(if similar == 0 {
+            Check::Allowed
+        } else {
+            Check::NeedsConfirmation {
+                similar: similar as usize,
+                detail: format!(
+                    "No idempotency key: {similar} similar prior payout(s) exist. Operator confirmation required; not hard-blocked."
+                ),
+            }
+        })
+    }
+
+    pub fn reserve(
+        &mut self,
+        payout: &Payout,
+        reserved_by: &str,
+        confirm_similar: bool,
+        ttl_ms: Option<i64>,
+        now_ms: i64,
+    ) -> Result<ReserveOutcome, postgres::Error> {
+        let check = self.check(payout, now_ms)?;
+        let confirmed_similar = matches!(check, Check::NeedsConfirmation { .. });
+        match &check {
+            Check::Blocked { .. } => {
+                return Ok(ReserveOutcome { reserved: false, reservation_id: None, check })
+            }
+            Check::NeedsConfirmation { .. } if !confirm_similar => {
+                return Ok(ReserveOutcome { reserved: false, reservation_id: None, check })
+            }
+            _ => {}
+        }
+        // The UNIQUE constraint decides races: ON CONFLICT DO NOTHING
+        // inserts exactly one winner across all hosts.
+        let rows = self.client.query(
+            "INSERT INTO aegis_reservations \
+               (sender, idempotency_key, fingerprint, destination, asset, amount, memo, \
+                status, reserved_by, reserved_at_ms, expires_at_ms, confirmed_similar) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,'reserved',$8,$9,$10,$11) \
+             ON CONFLICT (sender, idempotency_key) DO NOTHING \
+             RETURNING reservation_id",
+            &[
+                &payout.sender,
+                &payout.idempotency_key,
+                &payout.fingerprint(),
+                &payout.destination,
+                &payout.asset,
+                &payout.amount,
+                &payout.memo,
+                &reserved_by,
+                &now_ms,
+                &ttl_ms.map(|t| now_ms + t),
+                &confirmed_similar,
+            ],
+        )?;
+        match rows.first() {
+            Some(row) => Ok(ReserveOutcome {
+                reserved: true,
+                reservation_id: Some(row.get(0)),
+                check,
+            }),
+            None => Ok(ReserveOutcome {
+                reserved: false,
+                reservation_id: None,
+                check: Check::Blocked {
+                    detail: "Lost the reservation race: another host holds this sender + idempotency key.".into(),
+                },
+            }),
+        }
+    }
+
+    pub fn mark_settled(
+        &mut self,
+        reservation_id: &str,
+        hash: &str,
+    ) -> Result<SettleOutcome, postgres::Error> {
+        let n = self.client.execute(
+            "UPDATE aegis_reservations SET status='settled', hash=$2, expires_at_ms=NULL \
+             WHERE reservation_id=$1 AND status='reserved'",
+            &[&reservation_id, &hash],
+        )?;
+        if n == 1 {
+            return Ok(SettleOutcome::Settled);
+        }
+        let rows = self.client.query(
+            "SELECT status FROM aegis_reservations WHERE reservation_id=$1",
+            &[&reservation_id],
+        )?;
+        Ok(match rows.first() {
+            None => SettleOutcome::Unknown,
+            Some(_) => SettleOutcome::AlreadySettled,
+        })
+    }
+
+    pub fn release(
+        &mut self,
+        reservation_id: &str,
+    ) -> Result<ReleaseOutcome, postgres::Error> {
+        let n = self.client.execute(
+            "DELETE FROM aegis_reservations WHERE reservation_id=$1 AND status='reserved'",
+            &[&reservation_id],
+        )?;
+        if n == 1 {
+            return Ok(ReleaseOutcome::Released);
+        }
+        let rows = self.client.query(
+            "SELECT status FROM aegis_reservations WHERE reservation_id=$1",
+            &[&reservation_id],
+        )?;
+        Ok(match rows.first() {
+            None => ReleaseOutcome::Unknown,
+            Some(_) => ReleaseOutcome::Settled,
+        })
+    }
+
+    pub fn holds(
+        &mut self,
+        reservation_id: &str,
+        payout: &Payout,
+    ) -> Result<bool, postgres::Error> {
+        let rows = self.client.query(
+            "SELECT count(*) FROM aegis_reservations WHERE reservation_id=$1 \
+             AND status='reserved' AND destination=$2 AND amount=$3 AND memo=$4",
+            &[&reservation_id, &payout.destination, &payout.amount, &payout.memo],
+        )?;
+        let n: i64 = rows[0].get(0);
+        Ok(n == 1)
+    }
+}

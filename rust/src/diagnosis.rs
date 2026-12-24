@@ -93,6 +93,18 @@ pub fn is_payout_relevant_raw(raw: &str) -> bool {
     PAYOUT_FAMILIES.contains(&failure_family(raw)) && PAYOUT_CLASSES.contains(&classify(raw))
 }
 
+/// Classes explicitly safe to reissue once their ordered repair step has
+/// run. Everything else — unknown, ambiguous, unconfirmed, or a known
+/// class with no automatic recovery — goes to manual review.
+pub const REISSUE_ALLOWLIST: [&str; 6] = [
+    "success",
+    "op_no_trust",
+    "op_line_full",
+    "op_underfunded",
+    "op_not_authorized",
+    "op_src_no_trust",
+];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FailedOp {
     pub class: String,
@@ -177,11 +189,16 @@ pub fn recovery_decision(ops: &[FailedOp]) -> Vec<RecoveryAction> {
             }),
         }
     }
+    // Reissue is an ALLOWLIST (audit 24 Dec 2026), never "everything
+    // except op_no_destination": only classes explicitly known safe to
+    // reissue after their repair step (trustline added / limit raised /
+    // sender topped up / authorization granted), plus healthy payments
+    // rolled back by the atomic batch. Unknown, ambiguous or
+    // unconfirmed classes escalate to manual review above and are
+    // NEVER reissued automatically.
     let reissue = ops
         .iter()
-        .filter(|o| {
-            o.op_type == "payment" && (o.class == "success" || o.class != "op_no_destination")
-        })
+        .filter(|o| o.op_type == "payment" && REISSUE_ALLOWLIST.contains(&o.class.as_str()))
         .count();
     if reissue > 0 {
         actions.push(RecoveryAction::SenderReissues {

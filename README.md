@@ -53,6 +53,12 @@ Infrastructure above both.
 
 ## Honest limits
 
-No customer pilot. No independent reviewer or validation. Traction 0.
+No customer pilot. No independent reviewer, validation, or security audit. Traction 0.
+Final gate fails closed on missing sequence metadata (UNVERIFIED);
+reissue is an explicit allowlist (unknown classes = manual review);
+settlement is proven from the ledger, not by markSettled alone;
+the Rust Duplicate Guard has a PostgreSQL transactional store
+(feature `postgres`) integration-tested in CI — multi-client
+simulation on one server, not production multi-server deployment.
 Aegis Execute is unsigned handoff only — Aegis does not execute payments
 itself. See CLAIMS.md.

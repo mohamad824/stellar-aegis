@@ -22,6 +22,9 @@ pub mod diagnosis;
 pub mod fee_bump;
 pub mod gate;
 pub mod guard;
+#[cfg(feature = "postgres")]
+pub mod pg_store;
+pub mod settlement;
 pub mod verdict;
 
 pub const TAGLINE: &str = "Secure Every Payment. Recover Every Failure.";

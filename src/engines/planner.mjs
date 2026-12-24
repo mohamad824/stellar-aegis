@@ -66,11 +66,20 @@ export function recoveryPlan(diag, { sequences = {}, networkPassphrase = NETWORK
         why: `Sender ${diag.source} cannot cover ${o.amount} ${o.asset} plus reserves. Top up first; blind retries only burn fees. No XDR is issued for the top-up itself because the funding source is the operator's choice.` });
     }
   }
-  const reissue = [...healthyPays, ...failed.filter(o => o.type === 'payment' && o.class !== 'op_no_destination')];
+  // Reissue ALLOWLIST (audit 24 Dec 2026): only classes explicitly safe
+  // after their repair step. Unknown/ambiguous/unconfirmed classes go to
+  // manual review and are never reissued automatically.
+  const REISSUE_ALLOWLIST = new Set(['op_no_trust','op_line_full','op_underfunded','op_not_authorized','op_src_no_trust']);
+  const manualReview = failed.filter(o => o.type === 'payment' && o.class !== 'op_no_destination' && !REISSUE_ALLOWLIST.has(o.class));
+  for (const o of manualReview)
+    step({ action: 'manual_review_required', signer: diag.source, signerRole: 'sender/operator', xdr: null,
+      blocked: `class ${o.class} is not on the reissue allowlist — unknown/ambiguous/unconfirmed failures require manual review, never automatic reissue` });
+  const reissueFailed = failed.filter(o => o.type === 'payment' && REISSUE_ALLOWLIST.has(o.class));
+  const reissue = [...healthyPays, ...reissueFailed];
   for (let i = 0; i < reissue.length; i += 100) {
     const chunk = reissue.slice(i, i + 100);
     emit({ action: 'sender_reissues_payments', signer: diag.source, signerRole: 'sender/operator',
-      why: `Re-issues ${chunk.length} payment(s) from the failed transaction (${healthyPays.length} healthy-but-rolled-back, ${failed.filter(o => o.type === 'payment' && o.class !== 'op_no_destination').length} previously failed) after recipient prerequisites above are signed. Original memo preserved. Verify no duplicate settlement in reconciliation before signing.`,
+      why: `Re-issues ${chunk.length} payment(s) from the failed transaction (${healthyPays.length} healthy-but-rolled-back, ${reissueFailed.length} previously failed (allowlisted classes only)) after recipient prerequisites above are signed. Original memo preserved. Verify no duplicate settlement in reconciliation before signing.`,
       payments: chunk.map(o => ({ destination: o.destination, asset: o.asset, amount: o.amount, memo: diag.memo ?? '' })) },
       seq => buildUnsigned({ networkPassphrase,  source: diag.source, sequence: seq, memo: diag.memo,
         operations: chunk.map(o => S.Operation.payment({ destination: o.destination, asset: assetFromLabel(o.asset), amount: o.amount })) }));
@@ -102,7 +111,11 @@ export function reportMarkdown(diag, plan) {
 export function validatePlanSequences(plan, currentSequences, diag = null) {
   const offset = {}, stale = [];
   for (const s of plan.steps) {
-    if (!s.xdr || s.sequenceUsed == null) continue;
+    if (!s.xdr) continue;
+    // FAIL-CLOSED (audit 24 Dec 2026): XDR without sequence metadata is
+    // UNVERIFIED and fails the gate — never skipped.
+    if (s.sequenceUsed == null) { stale.push({ step: s.step, signer: s.signer, unverified: true,
+      reason: 'UNVERIFIED: step carries XDR but no sequence metadata — freshness cannot be proven; rebuild the plan' }); continue; }
     const cur = currentSequences[s.signer];
     if (cur == null) { stale.push({ step: s.step, signer: s.signer, reason: 'current sequence unavailable — fetch before signing' }); continue; }
     const expected = String(BigInt(cur) + BigInt(offset[s.signer] || 0));

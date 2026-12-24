@@ -232,6 +232,29 @@ impl DuplicateGuard {
         }
     }
 
+    /// Settle ONLY with ledger proof (audit 24 Dec 2026): the supplied
+    /// transaction must be successful on-chain and contain a payment
+    /// operation matching this reservation's payout exactly. A bare
+    /// `mark_settled` hash assertion is not settlement proof.
+    pub fn mark_settled_verified(
+        &mut self,
+        reservation_id: &str,
+        tx: &crate::settlement::LedgerTransaction,
+    ) -> Result<SettleOutcome, crate::settlement::SettlementProof> {
+        let Some(record) = self.by_id.get(reservation_id) else {
+            return Ok(SettleOutcome::Unknown);
+        };
+        if record.status == Status::Settled {
+            return Ok(SettleOutcome::AlreadySettled);
+        }
+        match crate::settlement::verify_settlement(&record.payout, tx) {
+            crate::settlement::SettlementProof::Proven { hash, .. } => {
+                Ok(self.mark_settled(reservation_id, &hash))
+            }
+            proof => Err(proof),
+        }
+    }
+
     pub fn release(&mut self, reservation_id: &str) -> ReleaseOutcome {
         match self.by_id.get(reservation_id) {
             None => ReleaseOutcome::Unknown,
