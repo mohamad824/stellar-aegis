@@ -106,3 +106,15 @@ node bin/aegis.mjs demo   # simulated; no network/keys/signing
 Publish your result — pass or fail — with the exact commit and
 outputs. That publication is the independent validation this project
 does not yet have.
+
+## TOP5 upgrade results (24 Dec 2026, operator-run)
+- JS 88/88 (`npm test`), Rust 48/48 (`cargo test`), fmt/clippy
+  (-D warnings, postgres feature) clean, rustdoc clean.
+- New: top5-assurance 12, top5-adversarial 7, top5-parity 2 (JS);
+  Rust top5_parity 5 incl. 1,000-case property sweep.
+- PostgreSQL suite incl. new PG CHAIN NO-FORK marker runs in CI
+  against real PostgreSQL (not run locally: no PG/docker on this VM).
+- Testnet 5 scenarios hashes re-verified on Horizon; chain verifier
+  CLI exit 0 on docs/TESTNET-EVIDENCE.json.
+- npm audit endpoint error locally (network); CI dependency-audit job
+  is authoritative. No independent reviewer; pilot 0.

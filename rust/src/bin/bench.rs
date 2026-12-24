@@ -6,8 +6,12 @@ fn stats(name: &str, mut samples: Vec<f64>) {
     samples.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let n = samples.len();
     let med = samples[n / 2];
-    println!("{name} median_ms={med:.4} p95_ms={:.4} p99_ms={:.4} throughput_per_s={:.0}",
-        samples[(n as f64 * 0.95) as usize], samples[(n as f64 * 0.99) as usize], 1000.0 / med);
+    println!(
+        "{name} median_ms={med:.4} p95_ms={:.4} p99_ms={:.4} throughput_per_s={:.0}",
+        samples[(n as f64 * 0.95) as usize],
+        samples[(n as f64 * 0.99) as usize],
+        1000.0 / med
+    );
 }
 fn main() {
     // 100 iterations x 1000 chain hashes (same payload shape as JS)
@@ -29,7 +33,11 @@ fn main() {
         let t = Instant::now();
         let mut acc = 0;
         for _ in 0..10000 {
-            if aggregate_risk(&[FindingSeverity::Risky, FindingSeverity::Unverified]) == RiskVerdict::Unverified { acc += 1; }
+            if aggregate_risk(&[FindingSeverity::Risky, FindingSeverity::Unverified])
+                == RiskVerdict::Unverified
+            {
+                acc += 1;
+            }
         }
         std::hint::black_box(acc);
         samples.push(t.elapsed().as_secs_f64() * 1000.0);
