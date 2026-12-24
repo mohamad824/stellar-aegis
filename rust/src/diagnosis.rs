@@ -147,7 +147,11 @@ pub fn recovery_decision(ops: &[FailedOp]) -> Vec<RecoveryAction> {
     }
     let mut seen: Vec<String> = Vec::new();
     for o in ops {
-        if o.class == "success" {
+        if o.class == "success"
+            && o.destination.as_deref().is_some_and(|d| !d.is_empty())
+            && o.asset.as_deref().is_some_and(|a| !a.is_empty())
+            && o.amount.as_deref().and_then(parse_stroops).is_some_and(|a| a > 0)
+        {
             continue;
         }
         let (Some(dest), Some(asset)) = (&o.destination, &o.asset) else {
@@ -201,7 +205,16 @@ pub fn recovery_decision(ops: &[FailedOp]) -> Vec<RecoveryAction> {
     // NEVER reissued automatically.
     let reissue = ops
         .iter()
-        .filter(|o| o.op_type == "payment" && REISSUE_ALLOWLIST.contains(&o.class.as_str()))
+        .filter(|o| {
+            o.op_type == "payment"
+                && REISSUE_ALLOWLIST.contains(&o.class.as_str())
+                && o.destination.as_deref().is_some_and(|d| !d.is_empty())
+                && o.asset.as_deref().is_some_and(|a| !a.is_empty())
+                && o.amount
+                    .as_deref()
+                    .and_then(parse_stroops)
+                    .is_some_and(|amount| amount > 0)
+        })
         .count();
     if reissue > 0 {
         actions.push(RecoveryAction::SenderReissues {

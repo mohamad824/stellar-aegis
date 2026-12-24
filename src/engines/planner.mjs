@@ -29,7 +29,9 @@ export function recoveryPlan(diag, { sequences = {}, networkPassphrase = NETWORK
     catch (e) { return step({ ...s, xdr: null, blocked: `XDR build failed: ${e.message}` }); }
   };
   const failed = diag.operations.filter(o => o.class !== 'success');
-  const healthyPays = diag.operations.filter(o => o.class === 'success' && o.type === 'payment');
+  const eligiblePayment = o => o.type === 'payment' && o.destination && o.asset &&
+    /^\d+(\.\d{1,7})?$/.test(String(o.amount ?? '')) && Number(o.amount) > 0;
+  const healthyPays = diag.operations.filter(o => o.class === 'success' && eligiblePayment(o));
   const seen = new Set();
   // Aggregate claimable parking per destination+asset: two failed payments
   // 5 + 7 XLM to one missing account park ONE claimable of 12 — never dedup
@@ -72,11 +74,15 @@ export function recoveryPlan(diag, { sequences = {}, networkPassphrase = NETWORK
   // Only classes with an ordered repair step above; op_not_authorized /
   // op_src_no_trust have none, so they ESCALATE to manual review.
   const REISSUE_ALLOWLIST = new Set(['op_no_trust','op_line_full','op_underfunded']);
-  const manualReview = failed.filter(o => o.type === 'payment' && o.class !== 'op_no_destination' && !REISSUE_ALLOWLIST.has(o.class));
+  const manualReview = diag.operations.filter(o => o.type === 'payment' &&
+    ((o.class !== 'success' && o.class !== 'op_no_destination' && !REISSUE_ALLOWLIST.has(o.class)) ||
+     ((o.class === 'success' || REISSUE_ALLOWLIST.has(o.class)) && !eligiblePayment(o))));
   for (const o of manualReview)
     step({ action: 'manual_review_required', signer: diag.source, signerRole: 'sender/operator', xdr: null,
-      blocked: `class ${o.class} is not on the reissue allowlist — unknown/ambiguous/unconfirmed failures require manual review, never automatic reissue` });
-  const reissueFailed = failed.filter(o => o.type === 'payment' && REISSUE_ALLOWLIST.has(o.class));
+      blocked: eligiblePayment(o)
+        ? `class ${o.class} is not on the reissue allowlist — unknown/ambiguous/unconfirmed failures require manual review, never automatic reissue`
+        : `class ${o.class} lacks verified destination/asset/positive amount metadata — manual review, never automatic reissue` });
+  const reissueFailed = failed.filter(o => REISSUE_ALLOWLIST.has(o.class) && eligiblePayment(o));
   const reissue = [...healthyPays, ...reissueFailed];
   for (let i = 0; i < reissue.length; i += 100) {
     const chunk = reissue.slice(i, i + 100);
@@ -119,8 +125,13 @@ export function validatePlanSequences(plan, currentSequences, diag = null) {
     if (s.sequenceUsed == null) { stale.push({ step: s.step, signer: s.signer, unverified: true,
       reason: 'UNVERIFIED: step carries XDR but no sequence metadata — freshness cannot be proven; rebuild the plan' }); continue; }
     const cur = currentSequences[s.signer];
-    if (cur == null) { stale.push({ step: s.step, signer: s.signer, reason: 'current sequence unavailable — fetch before signing' }); continue; }
-    const expected = String(BigInt(cur) + BigInt(offset[s.signer] || 0));
+    if (cur == null) { stale.push({ step: s.step, signer: s.signer, unverified: true, reason: 'current sequence unavailable — fetch before signing' }); continue; }
+    let expected;
+    try {
+      if (BigInt(cur) < 0n || BigInt(s.sequenceUsed) < 0n) throw new Error('negative');
+      expected = String(BigInt(cur) + BigInt(offset[s.signer] || 0));
+    } catch { stale.push({ step: s.step, signer: s.signer, unverified: true,
+      reason: 'UNVERIFIED: invalid sequence metadata — freshness cannot be proven; rebuild the plan' }); continue; }
     offset[s.signer] = (offset[s.signer] || 0) + 1;
     if (expected !== String(s.sequenceUsed))
       stale.push({ step: s.step, signer: s.signer, builtSequence: s.sequenceUsed, currentExpected: expected,

@@ -83,13 +83,28 @@ pub enum RecoveryOutcome {
     Proven { proven: usize },
 }
 
-pub fn recovery_outcome(entries: &[EvidenceEntry]) -> RecoveryOutcome {
-    let proven = entries.iter()
-        .filter(|e| matches!(e.proof, SettlementProof::Proven { .. })).count();
-    if proven == 0 {
+pub fn recovery_outcome(entries: &[EvidenceEntry], expected_total: usize) -> RecoveryOutcome {
+    // One ledger operation can prove only one payout: duplicate entries
+    // citing the same hash+operation index count once. Missing entries
+    // (expected_total > entries.len()) can never yield Proven.
+    let mut seen = std::collections::HashSet::new();
+    let proven = entries
+        .iter()
+        .filter_map(|e| match &e.proof {
+            SettlementProof::Proven { hash, operation_index, .. }
+                if !hash.is_empty() =>
+            {
+                Some((hash.clone(), *operation_index))
+            }
+            _ => None,
+        })
+        .filter(|identity| seen.insert(identity.clone()))
+        .count();
+    let total = expected_total.max(entries.len());
+    if proven == 0 || total == 0 {
         RecoveryOutcome::PlannedNotProven
-    } else if proven < entries.len() {
-        RecoveryOutcome::PartiallyProven { proven, total: entries.len() }
+    } else if proven < total {
+        RecoveryOutcome::PartiallyProven { proven, total }
     } else {
         RecoveryOutcome::Proven { proven }
     }

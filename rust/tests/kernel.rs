@@ -387,13 +387,13 @@ fn evidence_receipt_binds_hash_and_operation_plan_alone_not_proven() {
     assert_eq!(verify_settlement(&payout, &tx),
         SettlementProof::Proven { hash: "deadbeef".into(), ledger: 999, operation_index: 1 });
     // plan alone / no entries: not proven
-    assert_eq!(recovery_outcome(&[]), RecoveryOutcome::PlannedNotProven);
+    assert_eq!(recovery_outcome(&[], 0), RecoveryOutcome::PlannedNotProven);
     let proven = evidence_entry(&payout, &tx);
-    assert_eq!(recovery_outcome(&[proven.clone()]), RecoveryOutcome::Proven { proven: 1 });
+    assert_eq!(recovery_outcome(&[proven.clone()], 1), RecoveryOutcome::Proven { proven: 1 });
     let mut failed_tx = tx.clone(); failed_tx.successful = false;
     let unproven = evidence_entry(&payout, &failed_tx);
-    assert_eq!(recovery_outcome(&[unproven.clone()]), RecoveryOutcome::PlannedNotProven);
-    assert_eq!(recovery_outcome(&[proven, unproven]),
+    assert_eq!(recovery_outcome(&[unproven.clone()], 1), RecoveryOutcome::PlannedNotProven);
+    assert_eq!(recovery_outcome(&[proven.clone(), unproven], 2),
         RecoveryOutcome::PartiallyProven { proven: 1, total: 2 });
 }
 
@@ -423,4 +423,34 @@ fn adversarial_concurrent_stale_ambiguous_duplicate() {
     assert_eq!(g.mark_settled(&id, "h2"), SettleOutcome::AlreadySettled);
     assert_eq!(g.release(&id), ReleaseOutcome::Settled);
     assert!(!g.reserve(pay(SRC, Some("k")), "op2", false, Some(DEFAULT_TTL_MS), 1).reserved);
+}
+
+#[test]
+fn acceptance_incomplete_metadata_and_duplicate_evidence_fail_closed() {
+    // Allowlisted class without verified payment metadata: escalate, no reissue.
+    for class in ["success", "op_no_trust", "op_line_full", "op_underfunded"] {
+        let a = recovery_decision(&[FailedOp {
+            class: class.into(), op_type: "payment".into(),
+            destination: None, asset: Some("XLM".into()), amount: Some("1".into()),
+        }]);
+        assert!(!a.iter().any(|x| matches!(x, RecoveryAction::SenderReissues { .. })), "{class}");
+        assert!(a.iter().any(|x| matches!(x, RecoveryAction::Escalate { .. })), "{class}");
+    }
+    // Negative sequence metadata is inconsistent, never READY.
+    let mut g = DuplicateGuard::new();
+    let id = g.reserve(pay(SRC, Some("neg")), "op", false, Some(DEFAULT_TTL_MS), 0)
+        .reservation_id.unwrap();
+    let seqs: HashMap<String, i64> = [(SRC.into(), -1)].into_iter().collect();
+    let v = verify_before_signing(&plan_with(pay(SRC, Some("neg")), -1, true), &g, &[id], &seqs, true);
+    assert!(!v.ok && v.unverified_steps == vec![1]);
+    // Same operation cited twice / omitted payout cannot prove recovery.
+    use aegis_kernel::settlement::*;
+    let entry = EvidenceEntry {
+        destination: DST.into(), asset: "XLM".into(), amount: "5".into(),
+        proof: SettlementProof::Proven { hash: "h".into(), ledger: 1, operation_index: 0 },
+    };
+    assert_eq!(recovery_outcome(&[entry.clone(), entry.clone()], 2),
+        RecoveryOutcome::PartiallyProven { proven: 1, total: 2 });
+    assert_eq!(recovery_outcome(&[entry], 2),
+        RecoveryOutcome::PartiallyProven { proven: 1, total: 2 });
 }

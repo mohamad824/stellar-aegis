@@ -11,6 +11,7 @@ export { simulateBatch } from './engines/simulator.mjs';
 const GROUP_NOTES = {
   widen_scan_verify_before_reissue: 'UNKNOWN status: widen the ledger scan window / verify on-chain first. Do NOT re-issue yet — the row may already be paid outside the window (double-pay risk).',
   operator_decide_intra_batch_duplicate: 'Intra-batch duplicate held out of re-issue groups until the operator decides which row is real (or gives each a distinct idempotency key).',
+  manual_review_required: 'Failure class is not on the reissue allowlist (unknown/ambiguous/bad-auth/unconfirmed or no automatic repair): manual review, never automatic reissue.',
 };
 const DEFAULT_NOTE = 'Each transaction is emitted as unsigned XDR for the named signer; Duplicate Guard reservation required per row before signing.';
 export function analyzeBatch(rows, onchain, claimables = [], failures = []) {
@@ -41,7 +42,9 @@ export function analyzeBatch(rows, onchain, claimables = [], failures = []) {
       : r.status === 'stranded_claimable' ? 'nudge_recipient_to_claim'
       : r.rootCause === 'op_no_trust' ? 'recipient_trustline_then_reissue'
       : r.rootCause === 'op_no_destination' ? 'park_claimable_balance'
-      : r.rootCause === 'op_underfunded' ? 'top_up_sender_then_reissue' : 'reissue_payment';
+      : r.rootCause === 'op_underfunded' ? 'top_up_sender_then_reissue'
+      : r.rootCause === 'op_line_full' ? 'recipient_raises_trustline_limit_then_reissue'
+      : 'manual_review_required';
     (groups[action] ??= []).push(r.id);
   }
   return { rows: rec.rows, summary: rec.summary, rootCauses, intraDuplicates,

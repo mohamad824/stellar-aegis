@@ -17,7 +17,7 @@
 //! remains operator validation, not a claim.
 
 use crate::guard::{Check, Payout, ReleaseOutcome, ReserveOutcome, SettleOutcome};
-use postgres::{Client, NoTls};
+use postgres::{Client, GenericClient, NoTls};
 
 pub const POSTGRES_SCHEMA_SQL: &str = "
 CREATE TABLE IF NOT EXISTS aegis_reservations (
@@ -60,8 +60,8 @@ impl PgGuardStore {
         Ok(Self { client })
     }
 
-    fn purge_expired(&mut self, now_ms: i64) -> Result<(), postgres::Error> {
-        self.client.execute(
+    fn purge_expired(client: &mut impl GenericClient, now_ms: i64) -> Result<(), postgres::Error> {
+        client.execute(
             "DELETE FROM aegis_reservations WHERE status='reserved' \
              AND expires_at_ms IS NOT NULL AND expires_at_ms <= $1",
             &[&now_ms],
@@ -70,9 +70,13 @@ impl PgGuardStore {
     }
 
     pub fn check(&mut self, payout: &Payout, now_ms: i64) -> Result<Check, postgres::Error> {
-        self.purge_expired(now_ms)?;
+        Self::check_with(&mut self.client, payout, now_ms)
+    }
+
+    fn check_with(client: &mut impl GenericClient, payout: &Payout, now_ms: i64) -> Result<Check, postgres::Error> {
+        Self::purge_expired(client, now_ms)?;
         if let Some(key) = &payout.idempotency_key {
-            let rows = self.client.query(
+            let rows = client.query(
                 "SELECT status, reserved_by, hash FROM aegis_reservations \
                  WHERE sender=$1 AND idempotency_key=$2",
                 &[&payout.sender, key],
@@ -99,7 +103,7 @@ impl PgGuardStore {
             });
         }
         let fp = payout.fingerprint();
-        let rows = self.client.query(
+        let rows = client.query(
             "SELECT count(*) FROM aegis_reservations WHERE fingerprint=$1 \
              AND ($2='' OR sender='' OR sender=$2)",
             &[&fp, &payout.sender],
@@ -125,20 +129,31 @@ impl PgGuardStore {
         ttl_ms: Option<i64>,
         now_ms: i64,
     ) -> Result<ReserveOutcome, postgres::Error> {
-        let check = self.check(payout, now_ms)?;
+        // One transaction per reservation. The advisory xact lock
+        // serializes check+insert for the hard key AND for no-key
+        // similarity (NULL idempotency keys never conflict in UNIQUE,
+        // so check-then-insert alone would race). UNIQUE(sender,
+        // idempotency_key) remains the hard-key arbiter across hosts.
+        let mut tx = self.client.transaction()?;
+        let lock_key = match &payout.idempotency_key {
+            Some(key) => format!("aegis:key:{}:{key}", payout.sender),
+            None => format!("aegis:similar:{}", payout.fingerprint()),
+        };
+        tx.execute("SELECT pg_advisory_xact_lock(hashtext($1))", &[&lock_key])?;
+        let check = Self::check_with(&mut tx, payout, now_ms)?;
         let confirmed_similar = matches!(check, Check::NeedsConfirmation { .. });
         match &check {
             Check::Blocked { .. } => {
-                return Ok(ReserveOutcome { reserved: false, reservation_id: None, check })
+                tx.commit()?;
+                return Ok(ReserveOutcome { reserved: false, reservation_id: None, check });
             }
             Check::NeedsConfirmation { .. } if !confirm_similar => {
-                return Ok(ReserveOutcome { reserved: false, reservation_id: None, check })
+                tx.commit()?;
+                return Ok(ReserveOutcome { reserved: false, reservation_id: None, check });
             }
             _ => {}
         }
-        // The UNIQUE constraint decides races: ON CONFLICT DO NOTHING
-        // inserts exactly one winner across all hosts.
-        let rows = self.client.query(
+        let rows = tx.query(
             "INSERT INTO aegis_reservations \
                (sender, idempotency_key, fingerprint, destination, asset, amount, memo, \
                 status, reserved_by, reserved_at_ms, expires_at_ms, confirmed_similar) \
@@ -159,20 +174,22 @@ impl PgGuardStore {
                 &confirmed_similar,
             ],
         )?;
-        match rows.first() {
-            Some(row) => Ok(ReserveOutcome {
+        let outcome = match rows.first() {
+            Some(row) => ReserveOutcome {
                 reserved: true,
                 reservation_id: Some(row.get(0)),
                 check,
-            }),
-            None => Ok(ReserveOutcome {
+            },
+            None => ReserveOutcome {
                 reserved: false,
                 reservation_id: None,
                 check: Check::Blocked {
                     detail: "Lost the reservation race: another host holds this sender + idempotency key.".into(),
                 },
-            }),
-        }
+            },
+        };
+        tx.commit()?;
+        Ok(outcome)
     }
 
     pub fn mark_settled(
@@ -226,8 +243,18 @@ impl PgGuardStore {
     ) -> Result<bool, postgres::Error> {
         let rows = self.client.query(
             "SELECT count(*) FROM aegis_reservations WHERE reservation_id=$1 \
-             AND status='reserved' AND destination=$2 AND amount=$3 AND memo=$4",
-            &[&reservation_id, &payout.destination, &payout.amount, &payout.memo],
+             AND status='reserved' AND sender=$2 AND destination=$3 AND asset=$4 \
+             AND amount=$5 AND memo=$6 \
+             AND idempotency_key IS NOT DISTINCT FROM $7",
+            &[
+                &reservation_id,
+                &payout.sender,
+                &payout.destination,
+                &payout.asset,
+                &payout.amount,
+                &payout.memo,
+                &payout.idempotency_key,
+            ],
         )?;
         let n: i64 = rows[0].get(0);
         Ok(n == 1)

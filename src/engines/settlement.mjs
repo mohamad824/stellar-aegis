@@ -6,6 +6,10 @@
 import { HORIZON } from '../horizon.mjs';
 import { normalizeAssetLabel } from './guard.mjs';
 
+const stroops = value => {
+  const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(value ?? ''));
+  return m ? BigInt(m[1]) * 10000000n + BigInt((m[2] || '').padEnd(7, '0') || '0') : null;
+};
 export function verifySettlement(payout, tx, operations) {
   if (!tx) return { proven: false, outcome: 'not_found', hash: null };
   if (!tx.successful) return { proven: false, outcome: 'failed_on_chain', hash: tx.hash, ledger: tx.ledger };
@@ -13,8 +17,9 @@ export function verifySettlement(payout, tx, operations) {
   const operationIndex = (operations || []).findIndex(op =>
     op.type === 'payment' &&
     op.to === payout.destination &&
+    (op.asset_type === 'native' || (op.asset_code && op.asset_issuer)) &&
     normalizeAssetLabel(op.asset_type === 'native' ? 'XLM' : `${op.asset_code}:${op.asset_issuer}`) === want &&
-    Number(op.amount) === Number(payout.amount) &&
+    stroops(op.amount) !== null && stroops(op.amount) === stroops(payout.amount) &&
     (op.source_account || tx.source_account) === payout.sender &&
     (!payout.memo || (tx.memo ?? '') === payout.memo));
   return operationIndex >= 0

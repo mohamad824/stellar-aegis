@@ -62,8 +62,14 @@ export function receipt({ preflight: pf = null, gate = null, recovery = null, ex
     // A created plan is NOT a successful recovery; only ledger-proven
     // evidence for every expected payout is.
     evidence,
-    recoveryOutcome: evidence.length && evidence.every(e => e.proven)
-      ? 'proven' : evidence.some(e => e.proven) ? 'partially_proven' : 'planned_not_proven',
+    recoveryOutcome: (() => {
+      const identities = new Set(evidence
+        .filter(e => e.proven && e.hash && Number.isInteger(e.operationIndex) && e.operationIndex >= 0)
+        .map(e => `${e.hash}:${e.operationIndex}`));
+      const total = Math.max(expected.length, evidence.length);
+      return total > 0 && identities.size >= total ? 'proven'
+        : identities.size > 0 ? 'partially_proven' : 'planned_not_proven';
+    })(),
     custody:'none', keys:'never enter Aegis', execution:'none — unsigned XDR, human signer outside Aegis' };
 }
 // Full closed loop for a failed transaction: diagnose -> plan -> reserve ->

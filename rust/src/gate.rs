@@ -67,6 +67,7 @@ pub fn stale_steps(plan: &Plan, current_sequences: &HashMap<String, i64>) -> Vec
         };
         match current_sequences.get(&s.signer) {
             None => stale.push(s.step),
+            Some(cur) if *cur < 0 || used < 0 => stale.push(s.step),
             Some(cur) => {
                 let expected = cur + offset.get(s.signer.as_str()).copied().unwrap_or(0);
                 *offset.entry(s.signer.as_str()).or_insert(0) += 1;
@@ -85,7 +86,10 @@ pub fn unverified_steps(plan: &Plan, current_sequences: &HashMap<String, i64>) -
     plan.steps
         .iter()
         .filter(|s| {
-            s.has_xdr && (s.sequence_used.is_none() || !current_sequences.contains_key(&s.signer))
+            s.has_xdr
+                && (s.sequence_used.is_none()
+                    || s.sequence_used.is_some_and(|used| used < 0)
+                    || current_sequences.get(&s.signer).is_none_or(|cur| *cur < 0))
         })
         .map(|s| s.step)
         .collect()
