@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset=utf-8><title>Stellar Aegis — Secure Every Payment. Recover Every Failure.</title>
+<style>body{font-family:system-ui;background:#0b1020;color:#e8ecf8;margin:0;padding:40px}h1{font-size:42px}button{font-size:18px;padding:12px 22px;border-radius:10px;border:0;background:#6ee7a0;cursor:pointer}pre{background:#141a33;padding:16px;border-radius:10px;white-space:pre-wrap}.tag{font-size:22px;color:#6ee7a0}</style></head>
+<body><h1>Stellar Aegis</h1><p class=tag>Secure Every Payment. Recover Every Failure.</p>
+<p>Combined prevent+recover layer: Gatecheck preflight before sending, SettleBack recovery after failure, one closed loop, one receipt. No custody, no keys, unsigned XDR.</p>
+<button onclick="run()">Run demo60</button><pre id=out>One click: preflight verdict → repair → reservation → final gate → monitor → diagnosis → recovery → reconciliation → receipt.</pre>
+<script>
+async function run(){const o=document.getElementById('out');o.textContent='Reading live Horizon mainnet…';
+try{const r=await fetch('https://horizon.stellar.org/transactions?limit=200&order=desc');const j=await r.json();
+const failed=j._embedded.records.filter(t=>!t.successful);
+o.textContent=['Stellar Aegis — Secure Every Payment. Recover Every Failure.','Live Horizon mainnet: '+j._embedded.records.length+' recent tx, '+failed.length+' failed (atomic rollback, nobody paid).',
+'Prevent: Gatecheck verdict GO/RISKY/WILL FAIL + unsigned repair before sending.',
+'Gate: anti-duplicate reservation + verifyBeforeSigning; failure = DRAFT — DO NOT SIGN.',
+'Recover: diagnose per operation, unsigned recovery plan per signer.',
+'Reconcile: expected vs on-chain one-to-one, receipt issued.',
+'Honest limits: pilot zero, no independent reviewer, traction 0.'].join('\n');
+}catch(e){o.textContent='Horizon unreachable from browser: '+e.message+' — offline result is DRAFT, never READY.';}}
+</script></body></html>

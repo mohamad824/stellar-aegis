@@ -1,0 +1,58 @@
+// Stellar Aegis — Secure Every Payment. Recover Every Failure.
+// Combined prevent+recover layer built on Stellar Gatecheck (preflight
+// verdict + unsigned repair BEFORE sending) and Stellar SettleBack
+// (duplicate-guarded recovery + reconciliation AFTER failure).
+// No custody, no keys, no signing, no execution: every action is an
+// unsigned XDR for a human signer outside Aegis.
+import { gatecheckOne, HorizonProvider } from 'stellar-gatecheck';
+import { buildRepairPlan } from 'stellar-gatecheck/repair';
+import { diagnoseTx } from './engines/root-cause.mjs';
+import { recoveryPlan, verifyBeforeSigning } from './engines/planner.mjs';
+import { DuplicateGuard, MemoryGuardStore, reservePlan, releasePlanReservations } from './engines/guard.mjs';
+import { reconcile } from './engines/reconciler.mjs';
+import { fetchTx, sequencesFor } from './horizon.mjs';
+export const TAGLINE = 'Secure Every Payment. Recover Every Failure.';
+export const STAGES = ['preflight','verdict','repair','reserve','final_gate','monitor','diagnose','recover','reconcile','receipt'];
+// Stage 1-3 (prevent): recipient check -> GO/RISKY/WILL FAIL -> unsigned repair.
+export async function preflight(input, { provider } = {}) {
+  const client = provider || new HorizonProvider('mainnet');
+  const verdict = await gatecheckOne(input, client);
+  const repair = verdict.verdict === 'GO' ? null : buildRepairPlan(verdict, { source: input.source });
+  return { stage:'preflight', verdict: verdict.verdict, findings: verdict.findings, provenance: verdict.provenance, repair, goIsNotGuarantee: true };
+}
+// Stage 4-5 (gate): bind payouts to anti-duplicate reservations, then the
+// final gate. A failed gate releases this run's reservations (DRAFT).
+export function gatePlan(plan, { guard, currentSequences = {}, states = {}, reservedBy = 'operator' } = {}) {
+  const g = guard || new DuplicateGuard(new MemoryGuardStore());
+  const reservation = reservePlan(plan, g, reservedBy);
+  const ids = reservation.reservationIds || reservation.ids || [];
+  const gate = verifyBeforeSigning(plan, { guard: g, reservationIds: ids, currentSequences, states });
+  if (!gate.ok) releasePlanReservations(g, ids);
+  return { stage:'final_gate', reserved: ids.length, gate, label: gate.ok ? 'READY FOR HUMAN SIGNING' : 'DRAFT — DO NOT SIGN' };
+}
+// Stage 6-8 (recover): monitor outcome -> diagnose -> recovery plan.
+export async function recover(hash, { fetchRecord, sequences } = {}) {
+  const record = fetchRecord ? await fetchRecord(hash) : await fetchTx(hash);
+  if (!record) return { stage:'monitor', status:'unknown', detail:'Transaction not found on Horizon; investigate hash before any retry.' };
+  const diagnosis = diagnoseTx(record);
+  if (record.successful) return { stage:'monitor', status:'success', diagnosis };
+  const seqs = sequences || await sequencesFor(diagnosis);
+  const plan = recoveryPlan(diagnosis, { sequences: seqs });
+  return { stage:'recover', status:'failed', diagnosis, plan };
+}
+// Stage 9-10: reconcile expected vs on-chain, emit receipt.
+export function receipt({ preflight: pf = null, gate = null, recovery = null, expected = [], onchain = [], claimables = [] } = {}) {
+  const reconciliation = reconcile(expected, onchain, claimables);
+  return { product:'Stellar Aegis', tagline: TAGLINE, stages: STAGES, preflight: pf && { verdict: pf.verdict },
+    gate: gate && { ok: gate.gate.ok, label: gate.label }, recovery: recovery && { status: recovery.status },
+    reconciliation, custody:'none', keys:'never enter Aegis', execution:'none — unsigned XDR, human signer outside Aegis' };
+}
+// Full closed loop for a failed transaction: diagnose -> plan -> reserve ->
+// final gate -> reconcile -> receipt. Preflight runs before sending via
+// preflight(); this loop is the recover half joined to the same gate.
+export async function closedLoop(hash, opts = {}) {
+  const recovery = await recover(hash, opts);
+  if (recovery.status !== 'failed') return receipt({ recovery, expected: opts.expected || [], onchain: opts.onchain || [] });
+  const gate = gatePlan(recovery.plan, opts);
+  return { ...receipt({ gate, recovery, expected: opts.expected || [], onchain: opts.onchain || [], claimables: opts.claimables || [] }), plan: recovery.plan, diagnosis: recovery.diagnosis };
+}

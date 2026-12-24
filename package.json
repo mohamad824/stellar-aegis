@@ -1,0 +1,21 @@
+{
+  "name": "stellar-aegis",
+  "version": "0.1.0",
+  "description": "Stellar Aegis \u2014 Secure Every Payment. Recover Every Failure. Combined prevent+recover layer: Gatecheck preflight verdicts and unsigned repair before sending, SettleBack duplicate-guarded recovery and reconciliation after failure. No custody, no keys, no execution.",
+  "type": "module",
+  "bin": {
+    "aegis": "bin/aegis.mjs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node bin/aegis.mjs demo"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0",
+    "stellar-gatecheck": "2.1.7"
+  }
+}
