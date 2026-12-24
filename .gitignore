@@ -1,2 +1,5 @@
 node_modules/
 rust/target/
+contracts/*/target/
+contracts/*/test_snapshots/
+__pycache__/

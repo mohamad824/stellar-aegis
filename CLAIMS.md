@@ -34,7 +34,7 @@ no independent reviewer yet). JS suite 123 pass / 16 skipped locally at `f6191f9
 ## Fase 6–11 claims (operator-run, 24 Dec 2026)
 | Claim | Evidence |
 |---|---|
-| Rust↔JS decisions agree on 1,200 deterministic cases | `test-vectors/parity-vectors.json`, JS+Rust harnesses, CI `parity-differential` |
+| Rust↔JS decisions agree on 2,000 deterministic cases | `test-vectors/parity-vectors.json`, JS+Rust harnesses, CI `parity-differential` |
 | Verifier classifies VERIFIED/INVALID/INCOMPLETE/EXPIRED/UNVERIFIED incl. duplicate/missing/tamper/replay | `src/verifier.mjs`, `test/verifier.test.mjs`, CLI exit codes |
 | Sample receipt/bundle downloadable; JS-built bundle verifies in Rust | `docs/sample-*.json`, Rust `sample_bundle_from_js_verifies_in_rust` |
 | 10 testnet scenarios, all proven settlements reservation-bound + digest | `docs/TESTNET-EVIDENCE-10.json`, `test/testnet-evidence-10.test.mjs`, Horizon links |

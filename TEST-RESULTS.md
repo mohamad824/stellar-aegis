@@ -8,7 +8,22 @@ Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.m
 One-command reproduction: `npm run validate` (see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)).
 
-## FINAL result — commit `f6191f9` (merge PR #4 to main, 25 Dec 2026)
+## ELITE transformation — 25 Dec 2026 (supersedes final below)
+
+| Suite | Result |
+|---|---|
+| JS | **142 pass / 0 fail / 16 skipped** (PostgreSQL in CI) |
+| Rust kernel | **57 pass / 0 fail**, parity marker `PARITY VECTORS EXECUTED: 2000 cases` |
+| Soroban anchor contract | **8 pass / 0 fail**; deployed testnet `CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI`, anchor tx `18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c` (docs/SOROBAN-ANCHOR.md) |
+| TypeScript | `npm run typecheck` exit 0 (types/aegis.d.ts, 149+15 exports declared) |
+| Python verifier tooling | 7/7 (`tools/test_verify_evidence.py`) |
+| Elite demo | `node demo/elite-demo.mjs` exit 0, labelled simulation |
+
+Go deliberately not added; Python is verification tooling only
+(docs/GO-PYTHON-EVALUATION.md). Pilot 0, no independent reviewer.
+
+---
+## FINAL result (historical, superseded by ELITE above) — commit `f6191f9` (merge PR #4 to main, 25 Dec 2026)
 
 These are the current, authoritative numbers. Every older number in
 this file is a historical stage result (timeline below), not the

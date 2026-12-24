@@ -1,4 +1,5 @@
-// Fase 6 differential parity: 1,200 deterministic shared vectors
+// Fase 6 differential parity: 2,000 deterministic shared vectors
+// (250 per category x 8 categories)
 // (test-vectors/parity-vectors.json, independent spec oracle) run
 // against production JS. The identical file runs against the Rust
 // kernel in rust/tests/parity_vectors.rs — any disagreement fails CI.
@@ -15,14 +16,15 @@ const doc = JSON.parse(readFileSync(
   new URL('../test-vectors/parity-vectors.json', import.meta.url), 'utf8'));
 const byCat = c => doc.cases.filter(x => x.category === c);
 
-test('parity vectors: >=1000 deterministic cases, 8 categories', () => {
-  assert.ok(doc.count >= 1000, `count ${doc.count}`);
+test('parity vectors: exactly 2000 deterministic cases, 8 categories x 250', () => {
+  assert.equal(doc.count, 2000, `count ${doc.count}`);
+  assert.equal(doc.cases.length, 2000);
   for (const c of ['verdict','reservation','idempotency','gate',
     'settlement','recovery','receipt','hashchain'])
-    assert.ok(byCat(c).length >= 100, c);
+    assert.equal(byCat(c).length, 250, c);
 });
 
-test('parity verdict (150)', () => {
+test('parity verdict (250)', () => {
   for (const c of byCat('verdict')) {
     const v = aggregateRisk(c.input.severities);
     assert.equal(v, c.expected.verdict, c.id);
@@ -38,16 +40,16 @@ function guardOutcomes(attempts) {
       : r.requiresConfirmation ? 'needs_confirmation' : 'blocked';
   });
 }
-test('parity reservation (150)', () => {
+test('parity reservation (250)', () => {
   for (const c of byCat('reservation'))
     assert.deepEqual(guardOutcomes(c.input.attempts), c.expected.outcomes, c.id);
 });
-test('parity idempotency (150)', () => {
+test('parity idempotency (250)', () => {
   for (const c of byCat('idempotency'))
     assert.deepEqual(guardOutcomes(c.input.attempts), c.expected.outcomes, c.id);
 });
 
-test('parity gate sequence+binding (150)', () => {
+test('parity gate sequence+binding (250)', () => {
   for (const c of byCat('gate')) {
     const { steps, currentSequence, bindingMode, simulationSafe } = c.input;
     const plan = { steps: steps.map(s => ({ step: s.step, action: s.action,
@@ -88,7 +90,7 @@ test('parity gate sequence+binding (150)', () => {
   }
 });
 
-test('parity settlement (150)', () => {
+test('parity settlement (250)', () => {
   for (const c of byCat('settlement')) {
     const { payout, tx, operationIndex } = c.input;
     const ops = tx.operations.map(op => ({ type: op.type,
@@ -110,13 +112,13 @@ test('parity settlement (150)', () => {
   }
 });
 
-test('parity recovery lifecycle (150)', () => {
+test('parity recovery lifecycle (250)', () => {
   for (const c of byCat('recovery'))
     assert.equal(lifecycleTransition(c.input.from, c.input.to).ok,
       c.expected.ok, c.id);
 });
 
-test('parity receipt digest+validity (150)', () => {
+test('parity receipt digest+validity (250)', () => {
   for (const c of byCat('receipt')) {
     const sealed = sealReceipt(c.input.receipt);
     assert.equal(receiptDigest(c.input.receipt), c.expected.digest, c.id);
@@ -126,7 +128,7 @@ test('parity receipt digest+validity (150)', () => {
   }
 });
 
-test('parity hashchain (150)', () => {
+test('parity hashchain (250)', () => {
   for (const c of byCat('hashchain')) {
     let chain = [];
     for (const e of c.input.entries)

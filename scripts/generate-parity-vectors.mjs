@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Deterministic shared Rust<->JS parity vectors (Fase 6).
+// Deterministic shared Rust<->JS parity vectors (Fase 6): 2,000 cases,
+// 250 per category x 8 categories, same seed as the original 1,200.
 // The oracle below is an INDEPENDENT spec implementation: it imports
 // nothing from src/, so both production implementations are checked
 // against the spec, not against each other. Regenerate:
@@ -9,6 +10,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
+const PER_CATEGORY = 250; // 8 categories x 250 = 2,000 cases
 let seed = 0x2545F491;
 const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
   seed >>>= 0; return seed / 0x100000000; };
@@ -35,7 +37,7 @@ const add = (category, input, expected) =>
     category, input, expected });
 
 // ---- verdict: fail > unverified > risky > GO; only GO may sign ----
-for (let i = 0; i < 150; i++) {
+for (let i = 0; i < PER_CATEGORY; i++) {
   const severities = Array.from({ length: ri(6) },
     () => pick(['fail', 'risky', 'unverified', 'info']));
   const verdict = severities.includes('fail') ? 'WILL_FAIL'
@@ -74,7 +76,7 @@ function randomPayout(keyed) {
     idempotencyKey: keyed ? pick(['k1', 'k2', 'k3', '']) : null,
     confirmSimilar: rnd() < 0.4 };
 }
-for (let i = 0; i < 150; i++) {
+for (let i = 0; i < PER_CATEGORY; i++) {
   const base = randomPayout(rnd() < 0.6);
   const attempts = [base];
   for (let j = 1, n = 1 + ri(3); j < n; j++)
@@ -82,7 +84,7 @@ for (let i = 0; i < 150; i++) {
       : randomPayout(rnd() < 0.6));
   add('reservation', { attempts }, { outcomes: guardOracle(attempts) });
 }
-for (let i = 0; i < 150; i++) {
+for (let i = 0; i < PER_CATEGORY; i++) {
   // Idempotency focus: same key across senders/amounts/memos.
   const key = pick(['order-1', 'order-2', 'payroll-2026-12']);
   const first = { sender: A[ri(2)], destination: A[2], asset: 'XLM',
@@ -97,7 +99,7 @@ for (let i = 0; i < 150; i++) {
 }
 
 // ---- gate: sequence freshness + blocked + reservation binding ----
-for (let i = 0; i < 150; i++) {
+for (let i = 0; i < PER_CATEGORY; i++) {
   const signer = A[0], cur = 100 + ri(50);
   const nSteps = 1 + ri(3), steps = [];
   for (let s = 0; s < nSteps; s++) {
@@ -140,7 +142,7 @@ for (let i = 0; i < 150; i++) {
 }
 
 // ---- settlement: exact operation binding, ambiguity proves nothing ----
-for (let i = 0; i < 150; i++) {
+for (let i = 0; i < PER_CATEGORY; i++) {
   const payout = { sender: A[0], destination: A[1], asset: pick(['XLM', `AEGT:${A[2]}`]),
     amount: pick(['5', '2.5000000', '10']), memo: pick(['', 'pay-1']) };
   const matchOp = { type: 'payment', source: payout.sender, to: payout.destination,
@@ -187,7 +189,7 @@ const LIFECYCLE = { DRAFT: ['VALIDATED', 'EXPIRED'],
   RECOVERY: ['VALIDATED', 'EXPIRED'], SETTLED: [],
   EXPIRED: ['RECOVERY'], RELEASED: [] };
 const STATES = Object.keys(LIFECYCLE);
-for (let i = 0; i < 150; i++) {
+for (let i = 0; i < PER_CATEGORY; i++) {
   const from = pick(STATES), to = pick(STATES);
   add('recovery', { from, to }, { ok: LIFECYCLE[from].includes(to) });
 }
@@ -235,7 +237,7 @@ function receiptValid(r) {
       && r.transactionHash == null && r.ledger == null;
   return r.ledgerVerificationResult !== 'proven';
 }
-for (let i = 0; i < 150; i++) {
+for (let i = 0; i < PER_CATEGORY; i++) {
   const status = pick(['PROPOSED','EXECUTED','VERIFIED','FAILED','UNKNOWN']);
   const issued = 1766534400000 + ri(100000);
   const r = { paymentId: `pay-${i}`, sender: A[0], destination: A[1],
@@ -260,7 +262,7 @@ for (let i = 0; i < 150; i++) {
 }
 
 // ---- hashchain: canonical entry hashes, tamper detection ----
-for (let i = 0; i < 150; i++) {
+for (let i = 0; i < PER_CATEGORY; i++) {
   const n = 1 + ri(4), entries = [];
   let prev = '0'.repeat(64);
   for (let j = 0; j < n; j++) {

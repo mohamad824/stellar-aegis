@@ -10,7 +10,8 @@
     "test": "node --test",
     "demo": "node bin/aegis.mjs demo",
     "validate": "node scripts/validate.mjs",
-    "pilot": "node scripts/pilot.mjs"
+    "pilot": "node scripts/pilot.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "engines": {
     "node": ">=22.13.0"
@@ -24,6 +25,7 @@
     "axios": "1.23.0"
   },
   "devDependencies": {
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "typescript": "^7.1.2"
   }
 }

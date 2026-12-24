@@ -242,7 +242,7 @@ in-process only; out-of-band signing bypassing Aegis cannot be prevented
 - **Real testnet, 5 scenarios** (`demo/testnet-demo.mjs`,
   `docs/TESTNET-EVIDENCE.json`): operator-signed outside the product
   with ephemeral testnet accounts; hashes verified on Horizon.
-  Simulation parts labelled. Soroban decision: `docs/SOROBAN-DECISION.md`.
+  Simulation parts labelled. Soroban anchor deployed on testnet: `docs/SOROBAN-ANCHOR.md` (contract `CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI`).
 - **Simulator + dashboard**: 12 deterministic scenarios
   (`src/simulator12.mjs`), `index.html` judge path, `verify.html`.
 - Docs: `docs/TOP5_GAP_ANALYSIS.md`, `docs/DEMO-SCRIPT.md`,
@@ -269,7 +269,7 @@ in-process only; out-of-band signing bypassing Aegis cannot be prevented
 4. **Why Stellar?** Cheap, fast, final payments with issued assets and
    trustlines are exactly where preflight + recovery matter; Horizon
    gives the public ledger evidence settlement proof is built on.
-5. **What is proven?** 1,200 shared Rust↔JS parity vectors
+5. **What is proven?** 2,000 shared Rust↔JS parity vectors
    (differential, CI-gated); verified-settlement-only production path;
    PostgreSQL races 8/32/100/200 clients exactly-one-winner (one
    server simulation); 10-scenario real testnet demo with every
@@ -290,7 +290,7 @@ in-process only; out-of-band signing bypassing Aegis cannot be prevented
    operator pilot on a real failed payout, published either way;
    then production multi-host deployment evidence.
 
-## Fase 6–11 hardening (branch `top5-final-hardening`)
+## Fase 6–11 hardening (historical; parity since extended to 2,000, Soroban anchor deployed — see TEST-RESULTS ELITE)
 
 - **Fase 6 parity:** `test-vectors/parity-vectors.json` — 1,200
   deterministic cases (verdict/reservation/gate/settlement/recovery/
