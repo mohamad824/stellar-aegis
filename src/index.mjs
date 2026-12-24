@@ -30,3 +30,9 @@ export { runBenchmarks, formatBenchmarkMarkdown, summarize } from './benchmark.m
 export { inspectUnsignedXdr, bindPlanXdr, issueSigningAuthorization, consumeSigningAuthorization, isLiveSigningAuthorization } from './signing-gate.mjs';
 // Explicit submission/recovery outcome states (uncertain != confirmed).
 export { SUBMISSION_STATES, TERMINAL_STATES, classifySubmission, SubmissionTracker } from './engines/submission-state.mjs';
+// TOP5 assurance engine + Monitor + hash chain + P0-A/B/C.
+export { validateAssurance, assetIntelligence, Lifecycle, LIFECYCLE_STATES, lifecycleTransition, Monitor, MONITOR_EVENTS, RISK_VERDICTS } from './assurance.mjs';
+export { appendEntry, verifyChain, exportChain, importAndVerifyChain, canonicalJson, GENESIS_HASH } from './chain.mjs';
+export { RecoveryMachine, RECOVERY_MACHINE_STATES } from './recovery-machine.mjs';
+export { fetchHorizonSettlement, settleReservationFromLedger, explorerTxUrl, HORIZON_URLS } from './ledger-settlement.mjs';
+export { runSimulator } from './simulator12.mjs';
