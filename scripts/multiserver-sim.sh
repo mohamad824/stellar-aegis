@@ -39,7 +39,6 @@ import('pg').then(async ({default: pg}) => {
   const { PostgresGuardStore, AsyncDuplicateGuard } = await import('./src/stores/postgres-store.mjs');
   const c = new pg.Client(process.env.AEGIS_PG_URL); await c.connect();
   await c.query(\"SET synchronous_commit = 'remote_apply'\");
-  await c.query(\"SET synchronous_standby_names = '*'\");
   const store = new PostgresGuardStore(c); await store.init();
   const guard = new AsyncDuplicateGuard(store);
   const payout = { sender: 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF',
