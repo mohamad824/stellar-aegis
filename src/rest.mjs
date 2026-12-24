@@ -94,7 +94,11 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
             reservationIds: body.reservationIds || [],
             currentSequences: body.currentSequences || {},
             states: body.states || {}, onchainSettled: body.onchainSettled || [],
-            confirmations: body.confirmations || [] });
+            confirmations: body.confirmations || [],
+            ...(body.expectedNetworkPassphrase
+              ? { expectedNetworkPassphrase: body.expectedNetworkPassphrase } : {}),
+            ...(body.maxFeePerOpStroops
+              ? { maxFeePerOpStroops: body.maxFeePerOpStroops } : {}) });
           return reply(200, { ok: gate.ok,
             label: gate.ok ? 'READY FOR HUMAN SIGNING' : 'DRAFT — DO NOT SIGN', gate });
         }

@@ -1,0 +1,143 @@
+# Architecture — Stellar Aegis
+
+**Payment Assurance Infrastructure — Secure Every Payment. Recover Every Failure.**
+
+GateCheck + SettleBack = Stellar Aegis. One closed loop, one receipt:
+Validate → Execute (unsigned handoff) → Recover → Verify. Aegis sits
+beside SDP, wallets and x402 facilitators; it does not replace them.
+No custody, no keys, no signing, no submission anywhere in Aegis.
+
+Status: customer pilot 0, no independent reviewer/audit, traction 0
+(see [CLAIMS.md](CLAIMS.md)). This document describes the design as
+built and tested, including its honest boundaries.
+
+## Diagram
+
+```mermaid
+flowchart TD
+    OP[Operator / PSP / SDP / x402 facilitator] -->|payout + stable idempotency key| VAL
+    subgraph AEGIS[Stellar Aegis — no custody, no keys]
+        VAL[Aegis Validate<br/>GateCheck engine<br/>GO / RISKY / WILL FAIL + unsigned repair]
+        RES[Duplicate Guard reservation<br/>sender + idempotency_key<br/>PostgreSQL UNIQUE arbiter]
+        GATE[Final gate verifyBeforeSigning<br/>sequence freshness + simulation<br/>+ reservation binding + XDR binding]
+        AUTH[One-time signing authorization<br/>in-process, envelope burned on consume]
+        DET[Monitor / detector<br/>NOT_SUBMITTED SUBMITTED PENDING<br/>CONFIRMED FAILED UNKNOWN]
+        REC[Aegis Recover<br/>SettleBack engine: diagnose per op<br/>staged repair verification<br/>unsigned recovery plan]
+        RECON[Reconciliation<br/>expected vs on-chain one-to-one]
+        VER[Aegis Verify<br/>receipt: SHA-256 integrity<br/>+ replay registry]
+        VAL --> RES --> GATE --> AUTH
+        DET -->|FAILED only| REC
+        REC -->|reissue-eligible, fresh evidence| RES
+        DET --> RECON --> VER
+        GATE --> VER
+    end
+    AUTH -->|unsigned XDR, exactly once| SIGNER[Human signer / wallet<br/>outside Aegis]
+    SIGNER -->|sign + submit| STELLAR[Stellar network]
+    STELLAR -->|Horizon read-only evidence| DET
+    VAL -.->|read-only| HORIZON[Horizon]
+    REC -.->|fresh account evidence| HORIZON
+```
+
+ASCII fallback (same flow):
+
+```
+operator payout (+ idempotency key)
+  -> Aegis Validate (GateCheck): GO/RISKY/WILL FAIL + unsigned repair
+  -> Duplicate Guard reservation (sender+key; PostgreSQL UNIQUE)
+  -> Final gate: sequence freshness + simulation + reservation binding
+                 + XDR-to-plan binding under pinned network
+  -> one-time signing authorization (envelope burned on consume)
+  -> human signer / wallet OUTSIDE Aegis signs + submits
+  -> Monitor: NOT_SUBMITTED/SUBMITTED/PENDING/CONFIRMED/FAILED/UNKNOWN
+       CONFIRMED -> reconcile -> Aegis Verify receipt
+       FAILED    -> Aegis Recover (diagnose, staged repair verification,
+                    unsigned plan) -> reserve -> final gate -> signer
+       UNKNOWN/PENDING -> hold, investigate; NEVER reissue
+```
+
+## Modules
+
+| Module | Decision | Rust kernel (authoritative) | JS transport |
+|---|---|---|---|
+| Aegis Validate | preflight verdict + unsigned repair | `rust/src/verdict.rs` aggregation | `stellar-gatecheck@2.1.7`, `src/aegis.mjs` |
+| Aegis Execute (unsigned handoff) | reservation + final gate | `rust/src/guard.rs`, `gate.rs`, `pg_store.rs` | `src/engines/guard.mjs`, `planner.mjs`, `src/signing-gate.mjs` (XDR byte binding), `src/integrations.mjs` wallet adapter |
+| Aegis Recover | diagnosis, staged repair verification, recovery plan, reconciliation | `rust/src/diagnosis.rs`, `recovery.rs`, `settlement.rs`, `submission.rs` | `src/engines/root-cause.mjs`, `recovery-verification.mjs`, `submission-state.mjs`, `reconciler.mjs`, `detector.mjs` |
+| Aegis Verify | receipt integrity + replay | `rust/src/receipt.rs`, `evidence.rs` | `src/evidence-receipt.mjs` |
+
+Surfaces: SDK `src/index.mjs`, CLI `bin/aegis.mjs`, MCP stdio
+`bin/aegis-mcp.mjs` (read/decision tools only), REST `src/rest.mjs`
+(decision/read only, no sign/submit route), demo `src/demo.mjs`
+(simulated fixtures, labelled), benchmarks `src/benchmark.mjs`
+(local, not production capacity).
+
+## JS / Rust boundary (read this before trusting a verdict)
+
+The Rust kernel (`rust/`, crate `aegis-kernel`, zero mandatory
+dependencies; PostgreSQL is the optional `postgres` feature) is the
+authoritative decision engine for verdict aggregation, reservation,
+gate structure/sequence/reservation binding, diagnosis, staged
+recovery, settlement proof, submission states, receipts and
+fee-bump pricing. The JS layer is Horizon/XDR transport: live reads,
+unsigned XDR construction via the official Stellar JS SDK, and —
+since the signing-security hardening — **XDR byte binding**
+(`src/signing-gate.mjs`): the kernel does not parse XDR, so envelope
+bytes are bound to plan metadata in JS before a READY verdict is
+issued there. JS must not re-decide what the kernel decides; binding
+is verification of transport bytes against the decision, not a
+second decision. A Rust-only consumer must not sign on a kernel
+verdict alone.
+
+## State machines
+
+Submission outcome (per payout; `submission-state.mjs` /
+`rust/src/submission.rs`):
+
+```mermaid
+stateDiagram-v2
+    [*] --> NOT_SUBMITTED
+    NOT_SUBMITTED --> SUBMITTED: gate-authorized submission recorded
+    SUBMITTED --> PENDING: looked up, not in ledger, timebounds alive
+    SUBMITTED --> UNKNOWN: lookup error / contradictory evidence
+    PENDING --> UNKNOWN: evidence lost or contradictory
+    UNKNOWN --> PENDING: lookup again, still pending
+    SUBMITTED --> CONFIRMED: ledger proof
+    PENDING --> CONFIRMED: ledger proof
+    UNKNOWN --> CONFIRMED: ledger proof only
+    SUBMITTED --> FAILED: ledger failure or proven expiry
+    PENDING --> FAILED: ledger failure or proven expiry
+    UNKNOWN --> FAILED: ledger failure or proven expiry only
+    CONFIRMED --> [*]
+    FAILED --> [*]: recovery planning may start
+```
+
+Staged recovery repair (per failed payout; `recovery.rs` /
+`recovery-verification.mjs`): DIAGNOSED → REPAIR_REQUIRED →
+REPAIR_PROPOSED → REPAIR_EXECUTED_BY_OPERATOR → REPAIR_VERIFIED →
+REISSUE_ELIGIBLE → REISSUE_PROPOSED → SETTLEMENT_VERIFIED, or
+ESCALATED for unknown/ambiguous classes. A plan proves nothing; a
+submitted repair proves only submission; eligibility requires fresh
+ledger evidence, revalidated immediately before reissue.
+
+## Trust boundaries
+
+- **Untrusted:** caller-supplied plans, XDR, metadata, hashes,
+  facilitator/PSP claims, Horizon responses (stale/partial/error =
+  UNKNOWN, never OK), serialized gate verdicts.
+- **Trusted only after verification:** envelope bytes (bound to
+  plan), ledger evidence (exact operation proof), reservation store
+  (unique constraint), receipt digests (recomputed).
+- **Outside Aegis by design:** signing keys, wallet, submission,
+  the operator's decision to sign. Aegis makes the unsafe state
+  unmissable (DRAFT — DO NOT SIGN); it cannot stop out-of-band
+  signing. See [THREAT-MODEL.md](THREAT-MODEL.md).
+
+## Data flow invariants
+
+1. Reserve before gate; gate before authorization; authorization
+   consumed exactly once per envelope; settle only with ledger proof.
+2. FAILED is the only entry to recovery; UNKNOWN/PENDING/SUBMITTED
+   hold. Reissue re-enters at reservation + gate, never directly at
+   the signer.
+3. Every claim in CLAIMS.md maps to a reproducible test; see
+   [TEST-RESULTS.md](TEST-RESULTS.md) and
+   [docs/INDEPENDENT-VALIDATION.json](docs/INDEPENDENT-VALIDATION.json).

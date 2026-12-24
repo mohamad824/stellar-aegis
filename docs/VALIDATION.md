@@ -19,7 +19,7 @@ printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | node bin/aegis-mcp.m
 
 PostgreSQL transactional store (real server, CI service):
 `AEGIS_PG_URL=postgres://... cargo test --manifest-path rust/Cargo.toml --features postgres`
-— verified settlement acceptance matrix, 8/20-client races (exactly one
+— verified settlement acceptance matrix, 8/32/100-client and multi-process races (exactly one
 winner), concurrent settlement, settlement-vs-release race, expiration,
 rollback, reconnect, connection interruption and partition fail-closed
 simulation. One server; not production multi-server deployment.
@@ -34,6 +34,12 @@ simulation. One server; not production multi-server deployment.
 - [ ] Receipt integrity/replay: tampered or replayed receipt rejected
 - [ ] No signing/submission/key handling anywhere in product path
 - [ ] Adapters (wallet/Soroban/x402/PSP/MCP) are unsigned handoffs only
+- [ ] XDR tamper after validation rejected (destination/amount/asset/memo/extra op/fee)
+- [ ] Gate bypass refused: forged {ok:true} / serialized verdict never signs
+- [ ] Duplicate signing refused, incl. re-issued authorization and concurrent attempts
+- [ ] Network/account/sequence/reservation binding: mismatch = DO NOT SIGN
+- [ ] Submission states explicit; uncertain (UNKNOWN/PENDING) never CONFIRMED, never reissued
+- [ ] Machine-readable report docs/INDEPENDENT-VALIDATION.json matches TEST-RESULTS.md
 
 Publish your result (pass or fail) and link it — that publication is the
 independent validation this project does not yet have.

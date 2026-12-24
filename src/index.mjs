@@ -26,3 +26,7 @@ export { REST_ROUTES, createRestHandler, createAegisServer } from './rest.mjs';
 // Offline end-to-end demo + local benchmarks (simulated fixtures).
 export { runDemo, DEMO_FIXTURE } from './demo.mjs';
 export { runBenchmarks, formatBenchmarkMarkdown, summarize } from './benchmark.mjs';
+// Signing security: XDR-to-plan binding + one-time signing authorization.
+export { inspectUnsignedXdr, bindPlanXdr, issueSigningAuthorization, consumeSigningAuthorization, isLiveSigningAuthorization } from './signing-gate.mjs';
+// Explicit submission/recovery outcome states (uncertain != confirmed).
+export { SUBMISSION_STATES, TERMINAL_STATES, classifySubmission, SubmissionTracker } from './engines/submission-state.mjs';

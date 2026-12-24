@@ -11,13 +11,19 @@ GateCheck + SettleBack = Stellar Aegis
   repair plan per signer.
 - **Aegis Execute** — payment execution as unsigned handoff: anti-duplicate
   reservation (Duplicate Guard, idempotency-key bound) and the final gate
-  `verifyBeforeSigning` (sequence freshness + reservation binding; failure =
-  DRAFT — DO NOT SIGN, reservations released). Aegis never signs and never
+  `verifyBeforeSigning` (sequence freshness + reservation binding + XDR
+  bytes bound to the validated plan under a pinned network passphrase;
+  failure = DRAFT — DO NOT SIGN, reservations released). A passed gate
+  issues a one-time, in-process signing authorization: tampered or
+  substituted envelopes, forged/serialized verdicts and duplicate
+  signing are refused by the wallet adapter. Aegis never signs and never
   submits: execution is the operator's human signer outside Aegis.
-  No custody, no keys.
-- **Aegis Recover** — SettleBack engine. Monitor outcome, diagnose root
-  cause per operation, recovery plan as unsigned XDR per signer, reconcile
-  expected vs on-chain one-to-one.
+  No custody, no keys. See [SECURITY.md](SECURITY.md).
+- **Aegis Recover** — SettleBack engine. Monitor outcome in explicit
+  states (NOT_SUBMITTED / SUBMITTED / PENDING / CONFIRMED / FAILED /
+  UNKNOWN — uncertain is never confirmed and never reissued), diagnose
+  root cause per operation, recovery plan as unsigned XDR per signer,
+  reconcile expected vs on-chain one-to-one.
 - **Aegis Verify** — cryptographic evidence. Receipt binding verdict, gate,
   recovery and reconciliation; every claim mapped to reproducible evidence
   in CLAIMS.md.
@@ -62,7 +68,7 @@ instead of auto-reissuing.
 **Duplicate prevention.** Every payout reserves against
 `(sender, idempotency_key)` before it can reach a signer — in the
 Rust Duplicate Guard, and transactionally in PostgreSQL
-(`UNIQUE(sender, idempotency_key)`) where 8- and 20-client concurrent
+(`UNIQUE(sender, idempotency_key)`) where 8/32/100-client concurrent
 races in CI produce exactly one winner. Retries, double-clicks,
 queue redeliveries and racing workers collapse to one reservation;
 everything else is rejected before signing, not detected after
@@ -130,7 +136,10 @@ Aegis in production today.
 Rust is the main engine of Aegis (`rust/`, crate `aegis-kernel`): verdict
 aggregation, anti-duplicate reservation, final gate, diagnosis
 classification, staged recovery repair verification, Aegis Verify
-receipts and fee-bump replace-by-fee pricing. The Rust core has zero
+receipts, fee-bump replace-by-fee pricing and explicit submission
+states. The kernel does not parse XDR: envelope bytes are bound to the
+plan in the JS transport layer (`src/signing-gate.mjs`) before a READY
+verdict — do not sign on a kernel verdict alone. The Rust core has zero
 mandatory external dependencies, while PostgreSQL is an optional
 feature (`postgres`) with additional dependencies. The JavaScript layer is the Horizon/XDR transport
 (live reads, unsigned XDR via the official Stellar JS SDK) and must not
@@ -150,10 +159,18 @@ node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
 
 - **P0 security:** final gate fails closed on missing sequence metadata;
   reissue explicit allowlist (unknown = manual review); regression tests
-  in Rust + JS.
+  in Rust + JS. Signing security (Task C, 24 Dec 2026): XDR tamper after
+  validation, gate bypass (forged/serialized verdict), duplicate signing,
+  and network/account/sequence/reservation mismatch are all refused —
+  adversarial suite `test/signing-and-recovery-states.test.mjs` (21 tests);
+  explicit submission states in JS + Rust mirror, uncertain never
+  confirmed. Docs: [SECURITY.md](SECURITY.md),
+  [ARCHITECTURE.md](ARCHITECTURE.md), [THREAT-MODEL.md](THREAT-MODEL.md),
+  [TEST-RESULTS.md](TEST-RESULTS.md),
+  [docs/INDEPENDENT-VALIDATION.json](docs/INDEPENDENT-VALIDATION.json).
 - **P1 payment safety:** PostgreSQL transactional reservation
-  (UNIQUE(sender, idempotency_key)), 8- and 20-client concurrent races
-  exactly one winner, different-key/missing-key/expiration/rollback/
+  (UNIQUE(sender, idempotency_key)), concurrent races (8/32/100-client
+  and multi-process in CI) exactly one winner, different-key/missing-key/expiration/rollback/
   connection-interruption/partition fail-closed tests in CI against real
   PostgreSQL, and verified settlement (`mark_settled_verified`: atomic
   row-locked transition only on ledger evidence matching the
@@ -171,7 +188,11 @@ node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
   docs/INDEPENDENT-VALIDATION.md (threat model, assumptions, exact
   reproduce commands, expected results, limitations, production
   risks incl. async-replication data-loss window) and
-  docs/VALIDATION.md — **no independent reviewer yet**.
+  docs/VALIDATION.md and machine-readable
+  docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
+  Latest operator-run results: JS 66/66, Rust kernel 43/43, fmt/clippy
+  clean; PostgreSQL suite (13 tests) runs in CI against a real server
+  and was not run in the latest local verification (TEST-RESULTS.md).
 - **P3 ecosystem:** adapters in `src/integrations.mjs` — Stellar wallets
   (Freighter-style sign handoff), Soroban invocation descriptor, x402
   facilitator mapping, PSP batch/webhook mapping, MCP server
@@ -193,4 +214,6 @@ the Rust Duplicate Guard has a PostgreSQL transactional store
 (feature `postgres`) integration-tested in CI — multi-client
 simulation on one server, not production multi-server deployment.
 Aegis Execute is unsigned handoff only — Aegis does not execute payments
-itself. See CLAIMS.md.
+itself. Signing authorization and the duplicate-signing burn are
+in-process only; out-of-band signing bypassing Aegis cannot be prevented
+(no custody). See CLAIMS.md, SECURITY.md and THREAT-MODEL.md.

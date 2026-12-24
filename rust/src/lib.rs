@@ -13,7 +13,9 @@
 //! * staged recovery repair verification (plan != proof),
 //! * Aegis Verify receipts (canonical serialization, SHA-256 integrity,
 //!   replay detection),
-//! * fee-bump replace-by-fee pricing.
+//! * fee-bump replace-by-fee pricing,
+//! * explicit submission states (NOT_SUBMITTED/SUBMITTED/PENDING/
+//!   CONFIRMED/FAILED/UNKNOWN; uncertain is never confirmed).
 //!
 //! The Rust core has zero mandatory external dependencies; PostgreSQL
 //! is an optional feature (`postgres`) with additional dependencies.
@@ -34,6 +36,7 @@ pub mod pg_store;
 pub mod receipt;
 pub mod recovery;
 pub mod settlement;
+pub mod submission;
 pub mod verdict;
 
 pub const TAGLINE: &str = "Secure Every Payment. Recover Every Failure.";

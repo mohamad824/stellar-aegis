@@ -13,6 +13,9 @@ absent and are stated as such everywhere.
 | Duplicate settlement (replay settle, release settled, re-reserve) | adversarial test | AlreadySettled / release refused / blocked |
 | Database partition (unreachable PostgreSQL, then heal) | postgres_store.rs partition test, CI log `PG PARTITION EXECUTED` | fail-closed, heal blocked by winner |
 | Evidence binding (hash + operation index; plan alone) | settlement evidence test + JS receipt test | proven only with ledger evidence |
+| XDR tamper after validation (destination/amount/asset/memo/extra op/fee/network/source/sequence) | test/signing-and-recovery-states.test.mjs | DO NOT SIGN, no authorization issued |
+| Gate bypass (forged/serialized verdict) + duplicate signing (incl. concurrent, re-issued authorization, wallet failure) | test/signing-and-recovery-states.test.mjs | wallet never called / exactly one signing / envelope burned |
+| Uncertain outcome (lookup error, ambiguous ops, hash mismatch, unproven payout) | JS + rust/tests/signing_recovery_states.rs | UNKNOWN, never CONFIRMED/FAILED, never reissued |
 
 Limits: single-server PostgreSQL simulation, not production multi-host
 deployment, partition of physical servers, or failover. Async

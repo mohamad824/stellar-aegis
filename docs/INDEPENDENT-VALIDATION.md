@@ -30,7 +30,22 @@ Companion documents: [VALIDATION.md](VALIDATION.md) (short reviewer
 checklist), [FINAL-HARDENING.md](FINAL-HARDENING.md) (operator-run
 hardening evidence), [ADVERSARIAL-VALIDATION.md](ADVERSARIAL-VALIDATION.md)
 (operator-run adversarial scenarios), [../CLAIMS.md](../CLAIMS.md)
-(every claim mapped to evidence and its limit).
+(every claim mapped to evidence and its limit),
+[../SECURITY.md](../SECURITY.md), [../ARCHITECTURE.md](../ARCHITECTURE.md),
+[../THREAT-MODEL.md](../THREAT-MODEL.md),
+[../TEST-RESULTS.md](../TEST-RESULTS.md) (latest operator-run results:
+JS 66/66, Rust 43/43; PostgreSQL suite CI-only in that verification),
+and the machine-readable report
+[INDEPENDENT-VALIDATION.json](INDEPENDENT-VALIDATION.json) (schema,
+controls, states, test counts, reproduce commands, limitations).
+Signing security: the final gate binds XDR bytes to the validated
+plan under a pinned network and issues a one-time in-process signing
+authorization; tamper, forged/serialized verdicts and duplicate
+signing are refused (`src/signing-gate.mjs`,
+`test/signing-and-recovery-states.test.mjs`). Submission states are
+explicit (NOT_SUBMITTED/SUBMITTED/PENDING/CONFIRMED/FAILED/UNKNOWN);
+uncertain is never confirmed (`src/engines/submission-state.mjs`,
+`rust/src/submission.rs`).
 
 ---
 

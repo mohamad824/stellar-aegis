@@ -7,6 +7,7 @@ import { NETWORK } from '../horizon.mjs';
 import { simulatePlan } from './simulator.mjs';
 import { guardPlan, planPayouts, normalizeAssetLabel } from './guard.mjs';
 import { validateAssetLabel } from '../validate.mjs';
+import { bindPlanXdr, issueSigningAuthorization } from '../signing-gate.mjs';
 export function assetFromLabel(label) {
   // Fail closed: an empty/missing label must never silently become
   // native XLM (wrong-asset payment). Only explicit XLM/native is native.
@@ -20,8 +21,10 @@ export function buildUnsigned({ source, sequence, operations, memo, networkPassp
     throw new Error('buildUnsigned: at least one operation is required');
   }
   if (!networkPassphrase) throw new Error('buildUnsigned: networkPassphrase is required; refusing to default');
+  // SDK `fee` is the BASE fee per operation: total = 100 * ops.
+  // (100 * ops as base fee overpaid quadratically on multi-op plans.)
   let b = new S.TransactionBuilder(new S.Account(source, sequence),
-    { fee: String(100 * operations.length), networkPassphrase });
+    { fee: '100', networkPassphrase });
   for (const op of operations) b = b.addOperation(op);
   if (memo) b = b.addMemo(S.Memo.text(String(memo).slice(0, 28)));
   return b.setTimeout(7 * 24 * 3600).build().toEnvelope().toXDR('base64');
@@ -59,7 +62,7 @@ export function recoveryPlan(diag, { sequences = {}, networkPassphrase = NETWORK
     if (seen.has(key)) continue; seen.add(key);
     if (o.class === 'op_no_trust' || o.class === 'op_line_full') {
       emit({ action: o.class === 'op_no_trust' ? 'recipient_adds_trustline' : 'recipient_raises_trustline_limit',
-        signer: o.destination, signerRole: 'recipient',
+        signer: o.destination, signerRole: 'recipient', asset: o.asset,
         why: `${o.destination} must ${o.class === 'op_no_trust' ? 'add a trustline for' : 'raise its limit on'} ${o.asset} before the payment can land. Only the recipient can sign this.`,
         fallback: 'If the recipient cannot act, the sender can instead park the funds as a claimable balance so value is reserved and claimable later.' },
         seq => buildUnsigned({ networkPassphrase,  source: o.destination, sequence: seq, operations: [S.Operation.changeTrust({ asset: assetFromLabel(o.asset) })] }));
@@ -127,7 +130,7 @@ export function reportMarkdown(diag, plan) {
 // before signing; stale steps must be rebuilt, never signed as-is.
 export function validatePlanSequences(plan, currentSequences, diag = null) {
   const offset = {}, stale = [];
-  for (const s of plan.steps) {
+  for (const s of plan?.steps || []) {
     if (!s.xdr) continue;
     // FAIL-CLOSED (audit 24 Dec 2026): XDR without sequence metadata is
     // UNVERIFIED and fails the gate — never skipped.
@@ -163,9 +166,17 @@ export function validatePlanSequences(plan, currentSequences, diag = null) {
 // where the funding source is the operator's choice) may lack XDR. WARN
 // verdicts (similar payout, no idempotency key) pass only via confirmation
 // recorded at reserve() time or an explicit per-payout confirmation here.
+// The gate also BINDS THE XDR BYTES to the plan metadata under a pinned
+// network passphrase (src/signing-gate.mjs): tampering with the envelope
+// after validation — destination, amount, asset, extra operation, source,
+// sequence, fee, memo, network — fails the gate, and a passed gate issues
+// a one-time, in-process signing authorization that the wallet adapter
+// consumes exactly once per envelope (duplicate signing refused).
 const OPERATOR_ONLY_ACTIONS = new Set(['operator_tops_up_sender_before_retry']);
 export function verifyBeforeSigning(plan, { currentSequences = {}, states = {}, guard = null,
-    onchainSettled = [], diag = null, reservationIds = [], confirmations = [] } = {}) {
+    onchainSettled = [], diag = null, reservationIds = [], confirmations = [],
+    expectedNetworkPassphrase = NETWORK, maxFeePerOpStroops = 100,
+    nowSeconds = Math.floor(Date.now() / 1000) } = {}) {
   const seq = validatePlanSequences(plan, currentSequences, diag);
   const sim = simulatePlan(plan, states);
   const blockedSteps = (plan.steps || [])
@@ -175,27 +186,32 @@ export function verifyBeforeSigning(plan, { currentSequences = {}, states = {}, 
   const ids = [...(reservationIds || [])];
   const payouts = planPayouts(plan);
   const used = new Set(), missing = [], invalid = [];
+  // Duplicate supplied IDs are invalid even when the ID itself is the
+  // right one: exactly one supplied ID per payout, no repeats.
   const matches = (rec, payout) => rec && rec.status === 'reserved' && rec.payout &&
     rec.payout.destination === payout.destination &&
     normalizeAssetLabel(rec.payout.asset) === normalizeAssetLabel(payout.asset) &&
     Number(rec.payout.amount).toFixed(7) === Number(payout.amount).toFixed(7) &&
     (rec.payout.memo ?? '') === (payout.memo ?? '') &&
-    (!rec.payout.sender || !payout.sender || rec.payout.sender === payout.sender) &&
-    (!payout.idempotencyKey || rec.payout.idempotencyKey === payout.idempotencyKey);
+    // Sender and idempotency key bind exactly, both ways: a reservation
+    // recorded without a sender/key must not authorize a payout that
+    // carries one (or vice versa) — absence is not a wildcard.
+    (rec.payout.sender ?? null) === (payout.sender ?? null) &&
+    (rec.payout.idempotencyKey ?? null) === (payout.idempotencyKey ?? null);
   for (const { payout } of payouts) {
-    const id = ids.find(i => !used.has(i) && guard && matches(guard.getReservation(i), payout));
-    if (id) used.add(id);
+    const idx = ids.findIndex((i, j) => !used.has(j) && guard && matches(guard.getReservation(i), payout));
+    if (idx >= 0) used.add(idx);
     else missing.push({ destination: payout.destination, asset: payout.asset, amount: payout.amount,
       memo: payout.memo, detail: guard
         ? 'No supplied reservationId holds this payout in reserved status. Reserve first (reservePlan), then verify with those IDs.'
         : 'No Duplicate Guard supplied; payouts cannot be bound to reservations.' });
   }
-  for (const id of ids) if (!used.has(id)) {
+  ids.forEach((id, j) => { if (!used.has(j)) {
     const rec = guard ? guard.getReservation(id) : null;
     invalid.push({ reservationId: id, detail: !rec ? 'Unknown reservationId.'
       : rec.status !== 'reserved' ? `Reservation is ${rec.status}, not reserved; it cannot authorize signing.`
       : 'Reservation does not match any payout in this plan (or was supplied twice).' });
-  }
+  } });
   const reservations = { bound: missing.length === 0 && invalid.length === 0,
     reservationIds: ids, payouts: payouts.length, missing, invalid,
     detail: missing.length || invalid.length
@@ -203,14 +219,21 @@ export function verifyBeforeSigning(plan, { currentSequences = {}, states = {}, 
       : payouts.length ? `All ${payouts.length} payout(s) bound to supplied reservationIds.`
       : 'Plan carries no payouts; no reservation required.' };
   const guardVerdict = guardPlan(plan, onchainSettled, guard, { reservationIds: ids, confirmations });
-  const ok = seq.fresh && sim.safeToSign && guardVerdict.clear && reservations.bound && blockedSteps.length === 0;
+  const xdrBinding = bindPlanXdr(plan,
+    { expectedNetworkPassphrase, maxFeePerOpStroops, nowSeconds });
+  const ok = seq.fresh && sim.safeToSign && guardVerdict.clear && reservations.bound &&
+    blockedSteps.length === 0 && xdrBinding.bound;
   const reasons = [!seq.fresh && 'stale sequence', blockedSteps.length && 'blocked step without XDR',
+    !xdrBinding.bound && 'XDR does not match validated plan (tamper/network/account/sequence/fee/memo binding)',
     !sim.safeToSign && 'simulation unsafe', !guardVerdict.clear && (guardVerdict.needsConfirmation
       ? 'guard warning needs explicit operator confirmation' : 'guard not clear'),
     !reservations.bound && 'plan not reserved'].filter(Boolean);
   return { ok, sign: ok, sequences: seq, simulation: sim, guard: guardVerdict, blockedSteps, reservations,
+    xdrBinding,
+    authorization: ok
+      ? issueSigningAuthorization({ binding: xdrBinding, reservationIds: ids }) : null,
     confirmations: guardVerdict.verdicts.filter(v => v.confirmation)
       .map(v => ({ destination: v.destination, asset: v.asset, amount: v.amount, memo: v.memo, ...v.confirmation })),
-    warning: ok ? 'Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation — operator may sign, then settleWithLedgerProof(reservationId, payout, hash).'
+    warning: ok ? 'Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, payout, hash).'
       : `DO NOT SIGN: ${reasons.join(', ')}.` };
 }

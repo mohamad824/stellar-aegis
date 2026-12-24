@@ -9,6 +9,8 @@ import { validatePaymentInput } from './validate.mjs';
 import { verifyReceipt } from './evidence-receipt.mjs';
 import { reconcile } from './engines/reconciler.mjs';
 import { verifySettlement } from './engines/settlement.mjs';
+import { consumeSigningAuthorization } from './signing-gate.mjs';
+import { NETWORK } from './horizon.mjs';
 
 const SECRET_RE = /^S[A-Z2-7]{55}$/;
 export function assertNoSecret(value, where = 'input') {
@@ -19,15 +21,37 @@ export function assertNoSecret(value, where = 'input') {
 
 // Stellar wallets (Freighter-style signTransaction(xdr, opts) interface).
 // The wallet signs; Aegis only hands over unsigned XDR that passed the gate.
-export function walletAdapter({ signTransaction, networkPassphrase } = {}) {
+// Signing requires the LIVE one-time authorization issued by
+// verifyBeforeSigning in this process, for this exact envelope, under
+// the wallet's pinned network (default PUBLIC). A forged {ok:true}, a
+// serialized verdict, an envelope tampered after validation, or a
+// second signing of the same envelope are all refused — there is no
+// gate bypass through this adapter. Consumption burns the envelope
+// before the wallet is called, so a wallet failure does not reopen
+// duplicate signing; rebuild with a fresh sequence/reservation.
+export function walletAdapter({ signTransaction, networkPassphrase = NETWORK } = {}) {
   if (typeof signTransaction !== 'function') throw new Error('walletAdapter: signTransaction function required');
+  if (!networkPassphrase) throw new Error('walletAdapter: networkPassphrase pin is required; refusing to default silently at sign time');
   return {
     kind: 'stellar-wallet',
-    async signUnsigned({ xdr, gate }) {
+    networkPassphrase,
+    async signUnsigned({ xdr, gate = null, authorization = null } = {}) {
       assertNoSecret(xdr, 'xdr');
-      if (!gate?.ok) return { signed: false, label: 'DRAFT — DO NOT SIGN', reason: 'final gate not passed' };
-      const signedTxXdr = await signTransaction(xdr, { networkPassphrase });
-      return { signed: true, signedTxXdr, submitted: false, note: 'signed by wallet; submission is the operator/wallet step, not Aegis' };
+      const consumed = consumeSigningAuthorization(authorization || gate,
+        { xdr, networkPassphrase });
+      if (!consumed.ok) {
+        return { signed: false, label: 'DRAFT — DO NOT SIGN', reason: consumed.reason };
+      }
+      try {
+        const signedTxXdr = await signTransaction(xdr, { networkPassphrase });
+        return { signed: true, signedTxXdr, submitted: false,
+          authorizationDigest: consumed.digest, step: consumed.step.step,
+          note: 'signed by wallet; submission is the operator/wallet step, not Aegis' };
+      } catch (e) {
+        return { signed: false, label: 'DRAFT — DO NOT SIGN', authorizationBurned: true,
+          reason: `wallet signing failed (${e.message}); envelope authorization is burned ` +
+            'fail-closed — rebuild the plan with a fresh sequence/reservation, never re-sign the same envelope' };
+      }
     },
   };
 }

@@ -65,7 +65,7 @@ export function runFlow(input) {
         go('verify_final_ledger_state', 'pending — re-run detector until settled/failed/expired');
         go('reconciliation_receipt', 'status=uncertain_held; no payout marked settled or failed yet');
         return { trace, detector: det, diagnosis: diag, plan, simulation, guard: guardVerdict, action,
-          receipt: { hash: input.hash, status: 'uncertain_held', safeToRetry: false } };
+          receipt: { hash: input.hash, status: 'uncertain_held', state: det.state, safeToRetry: false } };
       }
     } else go('outcome_failed', det.detail);
     if (input.record) {
@@ -94,5 +94,5 @@ export function runFlow(input) {
   const status = det.status === 'settled' ? 'settled' : action ? 'recovery_prepared_unsigned' : 'escalated';
   go('reconciliation_receipt', `status=${status}`);
   return { trace, detector: det, diagnosis: diag, plan, simulation, guard: guardVerdict, action,
-    receipt: { hash: input.hash, status, safeToRetry: det.safeToRetry } };
+    receipt: { hash: input.hash, status, state: det.state, safeToRetry: det.safeToRetry } };
 }

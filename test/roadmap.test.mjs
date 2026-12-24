@@ -65,11 +65,32 @@ test('P2 recovery simulation: 100-payment atomic failure, 3 missing accounts', (
   const re = plan.steps.find(s => s.action === 'sender_reissues_payments');
   assert.equal(re.payments.length, 97);
 });
-test('P3 wallet adapter: gate required, wallet signs, Aegis never submits', async () => {
+test('P3 wallet adapter: live gate authorization required, wallet signs once, Aegis never submits', async () => {
+  const { buildUnsigned, verifyBeforeSigning } = await import('../src/engines/planner.mjs');
+  const S = await import('@stellar/stellar-sdk');
   const w = walletAdapter({ signTransaction: async x => 'signed:' + x });
+  // A forged plain-object verdict is not a gate pass (Task C: no bypass).
   assert.equal((await w.signUnsigned({ xdr: 'AAAA', gate: { ok: false } })).signed, false);
-  const ok = await w.signUnsigned({ xdr: 'AAAA', gate: { ok: true } });
+  assert.equal((await w.signUnsigned({ xdr: 'AAAA', gate: { ok: true } })).signed, false);
+  const src = S.StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 11));
+  const dst = S.StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 12));
+  const plan = { memo: 'm', networkPassphrase: S.Networks.PUBLIC, steps: [{ step: 1,
+    action: 'sender_reissues_payments', signer: src, sequenceUsed: '100',
+    xdr: buildUnsigned({ source: src, sequence: '100', memo: 'm',
+      operations: [S.Operation.payment({ destination: dst, asset: S.Asset.native(), amount: '5' })] }),
+    payments: [{ destination: dst, asset: 'XLM', amount: '5', memo: 'm', sender: src, idempotencyKey: 'wallet-1' }] }] };
+  const guard = new DuplicateGuard(new MemoryGuardStore());
+  const { reservePlan } = await import('../src/engines/guard.mjs');
+  const res = reservePlan(plan, guard, 'test');
+  const states = { [src]: { exists: true, xlm: 100, balances: {}, trustlines: {}, subentryCount: 0 },
+    [dst]: { exists: true, xlm: 10, balances: {}, trustlines: {}, subentryCount: 0 } };
+  const gate = verifyBeforeSigning(plan, { guard, reservationIds: res.reservationIds,
+    currentSequences: { [src]: '100' }, states });
+  assert.equal(gate.ok, true, gate.warning);
+  const ok = await w.signUnsigned({ xdr: plan.steps[0].xdr, gate });
   assert.equal(ok.signed, true); assert.equal(ok.submitted, false);
+  // Duplicate signing of the same envelope is refused.
+  assert.equal((await w.signUnsigned({ xdr: plan.steps[0].xdr, gate })).signed, false);
 });
 test('P3 soroban/x402/PSP adapters map shapes, refuse secrets/missing keys', () => {
   const inv = sorobanInvocation({ contractId: 'C' + 'A'.repeat(55), method: 'pay', args: ['1'], source: SRC });

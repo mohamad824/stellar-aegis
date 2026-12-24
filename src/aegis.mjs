@@ -40,23 +40,26 @@ export async function preflight(input, { provider } = {}) {
 }
 // Stage 4-5 (gate): bind payouts to anti-duplicate reservations, then the
 // final gate. A failed gate releases this run's reservations (DRAFT).
-export function gatePlan(plan, { guard, currentSequences = {}, states = {}, reservedBy = 'operator' } = {}) {
+export function gatePlan(plan, { guard, currentSequences = {}, states = {}, reservedBy = 'operator',
+    expectedNetworkPassphrase, maxFeePerOpStroops } = {}) {
   const g = guard || new DuplicateGuard(new MemoryGuardStore());
   const reservation = reservePlan(plan, g, reservedBy);
   const ids = reservation.reservationIds || reservation.ids || [];
-  const gate = verifyBeforeSigning(plan, { guard: g, reservationIds: ids, currentSequences, states });
+  const gate = verifyBeforeSigning(plan, { guard: g, reservationIds: ids, currentSequences, states,
+    ...(expectedNetworkPassphrase ? { expectedNetworkPassphrase } : {}),
+    ...(maxFeePerOpStroops ? { maxFeePerOpStroops } : {}) });
   if (!gate.ok) releasePlanReservations(g, ids);
   return { stage:'final_gate', reserved: ids.length, gate, label: gate.ok ? 'READY FOR HUMAN SIGNING' : 'DRAFT — DO NOT SIGN' };
 }
 // Stage 6-8 (recover): monitor outcome -> diagnose -> recovery plan.
 export async function recover(hash, { fetchRecord, sequences } = {}) {
   const record = fetchRecord ? await fetchRecord(hash) : await fetchTx(hash);
-  if (!record) return { stage:'monitor', status:'unknown', detail:'Transaction not found on Horizon; investigate hash before any retry.' };
+  if (!record) return { stage:'monitor', status:'unknown', state:'UNKNOWN', detail:'Transaction not found on Horizon; investigate hash before any retry. UNKNOWN is never confirmed and never safe to reissue.' };
   const diagnosis = diagnoseTx(record);
-  if (record.successful) return { stage:'monitor', status:'success', diagnosis };
+  if (record.successful) return { stage:'monitor', status:'success', state:'CONFIRMED', diagnosis };
   const seqs = sequences || await sequencesFor(diagnosis);
   const plan = recoveryPlan(diagnosis, { sequences: seqs });
-  return { stage:'recover', status:'failed', diagnosis, plan };
+  return { stage:'recover', status:'failed', state:'FAILED', diagnosis, plan };
 }
 // Stage 9-10: reconcile expected vs on-chain, emit receipt.
 export function receipt({ preflight: pf = null, gate = null, recovery = null, expected = [], onchain = [], claimables = [], evidence = [] } = {}) {

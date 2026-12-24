@@ -34,7 +34,7 @@ const newSpend = src => ({ xlm: Number(src?.xlm ?? 0), balances: { ...(src?.bala
 export function simulatePlan(plan, states) {
   const work = JSON.parse(JSON.stringify(states));
   const spends = {};
-  const results = plan.steps.map(s => {
+  const results = (plan?.steps || []).map(s => {
     if (s.blocked) return { step: s.step, action: s.action, predicted: 'blocked_no_xdr',
       detail: `Step is blocked and has no XDR to sign: ${s.blocked}` };
     if (s.action === 'recipient_adds_trustline' || s.action === 'recipient_raises_trustline_limit') {

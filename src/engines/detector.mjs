@@ -3,13 +3,18 @@
 // Uncertain is never called safe-to-retry: the original may still land.
 import { HORIZON } from '../horizon.mjs';
 export function classifyTxStatus({ record, submittedAt, maxTime, now = new Date() }) {
+  // `state` is the explicit submission state (see submission-state.mjs):
+  // settled=CONFIRMED, failed/expired=FAILED, not-found with live
+  // timebounds=PENDING, not-found without timebound knowledge=UNKNOWN.
+  // Uncertain is never CONFIRMED and never safe to retry.
   if (record) return record.successful
-    ? { status: 'settled', safeToRetry: false, detail: `Settled in ledger ${record.ledger}. Retrying would double-pay.` }
-    : { status: 'failed_on_chain', safeToRetry: true, detail: `Failed on-chain in ledger ${record.ledger}; fee ${record.fee_charged} stroops charged, no funds moved. Safe to plan recovery.` };
+    ? { status: 'settled', state: 'CONFIRMED', safeToRetry: false, detail: `Settled in ledger ${record.ledger}. Retrying would double-pay.` }
+    : { status: 'failed_on_chain', state: 'FAILED', safeToRetry: true, detail: `Failed on-chain in ledger ${record.ledger}; fee ${record.fee_charged} stroops charged, no funds moved. Safe to plan recovery.` };
   if (maxTime && now.getTime() / 1000 > Number(maxTime))
-    return { status: 'expired_never_landed', safeToRetry: true, detail: 'Not found on Horizon and timebounds have expired; the transaction can never land now. Safe to re-issue (through Duplicate Guard).' };
+    return { status: 'expired_never_landed', state: 'FAILED', safeToRetry: true, detail: 'Not found on Horizon and timebounds have expired; the transaction can never land now. Safe to re-issue (through Duplicate Guard).' };
   const age = submittedAt ? ` ${Math.round((now - new Date(submittedAt)) / 1000)}s after submission` : '';
-  return { status: 'uncertain_held', safeToRetry: false,
+  return { status: 'uncertain_held', state: (submittedAt && maxTime) ? 'PENDING' : 'UNKNOWN',
+    safeToRetry: false,
     detail: `Not found on Horizon${age} and timebounds not yet expired. It may still land. DO NOT retry yet — wait for expiry or on-chain proof, then re-check.` };
 }
 export async function detectTx(hash, { submittedAt, maxTime, fetchFn = fetch } = {}) {
