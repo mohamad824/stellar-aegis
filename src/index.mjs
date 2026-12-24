@@ -42,3 +42,8 @@ export { verifyEvidence, buildEvidenceBundle, VERIFIER_STATUSES } from './verifi
 export { aggregateRisk } from './assurance.mjs';
 export { sha256Hex } from './sha256.mjs';
 export { inspectTransaction, transactionFingerprint, preSigningDecision, evaluateFirewall, detectThreats, RecoveryAutopilot, issueCertificate, verifyCertificate, multiNodeSimulation, redTeamScenarios, DECISIONS } from './top5.mjs';
+// Elite engineering: Sentinel, Proof Network (Merkle), Recovery Intelligence, fault injection.
+export { Sentinel, evaluateSentinel, explainSentinel, SENTINEL_DECISIONS, SENTINEL_RULES } from './sentinel.mjs';
+export { buildProofBatch, getProof, verifyProof, exportProofBatch, importAndVerifyProof, ProofNetworkRegistry, PROOF_STATUSES } from './proof-network.mjs';
+export { assessFailoverSafety, planFailover, FencingAuthority, analyzeStaleReservations, reconcileAfterFailover, buildRecoveryEvidence, verifyRecoveryEvidence, FAILOVER_VERDICTS } from './recovery-intelligence.mjs';
+export { runFaultSuite, FAULT_SCENARIOS } from './fault-injection.mjs';

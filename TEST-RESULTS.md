@@ -8,6 +8,10 @@ Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.m
 One-command reproduction: `npm run validate` (see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)).
 
+## Elite engineering — 25 Dec 2026
+
+Sentinel + Proof Network (Merkle) + Recovery Intelligence + fault injection: JS **196 pass / 0 fail / 16 skipped** (PostgreSQL in CI), new suites 52/52. Fault suite (seed aegis-1): duplicate settlements 0, lost 0, consistency violations 0, stale-replica NO_SAFE_STANDBY. Simulation labelled, not multi-host production proof.
+
 ## CI run 51674362880 fix — 25 Dec 2026
 
 Root cause: commit `aa595fe` grew parity vectors 1,200 → 2,000 but

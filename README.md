@@ -24,6 +24,7 @@ GateCheck + SettleBack = Stellar Aegis
   UNKNOWN — uncertain is never confirmed and never reissued), diagnose
   root cause per operation, recovery plan as unsigned XDR per signer,
   reconcile expected vs on-chain one-to-one.
+- **Aegis Sentinel / Recovery Intelligence / Proof Network** — deterministic anomaly monitoring (HOLD/UNKNOWN), failover safety with fencing (never promote an unsafe standby), Merkle batch proofs with offline verification. See [docs/ELITE-ENGINEERING-REPORT.md](docs/ELITE-ENGINEERING-REPORT.md) and [docs/INTERFACES.md](docs/INTERFACES.md).
 - **Aegis Verify** — cryptographic evidence. Receipt binding verdict, gate,
   recovery and reconciliation; every claim mapped to reproducible evidence
   in CLAIMS.md.
