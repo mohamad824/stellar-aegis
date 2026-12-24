@@ -189,8 +189,12 @@ export function verifyBeforeSigning(plan, { currentSequences = {}, states = {}, 
   const used = new Set(), missing = [], invalid = [];
   // Duplicate supplied IDs are invalid even when the ID itself is the
   // right one: exactly one supplied ID per payout, no repeats.
-  const digest = planDigest(plan);
   const planNetwork = networkFromPassphrase(expectedNetworkPassphrase);
+  // Digest network binding mirrors reservePlan: bound only when the
+  // plan itself carries a passphrase; the XDR binding + reservation
+  // network check still pin the expected network at the gate.
+  const digest = planDigest(plan,
+    plan.networkPassphrase ? (planNetwork ?? 'custom') : null);
   const matches = (rec, { payout, stepRef, paymentIndex }) => rec && rec.status === 'reserved' && rec.payout &&
     rec.payout.destination === payout.destination &&
     normalizeAssetLabel(rec.payout.asset) === normalizeAssetLabel(payout.asset) &&

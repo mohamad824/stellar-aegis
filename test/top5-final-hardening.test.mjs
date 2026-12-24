@@ -164,7 +164,7 @@ test('reservation binding: malformed binding refused; reservePlan binds plan/net
   assert.equal(res.reserved, true, res.detail);
   const rec = g.getReservation(res.reservationIds[0]);
   assert.equal(rec.binding.network, 'testnet');
-  assert.equal(rec.binding.planDigest, planDigest(plan));
+  assert.equal(rec.binding.planDigest, planDigest(plan, 'testnet'));
   assert.match(rec.binding.envelopeDigest, /^[0-9a-f]{64}$/);
   assert.equal(rec.binding.operationIndex, 0);
   // Evidence from the wrong network cannot settle a testnet-bound plan.

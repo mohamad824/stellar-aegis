@@ -37,7 +37,7 @@ export { normalizeAssetLabel } from './settlement-evidence.mjs';
 import { readFileSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync, renameSync, statSync } from 'node:fs';
 // SHA-256 here binds public plan/payout data for integrity.
 // Aegis holds no keys and stores no passwords.
-const sha = s => createHash('sha256').update(s).digest('hex'); // codeql[js/insufficient-password-hash] integrity binding of public data; no passwords/secrets in Aegis
+const sha = s => createHash('sha256').update(s).digest('hex');
 // Similarity fingerprint only — never used as a hard identity on its own.
 export function payoutDigest({ destination, asset, amount, memo = '' }) {
   return sha([destination, asset === 'native' ? 'XLM' : asset, Number(amount).toFixed(7), memo ?? ''].join('|'));
@@ -81,14 +81,13 @@ export function planPayouts(plan) {
 // every step's action/signer/payments and envelope bytes. Rebuilding
 // the plan (new sequence/XDR) changes the digest, so a reservation for
 // the old plan can never authorize the new one.
-export function planDigest(plan) {
-  // Bind the network by resolved name (public/testnet), never by
-  // hashing the passphrase string itself. Custom networks bind as
-  // 'custom'; their envelope bytes (which embed the network id)
-  // still distinguish plans via envelopeDigest, and the signing
-  // gate pins the exact passphrase separately.
-  const network = networkFromPassphrase(plan?.networkPassphrase)
-    ?? (plan?.networkPassphrase ? 'custom' : null);
+export function planDigest(plan, networkName = null) {
+  // Bind the network by resolved name (public/testnet/custom),
+  // supplied by the caller. The passphrase string itself is never
+  // read or hashed here; envelope bytes (embedding the network id)
+  // distinguish custom-network plans via envelopeDigest, and the
+  // signing gate pins the exact passphrase separately.
+  const network = networkName ?? plan?.network ?? null;
   return sha('stellar-aegis/plan/v2\n' + canonicalJson({
     network, memo: plan?.memo ?? '',
     sender: plan?.sender ?? null,
@@ -447,8 +446,8 @@ export function reservePlan(plan, guard, reservedBy = 'operator', { confirmSimil
   if (intra.length) return { reserved: false, reservationIds: [], verdicts: intra,
     detail: 'Plan contains identical payouts; refusing to reserve any of it until each legitimate payment carries a distinct idempotency key.' };
   const made = [];
-  const digest = planDigest(plan);
   const network = networkFromPassphrase(plan.networkPassphrase);
+  const digest = planDigest(plan, network ?? (plan.networkPassphrase ? 'custom' : null));
   for (const { payout, stepRef, paymentIndex } of planPayouts(plan)) {
     // Bind the reservation to this exact plan/network/envelope. The
     // operation index binds only for payment-operation steps (reissue),
