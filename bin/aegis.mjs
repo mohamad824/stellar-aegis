@@ -33,4 +33,9 @@ else if (cmd === 'benchmark') {
   }
   console.log(markdown);
 }
-else console.log(`Stellar Aegis — ${TAGLINE}\nUsage: aegis check <destination> <amount> [CODE:ISSUER] | aegis recover <txHash> | aegis demo [--json] | aegis rest [port] | aegis benchmark [--quick] [--out docs/BENCHMARKS.md]`);
+else if (cmd === 'verify') { // aegis verify <evidence-bundle> — structured result, non-zero on invalid
+  const { spawnSync } = await import('node:child_process');
+  const r = spawnSync(process.execPath, [new URL('./aegis-verify.mjs', import.meta.url).pathname, ...args], { stdio: 'inherit' });
+  process.exit(r.status ?? 3);
+}
+else console.log(`Stellar Aegis — ${TAGLINE}\nUsage: aegis check <destination> <amount> [CODE:ISSUER] | aegis recover <txHash> | aegis demo [--json] | aegis rest [port] | aegis benchmark [--quick] | aegis verify <evidence-bundle>`);

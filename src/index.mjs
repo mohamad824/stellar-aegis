@@ -41,3 +41,4 @@ export { runSimulator } from './simulator12.mjs';
 export { verifyEvidence, buildEvidenceBundle, VERIFIER_STATUSES } from './verifier.mjs';
 export { aggregateRisk } from './assurance.mjs';
 export { sha256Hex } from './sha256.mjs';
+export { inspectTransaction, transactionFingerprint, preSigningDecision, evaluateFirewall, detectThreats, RecoveryAutopilot, issueCertificate, verifyCertificate, multiNodeSimulation, redTeamScenarios, DECISIONS } from './top5.mjs';
