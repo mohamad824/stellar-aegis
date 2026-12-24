@@ -44,7 +44,7 @@ docker exec aegis-primary psql -U postgres -d aegis -c \
 [ "$n" = "1" ] || { docker exec aegis-standby bash -c "cat /tmp/standby.log; ls -la \$PGDATA | head; cat \$PGDATA/postgresql.auto.conf"; exit 1; }
 # Reserve on primary through the real Aegis store, sync-commit so the
 # write is applied on standby before returning.
-AEGIS_PG_URL=postgres://postgres:aegis@localhost:55432/aegis node -e "
+timeout 90 env AEGIS_PG_URL=postgres://postgres:aegis@localhost:55432/aegis node -e "
 import('pg').then(async ({default: pg}) => {
   const { PostgresGuardStore, AsyncDuplicateGuard } = await import('./src/stores/postgres-store.mjs');
   const c = new pg.Pool({ connectionString: process.env.AEGIS_PG_URL,
@@ -60,11 +60,11 @@ import('pg').then(async ({default: pg}) => {
   await c.end();
 });"
 # Kill primary, promote standby, duplicate must still be refused.
-docker kill aegis-primary
+echo 'SIM STAGE: killing primary'; docker kill aegis-primary; echo 'SIM STAGE: promoting standby'
 docker exec -u postgres aegis-standby pg_ctl -D /var/lib/postgresql/data promote || \
   docker exec aegis-standby psql -U postgres -d aegis -c 'SELECT pg_promote();'
-sleep 3
-AEGIS_PG_URL=postgres://postgres:aegis@localhost:55433/aegis node -e "
+sleep 3; echo 'SIM STAGE: duplicate check on promoted standby'
+timeout 90 env AEGIS_PG_URL=postgres://postgres:aegis@localhost:55433/aegis node -e "
 import('pg').then(async ({default: pg}) => {
   const { PostgresGuardStore, AsyncDuplicateGuard } = await import('./src/stores/postgres-store.mjs');
   const c = new pg.Pool({ connectionString: process.env.AEGIS_PG_URL });
