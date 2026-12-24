@@ -574,3 +574,474 @@ export class ProofNetworkRegistry {
     return { ok: true, status: 'VERIFIED', errors: [], registry };
   }
 }
+
+// =====================================================================
+// Proof Network 2.0 (additive; the v1 API above is unchanged).
+//
+// A public verification package is one self-contained JSON document a
+// third party can verify fully offline — no network, no database, no
+// trust in the exporter: the receipts/payloads themselves, their Merkle
+// inclusion proofs, the full batch commitment, an anchor reference, and
+// (only if a real external signer produced them) Ed25519 signatures.
+//
+// Honesty rules, enforced in code rather than prose:
+//   * The bundle digest is a SHA-256 digest seal, NOT a signature. It is
+//     labelled `kind: 'digest-seal-not-a-signature'` everywhere and the
+//     verifier never reports it as authentication. Anyone can reseal a
+//     fabricated bundle; only a verified signature or an externally
+//     anchored batch root/bundle digest adds trust.
+//   * Signatures are never fabricated here (Aegis holds no keys). A
+//     signature entry is accepted only with algorithm, public key,
+//     signature bytes, and the exact digest it claims to sign; the sync
+//     verifier reports present-but-unverified signatures as UNKNOWN
+//     (fail-closed), and verifyPublicVerificationPackageAsync checks
+//     them with WebCrypto Ed25519 where available.
+//   * The Soroban anchor reference below is the real, already-deployed
+//     testnet anchor. It anchored ONE evidence hash (the TESTNET-
+//     EVIDENCE-10 chain head). A new package that merely references the
+//     contract is labelled `reference-only-not-this-bundle`; claiming
+//     `anchored` for a digest the anchor record does not carry is
+//     INVALID. Offline verification cannot read the chain, so even a
+//     matching claim is `claimed-anchored-unverified-offline` unless it
+//     equals the known anchored hash recorded here.
+// =====================================================================
+
+export const PUBLIC_VERIFICATION_PACKAGE_FORMAT =
+  'stellar-aegis/proof-network/public-verification-package/v2';
+
+// Deployed 2026-12-24 on Stellar TESTNET (docs/SOROBAN-ANCHOR.md).
+// Testnet only; the ephemeral deployer secret was discarded, so this
+// instance is frozen at its single anchor. It proves commitment of the
+// anchored hash no later than ledger 6425129, not correctness.
+export const AEGIS_SOROBAN_TESTNET_ANCHOR = Object.freeze({
+  kind: 'soroban-evidence-anchor',
+  network: 'testnet',
+  contractId: 'CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI',
+  anchorTxHash: '18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c',
+  anchorLedger: 6425129,
+  anchoredEvidenceHash: '39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467',
+  anchoredWhat: 'chain.head of docs/TESTNET-EVIDENCE-10.json (10-scenario evidence hash-chain head)',
+  explorerUrl: 'https://stellar.expert/explorer/testnet/contract/CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI',
+  limits: 'Stellar testnet only (state can reset); single authorized submitter; '
+    + 'instance frozen at one anchor (ephemeral deployer secret discarded); '
+    + 'an anchor proves commitment time, not evidence correctness.',
+});
+
+const HEX128 = /^[0-9a-f]{128}$/;
+const CONTRACT_ID = /^C[A-Z2-7]{55}$/;
+
+// The exact bytes an external Ed25519 signer signs. Exported so a signer
+// outside Aegis can produce a signature this verifier will accept.
+export function publicVerificationSigningMessage(bundleDigest) {
+  return `${PUBLIC_VERIFICATION_PACKAGE_FORMAT}\n${bundleDigest}`;
+}
+
+function normalizeAnchorRef(anchor, bundleDigest, batchRoot) {
+  if (anchor === null || anchor === undefined)
+    return { anchor: null, relation: 'none' };
+  if (!isObj(anchor)) return { error: 'anchor reference must be an object or null' };
+  const ref = {
+    kind: typeof anchor.kind === 'string' ? anchor.kind : 'soroban-evidence-anchor',
+    network: anchor.network ?? null,
+    contractId: anchor.contractId ?? null,
+    anchorTxHash: anchor.anchorTxHash ?? null,
+    anchorLedger: anchor.anchorLedger ?? null,
+    anchoredEvidenceHash: typeof anchor.anchoredEvidenceHash === 'string'
+      ? anchor.anchoredEvidenceHash.toLowerCase() : null,
+    anchoredWhat: anchor.anchoredWhat ?? null,
+    explorerUrl: anchor.explorerUrl ?? null,
+    limits: anchor.limits ?? null,
+  };
+  if (typeof ref.network !== 'string' || !ref.network)
+    return { error: 'anchor.network is required (refusing to default a network)' };
+  if (!CONTRACT_ID.test(ref.contractId || ''))
+    return { error: 'anchor.contractId must be a Soroban contract id (C..., 56 chars)' };
+  if (ref.anchorTxHash !== null && !HEX64.test(ref.anchorTxHash))
+    return { error: 'anchor.anchorTxHash must be 64 lowercase hex characters or null' };
+  if (ref.anchorLedger !== null
+      && (!Number.isSafeInteger(ref.anchorLedger) || ref.anchorLedger <= 0))
+    return { error: 'anchor.anchorLedger must be a positive integer or null' };
+  if (ref.anchoredEvidenceHash !== null && !HEX64.test(ref.anchoredEvidenceHash))
+    return { error: 'anchor.anchoredEvidenceHash must be 64 lowercase hex characters or null' };
+  // Relation is derived, never caller-asserted.
+  let relation = 'reference-only-not-this-bundle';
+  if (ref.anchoredEvidenceHash
+      && (ref.anchoredEvidenceHash === bundleDigest
+        || ref.anchoredEvidenceHash === batchRoot)) {
+    relation = ref.contractId === AEGIS_SOROBAN_TESTNET_ANCHOR.contractId
+        && ref.anchoredEvidenceHash === AEGIS_SOROBAN_TESTNET_ANCHOR.anchoredEvidenceHash
+      ? 'known-anchored-hash-matches'
+      : 'claimed-anchored-unverified-offline';
+  }
+  return { anchor: { ...ref, relation } };
+}
+
+function normalizeSignatures(signatures) {
+  if (signatures === undefined || signatures === null) return { signatures: [] };
+  if (!Array.isArray(signatures)) return { error: 'signatures must be an array' };
+  const out = [];
+  for (let i = 0; i < signatures.length; i++) {
+    const s = signatures[i];
+    if (!isObj(s)) return { error: `signatures[${i}] is not an object` };
+    const algorithm = typeof s.algorithm === 'string' ? s.algorithm : null;
+    if (!algorithm || algorithm.toLowerCase() !== 'ed25519')
+      return { error: `signatures[${i}].algorithm must be "Ed25519" (the only signature scheme this verifier checks); refusing to carry an unverifiable signature claim` };
+    const publicKeyHex = typeof s.publicKeyHex === 'string'
+      ? s.publicKeyHex.toLowerCase() : '';
+    const signatureHex = typeof s.signatureHex === 'string'
+      ? s.signatureHex.toLowerCase() : '';
+    const signedDigest = typeof s.signedDigest === 'string'
+      ? s.signedDigest.toLowerCase() : '';
+    if (!HEX64.test(publicKeyHex))
+      return { error: `signatures[${i}].publicKeyHex must be 64 hex characters (32-byte Ed25519 public key)` };
+    if (!HEX128.test(signatureHex))
+      return { error: `signatures[${i}].signatureHex must be 128 hex characters (64-byte Ed25519 signature)` };
+    if (!HEX64.test(signedDigest))
+      return { error: `signatures[${i}].signedDigest must be the 64-hex bundle digest that was signed` };
+    out.push({
+      signer: typeof s.signer === 'string' && s.signer ? s.signer : null,
+      algorithm: 'Ed25519', publicKeyHex, signatureHex, signedDigest,
+      signedMessageFormat: `${PUBLIC_VERIFICATION_PACKAGE_FORMAT}\\n<bundleDigest>`,
+    });
+  }
+  return { signatures: out };
+}
+
+/**
+ * Export a self-contained public verification package (offline JSON).
+ * @param {object} batch a buildProofBatch result (or imported batch).
+ * @param {object} [opts] { receipts: payloads to embed (each must hash to
+ *   a leaf in the batch — a receipt that is not in the batch fails the
+ *   export closed instead of implying inclusion), includeAllProofs=true,
+ *   anchor=AEGIS_SOROBAN_TESTNET_ANCHOR (or null / custom ref),
+ *   signatures=[] (real external Ed25519 signatures over the bundle
+ *   digest; see publicVerificationSigningMessage), exportedAtMs=null,
+ *   title=null }
+ * Note on signing flow: export first (digest seal computed), have the
+ * external signer sign publicVerificationSigningMessage(bundleDigest),
+ * then re-export with `signatures` — signatures are excluded from the
+ * digest body? No: they are part of the body, so re-exporting with
+ * signatures changes bundleDigest. Sign the FINAL package: export with
+ * placeholder-free signatures is impossible in one pass, therefore the
+ * digest body deliberately excludes `signatures` and `digestSeal`
+ * (see packageDigestOf / verify), so adding signatures never changes
+ * the digest they sign.
+ */
+export function exportPublicVerificationPackage(batch, {
+  receipts = null, includeAllProofs = true,
+  anchor = AEGIS_SOROBAN_TESTNET_ANCHOR, signatures = [],
+  exportedAtMs = null, title = null,
+} = {}) {
+  if (!isObj(batch) || batch.format !== PROOF_BATCH_FORMAT || !Array.isArray(batch.leaves))
+    return fail('UNKNOWN', 'not a proof batch (build or import one first)');
+  if (exportedAtMs !== null && (!Number.isSafeInteger(exportedAtMs) || exportedAtMs < 0))
+    return fail('UNKNOWN', 'exportedAtMs must be a non-negative integer or null');
+  const batchExport = exportProofBatch(batch, { includePayloads: false });
+  if (!batchExport.ok) return batchExport;
+  const batchDoc = JSON.parse(batchExport.json);
+  delete batchDoc.note;
+
+  // Receipts: caller-supplied, else retained payloads, else none (the
+  // package then proves digests only and says so).
+  let receiptPayloads = receipts;
+  if (receiptPayloads === null && Array.isArray(batch.payloads))
+    receiptPayloads = batch.payloads;
+  if (receiptPayloads !== null && !Array.isArray(receiptPayloads))
+    return fail('UNKNOWN', 'receipts must be an array of payloads or null');
+  const leafByDigest = new Map(batch.leaves.map(l => [l.payloadDigest, l]));
+  const receiptEntries = [];
+  const seenReceiptDigests = new Set();
+  for (let i = 0; i < (receiptPayloads || []).length; i++) {
+    const payload = receiptPayloads[i];
+    const digest = payloadDigest(payload);
+    if (digest === null)
+      return fail('UNKNOWN', `receipts[${i}]: ${validateProofPayload(payload).errors[0]}`);
+    const leaf = leafByDigest.get(digest);
+    if (!leaf)
+      return fail('CONFLICT',
+        `receipts[${i}] (digest ${digest}) is not a leaf of batch ${JSON.stringify(batch.batchId)}; refusing to package a receipt whose inclusion cannot be proven`);
+    if (seenReceiptDigests.has(digest))
+      return fail('CONFLICT', `receipts[${i}] duplicates an earlier receipt digest in this package`);
+    seenReceiptDigests.add(digest);
+    const proof = getProof(batch, leaf.index);
+    if (!proof.ok) return proof;
+    receiptEntries.push({ index: leaf.index, subjectId: leaf.subjectId,
+      payloadDigest: digest, proofId: leaf.proofId, receipt: payload, proof });
+  }
+  receiptEntries.sort((a, b) => a.index - b.index);
+
+  const proofs = [];
+  if (includeAllProofs) {
+    for (const leaf of batch.leaves) {
+      const proof = getProof(batch, leaf.index);
+      if (!proof.ok) return proof;
+      proofs.push(proof);
+    }
+  } else {
+    for (const entry of receiptEntries) proofs.push(entry.proof);
+  }
+
+  const normalizedSigs = normalizeSignatures(signatures);
+  if (normalizedSigs.error) return fail('UNKNOWN', normalizedSigs.error);
+
+  const doc = {
+    format: PUBLIC_VERIFICATION_PACKAGE_FORMAT,
+    version: 2,
+    title: typeof title === 'string' && title ? title : null,
+    network: batch.network,
+    batchId: batch.batchId,
+    batchRoot: batch.batchRoot,
+    merkleRoot: batch.merkleRoot,
+    leafCount: batch.leafCount,
+    exportedAtMs,
+    batch: batchDoc,
+    receipts: receiptEntries,
+    proofs,
+    anchor: null, // filled below once the digest is known
+    signatures: normalizedSigs.signatures,
+    verification: {
+      offline: true, networkRequired: false, databaseRequired: false,
+      howToVerify: [
+        'Recompute the bundle digest (SHA-256 over canonical JSON of the package body, excluding signatures and digestSeal) and compare with digestSeal.bundleDigest.',
+        'Recompute every leaf id/hash, the Merkle root, and the batch root from batch.leaves; compare with batchRoot.',
+        'For each receipt: hash the receipt payload, compare with its payloadDigest, and walk its Merkle proof steps to merkleRoot.',
+        'Compare batchRoot (and/or bundleDigest) with a value obtained through a trusted channel or the Soroban anchor record; the package alone does not authenticate its exporter.',
+        'If signatures are present, verify each Ed25519 signature over the signing message with the stated public key; a digest seal is not a signature.',
+      ],
+    },
+    limitations: [
+      'Digest seal is tamper-evidence, not a signature and not authentication.',
+      'Merkle inclusion proves a receipt was in the batch committed by batchRoot; it does not prove the receipt contents are true or that a payment settled.',
+      'Anchor relation is stated in anchor.relation; reference-only means this bundle was NOT anchored on-chain.',
+      'Offline verification cannot read Stellar/Soroban state; anchor claims beyond the known recorded hash need an online read-back.',
+    ],
+  };
+  // Digest first (anchor relation depends on it), then bind the anchor.
+  // anchor.relation is derived from the digest, so it is excluded from
+  // the digest body via packageDigestOf's caller contract below: we set
+  // anchor, then compute the digest over the body with relation removed
+  // by construction in packageDigestOfBody.
+  const provisional = normalizeAnchorRef(anchor, null, batch.batchRoot);
+  if (provisional.error) return fail('UNKNOWN', provisional.error);
+  doc.anchor = provisional.anchor;
+  doc.digestSeal = { algorithm: 'SHA-256', kind: 'digest-seal-not-a-signature',
+    bundleDigest: null };
+  const bundleDigest = packageDigestOfBody(doc);
+  const finalAnchor = normalizeAnchorRef(anchor, bundleDigest, batch.batchRoot);
+  if (finalAnchor.error) return fail('UNKNOWN', finalAnchor.error);
+  doc.anchor = finalAnchor.anchor;
+  doc.digestSeal.bundleDigest = bundleDigest;
+  // A signature must sign THIS bundle digest; anything else is refused
+  // at export instead of packaged as a false claim.
+  for (const s of doc.signatures)
+    if (s.signedDigest !== bundleDigest)
+      return fail('CONFLICT',
+        `signature by ${JSON.stringify(s.signer)} signs digest ${s.signedDigest}, not this package digest ${bundleDigest}; sign publicVerificationSigningMessage(bundleDigest) of the final package`);
+  return { ok: true, status: 'VERIFIED', errors: [],
+    json: JSON.stringify(doc, null, 2), bundleDigest,
+    batchRoot: batch.batchRoot, package: doc,
+    anchorRelation: doc.anchor?.relation ?? 'none',
+    signatureStatus: doc.signatures.length ? 'PRESENT_UNVERIFIED' : 'NONE' };
+}
+
+// Digest body: everything except signatures, digestSeal, and the derived
+// anchor.relation (which depends on the digest itself).
+function packageDigestOfBody(doc) {
+  const { signatures, digestSeal, ...rest } = doc;
+  const body = { ...rest,
+    anchor: doc.anchor ? (() => { const { relation, ...a } = doc.anchor; return a; })() : null };
+  return sha256Hex(`${DOMAIN}/public-verification-package/v2\n` + canonicalJson(body));
+}
+
+/**
+ * Verify a public verification package fully offline (no network/DB).
+ * Sync version: everything except Ed25519 signature cryptography. If
+ * signatures are present it fails closed with UNKNOWN /
+ * SIGNATURES_UNVERIFIED unless allowUnverifiedSignatures is set — use
+ * verifyPublicVerificationPackageAsync to actually check them.
+ * Trust still requires expectedBatchRoot / expectedBundleDigest from a
+ * trusted channel; without one the result says anchored:false plainly.
+ */
+export function verifyPublicVerificationPackage(json, {
+  expectedBatchRoot = null, expectedBundleDigest = null,
+  expectedNetwork = null, requireSignatures = false,
+  allowUnverifiedSignatures = false,
+} = {}) {
+  let doc; try { doc = typeof json === 'string' ? JSON.parse(json) : json; }
+  catch { return fail('UNKNOWN', 'public verification package is not valid JSON'); }
+  if (!isObj(doc) || doc.format !== PUBLIC_VERIFICATION_PACKAGE_FORMAT)
+    return fail('UNKNOWN', 'public verification package format not recognized');
+  if (!isObj(doc.digestSeal) || doc.digestSeal.algorithm !== 'SHA-256'
+      || doc.digestSeal.kind !== 'digest-seal-not-a-signature'
+      || !HEX64.test(doc.digestSeal.bundleDigest || ''))
+    return fail('UNKNOWN', 'package digestSeal is missing/malformed; a digest seal must be labelled as not-a-signature');
+  const errors = [];
+  const bundleDigest = packageDigestOfBody(doc);
+  if (bundleDigest !== doc.digestSeal.bundleDigest)
+    errors.push('bundle digest does not recompute (package body was altered after sealing)');
+  if (expectedBundleDigest !== null && expectedBundleDigest !== doc.digestSeal.bundleDigest)
+    errors.push('bundle digest does not match the expected published digest');
+
+  // Batch commitment, recomputed from leaves.
+  const batchVerdict = importAndVerifyProofBatch(doc.batch,
+    { expectedBatchRoot, expectedNetwork });
+  if (!batchVerdict.ok) errors.push(...batchVerdict.errors.map(e => `batch: ${e}`));
+  else {
+    if (doc.batchRoot !== batchVerdict.batch.batchRoot)
+      errors.push('package batchRoot does not match the recomputed batch root');
+    if (doc.merkleRoot !== batchVerdict.batch.merkleRoot)
+      errors.push('package merkleRoot does not match the recomputed Merkle root');
+    if (doc.leafCount !== batchVerdict.batch.leafCount)
+      errors.push('package leafCount does not match the batch');
+    if (doc.network !== batchVerdict.batch.network || doc.batchId !== batchVerdict.batch.batchId)
+      errors.push('package network/batchId do not match the batch');
+  }
+  if (expectedNetwork !== null && doc.network !== expectedNetwork)
+    errors.push(`network ${JSON.stringify(doc.network)} != expected ${JSON.stringify(expectedNetwork)}`);
+
+  // Every proof must verify against the package batch root.
+  if (!Array.isArray(doc.proofs)) errors.push('package proofs must be an array');
+  const proofByIndex = new Map();
+  for (const [i, proof] of (Array.isArray(doc.proofs) ? doc.proofs : []).entries()) {
+    const verdict = verifyProof(proof, { expectedBatchRoot: doc.batchRoot,
+      expectedNetwork: doc.network });
+    if (!verdict.ok) errors.push(`proofs[${i}]: ${verdict.errors.join('; ')}`);
+    else if (proofByIndex.has(proof.index))
+      errors.push(`proofs[${i}] duplicates the proof for leaf index ${proof.index}`);
+    else proofByIndex.set(proof.index, proof);
+  }
+
+  // Receipts must hash to their leaf and carry a matching proof.
+  if (!Array.isArray(doc.receipts)) errors.push('package receipts must be an array');
+  const seenReceipts = new Set();
+  for (const [i, entry] of (Array.isArray(doc.receipts) ? doc.receipts : []).entries()) {
+    if (!isObj(entry) || !Object.hasOwn(entry, 'receipt')) {
+      errors.push(`receipts[${i}] is malformed`); continue;
+    }
+    const digest = payloadDigest(entry.receipt);
+    if (digest === null)
+      errors.push(`receipts[${i}]: ${validateProofPayload(entry.receipt).errors[0]}`);
+    else if (digest !== entry.payloadDigest)
+      errors.push(`receipts[${i}] payload does not hash to its payloadDigest (tampered receipt)`);
+    if (seenReceipts.has(entry.payloadDigest))
+      errors.push(`receipts[${i}] duplicates an earlier receipt digest`);
+    seenReceipts.add(entry.payloadDigest);
+    const proof = entry.proof ?? proofByIndex.get(entry.index);
+    if (!proof) errors.push(`receipts[${i}] carries no Merkle proof`);
+    else {
+      const verdict = verifyProof(proof, { expectedBatchRoot: doc.batchRoot,
+        expectedNetwork: doc.network, payload: entry.receipt });
+      if (!verdict.ok) errors.push(`receipts[${i}] proof: ${verdict.errors.join('; ')}`);
+      if (proof.index !== entry.index || proof.payloadDigest !== entry.payloadDigest
+          || proof.proofId !== entry.proofId)
+        errors.push(`receipts[${i}] does not match its proof (index/digest/proofId)`);
+    }
+  }
+
+  // Anchor honesty: relation must be the derived one, never upgraded.
+  let anchorRelation = 'none';
+  if (doc.anchor !== null && doc.anchor !== undefined) {
+    const normalized = normalizeAnchorRef(doc.anchor,
+      doc.digestSeal.bundleDigest, doc.batchRoot);
+    if (normalized.error) errors.push(`anchor: ${normalized.error}`);
+    else {
+      anchorRelation = normalized.anchor.relation;
+      if (doc.anchor.relation !== anchorRelation)
+        errors.push(`anchor.relation claims ${JSON.stringify(doc.anchor.relation)} but the anchored hash supports only ${JSON.stringify(anchorRelation)}`);
+      if (doc.anchor.contractId === AEGIS_SOROBAN_TESTNET_ANCHOR.contractId
+          && (doc.anchor.network !== AEGIS_SOROBAN_TESTNET_ANCHOR.network
+            || (doc.anchor.anchoredEvidenceHash
+              && doc.anchor.anchoredEvidenceHash
+                !== AEGIS_SOROBAN_TESTNET_ANCHOR.anchoredEvidenceHash
+              && anchorRelation !== 'reference-only-not-this-bundle')))
+        errors.push('anchor claims the known Aegis testnet contract with a different network/anchored hash than the recorded deployment');
+    }
+  }
+
+  // Signatures: shape + signed-digest binding here; cryptography async.
+  const normalizedSigs = normalizeSignatures(doc.signatures ?? []);
+  if (normalizedSigs.error) errors.push(normalizedSigs.error);
+  const signatures = normalizedSigs.signatures || [];
+  for (const [i, s] of signatures.entries())
+    if (s.signedDigest !== doc.digestSeal.bundleDigest)
+      errors.push(`signatures[${i}] signs a different digest than this package`);
+  if (requireSignatures && signatures.length === 0)
+    errors.push('policy requires at least one signature and the package carries none (a digest seal is not a signature)');
+
+  if (errors.length)
+    return fail('INVALID', errors, { bundleDigest: doc.digestSeal.bundleDigest,
+      batchRoot: doc.batchRoot ?? null, anchorRelation,
+      signatureStatus: signatures.length ? 'PRESENT_UNVERIFIED' : 'NONE' });
+  if (signatures.length && !allowUnverifiedSignatures)
+    return { ok: false, status: 'UNKNOWN',
+      errors: ['package carries Ed25519 signature(s) that the sync verifier does not check; use verifyPublicVerificationPackageAsync (fail-closed, never assumed valid)'],
+      bundleDigest: doc.digestSeal.bundleDigest, batchRoot: doc.batchRoot,
+      anchorRelation, signatureStatus: 'PRESENT_UNVERIFIED',
+      anchored: expectedBatchRoot !== null || expectedBundleDigest !== null };
+  return { ok: true, status: 'VERIFIED', errors: [],
+    bundleDigest: doc.digestSeal.bundleDigest, batchRoot: doc.batchRoot,
+    network: doc.network, batchId: doc.batchId, leafCount: doc.leafCount,
+    receiptCount: doc.receipts.length, proofCount: doc.proofs.length,
+    anchorRelation,
+    signatureStatus: signatures.length ? 'PRESENT_UNVERIFIED' : 'NONE',
+    anchored: expectedBatchRoot !== null || expectedBundleDigest !== null,
+    note: (expectedBatchRoot !== null || expectedBundleDigest !== null)
+      ? 'Package verified offline against the expected published root/digest. Digest seal is tamper-evidence, not a signature.'
+      : 'Package is internally consistent offline only; no expected batch root/bundle digest was supplied, so exporter authenticity is not established. Digest seal is not a signature.' };
+}
+
+const hexToBytes = hex => Uint8Array.from(
+  hex.match(/.{2}/g).map(b => parseInt(b, 16)));
+
+/**
+ * Async verifier: sync checks + real Ed25519 signature verification via
+ * WebCrypto (Node >= 22 / modern browsers). Unsupported runtime or a
+ * malformed key is UNKNOWN (fail-closed), a bad signature is INVALID.
+ * Still no network and no database.
+ */
+export async function verifyPublicVerificationPackageAsync(json, opts = {}) {
+  const base = verifyPublicVerificationPackage(json,
+    { ...opts, allowUnverifiedSignatures: true });
+  if (!base.ok) return base;
+  let doc; try { doc = typeof json === 'string' ? JSON.parse(json) : json; }
+  catch { return base; }
+  const signatures = normalizeSignatures(doc.signatures ?? []).signatures || [];
+  if (!signatures.length)
+    return { ...base, signatureStatus: 'NONE',
+      ...(opts.requireSignatures
+        ? { ok: false, status: 'INVALID',
+            errors: ['policy requires a signature; package carries none'] } : {}) };
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle)
+    return { ok: false, status: 'UNKNOWN',
+      errors: ['WebCrypto is unavailable in this runtime; Ed25519 signatures cannot be verified here (fail-closed)'],
+      bundleDigest: base.bundleDigest, batchRoot: base.batchRoot,
+      anchorRelation: base.anchorRelation, signatureStatus: 'PRESENT_UNVERIFIED' };
+  const message = new TextEncoder().encode(
+    publicVerificationSigningMessage(doc.digestSeal.bundleDigest));
+  const results = [];
+  for (const [i, s] of signatures.entries()) {
+    try {
+      const key = await subtle.importKey('raw', hexToBytes(s.publicKeyHex),
+        { name: 'Ed25519' }, false, ['verify']);
+      const valid = await subtle.verify({ name: 'Ed25519' }, key,
+        hexToBytes(s.signatureHex), message);
+      results.push({ index: i, signer: s.signer, valid });
+      if (!valid)
+        return { ok: false, status: 'INVALID',
+          errors: [`signatures[${i}] Ed25519 signature does not verify for the stated public key over this bundle digest`],
+          bundleDigest: base.bundleDigest, batchRoot: base.batchRoot,
+          anchorRelation: base.anchorRelation,
+          signatureStatus: 'INVALID', signatureResults: results };
+    } catch (err) {
+      return { ok: false, status: 'UNKNOWN',
+        errors: [`signatures[${i}] could not be verified in this runtime: ${err.message} (fail-closed)`],
+        bundleDigest: base.bundleDigest, batchRoot: base.batchRoot,
+        anchorRelation: base.anchorRelation,
+        signatureStatus: 'PRESENT_UNVERIFIED', signatureResults: results };
+    }
+  }
+  return { ...base, signatureStatus: 'VERIFIED', signatureResults: results,
+    note: 'Package verified offline; Ed25519 signature(s) verified over the bundle digest. '
+      + 'A signature proves the key holder signed this digest, not that receipt contents are true.' };
+}
