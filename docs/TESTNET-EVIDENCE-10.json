@@ -1,0 +1,394 @@
+{
+  "network": "testnet",
+  "generatedAt": "2026-12-24T13:38:01.355Z",
+  "note": "Ephemeral testnet accounts; operator signing outside Aegis; secrets never stored. kind labels separate real testnet txs from simulation and fault injection; no mocks.",
+  "accounts": {
+    "sender": "GCAMRJOPR4TA3UBL4DAMPX26N7ZHZFFH2HPKW7I4GRIXQQRH7WJDSKZN",
+    "destination": "GAOQVVBIMVUQXP2ZQHKXPMROCWCARIVW2WHOD2STWKGUO2LD4MZ7IEQ2",
+    "issuer": "GDLZEDPSW34WK3XDQBZWF76C4K3ILKUN4BLWLOYCF3JU242Z4W4NANKX",
+    "noTrustlineDest": "GCV7NEP5J3B2Z2OABCN7UGCOYMJGL5CZIK7LASETCESK6H5X5672HK3D",
+    "GCAMRJOPR4TA3UBL4DAMPX26N7ZHZFFH2HPKW7I4GRIXQQRH7WJDSKZN": {
+      "friendbotHash": "57684117a3b9eb02ec13b8a3af9948038810a3d32f61d76895ae286ba6de1f7c"
+    },
+    "GAOQVVBIMVUQXP2ZQHKXPMROCWCARIVW2WHOD2STWKGUO2LD4MZ7IEQ2": {
+      "friendbotHash": "0d495948dca23d10d11fc0bda3bd9c86a41b036edf87886c499ac12a4e461fa4"
+    },
+    "GDLZEDPSW34WK3XDQBZWF76C4K3ILKUN4BLWLOYCF3JU242Z4W4NANKX": {
+      "friendbotHash": "011d3a0b365336627a9ad3221dc870fcf8a25924be0a5b6c2f29292bd1bf4c43"
+    },
+    "GCV7NEP5J3B2Z2OABCN7UGCOYMJGL5CZIK7LASETCESK6H5X5672HK3D": {
+      "friendbotHash": "32366b82c1d2dbb027721214cdba12b7bed156eae096aa6bab98ec2b6837e6ad"
+    }
+  },
+  "scenarios": [
+    {
+      "name": "S1 valid XLM payment",
+      "kind": "real testnet tx",
+      "verdict": "GO",
+      "hash": "f3e842b863916ed073093bc5aa155e5ede8e3109e4761b0e354c6e27ac186a2a",
+      "successful": true,
+      "ledger": 6419169,
+      "settlementProven": true,
+      "binding": {
+        "reservationId": "e65e22c4-4f7a-4ddd-9cb4-da6e1ff181bc",
+        "hash": "f3e842b863916ed073093bc5aa155e5ede8e3109e4761b0e354c6e27ac186a2a",
+        "ledger": 6419169,
+        "operationIndex": 0,
+        "network": "testnet",
+        "sender": "GCAMRJOPR4TA3UBL4DAMPX26N7ZHZFFH2HPKW7I4GRIXQQRH7WJDSKZN",
+        "destination": "GAOQVVBIMVUQXP2ZQHKXPMROCWCARIVW2WHOD2STWKGUO2LD4MZ7IEQ2",
+        "asset": "XLM",
+        "amount": "5.0000000",
+        "memo": "aegis10-s1",
+        "evidenceDigest": "08dbee432e4b72416a57e1fd99a84fe84bf5b8e89ae84b9001d9535686a6310d",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/f3e842b863916ed073093bc5aa155e5ede8e3109e4761b0e354c6e27ac186a2a",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/f3e842b863916ed073093bc5aa155e5ede8e3109e4761b0e354c6e27ac186a2a"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/f3e842b863916ed073093bc5aa155e5ede8e3109e4761b0e354c6e27ac186a2a"
+    },
+    {
+      "name": "S2 issued-asset trustline + payment",
+      "kind": "real testnet txs",
+      "trustlineHash": "fd9dbe8eea8139f4d92fcbe45a59ed3fb9e5f30c16569cf91c9f08e52ea55717",
+      "trustlineExplorer": "https://stellar.expert/explorer/testnet/tx/fd9dbe8eea8139f4d92fcbe45a59ed3fb9e5f30c16569cf91c9f08e52ea55717",
+      "hash": "204e784d128814f67efdd8cd53f837dfc15e819c06f9b27d054798d9daa8cacf",
+      "successful": true,
+      "ledger": 6419171,
+      "settlementProven": true,
+      "binding": {
+        "reservationId": "a16a1564-6df7-4d2a-afc6-aa0a9d296ffc",
+        "hash": "204e784d128814f67efdd8cd53f837dfc15e819c06f9b27d054798d9daa8cacf",
+        "ledger": 6419171,
+        "operationIndex": 0,
+        "network": "testnet",
+        "sender": "GDLZEDPSW34WK3XDQBZWF76C4K3ILKUN4BLWLOYCF3JU242Z4W4NANKX",
+        "destination": "GAOQVVBIMVUQXP2ZQHKXPMROCWCARIVW2WHOD2STWKGUO2LD4MZ7IEQ2",
+        "asset": "AEGT:GDLZEDPSW34WK3XDQBZWF76C4K3ILKUN4BLWLOYCF3JU242Z4W4NANKX",
+        "amount": "25.0000000",
+        "memo": "aegis10-s2",
+        "evidenceDigest": "078d171b3d190b5dca8bbedbf1be90cdcd56b8b3d1b5f02d1d389453723bc7b4",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/204e784d128814f67efdd8cd53f837dfc15e819c06f9b27d054798d9daa8cacf",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/204e784d128814f67efdd8cd53f837dfc15e819c06f9b27d054798d9daa8cacf"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/204e784d128814f67efdd8cd53f837dfc15e819c06f9b27d054798d9daa8cacf"
+    },
+    {
+      "name": "S3 missing trustline WILL_FAIL + failed tx + recovery",
+      "kind": "real testnet tx (failed)",
+      "verdict": "WILL_FAIL",
+      "reasonCodes": [
+        "DESTINATION_NO_TRUSTLINE"
+      ],
+      "hash": "4d8f2be2372c50efe77b2bb8a0ffeb7822e74a7ccc5f38558d1abba912f92d52",
+      "successful": false,
+      "ledger": null,
+      "resultCodes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_no_trust"
+        ]
+      },
+      "recoveryState": "REPAIR_REQUIRED",
+      "nextAction": "propose unsigned repair",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/4d8f2be2372c50efe77b2bb8a0ffeb7822e74a7ccc5f38558d1abba912f92d52"
+    },
+    {
+      "name": "S4 duplicate retry rejected",
+      "kind": "local guard (no second tx)",
+      "duplicateRejected": true,
+      "detail": "Already settled (tx f3e842b863916ed073093bc5aa155e5ede8e3109e4761b0e354c6e27ac186a2a) under this idempotency key; sending again would double-pay.",
+      "originalHash": "f3e842b863916ed073093bc5aa155e5ede8e3109e4761b0e354c6e27ac186a2a",
+      "reservationId": "e65e22c4-4f7a-4ddd-9cb4-da6e1ff181bc",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/f3e842b863916ed073093bc5aa155e5ede8e3109e4761b0e354c6e27ac186a2a"
+    },
+    {
+      "name": "S5 timeout: expired timebounds + Horizon fetch timeout",
+      "kind": "real testnet tx (rejected) + fault-injection (fetch timeout)",
+      "hash": "c665b46d171bf817e91c46d513f7b897871ee1ffe56f077ec58548e651ffc405",
+      "successful": false,
+      "ledger": null,
+      "resultCodes": {
+        "transaction": "tx_too_late"
+      },
+      "fetchTimeoutOutcome": "horizon_timeout",
+      "settledOnTimeout": false,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/c665b46d171bf817e91c46d513f7b897871ee1ffe56f077ec58548e651ffc405"
+    },
+    {
+      "name": "S6 UNKNOWN resolution via ledger proof, no reissue",
+      "kind": "real testnet tx; lost-response simulated",
+      "hash": "583aeb68a1a9ca455d57d001a2c11febd20437995b9369a32678bd5375b09baf",
+      "successful": true,
+      "ledger": 6419173,
+      "reissueRefusedWhileUnknown": true,
+      "settlementProven": true,
+      "recoveryState": "SETTLEMENT_VERIFIED",
+      "binding": {
+        "reservationId": "940cdffe-b323-4824-a469-c4e396225f31",
+        "hash": "583aeb68a1a9ca455d57d001a2c11febd20437995b9369a32678bd5375b09baf",
+        "ledger": 6419173,
+        "operationIndex": 0,
+        "network": "testnet",
+        "sender": "GCAMRJOPR4TA3UBL4DAMPX26N7ZHZFFH2HPKW7I4GRIXQQRH7WJDSKZN",
+        "destination": "GAOQVVBIMVUQXP2ZQHKXPMROCWCARIVW2WHOD2STWKGUO2LD4MZ7IEQ2",
+        "asset": "XLM",
+        "amount": "2.0000000",
+        "memo": "aegis10-s6",
+        "evidenceDigest": "5e86e647e9aeedd53d01f98b2044dad0d3443cd1c6ebf23cc66218c93e8e6f2c",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/583aeb68a1a9ca455d57d001a2c11febd20437995b9369a32678bd5375b09baf",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/583aeb68a1a9ca455d57d001a2c11febd20437995b9369a32678bd5375b09baf"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/583aeb68a1a9ca455d57d001a2c11febd20437995b9369a32678bd5375b09baf"
+    },
+    {
+      "name": "S7 recovery restart: persisted state resumes UNKNOWN, resolves by ledger",
+      "kind": "real testnet tx; crash/restart simulated (new instance from disk)",
+      "hash": "f1ee89883da69806ca4ccc270c411e9c38fa8f95ef7b842b3ce689b423c24f0f",
+      "successful": true,
+      "ledger": 6419174,
+      "stateAfterRestart": "UNKNOWN",
+      "reissueRefusedWhileUnknown": true,
+      "settlementProven": true,
+      "recoveryState": "SETTLEMENT_VERIFIED",
+      "binding": {
+        "reservationId": "b5aea32c-e6b2-4d72-87ae-e44f1efd1963",
+        "hash": "f1ee89883da69806ca4ccc270c411e9c38fa8f95ef7b842b3ce689b423c24f0f",
+        "ledger": 6419174,
+        "operationIndex": 0,
+        "network": "testnet",
+        "sender": "GCAMRJOPR4TA3UBL4DAMPX26N7ZHZFFH2HPKW7I4GRIXQQRH7WJDSKZN",
+        "destination": "GAOQVVBIMVUQXP2ZQHKXPMROCWCARIVW2WHOD2STWKGUO2LD4MZ7IEQ2",
+        "asset": "XLM",
+        "amount": "3.0000000",
+        "memo": "aegis10-s7",
+        "evidenceDigest": "b658573cafd81c3d31763973b1814e2fd557bee8300be0d49af4257df2f09f1f",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/f1ee89883da69806ca4ccc270c411e9c38fa8f95ef7b842b3ce689b423c24f0f",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/f1ee89883da69806ca4ccc270c411e9c38fa8f95ef7b842b3ce689b423c24f0f"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/f1ee89883da69806ca4ccc270c411e9c38fa8f95ef7b842b3ce689b423c24f0f"
+    },
+    {
+      "name": "S8 verified settlement, bound operation index (identical ops)",
+      "kind": "real testnet tx (2 operations)",
+      "hash": "c41c8607a72374d402fbff4a415ba24dff3351dcb9bbaa10c440e81e4d452aba",
+      "successful": true,
+      "ledger": 6419175,
+      "settlementProven": true,
+      "idempotentReplayOutcome": "already",
+      "binding": {
+        "reservationId": "bb15e17c-554e-4a12-b683-7fd0d0a907b8",
+        "hash": "c41c8607a72374d402fbff4a415ba24dff3351dcb9bbaa10c440e81e4d452aba",
+        "ledger": 6419175,
+        "operationIndex": 1,
+        "network": "testnet",
+        "sender": "GCAMRJOPR4TA3UBL4DAMPX26N7ZHZFFH2HPKW7I4GRIXQQRH7WJDSKZN",
+        "destination": "GAOQVVBIMVUQXP2ZQHKXPMROCWCARIVW2WHOD2STWKGUO2LD4MZ7IEQ2",
+        "asset": "XLM",
+        "amount": "1.5000000",
+        "memo": "aegis10-s8",
+        "evidenceDigest": "fb26fd4d478999e0c051f03d70d50437bddf27e4a3a8f5ff6a2681b73cee7c72",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/c41c8607a72374d402fbff4a415ba24dff3351dcb9bbaa10c440e81e4d452aba",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/c41c8607a72374d402fbff4a415ba24dff3351dcb9bbaa10c440e81e4d452aba"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/c41c8607a72374d402fbff4a415ba24dff3351dcb9bbaa10c440e81e4d452aba"
+    },
+    {
+      "name": "S9 tampered evidence rejected, reservation untouched",
+      "kind": "fault-injection (forged evidence from real S1 tx; no new tx)",
+      "forgedFromHash": "f3e842b863916ed073093bc5aa155e5ede8e3109e4761b0e354c6e27ac186a2a",
+      "settled": false,
+      "outcome": "evidence_reused",
+      "stillReservedAfterForgery": true,
+      "reservationId": "8ae14333-576c-4313-980e-3d3176ceaf1a",
+      "verifierOnForgedBundle": "INCOMPLETE",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/f3e842b863916ed073093bc5aa155e5ede8e3109e4761b0e354c6e27ac186a2a"
+    },
+    {
+      "name": "S10 concurrent duplicate: 20 attempts, exactly one winner",
+      "kind": "local guard concurrency (in-process) + real testnet tx",
+      "attempts": 20,
+      "winners": 1,
+      "hash": "5bec1a8dfbb2e941131d9155937288b548b6d49d4456fb7e9d3c4daeb2a0a044",
+      "successful": true,
+      "ledger": 6419176,
+      "settlementProven": true,
+      "binding": {
+        "reservationId": "1cb65e22-88cb-4f19-92a5-e34aa082c57b",
+        "hash": "5bec1a8dfbb2e941131d9155937288b548b6d49d4456fb7e9d3c4daeb2a0a044",
+        "ledger": 6419176,
+        "operationIndex": 0,
+        "network": "testnet",
+        "sender": "GCAMRJOPR4TA3UBL4DAMPX26N7ZHZFFH2HPKW7I4GRIXQQRH7WJDSKZN",
+        "destination": "GAOQVVBIMVUQXP2ZQHKXPMROCWCARIVW2WHOD2STWKGUO2LD4MZ7IEQ2",
+        "asset": "XLM",
+        "amount": "1.0000000",
+        "memo": "aegis10-s10",
+        "evidenceDigest": "5eb85927d29821803a3da7d9018284251802a5615e252d82eb64937faa31d4ee",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/5bec1a8dfbb2e941131d9155937288b548b6d49d4456fb7e9d3c4daeb2a0a044",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/5bec1a8dfbb2e941131d9155937288b548b6d49d4456fb7e9d3c4daeb2a0a044"
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/5bec1a8dfbb2e941131d9155937288b548b6d49d4456fb7e9d3c4daeb2a0a044"
+    }
+  ],
+  "chain": {
+    "format": "stellar-aegis/chain/v1",
+    "exportedAtMs": 1798119539347,
+    "length": 10,
+    "head": "39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467",
+    "chain": [
+      {
+        "index": 0,
+        "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "type": "testnet-scenario-10",
+        "payload": {
+          "name": "S1 valid XLM payment",
+          "kind": "real testnet tx",
+          "hash": "f3e842b863916ed073093bc5aa155e5ede8e3109e4761b0e354c6e27ac186a2a",
+          "reservationId": "e65e22c4-4f7a-4ddd-9cb4-da6e1ff181bc"
+        },
+        "atMs": 1798119504319,
+        "expiresAtMs": null,
+        "hash": "e248b0d5cdb0d4005840bb885a084654a8ba2fa64f865dcf8c503bf139520eff"
+      },
+      {
+        "index": 1,
+        "prevHash": "e248b0d5cdb0d4005840bb885a084654a8ba2fa64f865dcf8c503bf139520eff",
+        "type": "testnet-scenario-10",
+        "payload": {
+          "name": "S2 issued-asset trustline + payment",
+          "kind": "real testnet txs",
+          "hash": "204e784d128814f67efdd8cd53f837dfc15e819c06f9b27d054798d9daa8cacf",
+          "reservationId": "a16a1564-6df7-4d2a-afc6-aa0a9d296ffc"
+        },
+        "atMs": 1798119514121,
+        "expiresAtMs": null,
+        "hash": "15b497a1e3f511593dc0f018001a2b26580f5b6477401afbca0c906522d3ee7d"
+      },
+      {
+        "index": 2,
+        "prevHash": "15b497a1e3f511593dc0f018001a2b26580f5b6477401afbca0c906522d3ee7d",
+        "type": "testnet-scenario-10",
+        "payload": {
+          "name": "S3 missing trustline WILL_FAIL + failed tx + recovery",
+          "kind": "real testnet tx (failed)",
+          "hash": "4d8f2be2372c50efe77b2bb8a0ffeb7822e74a7ccc5f38558d1abba912f92d52",
+          "reservationId": null
+        },
+        "atMs": 1798119518942,
+        "expiresAtMs": null,
+        "hash": "afe0711d5b3a704cb5a7fe8c49199bef3535227209d1eb89b2c62d26805f7e5b"
+      },
+      {
+        "index": 3,
+        "prevHash": "afe0711d5b3a704cb5a7fe8c49199bef3535227209d1eb89b2c62d26805f7e5b",
+        "type": "testnet-scenario-10",
+        "payload": {
+          "name": "S4 duplicate retry rejected",
+          "kind": "local guard (no second tx)",
+          "hash": null,
+          "reservationId": null
+        },
+        "atMs": 1798119518942,
+        "expiresAtMs": null,
+        "hash": "79ec9ec37912b0fce94d6b3233c2524d1a4172ea284749b09f7241830a97a86c"
+      },
+      {
+        "index": 4,
+        "prevHash": "79ec9ec37912b0fce94d6b3233c2524d1a4172ea284749b09f7241830a97a86c",
+        "type": "testnet-scenario-10",
+        "payload": {
+          "name": "S5 timeout: expired timebounds + Horizon fetch timeout",
+          "kind": "real testnet tx (rejected) + fault-injection (fetch timeout)",
+          "hash": "c665b46d171bf817e91c46d513f7b897871ee1ffe56f077ec58548e651ffc405",
+          "reservationId": null
+        },
+        "atMs": 1798119520031,
+        "expiresAtMs": null,
+        "hash": "77c247a326014db38f86b275e2ecec9b50b54bfd6cfa28d1c6d4115a6133cb4d"
+      },
+      {
+        "index": 5,
+        "prevHash": "77c247a326014db38f86b275e2ecec9b50b54bfd6cfa28d1c6d4115a6133cb4d",
+        "type": "testnet-scenario-10",
+        "payload": {
+          "name": "S6 UNKNOWN resolution via ledger proof, no reissue",
+          "kind": "real testnet tx; lost-response simulated",
+          "hash": "583aeb68a1a9ca455d57d001a2c11febd20437995b9369a32678bd5375b09baf",
+          "reservationId": "940cdffe-b323-4824-a469-c4e396225f31"
+        },
+        "atMs": 1798119524322,
+        "expiresAtMs": null,
+        "hash": "48559f71c6c457f52e90b52b324d5002c129bda9e20c0053b501f5352b1af2cc"
+      },
+      {
+        "index": 6,
+        "prevHash": "48559f71c6c457f52e90b52b324d5002c129bda9e20c0053b501f5352b1af2cc",
+        "type": "testnet-scenario-10",
+        "payload": {
+          "name": "S7 recovery restart: persisted state resumes UNKNOWN, resolves by ledger",
+          "kind": "real testnet tx; crash/restart simulated (new instance from disk)",
+          "hash": "f1ee89883da69806ca4ccc270c411e9c38fa8f95ef7b842b3ce689b423c24f0f",
+          "reservationId": "b5aea32c-e6b2-4d72-87ae-e44f1efd1963"
+        },
+        "atMs": 1798119529128,
+        "expiresAtMs": null,
+        "hash": "6ab8dc6bf4b2309329fb65615afed2087cf1936f9d98f607946f9c1c3e715885"
+      },
+      {
+        "index": 7,
+        "prevHash": "6ab8dc6bf4b2309329fb65615afed2087cf1936f9d98f607946f9c1c3e715885",
+        "type": "testnet-scenario-10",
+        "payload": {
+          "name": "S8 verified settlement, bound operation index (identical ops)",
+          "kind": "real testnet tx (2 operations)",
+          "hash": "c41c8607a72374d402fbff4a415ba24dff3351dcb9bbaa10c440e81e4d452aba",
+          "reservationId": "bb15e17c-554e-4a12-b683-7fd0d0a907b8"
+        },
+        "atMs": 1798119534221,
+        "expiresAtMs": null,
+        "hash": "c7b9edd1c704be47e09d05f129a632b0d777e173e596f19c853bd1c95beaea08"
+      },
+      {
+        "index": 8,
+        "prevHash": "c7b9edd1c704be47e09d05f129a632b0d777e173e596f19c853bd1c95beaea08",
+        "type": "testnet-scenario-10",
+        "payload": {
+          "name": "S9 tampered evidence rejected, reservation untouched",
+          "kind": "fault-injection (forged evidence from real S1 tx; no new tx)",
+          "hash": null,
+          "reservationId": null
+        },
+        "atMs": 1798119534347,
+        "expiresAtMs": null,
+        "hash": "94363e948ac226436cb8cc3873bcbcd20e37f7b57589ed1b19690da97e32b608"
+      },
+      {
+        "index": 9,
+        "prevHash": "94363e948ac226436cb8cc3873bcbcd20e37f7b57589ed1b19690da97e32b608",
+        "type": "testnet-scenario-10",
+        "payload": {
+          "name": "S10 concurrent duplicate: 20 attempts, exactly one winner",
+          "kind": "local guard concurrency (in-process) + real testnet tx",
+          "hash": "5bec1a8dfbb2e941131d9155937288b548b6d49d4456fb7e9d3c4daeb2a0a044",
+          "reservationId": "1cb65e22-88cb-4f19-92a5-e34aa082c57b"
+        },
+        "atMs": 1798119539346,
+        "expiresAtMs": null,
+        "hash": "39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467"
+      }
+    ]
+  },
+  "chainVerification": {
+    "ok": true,
+    "errors": [],
+    "length": 10,
+    "head": "39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467"
+  },
+  "summary": {
+    "scenarios": 10,
+    "provenSettlements": 6,
+    "allSettlementsReservationBound": true,
+    "chainOk": true,
+    "head": "39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467"
+  }
+}
