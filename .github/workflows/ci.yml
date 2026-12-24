@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        with: { components: rustfmt, clippy }
+        with: { components: 'rustfmt, clippy' }
       - name: Formatting check
         run: cargo fmt --manifest-path rust/Cargo.toml --check
       - name: Clippy (kernel + PostgreSQL feature, warnings denied)

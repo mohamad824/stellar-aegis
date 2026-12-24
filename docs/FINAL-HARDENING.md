@@ -83,9 +83,9 @@ persistence, connection interruption via backend termination
 `PG ... EXECUTED` prove execution, never silent skip (missing
 `AEGIS_PG_URL` in CI is a hard failure).
 
-GitHub Actions: see the CI run linked from the commit that introduced
-this file (jobs: JS Node 22.13.0 + 24, rust-kernel fmt/clippy/tests/
-doc, rust-postgres).
+GitHub Actions: https://github.com/mohamad824/stellar-aegis/actions/runs/51584143703
+(all jobs success: JS Node 22.13.0 + 24, rust-kernel fmt/clippy/tests/
+doc, rust-postgres against real PostgreSQL 17).
 
 ## Before / after (critical)
 
