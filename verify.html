@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stellar Aegis — Independent Verification Portal</title>
+<style>body{font-family:system-ui;background:#0b1020;color:#e8ecf8;margin:0;padding:32px;max-width:900px;margin:auto}
+h1{font-size:32px}.tag{color:#6ee7a0;font-size:18px}textarea{width:100%;height:180px;background:#141a33;color:#e8ecf8;border:1px solid #2a3468;border-radius:10px;padding:12px}
+button{font-size:16px;padding:10px 18px;border-radius:10px;border:0;background:#6ee7a0;cursor:pointer;margin:6px 6px 6px 0}
+pre{background:#141a33;padding:16px;border-radius:10px;white-space:pre-wrap;word-break:break-all}
+a{color:#8ab4ff}</style></head><body>
+<h1>Independent Verification Portal</h1>
+<p class="tag">Secure Every Payment. Recover Every Failure.</p>
+<p>Verify an Aegis hash-chain export <b>in your browser</b> — SHA-256 recomputed
+locally with WebCrypto, no trust in this app, nothing uploaded. Paste or upload
+the JSON, or load the published testnet evidence chain. Tamper with any field
+and verification fails. Expected vs actual head/length shown when present.</p>
+<textarea id="inp" placeholder='{"format":"stellar-aegis/chain/v1","length":5,"head":"…","chain":[…]}'></textarea><br>
+<input type="file" id="file" accept=".json">
+<button onclick="verify()">Verify chain</button>
+<button onclick="loadSample()">Load testnet evidence</button>
+<button onclick="exportResult()">Export result JSON</button>
+<pre id="out">Awaiting input. CLI equivalent: node bin/aegis-verify.mjs &lt;file.json&gt;</pre>
+<p><a href="index.html">← Dashboard</a> · <a href="evidence.html">Evidence</a></p>
+<script>
+let lastResult=null;
+const canon=v=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(canon).join(',')+']'
+ :'{' +Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+ return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+async function entryHash(e){const{hash,...rest}=e;return sha('stellar-aegis/chain/v1\n'+canon(rest));}
+document.getElementById('file').onchange=async e=>{document.getElementById('inp').value=await e.target.files[0].text();};
+async function loadSample(){const r=await fetch('docs/TESTNET-EVIDENCE.json');const j=await r.json();
+ document.getElementById('inp').value=JSON.stringify(j.chain,null,2);verify();}
+async function verify(){const out=document.getElementById('out');let doc;
+ try{doc=JSON.parse(document.getElementById('inp').value);}catch(e){out.textContent='INVALID JSON';return;}
+ const inner=doc.chain&&!Array.isArray(doc.chain)?doc.chain:doc;const chain=inner.chain||inner;
+ const errors=[];const seen=new Set();
+ for(let i=0;i<chain.length;i++){const e=chain[i];
+  if(e.index!==i)errors.push(`entry ${i}: index ${e.index} (missing/reordered)`);
+  const wantPrev=i===0?'0'.repeat(64):chain[i-1].hash;
+  if(e.prevHash!==wantPrev)errors.push(`entry ${i}: prevHash mismatch (fork/reorder)`);
+  if(e.hash!==await entryHash(e))errors.push(`entry ${i}: hash mismatch (TAMPERED)`);
+  if(seen.has(e.hash))errors.push(`entry ${i}: replayed hash`);seen.add(e.hash);}
+ const head=chain.length?chain[chain.length-1].hash:'0'.repeat(64);
+ if(inner.length!=null&&chain.length!==inner.length)errors.push(`length actual ${chain.length} != expected ${inner.length}`);
+ if(inner.head&&head!==inner.head)errors.push(`head actual ${head} != expected ${inner.head}`);
+ lastResult={ok:errors.length===0,errors,length:chain.length,head,verifiedAt:new Date().toISOString(),method:'browser WebCrypto SHA-256, no server trust'};
+ out.textContent=(lastResult.ok?'✓ CHAIN VALID':'✗ CHAIN INVALID')+'\n'+JSON.stringify(lastResult,null,2)
+  +'\nTx references in payloads: check each hash on stellar.expert / Horizon independently.';}
+function exportResult(){if(!lastResult)return;const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(lastResult,null,2)],{type:'application/json'}));
+ a.download='aegis-verification-result.json';a.click();}
+</script></body></html>

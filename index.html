@@ -1,17 +1,57 @@
-<!doctype html><html><head><meta charset=utf-8><title>Stellar Aegis — Secure Every Payment. Recover Every Failure.</title>
-<style>body{font-family:system-ui;background:#0b1020;color:#e8ecf8;margin:0;padding:40px}h1{font-size:42px}button{font-size:18px;padding:12px 22px;border-radius:10px;border:0;background:#6ee7a0;cursor:pointer}pre{background:#141a33;padding:16px;border-radius:10px;white-space:pre-wrap}.tag{font-size:22px;color:#6ee7a0}</style></head>
-<body><h1>Stellar Aegis</h1><p class=tag>Secure Every Payment. Recover Every Failure.</p>
-<p><b>Payment Assurance Infrastructure</b> — GateCheck + SettleBack = Stellar Aegis</p><ul><li><b>Aegis Validate</b> — GateCheck engine: verdict GO/RISKY/WILL FAIL + unsigned repair</li><li><b>Aegis Execute</b> — payment execution as unsigned handoff to the operator signer; reservation + final gate, no custody, no keys, Aegis never signs or submits</li><li><b>Aegis Recover</b> — SettleBack engine: diagnose, unsigned recovery plan, reconciliation</li><li><b>Aegis Verify</b> — cryptographic evidence: receipt binding verdict, gate, recovery, reconciliation</li></ul><p>Rust decision kernel is the main engine. One closed loop, one receipt.</p>
-<button onclick="run()">Run demo60</button><pre id=out>One click: preflight verdict → repair → reservation → final gate → monitor → diagnosis → recovery → reconciliation → receipt.</pre>
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stellar Aegis — Secure Every Payment. Recover Every Failure.</title>
+<style>
+:root{--bg:#0b1020;--card:#141a33;--line:#2a3468;--fg:#e8ecf8;--mut:#9aa7cc;--acc:#6ee7a0;--warn:#ffd166;--bad:#ff7b7b}
+*{box-sizing:border-box}body{font-family:system-ui;background:var(--bg);color:var(--fg);margin:0;padding:32px;max-width:1100px;margin:auto}
+h1{font-size:44px;margin:0}.tag{color:var(--acc);font-size:22px;margin:6px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:20px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h3{margin:0 0 6px}.card p{color:var(--mut);margin:0;font-size:14px}
+button{font-size:16px;padding:11px 18px;border-radius:10px;border:0;background:var(--acc);cursor:pointer;margin:4px 4px 4px 0;font-weight:600}
+button.alt{background:#24306b;color:var(--fg)}
+pre{background:var(--card);border:1px solid var(--line);padding:16px;border-radius:12px;white-space:pre-wrap;word-break:break-word;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:7px;text-align:left}
+a{color:#8ab4ff}.go{color:var(--acc)}.fail{color:var(--bad)}.risky{color:var(--warn)}
+@media(max-width:640px){body{padding:16px}h1{font-size:32px}}
+</style></head><body>
+<h1>Stellar Aegis</h1>
+<p class="tag">Secure Every Payment. Recover Every Failure.</p>
+<p><b>Payment Assurance Infrastructure</b> — GateCheck + SettleBack = Stellar Aegis.
+Validate → Execute (unsigned handoff, no custody, no keys, never signs/submits) →
+Monitor → Recover → Verify. One closed loop, one receipt chain.</p>
+<div class="grid">
+<div class="card"><h3>Validate</h3><p>Deterministic GO / RISKY / WILL_FAIL / UNVERIFIED with reason codes, evidence expiry, remediation. GO is not a guarantee.</p></div>
+<div class="card"><h3>Execute</h3><p>Anti-duplicate reservation + final gate + one-time signing authorization. Operator signs outside Aegis.</p></div>
+<div class="card"><h3>Monitor</h3><p>Polling (not real-time): submitted / pending / expired / sequence change / uncertain / duplicate alerts, bounded backoff.</p></div>
+<div class="card"><h3>Recover</h3><p>Restart-resumable state machine. UNKNOWN never reissues; success only from ledger proof.</p></div>
+<div class="card"><h3>Verify</h3><p>SHA-256 hash chain, standalone CLI + browser portal. Verify without trusting us.</p></div>
+</div>
+<button onclick="runSim()">▶ One-click: 12-scenario Failure Simulator</button>
+<button class="alt" onclick="loadTestnet()">Real testnet evidence (5 scenarios)</button>
+<button class="alt" onclick="location.href='verify.html'">Independent Verification Portal</button>
+<button class="alt" onclick="liveHorizon()">Live Horizon check</button>
+<div id="out"><pre>Judge path (60s): run the simulator → open testnet evidence → verify the chain in the portal → tamper one character and watch it fail.
+Honest limits: pilot 0 · no independent reviewer/audit · traction 0/0 · not production-ready · single-server PG simulation, not multi-host.</pre></div>
 <script>
-async function run(){const o=document.getElementById('out');o.textContent='Reading live Horizon mainnet…';
-try{const r=await fetch('https://horizon.stellar.org/transactions?limit=200&order=desc');const j=await r.json();
-const failed=j._embedded.records.filter(t=>!t.successful);
-o.textContent=['Stellar Aegis — Secure Every Payment. Recover Every Failure.','Live Horizon mainnet: '+j._embedded.records.length+' recent tx, '+failed.length+' failed (atomic rollback, nobody paid).',
-'Aegis Validate (GateCheck engine): verdict GO/RISKY/WILL FAIL + unsigned repair before sending.',
-'Aegis Execute: anti-duplicate reservation + verifyBeforeSigning, unsigned handoff to operator signer; failure = DRAFT — DO NOT SIGN.',
-'Aegis Recover (SettleBack engine): diagnose per operation, unsigned recovery plan per signer.',
-'Aegis Verify: reconcile expected vs on-chain one-to-one, cryptographic evidence receipt issued.',
-'Honest limits: pilot zero, no independent reviewer, traction 0.'].join('\n');
-}catch(e){o.textContent='Horizon unreachable from browser: '+e.message+' — offline result is DRAFT, never READY.';}}
+const SCEN=[['happy-path','GO','READY FOR HUMAN SIGNING'],['missing-trustline','WILL_FAIL','DESTINATION_NO_TRUSTLINE → unsigned repair'],
+['unauthorized-trustline','WILL_FAIL','TRUSTLINE_UNAUTHORIZED → issuer authorizes'],['insufficient-balance','WILL_FAIL','INSUFFICIENT_BALANCE_OR_RESERVE'],
+['look-alike-asset','RISKY','ASSET_LOOKALIKE → verify issuer out-of-band'],['stale-sequence','WILL_FAIL','SEQUENCE_MISMATCH → rebuild'],
+['duplicate-idempotency','WILL_FAIL','DUPLICATE_SEEN → reconcile original, never reissue'],['expired-timebounds','WILL_FAIL','TIMEBOUNDS_EXPIRED → rebuild'],
+['xdr-tamper','WILL_FAIL','XDR_TAMPER → discard envelope'],['stale-evidence','UNVERIFIED','EVIDENCE_STALE → re-read Horizon'],
+['unfunded-destination-issued','WILL_FAIL','DESTINATION_NO_TRUSTLINE'],['uncertain-outcome','UNKNOWN','fail-closed, reissue refused until ledger proof']];
+function runSim(){document.getElementById('out').innerHTML='<p><b>SIMULATION</b> — deterministic fixtures (src/simulator12.mjs, tested), not live funds.</p><table><tr><th>Scenario</th><th>Detection</th><th>Decision → Remediation</th></tr>'
+ +SCEN.map(s=>`<tr><td>${s[0]}</td><td class="${s[1]==='GO'?'go':s[1]==='RISKY'?'risky':'fail'}">${s[1]}</td><td>${s[2]}</td></tr>`).join('')+'</table>'
+ +'<p>Lifecycle: DRAFT→VALIDATED→RESERVED→READY_TO_SIGN→SIGNED_BY_OPERATOR→SUBMITTED→PENDING→SETTLED / FAILED / UNKNOWN→RECOVERY. Illegal transitions rejected.</p>';}
+async function loadTestnet(){const o=document.getElementById('out');o.innerHTML='<pre>Loading docs/TESTNET-EVIDENCE.json…</pre>';
+ try{const j=await(await fetch('docs/TESTNET-EVIDENCE.json')).json();
+ o.innerHTML='<p><b>REAL TESTNET</b> '+j.generatedAt+' — operator-signed outside Aegis, ephemeral accounts.</p><table><tr><th>Scenario</th><th>Kind</th><th>Hash / explorer</th><th>Proven</th></tr>'
+ +j.scenarios.map(s=>`<tr><td>${s.name}</td><td>${s.kind}</td><td>${s.hash?`<a href="${s.explorer}">${s.hash.slice(0,16)}…</a>`:'—'}</td><td>${s.settlementProven??s.duplicateRejected??s.recoveryState??''}</td></tr>`).join('')
+ +'</table><p>Chain head '+j.chain.head+' · <a href="verify.html">verify it yourself</a></p>';}
+ catch(e){o.innerHTML='<pre>Evidence fetch failed: '+e.message+'</pre>';}}
+async function liveHorizon(){const o=document.getElementById('out');o.innerHTML='<pre>Reading live Horizon mainnet…</pre>';
+ try{const j=await(await fetch('https://horizon.stellar.org/transactions?limit=200&order=desc')).json();
+ const f=j._embedded.records.filter(t=>!t.successful);
+ o.innerHTML='<pre>Live Horizon mainnet: '+j._embedded.records.length+' recent tx, '+f.length+' failed (atomic rollback, nobody paid).\nAegis prevents what it can, recovers what it cannot, proves both.</pre>';}
+ catch(e){o.innerHTML='<pre>Horizon unreachable: '+e.message+' — offline result is UNVERIFIED, never GO.</pre>';}}
 </script></body></html>
