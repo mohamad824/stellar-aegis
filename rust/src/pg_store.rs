@@ -57,14 +57,38 @@ pub struct PgGuardStore {
 impl PgGuardStore {
     pub fn connect(url: &str) -> Result<Self, postgres::Error> {
         let mut client = Client::connect(url, NoTls)?;
+        // Fast path: schema already complete -> no DDL at all. Running
+        // CREATE/ALTER on every connect takes AccessExclusiveLock and
+        // deadlocks against concurrent settlement DML (CI 24 Dec 2026).
+        if Self::schema_ready(&mut client)? {
+            return Ok(Self { client });
+        }
         // Serialize schema creation across hosts: concurrent
         // CREATE TABLE IF NOT EXISTS races on pg_type otherwise.
         client.batch_execute("SELECT pg_advisory_lock(hashtext('aegis_reservations_schema'))")?;
-        let created = client.batch_execute(POSTGRES_SCHEMA_SQL);
+        let created = if Self::schema_ready(&mut client)? {
+            Ok(())
+        } else {
+            client.batch_execute(POSTGRES_SCHEMA_SQL)
+        };
         let _ = client
             .batch_execute("SELECT pg_advisory_unlock(hashtext('aegis_reservations_schema'))");
         created?;
         Ok(Self { client })
+    }
+
+    fn schema_ready(client: &mut Client) -> Result<bool, postgres::Error> {
+        let rows = client.query(
+            "SELECT count(*) FROM information_schema.columns \
+             WHERE table_name='aegis_reservations' AND column_name IN \
+             ('reservation_id','sender','idempotency_key','fingerprint','destination', \
+              'asset','amount','memo','status','reserved_by','reserved_at_ms', \
+              'expires_at_ms','confirmed_similar','hash','settled_ledger', \
+              'settled_operation_index','settlement_evidence_digest')",
+            &[],
+        )?;
+        let n: i64 = rows[0].get(0);
+        Ok(n == 17)
     }
 
     fn purge_expired(client: &mut impl GenericClient, now_ms: i64) -> Result<(), postgres::Error> {
