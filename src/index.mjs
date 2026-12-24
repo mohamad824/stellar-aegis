@@ -13,3 +13,4 @@ export { parseCsv, reconcile, classifyClaimable } from './engines/reconciler.mjs
 export { simulatePlan, simulateBatch } from './engines/simulator.mjs';
 export { runFlow, feeBumpQuote, buildFeeBumpXdr } from './flow.mjs';
 export { analyzeBatch } from './batch.mjs';
+export { walletAdapter, sorobanInvocation, x402RequirementToPreflight, x402SettleToRecovery, pspBatchToPayouts, pspWebhookToEvent, handleMcpRequest, MCP_TOOLS } from './integrations.mjs';

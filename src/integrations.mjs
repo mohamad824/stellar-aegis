@@ -1,0 +1,96 @@
+// P3 ecosystem adapters — Stellar Aegis
+// Secure Every Payment. Recover Every Failure.
+// Every adapter is an UNSIGNED handoff: Aegis never holds keys, never
+// signs, never submits. Signing/submission stay in the wallet/PSP/
+// facilitator the operator already trusts.
+import { recoveryPlan, validatePlanSequences } from './engines/planner.mjs';
+import { receipt } from './aegis.mjs';
+
+const SECRET_RE = /^S[A-Z2-7]{55}$/;
+export function assertNoSecret(value, where = 'input') {
+  if (typeof value === 'string' && SECRET_RE.test(value.trim()))
+    throw new Error(`${where}: secret key refused — keys never enter Aegis`);
+  return value;
+}
+
+// Stellar wallets (Freighter-style signTransaction(xdr, opts) interface).
+// The wallet signs; Aegis only hands over unsigned XDR that passed the gate.
+export function walletAdapter({ signTransaction, networkPassphrase } = {}) {
+  if (typeof signTransaction !== 'function') throw new Error('walletAdapter: signTransaction function required');
+  return {
+    kind: 'stellar-wallet',
+    async signUnsigned({ xdr, gate }) {
+      assertNoSecret(xdr, 'xdr');
+      if (!gate?.ok) return { signed: false, label: 'DRAFT — DO NOT SIGN', reason: 'final gate not passed' };
+      const signedTxXdr = await signTransaction(xdr, { networkPassphrase });
+      return { signed: true, signedTxXdr, submitted: false, note: 'signed by wallet; submission is the operator/wallet step, not Aegis' };
+    },
+  };
+}
+
+// Soroban applications: describe an unsigned contract invocation for the
+// operator signer. Aegis validates shape only; it does not build/sign/submit.
+export function sorobanInvocation({ contractId, method, args = [], source }) {
+  if (!/^C[A-Z2-7]{55}$/.test(contractId || '')) throw new Error('sorobanInvocation: contractId must be a C... contract address');
+  if (!method || typeof method !== 'string') throw new Error('sorobanInvocation: method required');
+  args.forEach((a, i) => assertNoSecret(typeof a === 'string' ? a : '', `args[${i}]`));
+  return { kind: 'soroban-invocation', contractId, method, args, source: source ?? null,
+    unsigned: true, custody: 'none', note: 'descriptor for operator signer; Aegis does not sign or submit' };
+}
+
+// x402 facilitators: map a payment requirement to an Aegis preflight input,
+// and a facilitator settle result to a recovery lookup. No facilitator keys.
+export function x402RequirementToPreflight(req = {}) {
+  const payTo = req.payTo || req.destination;
+  if (!payTo) throw new Error('x402: payTo/destination required');
+  return { destination: payTo, amount: String(req.maxAmountRequired ?? req.amount ?? ''),
+    assetCode: req.assetCode || 'XLM', assetIssuer: req.assetIssuer || '',
+    memo: req.memo || '', idempotencyKey: req.idempotencyKey || req.nonce || null };
+}
+export function x402SettleToRecovery(settle = {}) {
+  if (settle.success) return { status: 'success', hash: settle.transaction || settle.txHash || null };
+  return { status: 'failed', hash: settle.transaction || settle.txHash || null,
+    action: 'diagnose before any retry — never blind-retry an x402 settle' };
+}
+
+// Payment service providers: batch rows -> payouts with stable idempotency
+// keys (required for hard duplicate protection), webhook -> recovery event.
+export function pspBatchToPayouts(rows = [], { sender } = {}) {
+  return rows.map((r, i) => {
+    const idempotencyKey = r.idempotencyKey || r.idempotency_key || r.reference || null;
+    if (!idempotencyKey) throw new Error(`pspBatchToPayouts row ${i}: stable idempotency key/reference required`);
+    return { sender: r.sender || sender || null, destination: r.destination || r.payTo,
+      asset: r.asset || 'XLM', amount: String(r.amount), memo: r.memo || '', idempotencyKey };
+  });
+}
+export function pspWebhookToEvent(evt = {}) {
+  const type = evt.type || evt.event || 'unknown';
+  return { type, hash: evt.transaction || evt.txHash || evt.hash || null,
+    action: /fail|timeout|unknown/i.test(type) ? 'recover: diagnose, do not blind-retry' : 'reconcile against ledger' };
+}
+
+// MCP integration: pure JSON-RPC handler (stdio transport in bin/aegis-mcp.mjs).
+// Tools are read/decision only — no signing, no submission, no keys.
+export const MCP_TOOLS = [
+  { name: 'aegis_recovery_plan', description: 'Unsigned recovery plan from a diagnosis (allowlist reissue, unknown = manual review)', inputSchema: { type: 'object', required: ['diagnosis'], properties: { diagnosis: { type: 'object' }, sequences: { type: 'object' } } } },
+  { name: 'aegis_validate_sequences', description: 'Final-gate sequence freshness; missing metadata fails closed UNVERIFIED', inputSchema: { type: 'object', required: ['plan', 'currentSequences'], properties: { plan: { type: 'object' }, currentSequences: { type: 'object' } } } },
+  { name: 'aegis_receipt', description: 'Aegis Verify receipt (no custody, no keys, unsigned handoff)', inputSchema: { type: 'object', properties: { expected: { type: 'array' }, onchain: { type: 'array' } } } },
+];
+export function handleMcpRequest(req = {}) {
+  const reply = result => ({ jsonrpc: '2.0', id: req.id ?? null, result });
+  const fail = (code, message) => ({ jsonrpc: '2.0', id: req.id ?? null, error: { code, message } });
+  try {
+    if (req.method === 'initialize') return reply({ protocolVersion: '2024-11-05', serverInfo: { name: 'stellar-aegis', version: '0.2.0' }, capabilities: { tools: {} } });
+    if (req.method === 'tools/list') return reply({ tools: MCP_TOOLS });
+    if (req.method === 'tools/call') {
+      const { name, arguments: a = {} } = req.params || {};
+      let out;
+      if (name === 'aegis_recovery_plan') out = recoveryPlan(a.diagnosis, { sequences: a.sequences || {} });
+      else if (name === 'aegis_validate_sequences') out = validatePlanSequences(a.plan, a.currentSequences || {});
+      else if (name === 'aegis_receipt') out = receipt({ expected: a.expected || [], onchain: a.onchain || [] });
+      else return fail(-32602, `unknown tool ${name}`);
+      return reply({ content: [{ type: 'text', text: JSON.stringify(out) }], structuredContent: out });
+    }
+    return fail(-32601, `unknown method ${req.method}`);
+  } catch (e) { return fail(-32000, String(e?.message || e)); }
+}

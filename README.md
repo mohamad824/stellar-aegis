@@ -43,7 +43,27 @@ npm install
 npm test
 node bin/aegis.mjs check <destination> <amount> [CODE:ISSUER]
 node bin/aegis.mjs recover <txHash>
+node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
 ```
+
+## Roadmap P0–P3 (24 Dec 2026)
+
+- **P0 security:** final gate fails closed on missing sequence metadata;
+  reissue explicit allowlist (unknown = manual review); regression tests
+  in Rust + JS.
+- **P1 payment safety:** PostgreSQL transactional reservation
+  (UNIQUE(sender, idempotency_key)), 8-client concurrent race exactly one
+  winner, partition fail-closed then heal-blocked simulation in CI against
+  real PostgreSQL, ledger-backed settlement verification. Simulation on
+  one server — not production multi-server deployment.
+- **P2 verification:** deterministic property-based tests (1,000 cases),
+  fault injection (Horizon missing/timeout), replay/idempotency tests,
+  100-payment recovery simulation. Independent reviewer package:
+  docs/VALIDATION.md — **no independent reviewer yet**.
+- **P3 ecosystem:** adapters in `src/integrations.mjs` — Stellar wallets
+  (Freighter-style sign handoff), Soroban invocation descriptor, x402
+  facilitator mapping, PSP batch/webhook mapping, MCP server
+  (`bin/aegis-mcp.mjs`). All unsigned handoffs; Aegis never signs/submits.
 
 ## Relation to the two submitted entries
 

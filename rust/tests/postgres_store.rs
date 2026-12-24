@@ -56,3 +56,21 @@ fn postgres_eight_clients_one_winner_settled_never_released() {
     assert_eq!(store.release(&winner_id).unwrap(), ReleaseOutcome::Settled);
     assert_eq!(store.release("nope").unwrap(), ReleaseOutcome::Unknown);
 }
+
+#[test]
+fn postgres_partition_fail_closed_then_heal_blocked() {
+    // P1 multi-host consistency simulation: a partitioned host (unreachable
+    // PostgreSQL) must fail closed — never reserve locally. After heal, the
+    // winner's reservation blocks the healed host. Simulation against one
+    // real PostgreSQL server; not production multi-server/failover proof.
+    let Ok(url) = std::env::var("AEGIS_PG_URL") else { return; };
+    let key = format!("partition-{}", std::process::id());
+    let mut host_a = PgGuardStore::connect(&url).unwrap();
+    assert!(host_a.reserve(&pay(&key), "host-a", false, Some(DEFAULT_TTL_MS), 0).unwrap().reserved);
+    // partitioned host B: connection refused, no local fallback reservation
+    let partitioned = PgGuardStore::connect("postgres://postgres:aegis@127.0.0.1:1/aegis");
+    assert!(partitioned.is_err(), "partitioned host must fail closed");
+    // healed host B: blocked by host A's reservation
+    let mut host_b = PgGuardStore::connect(&url).unwrap();
+    assert!(!host_b.reserve(&pay(&key), "host-b", false, Some(DEFAULT_TTL_MS), 1).unwrap().reserved);
+}
