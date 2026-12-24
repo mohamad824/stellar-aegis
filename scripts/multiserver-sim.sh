@@ -32,6 +32,16 @@ docker run -d --name aegis-standby --network aegis-sim-net \
 docker exec aegis-standby bash -c 'rm -rf $PGDATA/* && PGPASSWORD=aegis pg_basebackup -h aegis-primary -U replicator -D $PGDATA -Fp -Xs -P -R && chown -R postgres:postgres $PGDATA'
 docker exec -d -u postgres aegis-standby bash -c 'postgres -D $PGDATA'
 for i in $(seq 1 30); do docker exec aegis-standby pg_isready -U postgres -d aegis && break; sleep 2; done
+# Standby must actually be streaming before a remote_apply write,
+# otherwise the commit waits forever. Fail fast with diagnostics.
+for i in $(seq 1 30); do
+  n=$(docker exec aegis-primary psql -U postgres -d aegis -tAc \
+    "SELECT count(*) FROM pg_stat_replication WHERE state='streaming';")
+  [ "$n" = "1" ] && break; sleep 2
+done
+docker exec aegis-primary psql -U postgres -d aegis -c \
+  "SELECT application_name, state, sync_state FROM pg_stat_replication;"
+[ "$n" = "1" ] || { docker logs aegis-standby 2>&1 | tail -30; exit 1; }
 # Reserve on primary through the real Aegis store, sync-commit so the
 # write is applied on standby before returning.
 AEGIS_PG_URL=postgres://postgres:aegis@localhost:55432/aegis node -e "
