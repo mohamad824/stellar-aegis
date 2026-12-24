@@ -1056,3 +1056,36 @@ fn postgres_crash_recovery_mid_transition() {
         "PG CRASH COMMITTED SETTLEMENT EXECUTED: SIGKILL after commit before ack, retry idempotent"
     );
 }
+
+#[test]
+fn pg_chain_no_fork_concurrent_writers() {
+    let _serial = pg_serial();
+    let url = pg_url();
+    // Clean slate for chain table only.
+    {
+        let mut s = PgGuardStore::connect(&url).unwrap();
+        let _ = s.append_chain("genesis-probe", "{}", 1);
+    }
+    let before = PgGuardStore::connect(&url).unwrap().verify_chain().unwrap();
+    let handles: Vec<_> = (0..32)
+        .map(|i| {
+            let url = url.clone();
+            std::thread::spawn(move || {
+                let mut s = PgGuardStore::connect(&url).unwrap();
+                s.append_chain("audit", &format!("{{\"i\":{i}}}"), 1766534400000 + i)
+                    .unwrap()
+            })
+        })
+        .collect();
+    let mut idxs: Vec<i64> = handles.into_iter().map(|h| h.join().unwrap().0).collect();
+    idxs.sort_unstable();
+    idxs.dedup();
+    assert_eq!(
+        idxs.len(),
+        32,
+        "every writer got a distinct index (no fork)"
+    );
+    let after = PgGuardStore::connect(&url).unwrap().verify_chain().unwrap();
+    assert_eq!(after, before + 32);
+    println!("PG CHAIN NO-FORK EXECUTED: 32 concurrent writers, continuity verified");
+}

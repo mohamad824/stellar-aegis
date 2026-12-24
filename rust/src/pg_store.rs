@@ -670,4 +670,92 @@ impl PgGuardStore {
         std::thread::sleep(std::time::Duration::from_millis(hold_ms));
         tx.rollback()
     }
+
+    /// P0-C: append to the fork-proof hash chain. Advisory xact lock
+    /// serializes writers; UNIQUE(prev_hash) makes a fork impossible
+    /// even if locking were bypassed (loser conflicts, must retry on
+    /// the new head). Payload is a canonical-JSON string.
+    pub fn append_chain(
+        &mut self,
+        entry_type: &str,
+        payload_canonical_json: &str,
+        at_ms: i64,
+    ) -> Result<(i64, String), postgres::Error> {
+        let mut tx = self.client.transaction()?;
+        tx.batch_execute(
+            "CREATE TABLE IF NOT EXISTS aegis_chain (\
+             idx BIGINT PRIMARY KEY, prev_hash TEXT NOT NULL UNIQUE,\
+             hash TEXT NOT NULL UNIQUE, type TEXT NOT NULL,\
+             payload TEXT NOT NULL, at_ms BIGINT NOT NULL)",
+        )?;
+        tx.execute("SELECT pg_advisory_xact_lock(hashtext('aegis_chain'))", &[])?;
+        let rows = tx.query(
+            "SELECT idx, hash FROM aegis_chain ORDER BY idx DESC LIMIT 1",
+            &[],
+        )?;
+        let (idx, prev) = if rows.is_empty() {
+            (0i64, crate::assurance::GENESIS_HASH.to_string())
+        } else {
+            (rows[0].get::<_, i64>(0) + 1, rows[0].get::<_, String>(1))
+        };
+        let hash = crate::assurance::chain_entry_hash(
+            idx,
+            &prev,
+            entry_type,
+            &crate::assurance::Json::Str(payload_canonical_json.to_string()),
+            at_ms,
+            None,
+        );
+        tx.execute(
+            "INSERT INTO aegis_chain (idx,prev_hash,hash,type,payload,at_ms) \
+             VALUES ($1,$2,$3,$4,$5,$6)",
+            &[
+                &idx,
+                &prev,
+                &hash,
+                &entry_type,
+                &payload_canonical_json,
+                &at_ms,
+            ],
+        )?;
+        tx.commit()?;
+        Ok((idx, hash))
+    }
+
+    /// Verify chain continuity in index order; returns entry count.
+    pub fn verify_chain(&mut self) -> Result<i64, String> {
+        let rows = self
+            .client
+            .query(
+                "SELECT idx, prev_hash, hash, type, payload, at_ms \
+             FROM aegis_chain ORDER BY idx",
+                &[],
+            )
+            .map_err(|e| e.to_string())?;
+        let mut prev = crate::assurance::GENESIS_HASH.to_string();
+        for (i, r) in rows.iter().enumerate() {
+            let idx: i64 = r.get(0);
+            if idx != i as i64 {
+                return Err(format!("index gap at {i}"));
+            }
+            let prev_hash: String = r.get(1);
+            if prev_hash != prev {
+                return Err(format!("fork/reorder at {i}"));
+            }
+            let hash: String = r.get(2);
+            let recomputed = crate::assurance::chain_entry_hash(
+                idx,
+                &prev_hash,
+                &r.get::<_, String>(3),
+                &crate::assurance::Json::Str(r.get::<_, String>(4)),
+                r.get::<_, i64>(5),
+                None,
+            );
+            if hash != recomputed {
+                return Err(format!("tamper at {i}"));
+            }
+            prev = hash;
+        }
+        Ok(rows.len() as i64)
+    }
 }

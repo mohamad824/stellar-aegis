@@ -184,8 +184,9 @@ jobs:
             "PG CRASH UNCOMMITTED SETTLEMENT EXECUTED" \
             "PG CRASH UNCOMMITTED RELEASE EXECUTED" \
             "PG CRASH COMMITTED RESERVE EXECUTED" \
-            "PG CRASH COMMITTED SETTLEMENT EXECUTED"
+            "PG CRASH COMMITTED SETTLEMENT EXECUTED" \
+            "PG CHAIN NO-FORK EXECUTED"
           do
             grep -Fq "$marker" /tmp/postgres-tests.log || { echo "MISSING EXECUTED MARKER: $marker"; exit 1; }
           done
-          echo "All 27 required PostgreSQL EXECUTED markers present"
+          echo "All 28 required PostgreSQL EXECUTED markers present"
