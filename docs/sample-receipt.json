@@ -1,0 +1,30 @@
+{
+  "format": "stellar-aegis/sample-receipt/v1",
+  "note": "Internal integrity receipt example — NOT proof of payment. Verify transactionHash independently on Horizon/explorer.",
+  "network": "testnet",
+  "reservationId": "d448f7d6-3efd-452d-8a96-3bfe89c7a761",
+  "horizon": "https://horizon-testnet.stellar.org/transactions/01352c1cbae2ec1ffbb11472a2f69eff4695032512323bc49c2e86d924fa3133",
+  "explorer": "https://stellar.expert/explorer/testnet/tx/01352c1cbae2ec1ffbb11472a2f69eff4695032512323bc49c2e86d924fa3133",
+  "receipt": {
+    "paymentId": "d448f7d6-3efd-452d-8a96-3bfe89c7a761",
+    "sender": "GDJEHHB2ZSHBCEDPSMW6ESQXO4W7ECT2A7VRHKHIPEYW6NXMTVSA37XJ",
+    "destination": "GAVTVU3IPSDNLUYVG6BKZR7QAV5F4WQUXXRFFPL2LK3OFMNSFFK6BQGP",
+    "asset": "XLM",
+    "amount": "5.0000000",
+    "memo": "aegis-s1",
+    "idempotencyKey": "testnet-s1",
+    "preflightVerdict": "GO",
+    "finalGateResult": "READY FOR HUMAN SIGNING",
+    "status": "VERIFIED",
+    "transactionHash": "01352c1cbae2ec1ffbb11472a2f69eff4695032512323bc49c2e86d924fa3133",
+    "operationIndex": 0,
+    "ledger": 6418737,
+    "ledgerVerificationResult": "proven",
+    "recoveryActions": [],
+    "reconciliationResult": "matched",
+    "issuedAtMs": 1798117320323,
+    "evidenceFetchedAtMs": 1798117319323,
+    "evidenceFreshnessMs": 600000,
+    "integrityDigest": "557cbab78e8521db463c7bee691b6bd6642d2d92688d59d3e2818f5040e46f43"
+  }
+}

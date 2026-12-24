@@ -17,8 +17,10 @@
 #![cfg(feature = "postgres")]
 
 use aegis_kernel::guard::*;
-use aegis_kernel::pg_store::PgGuardStore;
-use aegis_kernel::settlement::{LedgerOperation, LedgerTransaction, SettlementProof};
+use aegis_kernel::pg_store::{PgGuardStore, ReservationBinding};
+use aegis_kernel::settlement::{
+    LedgerEvidence, LedgerOperation, LedgerTransaction, SettlementProof,
+};
 
 const SRC: &str = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 const DST: &str = "GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ";
@@ -121,10 +123,10 @@ fn race(clients: usize, key: &str) -> Vec<ReserveOutcome> {
 }
 
 #[test]
-fn postgres_8_32_100_clients_one_winner() {
+fn postgres_8_32_100_200_clients_one_winner() {
     let _serial = pg_serial();
     let url = pg_url();
-    for clients in [8usize, 32, 100] {
+    for clients in [8usize, 32, 100, 200] {
         let key = unique(&format!("race-{clients}"));
         let outcomes = race(clients, &key);
         let winners: Vec<_> = outcomes.iter().filter(|o| o.reserved).collect();
@@ -204,6 +206,7 @@ fn postgres_verified_settlement_acceptance_matrix() {
     let url = pg_url();
     let mut store = PgGuardStore::connect(&url).unwrap();
     let key = unique("verified");
+    let hash = unique("matrix-hash");
     let id = store
         .reserve(&pay(&key), "host", false, Some(DEFAULT_TTL_MS), 0)
         .unwrap()
@@ -211,14 +214,14 @@ fn postgres_verified_settlement_acceptance_matrix() {
         .unwrap();
     assert!(matches!(
         store
-            .mark_settled_verified(&id, "wrong", &ledger_tx(true, "h1"), None)
+            .mark_settled_verified(&id, "wrong", &ledger_tx(true, &hash), None)
             .unwrap(),
         Err(SettlementProof::HashMismatch { .. })
     ));
     assert!(store.holds(&id, &pay(&key)).unwrap());
     assert!(matches!(
         store
-            .mark_settled_verified(&id, "h1", &ledger_tx(false, "h1"), None)
+            .mark_settled_verified(&id, &hash, &ledger_tx(false, &hash), None)
             .unwrap(),
         Err(SettlementProof::FailedOnChain { .. })
     ));
@@ -230,41 +233,46 @@ fn postgres_verified_settlement_acceptance_matrix() {
         |tx: &mut LedgerTransaction| tx.memo = "other".into(),
         |tx: &mut LedgerTransaction| tx.operations.clear(),
     ] {
-        let mut tx = ledger_tx(true, "h1");
+        let mut tx = ledger_tx(true, &hash);
         mutate(&mut tx);
         assert!(
             store
-                .mark_settled_verified(&id, "h1", &tx, None)
+                .mark_settled_verified(&id, &hash, &tx, None)
                 .unwrap()
                 .is_err(),
             "{tx:?}"
         );
         assert!(store.holds(&id, &pay(&key)).unwrap());
     }
-    let mut ambiguous = ledger_tx(true, "h1");
+    let mut ambiguous = ledger_tx(true, &hash);
     ambiguous.operations.push(ambiguous.operations[0].clone());
     assert!(matches!(
         store
-            .mark_settled_verified(&id, "h1", &ambiguous, None)
+            .mark_settled_verified(&id, &hash, &ambiguous, None)
             .unwrap(),
         Err(SettlementProof::Ambiguous { matches: 2, .. })
     ));
     assert_eq!(
         store
-            .mark_settled_verified(&id, "h1", &ambiguous, Some(1))
+            .mark_settled_verified(&id, &hash, &ambiguous, Some(1))
             .unwrap()
             .unwrap(),
         SettleOutcome::Settled
     );
     assert_eq!(
         store
-            .mark_settled_verified(&id, "h1", &ambiguous, Some(1))
+            .mark_settled_verified(&id, &hash, &ambiguous, Some(1))
             .unwrap()
             .unwrap(),
         SettleOutcome::AlreadySettled
     );
     assert!(store
-        .mark_settled_verified(&id, "h2", &ledger_tx(true, "h2"), None)
+        .mark_settled_verified(
+            &id,
+            &unique("other-hash"),
+            &ledger_tx(true, &unique("other-hash")),
+            None
+        )
         .unwrap()
         .is_err());
     assert_eq!(store.release(&id).unwrap(), ReleaseOutcome::Settled);
@@ -289,7 +297,7 @@ fn postgres_concurrent_settlement_and_settlement_release_race() {
             std::thread::spawn(move || {
                 let mut store = PgGuardStore::connect(&url).unwrap();
                 store
-                    .mark_settled_verified(&id, "h1", &ledger_tx(true, "h1"), None)
+                    .mark_settled_verified(&id, &id.clone(), &ledger_tx(true, &id.clone()), None)
                     .unwrap()
                     .unwrap()
             })
@@ -328,7 +336,7 @@ fn postgres_concurrent_settlement_and_settlement_release_race() {
             std::thread::spawn(move || {
                 let mut store = PgGuardStore::connect(&url).unwrap();
                 barrier.wait();
-                store.mark_settled_verified(&id, "h1", &ledger_tx(true, "h1"), None)
+                store.mark_settled_verified(&id, &id.clone(), &ledger_tx(true, &id.clone()), None)
             })
         };
         let release = {
@@ -465,7 +473,7 @@ fn postgres_settlement_vs_many_releases_one_winner() {
                 let mut store = PgGuardStore::connect(&url).unwrap();
                 barrier.wait();
                 store
-                    .mark_settled_verified(&id, "h1", &ledger_tx(true, "h1"), None)
+                    .mark_settled_verified(&id, &id.clone(), &ledger_tx(true, &id.clone()), None)
                     .unwrap()
                     .unwrap()
             })
@@ -541,7 +549,7 @@ fn postgres_settlement_vs_lease_expiry_race_one_winner() {
                 let mut store = PgGuardStore::connect(&url).unwrap();
                 barrier.wait();
                 store
-                    .mark_settled_verified(&id, "h1", &ledger_tx(true, "h1"), None)
+                    .mark_settled_verified(&id, &id.clone(), &ledger_tx(true, &id.clone()), None)
                     .unwrap()
                     .unwrap()
             })
@@ -604,7 +612,7 @@ fn postgres_lease_expiration_boundaries_and_settled_never_expires() {
     // settlement of the new holder's reservation.
     assert_eq!(
         store
-            .mark_settled_verified(&id, "h1", &ledger_tx(true, "h1"), None)
+            .mark_settled_verified(&id, &id.clone(), &ledger_tx(true, &id.clone()), None)
             .unwrap()
             .unwrap(),
         SettleOutcome::Unknown
@@ -616,7 +624,12 @@ fn postgres_lease_expiration_boundaries_and_settled_never_expires() {
     // Settled records never expire, however far the clock advances.
     assert_eq!(
         store
-            .mark_settled_verified(&new_id, "h1", &ledger_tx(true, "h1"), None)
+            .mark_settled_verified(
+                &new_id,
+                &new_id.clone(),
+                &ledger_tx(true, &new_id.clone()),
+                None
+            )
             .unwrap()
             .unwrap(),
         SettleOutcome::Settled
@@ -862,7 +875,7 @@ fn postgres_child_process_helper() {
             let id = std::env::var("AEGIS_PG_CHILD_ID").unwrap();
             assert_eq!(
                 store
-                    .mark_settled_verified(&id, "h1", &ledger_tx(true, "h1"), None)
+                    .mark_settled_verified(&id, &id.clone(), &ledger_tx(true, &id.clone()), None)
                     .unwrap()
                     .unwrap(),
                 SettleOutcome::Settled
@@ -989,7 +1002,7 @@ fn postgres_crash_recovery_mid_transition() {
     assert!(store.holds_at(&id, &pay(&key), 1).unwrap());
     assert_eq!(
         store
-            .mark_settled_verified(&id, "h1", &ledger_tx(true, "h1"), None)
+            .mark_settled_verified(&id, &id.clone(), &ledger_tx(true, &id.clone()), None)
             .unwrap()
             .unwrap(),
         SettleOutcome::Settled
@@ -1039,7 +1052,7 @@ fn postgres_crash_recovery_mid_transition() {
     kill_child(&mut child, &ready);
     assert_eq!(
         store
-            .mark_settled_verified(&id, "h1", &ledger_tx(true, "h1"), None)
+            .mark_settled_verified(&id, &id.clone(), &ledger_tx(true, &id.clone()), None)
             .unwrap()
             .unwrap(),
         SettleOutcome::AlreadySettled
@@ -1088,4 +1101,114 @@ fn pg_chain_no_fork_concurrent_writers() {
     let after = PgGuardStore::connect(&url).unwrap().verify_chain().unwrap();
     assert_eq!(after, before + 32);
     println!("PG CHAIN NO-FORK EXECUTED: 32 concurrent writers, continuity verified");
+}
+
+/// Fase 2/3/4: structured evidence settlement with network binding,
+/// freshness/completeness/memo-type gates, expired-lease refusal and
+/// database-unique evidence identity across reservations.
+#[test]
+fn postgres_verified_evidence_binding_and_reuse() {
+    let _serial = pg_serial();
+    let url = pg_url();
+    let mut store = PgGuardStore::connect(&url).unwrap();
+    let now = 1_800_000_000_000i64;
+    // Unique 64-hex hash per run: evidence identity is DB-unique.
+    let seed = unique("evhash");
+    let hash: String = (0..64)
+        .map(|i| {
+            let b = seed.as_bytes()[i % seed.len()] as usize + i;
+            "0123456789abcdef".as_bytes()[b % 16] as char
+        })
+        .collect();
+    let binding = ReservationBinding {
+        network: Some("testnet".into()),
+        plan_digest: Some("b".repeat(64)),
+        envelope_digest: Some("c".repeat(64)),
+        receipt_digest: None,
+        operation_index: Some(0),
+    };
+    let evidence = |over: &dyn Fn(&mut LedgerEvidence)| {
+        let mut ev = LedgerEvidence {
+            tx: ledger_tx(true, &hash),
+            network: "testnet".into(),
+            fetched_at_ms: now - 1_000,
+            operations_complete: true,
+            memo_type: "text".into(),
+            expected_hash: Some(hash.clone()),
+            operation_index: Some(0),
+        };
+        over(&mut ev);
+        ev
+    };
+    let key_a = unique("ev-a");
+    let a = store
+        .reserve_with_binding(&pay(&key_a), "op", false, None, now, Some(&binding))
+        .unwrap();
+    assert!(a.reserved);
+    let id_a = a.reservation_id.unwrap();
+    // Wrong network / stale / partial / hash-memo / wrong index: refused.
+    for ev in [
+        evidence(&|e| e.network = "public".into()),
+        evidence(&|e| e.fetched_at_ms = now - 11 * 60 * 1000),
+        evidence(&|e| e.operations_complete = false),
+        evidence(&|e| e.memo_type = "hash".into()),
+        evidence(&|e| e.operation_index = Some(1)),
+        evidence(&|e| e.expected_hash = Some("d".repeat(64))),
+    ] {
+        let r = store
+            .mark_settled_verified_evidence(&id_a, &ev, now)
+            .unwrap();
+        assert!(r.is_err(), "evidence must be refused: {r:?}");
+    }
+    // Amount off by one stroop: refused.
+    let mut ev = evidence(&|_| {});
+    ev.tx.operations[0].amount = Some("5.0000001".into());
+    assert!(store
+        .mark_settled_verified_evidence(&id_a, &ev, now)
+        .unwrap()
+        .is_err());
+    // Correct evidence settles; replay is AlreadySettled.
+    let ev = evidence(&|_| {});
+    assert_eq!(
+        store
+            .mark_settled_verified_evidence(&id_a, &ev, now)
+            .unwrap(),
+        Ok(SettleOutcome::Settled)
+    );
+    assert_eq!(
+        store
+            .mark_settled_verified_evidence(&id_a, &ev, now)
+            .unwrap(),
+        Ok(SettleOutcome::AlreadySettled)
+    );
+    // Same evidence cannot settle a second identical reservation.
+    let key_b = unique("ev-b");
+    let b = store
+        .reserve_with_binding(&pay(&key_b), "op", false, None, now, Some(&binding))
+        .unwrap();
+    let id_b = b.reservation_id.unwrap();
+    let reused = store
+        .mark_settled_verified_evidence(&id_b, &ev, now)
+        .unwrap();
+    assert!(
+        matches!(reused, Err(SettlementProof::EvidenceReused { .. })),
+        "expected EvidenceReused, got {reused:?}"
+    );
+    // Expired lease refuses settlement.
+    let key_c = unique("ev-c");
+    let c = store
+        .reserve_with_binding(&pay(&key_c), "op", false, Some(1_000), now, Some(&binding))
+        .unwrap();
+    let id_c = c.reservation_id.unwrap();
+    let mut ev2 = evidence(&|e| {
+        e.tx.hash = "e".repeat(64);
+        e.expected_hash = Some("e".repeat(64));
+        e.fetched_at_ms = now + 5_000;
+    });
+    ev2.tx.hash = "e".repeat(64);
+    assert!(store
+        .mark_settled_verified_evidence(&id_c, &ev2, now + 5_000)
+        .unwrap()
+        .is_err());
+    println!("PG VERIFIED EVIDENCE BINDING EXECUTED");
 }

@@ -1,7 +1,7 @@
 {
   "name": "stellar-aegis",
   "version": "0.2.0",
-  "description": "Stellar Aegis \u2014 Payment Assurance Infrastructure. Secure Every Payment. Recover Every Failure. GateCheck + SettleBack = Stellar Aegis: Aegis Validate, Aegis Execute (unsigned handoff), Aegis Recover, Aegis Verify. Rust decision kernel. No custody, no keys, no execution.",
+  "description": "Stellar Aegis — Payment Assurance Infrastructure. Secure Every Payment. Recover Every Failure. GateCheck + SettleBack = Stellar Aegis: Aegis Validate, Aegis Execute (unsigned handoff), Aegis Recover, Aegis Verify. Rust decision kernel. No custody, no keys, no execution.",
   "type": "module",
   "bin": {
     "aegis": "bin/aegis.mjs"
@@ -20,5 +20,8 @@
   },
   "overrides": {
     "axios": "1.23.0"
+  },
+  "devDependencies": {
+    "pg": "^8.23.1"
   }
 }

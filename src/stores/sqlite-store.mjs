@@ -26,6 +26,10 @@ CREATE TABLE IF NOT EXISTS settleback_reservations (
 );
 CREATE INDEX IF NOT EXISTS idx_settleback_fingerprint
   ON settleback_reservations (fingerprint);`;
+const SETTLEMENT_COLUMNS = [
+  ['settlement_network', 'TEXT'], ['settlement_hash', 'TEXT'],
+  ['settlement_operation_index', 'INTEGER'], ['settlement_digest', 'TEXT'],
+  ['settled_at_ms', 'INTEGER']];
 
 export class SqliteGuardStore {
   constructor(path) {
@@ -38,6 +42,17 @@ export class SqliteGuardStore {
       try {
         this.db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;');
         this.db.exec(GUARD_SCHEMA_SQL);
+        // Settlement-evidence columns + UNIQUE evidence identity: one
+        // ledger operation settles at most one reservation, enforced
+        // by the database across processes, not by check-then-write.
+        const cols = new Set(this.db.prepare(
+          "SELECT name FROM pragma_table_info('settleback_reservations')").all().map(r => r.name));
+        for (const [name, type] of SETTLEMENT_COLUMNS)
+          if (!cols.has(name)) this.db.exec(
+            `ALTER TABLE settleback_reservations ADD COLUMN ${name} ${type}`);
+        this.db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_settleback_evidence_identity
+          ON settleback_reservations (settlement_network, settlement_hash, settlement_operation_index)
+          WHERE settlement_hash IS NOT NULL`);
         break;
       } catch (e) {
         if (!/locked|busy/i.test(e.message) || attempt >= 50) throw e;
@@ -97,6 +112,41 @@ export class SqliteGuardStore {
       return { outcome: cur?.status === 'settled' ? 'already' : 'unknown', record: cur };
     }
     return { outcome: 'settled', record: e };
+  }
+  settleVerified(id, settlement, nowMs = Date.now()) {
+    const e = this.getByReservationId(id);
+    if (!e) return { outcome: 'unknown', record: null };
+    const { core } = settlement;
+    if (e.status === 'settled')
+      return { outcome: e.settlement?.core?.hash === core.hash &&
+        e.settlement?.core?.operationIndex === core.operationIndex &&
+        e.settlement?.core?.network === core.network ? 'already' : 'conflict', record: e };
+    if (e.expiresAt && Date.parse(e.expiresAt) <= nowMs)
+      return { outcome: 'expired', record: e };
+    const next = { ...e, status: 'settled', hash: core.hash,
+      settledAt: settlement.settledAt, settlement, expiresAt: null };
+    try {
+      const r = this.db.prepare(`UPDATE settleback_reservations
+        SET status='settled', record=?, settlement_network=?, settlement_hash=?,
+            settlement_operation_index=?, settlement_digest=?, settled_at_ms=?
+        WHERE reservation_id=? AND status='reserved'`)
+        .run(JSON.stringify(next), core.network, core.hash, core.operationIndex,
+          settlement.digest, settlement.settledAtMs, id);
+      if (Number(r.changes) === 0) {
+        const cur = this.getByReservationId(id);
+        return { outcome: cur?.status === 'settled' ? 'conflict' : 'unknown', record: cur };
+      }
+    } catch (err) {
+      if (/UNIQUE constraint/i.test(err.message)) {
+        const other = this.#row(this.db.prepare(
+          `SELECT record FROM settleback_reservations WHERE settlement_network=?
+             AND settlement_hash=? AND settlement_operation_index=?`)
+          .get(core.network, core.hash, core.operationIndex));
+        return { outcome: 'reused', record: e, other };
+      }
+      throw err;
+    }
+    return { outcome: 'settled', record: next };
   }
   release(id) {
     const e = this.getByReservationId(id);

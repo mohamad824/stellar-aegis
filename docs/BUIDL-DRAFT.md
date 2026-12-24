@@ -27,3 +27,21 @@ Honest limits: pilot zero, no independent reviewer/validation/audit, traction 0/
 production multi-host deployment not proven (PostgreSQL multi-client simulation only),
 Execute is unsigned handoff only, not self-execution.
 Submit only after Zul preview + explicit confirmation.
+
+## Fase 6–11 update (draft only — NOT submitted, video held by Zul)
+- 1,200 shared Rust↔JS parity vectors, differential, CI-gated.
+- Independent verifier: VERIFIED/INVALID/INCOMPLETE/EXPIRED/
+  UNVERIFIED, head/binding/ledger links/network, duplicate/missing/
+  tamper/replay; sample receipt + bundle downloads. Internal receipt
+  is explicitly not proof of payment.
+- 10-scenario real testnet demo; all 6 proven settlements
+  reservation-bound with evidence digest (legacy 5-scenario evidence
+  kept, its 2 unbound settlements flagged by the verifier).
+- Dashboard/simulator/portal run the production engine in-browser;
+  outcomes computed live, never hardcoded.
+- Testing: JS/Rust/PostgreSQL/parity/property/fuzz/adversarial/race/
+  crash/audit/CodeQL/clean-clone (TEST-RESULTS.md exact numbers).
+- Honest limits unchanged: pilot 0, no independent reviewer/audit,
+  traction 0/0, not production-ready, single-server PG simulation.
+- Submit only after Zul preview + explicit confirmation. No video
+  attached in this package.

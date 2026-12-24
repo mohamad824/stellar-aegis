@@ -247,3 +247,67 @@ in-process only; out-of-band signing bypassing Aegis cannot be prevented
   `docs/RUST-JS-CONTRACT.md`. Honest limits unchanged: pilot 0, no
   independent reviewer/audit, traction 0/0, not production-ready,
   single-server PG simulation not multi-host production.
+
+## Eight questions (submission summary, Fase 6–11)
+
+1. **What problem?** Sending a Stellar payment is easy; knowing it
+   landed exactly once is not. Missing trustlines, drained balances,
+   moved sequences and lost responses turn retries into double-pays
+   or abandoned payouts.
+2. **Who is it for?** Operators paying many recipients on Stellar —
+   remittance, payroll, marketplace payouts — who sign with their own
+   keys and need assurance around, not custody of, their payments.
+3. **How does it work?** Validate (GO/RISKY/WILL_FAIL/UNVERIFIED from
+   fresh evidence) → reserve against `(sender, idempotency_key)` →
+   final gate binds reservations + XDR bytes + sequences → operator
+   signs outside Aegis → Monitor/Recover with explicit UNKNOWN
+   (never reissue) → settlement proven only from ledger evidence
+   bound to the reservation → hash-chained receipt anyone can verify.
+4. **Why Stellar?** Cheap, fast, final payments with issued assets and
+   trustlines are exactly where preflight + recovery matter; Horizon
+   gives the public ledger evidence settlement proof is built on.
+5. **What is proven?** 1,200 shared Rust↔JS parity vectors
+   (differential, CI-gated); verified-settlement-only production path;
+   PostgreSQL races 8/32/100/200 clients exactly-one-winner (one
+   server simulation); 10-scenario real testnet demo with every
+   proven settlement reservation-bound (`docs/TESTNET-EVIDENCE-10.json`);
+   independent verifier with VERIFIED/INVALID/INCOMPLETE/EXPIRED/
+   UNVERIFIED. See TEST-RESULTS.md for exact numbers.
+6. **How do I verify without trusting you?** Run the suites, run
+   `node bin/aegis-verify.mjs docs/sample-evidence-bundle.json
+   --network testnet`, open `verify.html`, tamper one character, and
+   check every testnet hash on Horizon/stellar.expert. An internal
+   receipt is not proof of payment — the ledger transaction is.
+7. **What are the limits?** Pilot 0, no independent reviewer or
+   security audit, traction 0/0, not production-ready. PostgreSQL
+   evidence is multi-client simulation on one server, not production
+   multi-server/failover. Signing authorization is in-process;
+   out-of-band signing cannot be prevented (no custody by design).
+8. **What is next?** One independent reviewer reproduction and one
+   operator pilot on a real failed payout, published either way;
+   then production multi-host deployment evidence.
+
+## Fase 6–11 hardening (branch `top5-final-hardening`)
+
+- **Fase 6 parity:** `test-vectors/parity-vectors.json` — 1,200
+  deterministic cases (verdict/reservation/gate/settlement/recovery/
+  idempotency/receipt/hashchain ×150) from an independent spec
+  oracle; identical vectors run in JS and Rust, disagreement fails CI
+  (`parity-differential` job). Fixes found: JS guard malformed-payout
+  rejection, JS receipt closed vocabularies, gate structural rule.
+- **Fase 7 verifier:** `src/verifier.mjs` + CLI + portal statuses
+  VERIFIED/INVALID/INCOMPLETE/EXPIRED/UNVERIFIED, head/binding/ledger
+  refs/network, duplicate/missing/tamper/replay; downloadable
+  `docs/sample-receipt.json` + `docs/sample-evidence-bundle.json`.
+- **Fase 8 testnet:** 10 scenarios, new evidence file, all proven
+  settlements reservation-bound with evidence digest; real vs
+  simulation vs fault-injection labelled, no mocks.
+- **Fase 9 dashboard:** `index.html`/`verify.html`/`evidence.html`
+  import the production engine as ES modules; simulator outcomes
+  computed live, never hardcoded.
+- **Fase 10 testing:** JS/Rust/PostgreSQL/parity/property/fuzz/
+  adversarial/race/crash/audit/CodeQL/clean-clone — TEST-RESULTS.md.
+- **Fase 11 package:** this README, ARCHITECTURE/SECURITY/
+  THREAT-MODEL/CLAIMS/TEST-RESULTS, `docs/INDEPENDENT-VALIDATION.md`,
+  `docs/BUIDL-DRAFT.md` (draft only — not submitted),
+  `docs/DEMO-INSTRUCTIONS.md`. Video held by Zul.

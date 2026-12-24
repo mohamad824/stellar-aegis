@@ -1,10 +1,18 @@
 // Payment assurance engine — deterministic Validate verdict + lifecycle
 // state machine + Monitor. Pure functions over explicit evidence: missing
 // or stale evidence is UNVERIFIED, never GO. GO is not a guarantee.
-import { createHash } from 'node:crypto';
+import { sha256Hex } from './sha256.mjs';
 import { validateDestination, validateIssuer, validateAssetLabel, validateNetworkPassphrase } from './validate.mjs';
 
 export const RISK_VERDICTS = ['GO', 'RISKY', 'WILL_FAIL', 'UNVERIFIED'];
+// Verdict precedence, identical to Rust aggregate_risk:
+// fail > unverified > risky > GO. Only GO may proceed to signing.
+export function aggregateRisk(severities) {
+  if (severities.includes('fail')) return 'WILL_FAIL';
+  if (severities.includes('unverified')) return 'UNVERIFIED';
+  if (severities.includes('risky')) return 'RISKY';
+  return 'GO';
+}
 const stroops = v => { const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(v ?? ''));
   return m ? BigInt(m[1]) * 10000000n + BigInt((m[2] || '').padEnd(7, '0') || '0') : null; };
 
@@ -111,11 +119,9 @@ export function validateAssurance(input = {}, evidence = {}, { nowMs = Date.now(
       }
     }
   }
-  const verdict = findings.some(f => f.severity === 'fail') ? 'WILL_FAIL'
-    : findings.some(f => f.severity === 'unverified') ? 'UNVERIFIED'
-    : findings.some(f => f.severity === 'risky') ? 'RISKY' : 'GO';
-  const fingerprint = createHash('sha256').update(JSON.stringify(
-    [input.sender, input.destination, input.asset, String(input.amount), input.memo ?? '', input.idempotencyKey ?? ''])).digest('hex');
+  const verdict = aggregateRisk(findings.map(f => f.severity));
+  const fingerprint = sha256Hex(JSON.stringify(
+    [input.sender, input.destination, input.asset, String(input.amount), input.memo ?? '', input.idempotencyKey ?? '']));
   return { verdict, goIsNotGuarantee: true, findings,
     reasonCodes: findings.map(f => f.code), asset,
     evidence: { fetchedAtMs, expiresAtMs: fetchedAtMs == null ? null : fetchedAtMs + maxEvidenceAgeMs,

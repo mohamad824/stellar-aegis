@@ -190,3 +190,15 @@ See docs/SECURITY-TEST-RESULTS.md: confirmed/fixed defects, attack
 coverage, residual risks, untested areas. No custody/keys/auto-sign
 in product; testnet demo keys are ephemeral, operator-side, never
 committed.
+
+## Fase 6–11 security notes
+- Differential parity (1,200 vectors) caught and fixed JS/Rust
+  disagreements: malformed payouts now rejected by the JS guard;
+  JS receipt verification enforces the same closed vocabularies,
+  PROPOSED/EXECUTED binding and idempotency-conflict rules as Rust.
+- Verifier fails closed: tamper/duplicate/replay/network/head
+  mismatch = INVALID; truncation/missing fields = INCOMPLETE; stale
+  evidence = EXPIRED; unrecognized input = UNVERIFIED. No status
+  claims an internal receipt is proof of payment.
+- Pure-JS SHA-256/StrKey are parity-tested against node:crypto and
+  the official Stellar SDK; the SDK remains the XDR transport.

@@ -161,8 +161,17 @@ test('fee binding: inflated fee rejected, explicit cap is an operator decision',
       .addOperation(pay(DST, '5')).addMemo(S.Memo.text('salary'))
       .setTimeout(3600).build().toEnvelope().toXDR('base64') }] };
   assert.equal(verifyBeforeSigning(rich, gateArgs).ok, false);
+  // Even with an explicit fee cap, the original reservation is bound
+  // to the original envelope/plan digest (Fase 3): a rebuilt envelope
+  // must be re-reserved, never authorized by the old reservation.
   assert.equal(verifyBeforeSigning(rich,
-    { ...gateArgs, maxFeePerOpStroops: 1000000 }).ok, true);
+    { ...gateArgs, maxFeePerOpStroops: 1000000 }).ok, false);
+  const guard2 = new DuplicateGuard(new MemoryGuardStore());
+  const res2 = reservePlan(rich, guard2, 'adversarial-test');
+  assert.equal(res2.reserved, true);
+  assert.equal(verifyBeforeSigning(rich,
+    { ...gateArgs, guard: guard2, reservationIds: res2.reservationIds,
+      maxFeePerOpStroops: 1000000 }).ok, true);
 });
 
 test('already-signed and fee-bump envelopes are never fresh handoffs', () => {

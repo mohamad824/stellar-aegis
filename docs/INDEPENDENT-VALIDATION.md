@@ -435,3 +435,22 @@ fail); re-check each testnet hash on Horizon/stellar.expert;
 `node --test test/top5-assurance.test.mjs test/top5-adversarial.test.mjs
 test/top5-parity.test.mjs`; Rust parity `cargo test --test top5_parity`.
 No independent reviewer has done this yet.
+
+## Fase 6–11 addendum (24 Dec 2026)
+- Parity: `node scripts/generate-parity-vectors.mjs --check`,
+  `node --test test/parity-vectors.test.mjs`,
+  `cargo test --manifest-path rust/Cargo.toml --test parity_vectors`
+  — identical 1,200 vectors; any disagreement is a finding.
+- Verifier: `node bin/aegis-verify.mjs docs/sample-evidence-bundle.json
+  --network testnet` (VERIFIED), tamper one character (INVALID),
+  truncate with `--expected-count 3` (INCOMPLETE), wrong
+  `--network public` (INVALID). Portal `verify.html` must agree.
+- Testnet: check every hash in `docs/TESTNET-EVIDENCE-10.json` on
+  Horizon/stellar.expert; every `settlementProven` scenario must
+  carry non-null `binding.reservationId` + `evidenceDigest`.
+  Real/simulation/fault-injection labels are per scenario; an
+  internal receipt is not proof of payment.
+- Dashboard: serve repo root, run simulator — outcomes must be
+  computed by `src/assurance.mjs` in-browser (view source: module
+  imports, no outcome table).
+- Still true: no independent reviewer has done any of this yet.

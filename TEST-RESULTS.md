@@ -120,3 +120,90 @@ does not yet have.
   is authoritative. No independent reviewer; pilot 0.
 
 Clean-clone (workspace clone, npm ci): JS 88/88, Rust 48/48. First attempt in /tmp failed from tmpfs disk-full, not code.
+
+## Top-5 final hardening (Fase 1–5, branch `top5-final-hardening`, 24 Dec 2026)
+
+Operator-run, not independent validation; pilot 0. Audit + plan:
+[docs/TOP5-FINAL-HARDENING-AUDIT.md](docs/TOP5-FINAL-HARDENING-AUDIT.md).
+
+- **Fase 2 settlement:** production path is
+  `markSettledVerified(reservationId, ledgerEvidence)` only (JS sync,
+  JS PostgreSQL async, Rust `mark_settled_verified_evidence`); the
+  test-only unverified settle is no longer called from `src`.
+  Evidence binds network/hash/success/ledger/operation-index/sender/
+  destination/asset/amount-to-1-stroop/memo+memo-type, must be fresh
+  (≤10 min) and operation-complete; forged/mismatch/ambiguous/
+  partial/stale/expired-lease/other-reservation evidence refused,
+  record untouched. One evidence identity settles at most one
+  reservation (DB UNIQUE in SQLite/PostgreSQL JS+Rust); replay is
+  idempotent; timestamp + evidence digest stored. Horizon fetch
+  fail-closed: timeout/404/5xx/malformed/partial pagination/
+  cross-origin pagination never settle.
+- **Fase 3 binding:** reservations bind sender/destination/asset/
+  amount/memo/idempotency-key plus network, plan digest, envelope
+  digest, operation index, receipt digest; final gate and settlement
+  enforce them; settled identity cannot re-reserve; expired lease
+  cannot settle or authorize.
+- **Fase 4 PostgreSQL:** JS store reserve takes an advisory xact
+  lock per identity/similarity (no-key race closed); verified
+  settlement row-locks + unique evidence identity; fork-proof chain
+  append/verify. Rust store gains binding columns, evidence unique
+  index, settled-at timestamp. Concurrency on a real server:
+  8/32/100/200-client reserve races (JS + Rust), multi-process,
+  settle/release races, 64-writer chain — exactly one winner, no
+  duplicate/fork/double-release/lost update.
+- **Fase 5 recovery repository:** PostgreSQL-backed lifecycle
+  NOT_SUBMITTED→…→UNKNOWN and FAILED→…→REISSUE_ELIGIBLE→
+  REISSUE_PROPOSED with atomic audited transitions (row lock +
+  version CAS), hash-chained per-case audit, receipt digest per
+  action, actionKey lost-response replay, restart→UNKNOWN
+  fail-closed, UNKNOWN never reissues, max-1 proposal enforced by
+  count + partial unique index. Crash mid-transaction rolls back.
+
+Results (local, 24 Dec 2026): JS `npm test` 96 pass / 0 fail /
+16 skipped (PostgreSQL suite skips without `AEGIS_PG_URL`);
+JS PostgreSQL suite 16/16 against a real local PostgreSQL server;
+Rust 48/48; Rust PostgreSQL suite 15/15 against the same server
+(incl. 200-client race + evidence binding/reuse); fmt + clippy
+(`--features postgres -D warnings`) clean. CI `rust-postgres` job
+now also runs the JS PostgreSQL suite with EXECUTED-marker checks
+(30 Rust + 14 JS markers). Bounds: one PostgreSQL server,
+multi-client/multi-process simulation — not production
+multi-server/partition/failover/replication/clock-skew proof;
+Horizon evidence in tests is fixture-based, no live settlement;
+no independent reviewer.
+
+## Fase 6–11 (branch `top5-final-hardening`, 24 Dec 2026, operator-run)
+
+- **Parity (Fase 6):** 1,200 shared vectors (8×150) pass in JS
+  (`test/parity-vectors.test.mjs` 9/9) and Rust
+  (`rust/tests/parity_vectors.rs` 8/8, marker
+  `PARITY VECTORS EXECUTED: 1200 cases`); generator drift check in CI.
+- **Verifier (Fase 7):** `test/verifier.test.mjs` 9/9 — all five
+  statuses, duplicate/missing/tamper/replay/network/head; sample
+  bundle verifies in Rust kernel, tamper/wrong-network rejected.
+- **Testnet (Fase 8):** `demo/testnet-demo-10.mjs` executed against
+  real testnet: 10 scenarios, 6 proven settlements, all
+  reservation-bound with evidence digest, chain head
+  `39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467`;
+  hashes spot-checked on Horizon. `test/testnet-evidence-10.test.mjs` 4/4.
+- **Dashboard (Fase 9):** `test/dashboard.test.mjs` 5/5 — production
+  module imports, no hardcoded outcomes, browser modules free of
+  Node/SDK/Buffer imports; pages + modules serve HTTP 200 locally.
+- **Full suites (Fase 10), local:** JS `npm test` 123 pass / 0 fail /
+  16 skipped (PostgreSQL without `AEGIS_PG_URL`); Rust 57/57;
+  `cargo fmt --check`, clippy `--all-targets --features postgres
+  -D warnings`, rustdoc `-D warnings` clean. Property/fuzz/
+  adversarial/race/crash suites are part of the above (seeded
+  deterministic; no coverage-guided fuzzing claimed).
+- **Clean clone:** fresh clone of the branch, `npm ci`, JS 123 pass /
+  16 skipped, Rust parity 8/8. Local `npm audit` endpoint blocked by
+  registry policy and `cargo-audit` not installed locally — both run
+  in CI `dependency-audit` (green, below).
+- **CI:** run 51596801379 all jobs success — JS Node 22.13.0 + 24,
+  rust-kernel, rust-postgres (real PostgreSQL, EXECUTED markers),
+  parity-differential, dependency-audit (npm + cargo audit),
+  fuzz-regression. CodeQL runs on the PR to main.
+- **Bounds:** one PostgreSQL server simulation (not multi-host/
+  failover); testnet only, ephemeral accounts; pilot 0; no
+  independent reviewer/audit; not production-ready.

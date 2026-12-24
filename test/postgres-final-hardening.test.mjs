@@ -1,0 +1,270 @@
+// Fase 4/5: real-PostgreSQL integration. Runs only with
+// AEGIS_PG_URL set (CI service / local server); with
+// AEGIS_PG_REQUIRE=1 a missing URL is a hard failure, never a skip.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import pg from 'pg';
+import { PostgresGuardStore, AsyncDuplicateGuard } from '../src/stores/postgres-store.mjs';
+import { PostgresRecoveryRepository } from '../src/stores/postgres-recovery.mjs';
+
+const url = process.env.AEGIS_PG_URL;
+if (!url && process.env.AEGIS_PG_REQUIRE)
+  throw new Error('AEGIS_PG_URL unset while PostgreSQL tests are required; must not skip');
+const maybe = url ? test : test.skip;
+const tag = `fh-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+const SRC = 'G' + 'A'.repeat(55), DST = 'G' + 'B'.repeat(55);
+let pool, guard, store, repo;
+const payout = (key, over = {}) => ({ sender: SRC, destination: DST, asset: 'XLM',
+  amount: '10.0000000', memo: 'm1', idempotencyKey: key, ...over });
+const evidence = (hash, over = {}) => ({ network: 'testnet', hash, expectedHash: hash,
+  ledger: 424242, successful: true, sourceAccount: SRC, memo: 'm1', memoType: 'text',
+  createdAt: new Date(Date.now() - 60_000).toISOString(), fetchedAtMs: Date.now(),
+  operationsComplete: true,
+  operations: [{ type: 'payment', source: SRC, to: DST, asset_type: 'native',
+    amount: '10.0000000' }], ...over });
+const hashOf = s => { let h = ''; for (let i = 0; i < 64; i++)
+  h += '0123456789abcdef'[(s.charCodeAt(i % s.length) + i) % 16]; return h; };
+
+maybe('setup: schema init', async () => {
+  pool = new pg.Pool({ connectionString: url, max: 220 });
+  store = new PostgresGuardStore(pool);
+  guard = new AsyncDuplicateGuard(store);
+  repo = new PostgresRecoveryRepository(pool);
+  await store.init(); await repo.init();
+  console.log('JS PG SETUP EXECUTED');
+});
+
+for (const clients of [8, 32, 100, 200]) {
+  maybe(`reserve race ${clients} clients: exactly one winner`, async () => {
+    const key = `${tag}-race-${clients}`;
+    const results = await Promise.all(Array.from({ length: clients }, (_, i) =>
+      guard.reserve(payout(key), `w${i}`, { binding: { network: 'testnet' } })));
+    assert.equal(results.filter(r => r.reserved).length, 1);
+    assert.equal(results.filter(r => !r.reserved && r.blocked).length, clients - 1);
+    const { rows } = await pool.query(
+      'SELECT count(*)::int AS n FROM settleback_reservations WHERE sender=$1 AND idempotency_key=$2',
+      [SRC, key]);
+    assert.equal(rows[0].n, 1);
+    console.log(`JS PG RACE EXECUTED: ${clients} clients`);
+  });
+}
+
+maybe('no-key similar race: advisory lock serializes check+insert', async () => {
+  const p = payout(null, { destination: 'G' + 'D'.repeat(55), memo: tag });
+  delete p.idempotencyKey;
+  const results = await Promise.all(Array.from({ length: 32 }, (_, i) =>
+    guard.reserve(p, `w${i}`, {})));
+  assert.equal(results.filter(r => r.reserved).length, 1);
+  assert.equal(results.filter(r => r.requiresConfirmation).length, 31);
+  console.log('JS PG SIMILAR RACE EXECUTED');
+});
+
+maybe('multi-process reserve race: exactly one winner', async () => {
+  const key = `${tag}-mp`;
+  const run = () => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath,
+      ['scripts/pg-reserve-child.mjs', SRC, key],
+      { env: { ...process.env, AEGIS_PG_URL: url } });
+    let out = '', err = '';
+    child.stdout.on('data', d => { out += d; });
+    child.stderr.on('data', d => { err += d; });
+    child.on('error', reject);
+    child.on('close', code => code === 0
+      ? resolve(JSON.parse(out.trim().split('\n').at(-1)))
+      : reject(new Error(`child exit ${code}: ${out} ${err}`)));
+  });
+  const results = await Promise.all(Array.from({ length: 8 }, run));
+  assert.equal(results.filter(r => r.reserved).length, 1);
+  console.log('JS PG MULTI-PROCESS RACE EXECUTED');
+});
+
+maybe('concurrent verified settlement: one winner, replay idempotent, reuse refused', async () => {
+  const a = await guard.reserve(payout(`${tag}-settle-a`), 'op',
+    { binding: { network: 'testnet' } });
+  const b = await guard.reserve(payout(`${tag}-settle-b`), 'op',
+    { binding: { network: 'testnet' } });
+  const hash = hashOf(tag + 'settle');
+  const results = await Promise.all(Array.from({ length: 32 }, () =>
+    guard.markSettledVerified(a.reservationId, evidence(hash))));
+  assert.equal(results.filter(r => r.settled).length, 1);
+  assert.equal(results.filter(r => r.outcome === 'already').length, 31);
+  // Same evidence cannot settle the second (identical) reservation.
+  const reused = await guard.markSettledVerified(b.reservationId, evidence(hash));
+  assert.equal(reused.settled, false); assert.equal(reused.outcome, 'evidence_reused');
+  // Concurrent same-evidence race across two reservations: one wins.
+  const c = await guard.reserve(payout(`${tag}-settle-c`), 'op', { binding: { network: 'testnet' } });
+  const d = await guard.reserve(payout(`${tag}-settle-d`), 'op', { binding: { network: 'testnet' } });
+  const hash2 = hashOf(tag + 'race2');
+  const [rc, rd] = await Promise.all([
+    guard.markSettledVerified(c.reservationId, evidence(hash2)),
+    guard.markSettledVerified(d.reservationId, evidence(hash2))]);
+  assert.equal([rc, rd].filter(r => r.settled).length, 1);
+  assert.equal([rc, rd].filter(r => r.outcome === 'evidence_reused').length, 1);
+  console.log('JS PG VERIFIED SETTLEMENT EXECUTED');
+});
+
+maybe('settle-vs-release and double-release races: one winner, no fork', async () => {
+  const r = await guard.reserve(payout(`${tag}-sr`), 'op', { binding: { network: 'testnet' } });
+  const hash = hashOf(tag + 'sr');
+  const outcomes = await Promise.all([
+    guard.markSettledVerified(r.reservationId, evidence(hash)),
+    ...Array.from({ length: 15 }, () => guard.release(r.reservationId)),
+  ]);
+  const settled = outcomes[0].settled === true;
+  const released = outcomes.slice(1).filter(x => x.released).length;
+  assert.ok(settled !== (released === 1), `settled=${settled} released=${released}`);
+  assert.ok(released <= 1);
+  const rec = await guard.getReservation(r.reservationId);
+  if (settled) assert.equal(rec.status, 'settled'); else assert.equal(rec, null);
+  console.log('JS PG SETTLE-RELEASE RACE EXECUTED');
+});
+
+maybe('chain append: 64 concurrent writers cannot fork', async () => {
+  const before = (await store.chainEntries()).length;
+  await Promise.all(Array.from({ length: 64 }, (_, i) =>
+    store.appendChain('audit', { tag, i }, Date.now() + i)));
+  const v = await store.verifyChain({ nowMs: Date.now() + 100_000 });
+  assert.equal(v.ok, true, v.errors.join(';'));
+  assert.equal(v.length, before + 64);
+  console.log('JS PG CHAIN NO-FORK EXECUTED');
+});
+
+maybe('recovery lifecycle: FAILED -> repair -> reissue once, receipts + audit', async () => {
+  const caseId = `${tag}-life`;
+  const created = await repo.createCase({ caseId, payout: payout(`${tag}-life`) });
+  assert.equal(created.created, true); assert.ok(created.receipt.digest);
+  const again = await repo.createCase({ caseId, payout: payout(`${tag}-life`) });
+  assert.equal(again.created, false); // lost-response create retry
+  const step = async (to, evidenceIn = {}, opts = {}) => {
+    const r = await repo.transition(caseId, to, { evidence: evidenceIn, ...opts });
+    assert.equal(r.ok, true, `${to}: ${r.reason}`);
+    assert.ok(r.receipt.digest && r.receipt.hash, `${to} receipt`);
+    return r;
+  };
+  await step('SUBMITTED');
+  await step('PENDING');
+  // Uncertain lookup: UNKNOWN, and UNKNOWN can never reissue.
+  await step('UNKNOWN');
+  for (const to of ['REISSUE_ELIGIBLE', 'REISSUE_PROPOSED', 'NOT_SUBMITTED']) {
+    const r = await repo.transition(caseId, to, { evidence: { freshEvidence: true } });
+    assert.equal(r.ok, false, to);
+  }
+  // Ledger proves failure (sequence consumed on-chain).
+  await step('FAILED', { failureKind: 'failed_on_chain', hash: hashOf(tag) });
+  await step('DIAGNOSED');
+  await step('REPAIR_REQUIRED');
+  await step('REPAIR_PROPOSED');
+  await step('REPAIR_EXECUTED_BY_OPERATOR');
+  // Executed != verified; reissue needs fresh evidence after verify.
+  assert.equal((await repo.transition(caseId, 'REISSUE_ELIGIBLE',
+    { evidence: { freshEvidence: true } })).ok, false);
+  await step('REPAIR_VERIFIED');
+  assert.equal((await repo.transition(caseId, 'REISSUE_ELIGIBLE')).ok, false);
+  await step('REISSUE_ELIGIBLE', { freshEvidence: true });
+  await step('REISSUE_PROPOSED', {}, { actionKey: 'propose-1' });
+  const audit = await repo.verifyAudit(caseId);
+  assert.equal(audit.ok, true, audit.errors.join(';'));
+  console.log('JS PG RECOVERY LIFECYCLE EXECUTED');
+});
+
+maybe('recovery: success-lost UNKNOWN -> CONFIRMED only with ledger proof', async () => {
+  const caseId = `${tag}-lost`;
+  await repo.createCase({ caseId, payout: payout(`${tag}-lost`) });
+  await repo.transition(caseId, 'SUBMITTED');
+  await repo.transition(caseId, 'UNKNOWN'); // response lost, Horizon timeout
+  assert.equal((await repo.transition(caseId, 'CONFIRMED')).ok, false);
+  assert.equal((await repo.transition(caseId, 'FAILED')).ok, false);
+  const ok = await repo.transition(caseId, 'CONFIRMED',
+    { evidence: { ledgerProven: true, hash: hashOf(tag + 'lost'), operationIndex: 0 } });
+  assert.equal(ok.ok, true, ok.reason);
+  const sv = await repo.transition(caseId, 'SETTLEMENT_VERIFIED',
+    { evidence: { ledgerProven: true, hash: hashOf(tag + 'lost'), operationIndex: 0 } });
+  assert.equal(sv.ok, true, sv.reason);
+  console.log('JS PG RECOVERY SUCCESS-LOST EXECUTED');
+});
+
+maybe('recovery: expired timebounds FAILED, two-worker race, lost-response replay', async () => {
+  const caseId = `${tag}-race`;
+  await repo.createCase({ caseId, payout: payout(`${tag}-race`) });
+  await repo.transition(caseId, 'SUBMITTED');
+  await repo.transition(caseId, 'PENDING');
+  // Two workers act on the same read (version 2): exactly one wins.
+  const [w1, w2] = await Promise.all([
+    repo.transition(caseId, 'FAILED',
+      { evidence: { failureKind: 'expired_never_landed' }, expectedVersion: 2, actionKey: 'w1' }),
+    repo.transition(caseId, 'UNKNOWN', { expectedVersion: 2, actionKey: 'w2' }),
+  ]);
+  assert.equal([w1, w2].filter(r => r.ok).length, 1);
+  const winner = w1.ok ? { r: w1, key: 'w1', to: 'FAILED' } : { r: w2, key: 'w2', to: 'UNKNOWN' };
+  // Lost response: retry with same actionKey returns original receipt.
+  const replay = await repo.transition(caseId, winner.to,
+    { evidence: { failureKind: 'expired_never_landed' }, actionKey: winner.key });
+  assert.equal(replay.ok, true); assert.equal(replay.replayed, true);
+  assert.equal(replay.receipt.digest, winner.r.receipt.digest);
+  const c = await repo.getCase(caseId);
+  assert.equal(c.version, 3); // applied exactly once
+  console.log('JS PG RECOVERY TWO-WORKER EXECUTED');
+});
+
+maybe('recovery: restart resume fail-closed, proposal stays consumed', async () => {
+  const a = `${tag}-restart-a`;
+  await repo.createCase({ caseId: a, payout: payout(a) });
+  await repo.transition(a, 'SUBMITTED');
+  const resumed = await repo.resume(a); // crash while in-flight
+  assert.equal(resumed.state, 'UNKNOWN'); assert.equal(resumed.resumed, true);
+  assert.match(resumed.nextAction, /do NOT reissue/);
+  // REISSUE_PROPOSED at crash: UNKNOWN, and max-1 proposal consumed.
+  const b = `${tag}-restart-b`;
+  await repo.createCase({ caseId: b, payout: payout(b) });
+  for (const [to, ev] of [['SUBMITTED', {}], ['FAILED', { failureKind: 'failed_on_chain' }],
+    ['DIAGNOSED', {}], ['REISSUE_ELIGIBLE', { freshEvidence: true }], ['REISSUE_PROPOSED', {}]])
+    assert.equal((await repo.transition(b, to, { evidence: ev })).ok, true, to);
+  const rb = await repo.resume(b);
+  assert.equal(rb.state, 'UNKNOWN');
+  // Even after proven failure + fresh evidence, no second proposal.
+  await repo.transition(b, 'FAILED', { evidence: { failureKind: 'expired_never_landed' } });
+  await repo.transition(b, 'DIAGNOSED');
+  await repo.transition(b, 'REISSUE_ELIGIBLE', { evidence: { freshEvidence: true } });
+  const second = await repo.transition(b, 'REISSUE_PROPOSED');
+  assert.equal(second.ok, false); assert.match(second.reason, /already proposed once/);
+  const audit = await repo.verifyAudit(b);
+  assert.equal(audit.ok, true, audit.errors.join(';'));
+  console.log('JS PG RECOVERY RESTART EXECUTED');
+});
+
+maybe('recovery: audit tamper detected; crash mid-transaction rolls back', async () => {
+  const caseId = `${tag}-tamper`;
+  await repo.createCase({ caseId, payout: payout(caseId) });
+  await repo.transition(caseId, 'SUBMITTED');
+  await pool.query(
+    `UPDATE aegis_recovery_audit SET payload = payload || '{"forged":true}'
+     WHERE case_id=$1 AND seq=1`, [caseId]);
+  const v = await repo.verifyAudit(caseId);
+  assert.equal(v.ok, false);
+  // Crash: child holds an uncommitted transition, killed mid-hold.
+  const crashId = `${tag}-crash`;
+  await repo.createCase({ caseId: crashId, payout: payout(crashId) });
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `
+    import pg from 'pg';
+    const c = new pg.Client(process.env.AEGIS_PG_URL);
+    await c.connect();
+    await c.query('BEGIN');
+    await c.query("UPDATE aegis_recovery_cases SET state='SUBMITTED', version=1 WHERE case_id=$1", ['${crashId}']);
+    console.log('READY');
+    setInterval(() => {}, 1 << 30);
+  `], { env: { ...process.env, AEGIS_PG_URL: url } });
+  await new Promise((resolve, reject) => {
+    child.stdout.on('data', d => { if (String(d).includes('READY')) resolve(); });
+    child.on('error', reject);
+    setTimeout(() => reject(new Error('crash child not ready')), 15000);
+  });
+  child.kill('SIGKILL');
+  await new Promise(r => child.on('close', r));
+  const after = await repo.getCase(crashId);
+  assert.equal(after.state, 'NOT_SUBMITTED'); // rolled back, no residue
+  assert.equal(after.version, 0);
+  console.log('JS PG RECOVERY CRASH EXECUTED');
+});
+
+maybe('teardown', async () => { await pool.end(); });

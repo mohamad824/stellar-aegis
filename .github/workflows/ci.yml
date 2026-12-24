@@ -37,7 +37,7 @@ jobs:
       - name: JS lint (node --check, syntax only)
         run: |
           fail=0
-          for f in $(find src bin test -name '*.mjs' | sort); do
+          for f in $(find src bin test scripts -name '*.mjs' | sort); do
             echo "check $f"
             node --check "$f" || fail=1
           done
@@ -161,6 +161,8 @@ jobs:
             "PG RACE EXECUTED: 8 clients" \
             "PG RACE EXECUTED: 32 clients" \
             "PG RACE EXECUTED: 100 clients" \
+            "PG RACE EXECUTED: 200 clients" \
+            "PG VERIFIED EVIDENCE BINDING EXECUTED" \
             "PG MULTI-PROCESS RACE EXECUTED" \
             "PG DIFFERENT-KEYS EXECUTED" \
             "PG MISSING-KEY SIMILAR EXECUTED" \
@@ -189,4 +191,65 @@ jobs:
           do
             grep -Fq "$marker" /tmp/postgres-tests.log || { echo "MISSING EXECUTED MARKER: $marker"; exit 1; }
           done
-          echo "All 28 required PostgreSQL EXECUTED markers present"
+          echo "All 30 required PostgreSQL EXECUTED markers present"
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22.13.0'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: JS PostgreSQL integration (EXECUTED markers required, no silent skip)
+        env:
+          AEGIS_PG_URL: postgres://postgres:aegis@localhost:5432/aegis
+          AEGIS_PG_REQUIRE: '1'
+        run: |
+          npm ci
+          set -o pipefail
+          node --test test/postgres-final-hardening.test.mjs 2>&1 | tee /tmp/js-postgres-tests.log
+          for marker in \
+            "JS PG RACE EXECUTED: 8 clients" \
+            "JS PG RACE EXECUTED: 32 clients" \
+            "JS PG RACE EXECUTED: 100 clients" \
+            "JS PG RACE EXECUTED: 200 clients" \
+            "JS PG SIMILAR RACE EXECUTED" \
+            "JS PG MULTI-PROCESS RACE EXECUTED" \
+            "JS PG VERIFIED SETTLEMENT EXECUTED" \
+            "JS PG SETTLE-RELEASE RACE EXECUTED" \
+            "JS PG CHAIN NO-FORK EXECUTED" \
+            "JS PG RECOVERY LIFECYCLE EXECUTED" \
+            "JS PG RECOVERY SUCCESS-LOST EXECUTED" \
+            "JS PG RECOVERY TWO-WORKER EXECUTED" \
+            "JS PG RECOVERY RESTART EXECUTED" \
+            "JS PG RECOVERY CRASH EXECUTED"
+          do
+            grep -Fq "$marker" /tmp/js-postgres-tests.log || { echo "MISSING EXECUTED MARKER: $marker"; exit 1; }
+          done
+          echo "All 14 required JS PostgreSQL EXECUTED markers present"
+
+  parity-differential:
+    # Fase 6: identical 1,200 shared vectors (independent spec
+    # oracle) against production JS and the Rust kernel. Any
+    # Rust<->JS disagreement on verdict/reservation/gate/settlement/
+    # recovery/idempotency/receipt/hashchain fails this job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22.13.0'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Vectors match generator (no drift)
+        run: node scripts/generate-parity-vectors.mjs --check
+      - name: JS parity (1,200 shared vectors)
+        run: node --test test/parity-vectors.test.mjs
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with: { toolchain: stable }
+      - name: Rust parity (identical vectors, EXECUTED marker required)
+        run: |
+          set -o pipefail
+          cargo test --manifest-path rust/Cargo.toml --test parity_vectors -- --nocapture 2>&1 | tee /tmp/parity.log
+          grep -Fq "PARITY VECTORS EXECUTED: 1200 cases" /tmp/parity.log
