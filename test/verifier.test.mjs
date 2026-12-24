@@ -113,3 +113,26 @@ test('verifier testnet evidence doc: legacy unbound settlements warned', () => {
   assert.ok(r.warnings.some(w => /without reservationId/.test(w)));
   assert.ok(r.ledgerEvidence.length >= 4);
 });
+test('verifier parity hardening: empty/future/backwards/missing-head bundles never VERIFIED', () => {
+  // Blind validation 2026-12-25: JS verifier was weaker than the Rust
+  // kernel (rust/src/evidence.rs verify_entries) on all of these.
+  assert.equal(verifyEvidence(buildEvidenceBundle([], { network: 'testnet', exportedAtMs: NOW }),
+    { nowMs: NOW }).status, 'INCOMPLETE');
+  const backwards = bundle([receipt(), receipt({ paymentId: 'pay-2', idempotencyKey: 'k2',
+    transactionHash: 'b'.repeat(64), issuedAtMs: NOW - 1000, evidenceFetchedAtMs: NOW - 2000 })]);
+  assert.equal(verifyEvidence(backwards, { nowMs: NOW }).status, 'INVALID');
+  const afterExport = buildEvidenceBundle([receipt()], { network: 'testnet', exportedAtMs: NOW - 10000 });
+  assert.equal(verifyEvidence(afterExport, { nowMs: NOW }).status, 'INVALID');
+  const future = buildEvidenceBundle(
+    [receipt({ issuedAtMs: NOW + 365 * 86400000, evidenceFetchedAtMs: NOW + 365 * 86400000 })],
+    { network: 'testnet', exportedAtMs: NOW + 365 * 86400000 });
+  assert.equal(verifyEvidence(future, { nowMs: NOW }).status, 'INVALID');
+  assert.equal(verifyEvidence(bundle(), { nowMs: NOW, expectedCount: 0 }).status, 'INVALID');
+  for (const mutate of [
+    b => { delete b.receiptCount; }, b => { delete b.headDigest; },
+    b => { delete b.exportedAtMs; }, b => { b.exportedAtMs = -5; },
+  ]) { const b = bundle(); mutate(b);
+    assert.equal(verifyEvidence(b, { nowMs: NOW }).status, 'INVALID'); }
+  const badHash = bundle([receipt({ transactionHash: 'not-a-hash' })]);
+  assert.equal(verifyEvidence(badHash, { nowMs: NOW }).status, 'INVALID');
+});

@@ -91,15 +91,34 @@ function verifyBundle(doc, opts) {
     if (doc.network !== want) errors.push(
       `network mismatch: evidence bound to ${network}, expected ${opts.expectedNetwork}`);
   }
-  if (doc.receiptCount != null && doc.receiptCount !== entries.length)
+  // Parity with the Rust kernel verifier (rust/src/evidence.rs
+  // verify_entries): an empty bundle is missing evidence, never
+  // VERIFIED; declared count/head/export time are required and
+  // well-formed; the anchored count is exact, not a floor.
+  if (!entries.length)
+    return result('INCOMPLETE', { network, count: 0,
+      headHash: doc.headDigest ?? null,
+      errors: ['evidence contains no receipts (missing evidence)'] });
+  if (entries.length > 100000)
+    errors.push('evidence contains too many receipts');
+  if (!Number.isInteger(doc.receiptCount) || doc.receiptCount !== entries.length)
     errors.push(`receiptCount ${doc.receiptCount} != actual ${entries.length} (missing/extra entries)`);
+  if (!Number.isFinite(doc.exportedAtMs) || doc.exportedAtMs < 0)
+    errors.push('exportedAtMs must be a non-negative timestamp');
+  else if (doc.exportedAtMs > opts.nowMs + 60000)
+    errors.push('exportedAtMs is in the future (inconsistent timestamps)');
+  if (!/^[0-9a-f]{64}$/.test(doc.headDigest || ''))
+    errors.push('headDigest is not a 64-char lowercase hex SHA-256 digest');
   if (opts.expectedCount != null && entries.length < opts.expectedCount)
     return result('INCOMPLETE', { network, count: entries.length,
       headHash: doc.headDigest ?? null,
       errors: [`only ${entries.length} of expected ${opts.expectedCount} receipts present (truncated)`] });
+  if (opts.expectedCount != null && entries.length > opts.expectedCount)
+    errors.push(`receipt count ${entries.length} does not match externally anchored count ${opts.expectedCount} (extra entries)`);
   let prev = evidenceGenesisDigest(doc.network);
   const registry = new ReceiptReplayRegistry();
   let expired = false;
+  let lastIssuedAtMs = null;
   entries.forEach((entry, i) => {
     if (entry.seq !== i) errors.push(`entry ${i}: seq ${entry.seq} (missing/reordered)`);
     if (entry.prevDigest !== prev)
@@ -110,6 +129,28 @@ function verifyBundle(doc, opts) {
     if (entry.chainDigest !== wantChain)
       errors.push(`entry ${i}: chainDigest mismatch (tampered)`);
     prev = entry.chainDigest;
+    if (!/^[0-9a-f]{64}$/.test(entry.prevDigest || '')
+      || !/^[0-9a-f]{64}$/.test(entry.chainDigest || ''))
+      errors.push(`entry ${i}: chain digests must be 64-char lowercase hex`);
+    if (receipt.transactionHash != null
+      && !/^[0-9a-f]{64}$/.test(receipt.transactionHash))
+      errors.push(`entry ${i}: transactionHash is not a 64-char lowercase hex Stellar transaction hash`);
+    for (const label of ['paymentId', 'sender', 'destination']) {
+      const value = receipt[label];
+      if (typeof value === 'string'
+        && (value.length > 128 || /[\s\u0000-\u001f\u007f]/.test(value)))
+        errors.push(`entry ${i}: ${label} is malformed`);
+    }
+    if (Number.isFinite(receipt.issuedAtMs)) {
+      if (lastIssuedAtMs != null && receipt.issuedAtMs < lastIssuedAtMs)
+        errors.push(`entry ${i}: issuedAtMs goes backwards (reordered receipts)`);
+      lastIssuedAtMs = receipt.issuedAtMs;
+      if (Number.isFinite(doc.exportedAtMs)
+        && receipt.issuedAtMs > doc.exportedAtMs)
+        errors.push(`entry ${i}: issued after the bundle export time (inconsistent timestamps)`);
+      if (receipt.issuedAtMs > opts.nowMs + 60000)
+        errors.push(`entry ${i}: issuedAtMs is in the future (inconsistent timestamps)`);
+    }
     const v = verifyReceipt(receipt);
     if (!v.ok) errors.push(`entry ${i}: receipt invalid: ${v.detail}`);
     else {
@@ -192,11 +233,19 @@ function verifySingleReceipt(receipt, opts) {
   if (missing.length)
     return result('INCOMPLETE', { errors: [`receipt missing fields: ${missing.join(', ')}`] });
   const v = verifyReceipt(receipt, opts.expectedHead ?? null);
+  const extraErrors = [];
+  if (receipt.transactionHash != null
+    && !/^[0-9a-f]{64}$/.test(receipt.transactionHash))
+    extraErrors.push('transactionHash is not a 64-char lowercase hex Stellar transaction hash');
+  if (Number.isFinite(receipt.issuedAtMs)
+    && receipt.issuedAtMs > opts.nowMs + 60000)
+    extraErrors.push('issuedAtMs is in the future (inconsistent timestamps)');
   const expired = receipt.issuedAtMs != null
     && receipt.evidenceFreshnessMs != null
     && opts.nowMs > receipt.issuedAtMs + receipt.evidenceFreshnessMs;
   const network = opts.network ?? null;
-  return result(!v.ok ? 'INVALID' : expired ? 'EXPIRED' : 'VERIFIED', {
+  const ok = v.ok && !extraErrors.length;
+  return result(!ok ? 'INVALID' : expired ? 'EXPIRED' : 'VERIFIED', {
     network, count: 1, headHash: receipt.integrityDigest,
     binding: [{ paymentId: receipt.paymentId, sender: receipt.sender,
       destination: receipt.destination, asset: receipt.asset,
@@ -205,8 +254,8 @@ function verifySingleReceipt(receipt, opts) {
       status: receipt.status, receiptDigest: receipt.integrityDigest }],
     ledgerEvidence: [ledgerRef(network, receipt.transactionHash,
       receipt.ledger, receipt.operationIndex)].filter(Boolean),
-    checks: { receiptValid: v.ok },
-    errors: v.ok ? [] : [v.detail],
+    checks: { receiptValid: ok },
+    errors: [...(v.ok ? [] : [v.detail]), ...extraErrors],
     warnings: ['single receipt: no chain/head anchor — integrity only, not payment proof'] });
 }
 
