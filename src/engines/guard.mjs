@@ -11,7 +11,7 @@
 //  * every path uses the payout's REAL memo (per-payment, else plan memo).
 //  * a settled record can never be released — it is permanent proof of payment.
 //  * every reservation carries a unique reservationId returned by reserve();
-//    markSettledUnverifiedTestOnly()/release() take ONLY that ID. Lookup by fingerprint is
+//    markSettledVerified()/release() take ONLY that ID. Lookup by fingerprint is
 //    forbidden: among several similar payouts it can pick the wrong record.
 //  * persistence is a store interface (see below): in-memory, single-host
 //    JSON file with lockfile, or a shared transactional database whose
@@ -30,6 +30,10 @@
 //    the same sender + idempotency key on-chain is a hard block. A different
 //    memo, a different sender, or a different key is a different payment.
 import { createHash, randomUUID } from 'node:crypto';
+import { canonicalJson } from '../chain.mjs';
+import { validateLedgerEvidence, evidenceIdentity, SETTLEMENT_NETWORKS,
+  networkFromPassphrase, HASH_RE } from './settlement-evidence.mjs';
+export { normalizeAssetLabel } from './settlement-evidence.mjs';
 import { readFileSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync, renameSync, statSync } from 'node:fs';
 const sha = s => createHash('sha256').update(s).digest('hex');
 // Similarity fingerprint only — never used as a hard identity on its own.
@@ -44,18 +48,56 @@ export function payoutKey(payout) {
 export const DEFAULT_RESERVATION_TTL_MS = 24 * 60 * 60 * 1000;
 export const reservationExpired = (e, now = Date.now()) =>
   !!e && e.status === 'reserved' && !!e.expiresAt && Date.parse(e.expiresAt) <= now;
-export const normalizeAssetLabel = a => (a === 'native' ? 'XLM' : a);
 export const senderOf = r => r?.sender ?? r?.source ?? r?.from ?? null;
 const senderCompat = (a, b) => !a || !b || a === b;
 // Single source for extracting a plan's payouts with sender/memo/key resolved.
 export function planPayouts(plan) {
   const out = [];
-  for (const s of plan.steps || []) for (const p of s.payments || [])
-    out.push({ step: s.step, signer: s.signer, payout: { ...p,
+  for (const s of plan.steps || []) (s.payments || []).forEach((p, paymentIndex) =>
+    out.push({ step: s.step, signer: s.signer, stepRef: s, paymentIndex, payout: { ...p,
       sender: p.sender ?? s.signer ?? plan.sender,
       memo: p.memo ?? plan.memo ?? '',
-      idempotencyKey: p.idempotencyKey ?? (plan.idempotencyKey ? `${plan.idempotencyKey}:${p.destination}` : undefined) } });
+      idempotencyKey: p.idempotencyKey ?? (plan.idempotencyKey ? `${plan.idempotencyKey}:${p.destination}` : undefined) } }));
   return out;
+}
+
+// Digest of the exact plan a reservation was made for: network, memo,
+// every step's action/signer/payments and envelope bytes. Rebuilding
+// the plan (new sequence/XDR) changes the digest, so a reservation for
+// the old plan can never authorize the new one.
+export function planDigest(plan) {
+  return sha('stellar-aegis/plan/v1\n' + canonicalJson({
+    networkPassphrase: plan?.networkPassphrase ?? null, memo: plan?.memo ?? '',
+    sender: plan?.sender ?? null,
+    steps: (plan?.steps || []).map(s => ({ step: s.step ?? null, action: s.action ?? null,
+      signer: s.signer ?? null, payments: s.payments ?? [],
+      envelopeDigest: s.xdr ? sha(s.xdr) : null })) }));
+}
+export const envelopeDigest = xdr => (xdr ? sha(xdr) : null);
+// Binding fields a reservation may carry; anything malformed refuses
+// the reservation (fail-closed) instead of being silently dropped.
+export function validateBinding(binding) {
+  if (binding == null) return { ok: true, binding: null };
+  if (typeof binding !== 'object') return { ok: false, detail: 'binding must be an object' };
+  const b = {};
+  if (binding.network != null) {
+    if (!SETTLEMENT_NETWORKS.includes(binding.network))
+      return { ok: false, detail: `binding.network must be public or testnet` };
+    b.network = binding.network;
+  }
+  for (const k of ['planDigest', 'envelopeDigest', 'receiptDigest', 'transactionHash']) {
+    if (binding[k] != null) {
+      if (!HASH_RE.test(String(binding[k]).toLowerCase()))
+        return { ok: false, detail: `binding.${k} must be 64 hex characters` };
+      b[k] = String(binding[k]).toLowerCase();
+    }
+  }
+  if (binding.operationIndex != null) {
+    if (!Number.isInteger(binding.operationIndex) || binding.operationIndex < 0)
+      return { ok: false, detail: 'binding.operationIndex must be a non-negative integer' };
+    b.operationIndex = binding.operationIndex;
+  }
+  return { ok: true, binding: Object.keys(b).length ? b : null };
 }
 
 // ---------------------------------------------------------------------------
@@ -92,6 +134,28 @@ export class MemoryGuardStore {
     if (!e) return { outcome: 'unknown', record: null };
     if (e.status === 'settled') return { outcome: 'settled', record: e };
     delete this.state[e.storeKey]; return { outcome: 'released', record: e }; }
+  // Atomic verified settlement. Outcomes: settled | already (same
+  // evidence identity, idempotent replay) | conflict (settled with
+  // different evidence) | reused (evidence identity already settled a
+  // DIFFERENT reservation) | expired | unknown. One ledger operation
+  // settles at most one reservation, ever.
+  settleVerified(id, settlement, nowMs = Date.now()) {
+    const e = this.getByReservationId(id);
+    if (!e) return { outcome: 'unknown', record: null };
+    const identity = evidenceIdentity(settlement.core);
+    if (e.status === 'settled')
+      return { outcome: e.settlement && evidenceIdentity(e.settlement.core) === identity
+        ? 'already' : 'conflict', record: e };
+    if (reservationExpired(e, nowMs)) return { outcome: 'expired', record: e };
+    const other = Object.values(this.state).find(o => o.reservationId !== id &&
+      o.status === 'settled' && o.settlement &&
+      evidenceIdentity(o.settlement.core) === identity);
+    if (other) return { outcome: 'reused', record: e, other };
+    e.status = 'settled'; e.hash = settlement.core.hash;
+    e.settledAt = settlement.settledAt; e.settlement = settlement;
+    e.expiresAt = null;
+    return { outcome: 'settled', record: e };
+  }
 }
 // Single-host JSON file store: exclusive lockfile (open 'wx') +
 // reload-inside-lock + write-temp-then-rename. Two processes on ONE host
@@ -111,6 +175,8 @@ export class FileGuardStore extends MemoryGuardStore {
     writeFileSync(tmp, JSON.stringify(this.state, null, 2)); renameSync(tmp, this.file); }
   insert(record) { const ok = super.insert(record); if (ok) this.#save(); return ok; }
   settle(id, hash) { const r = super.settle(id, hash); if (r.outcome === 'settled') this.#save(); return r; }
+  settleVerified(id, settlement, nowMs) { const r = super.settleVerified(id, settlement, nowMs);
+    if (r.outcome === 'settled') this.#save(); return r; }
   release(id) { const r = super.release(id); if (r.outcome === 'released') this.#save(); return r; }
   #lockStale(lock) {
     let raw; try { raw = readFileSync(lock, 'utf8'); } catch { return null; }
@@ -174,7 +240,10 @@ export class DuplicateGuard {
       detail: `No idempotency key: ${similar.length} similar prior payout(s) (same destination/asset/amount/memo) exist. ` +
         'This may be a legitimate recurring payout or a duplicate — operator confirmation required; not hard-blocked.' };
   }
-  reserve(payout, reservedBy = 'operator', { confirmSimilar = false, confirmedBy = null, ttlMs = DEFAULT_RESERVATION_TTL_MS } = {}) {
+  reserve(payout, reservedBy = 'operator', { confirmSimilar = false, confirmedBy = null, ttlMs = DEFAULT_RESERVATION_TTL_MS, binding = null } = {}) {
+    const vb = validateBinding(binding);
+    if (!vb.ok) return { reserved: false, blocked: true,
+      detail: `Malformed reservation binding (${vb.detail}); refusing fail-closed.` };
     return this.store.transact(() => {
       const c = this.check(payout);
       if (c.blocked) return { ...c, reserved: false };
@@ -187,7 +256,7 @@ export class DuplicateGuard {
         sender: payout.sender ?? '', idempotencyKey: payout.idempotencyKey ?? null,
         fingerprint: c.fingerprint, keyed: !!c.key, confirmedSimilar: !!c.requiresConfirmation,
         confirmedBy: c.requiresConfirmation ? (confirmedBy ?? reservedBy) : null,
-        confirmedAt: c.requiresConfirmation ? now : null, payout };
+        confirmedAt: c.requiresConfirmation ? now : null, payout, binding: vb.binding };
       // The store's unique constraint is the final arbiter: if another
       // process/host won the race between check and insert, insert fails
       // and this reserve is refused — never a double reservation.
@@ -219,6 +288,44 @@ export class DuplicateGuard {
       detail: `Already settled (tx ${e.hash}); refusing to overwrite the settlement record.` };
     return { reservationId, digest: e.storeKey, settled: true, status: 'settled', hash };
   }); }
+  // THE production settlement path: settle ONLY from structured ledger
+  // evidence validated against this reservation's own payout + binding
+  // (network/hash/ledger/op-index/sender/destination/asset/amount to
+  // the stroop/memo, fresh, complete, unambiguous). The store applies
+  // it atomically: one evidence identity settles at most one
+  // reservation; replay of the same evidence is idempotent; different
+  // evidence after settlement, evidence for another reservation,
+  // expired reservations and stale evidence are all refused with the
+  // record untouched. Stores without settleVerified fail closed.
+  markSettledVerified(reservationId, ledgerEvidence, opts = {}) {
+    if (typeof this.store.settleVerified !== 'function')
+      return { reservationId, settled: false, outcome: 'store_unsupported',
+        detail: 'Guard store does not implement atomic settleVerified; refusing to settle.' };
+    return this.store.transact(() => {
+      const record = this.store.getByReservationId(reservationId);
+      if (!record) return { reservationId, settled: false, outcome: 'unknown_reservation',
+        detail: 'Unknown reservationId; evidence cannot settle a reservation that does not exist.' };
+      const nowMs = opts.nowMs ?? Date.now();
+      const v = validateLedgerEvidence(record, ledgerEvidence, { ...opts, nowMs });
+      if (!v.ok) return { reservationId, settled: false, outcome: v.outcome, detail: v.detail };
+      const settlement = { core: v.core, digest: v.digest,
+        settledAt: new Date(nowMs).toISOString(), settledAtMs: nowMs };
+      const { outcome, record: e, other } = this.store.settleVerified(reservationId, settlement, nowMs);
+      if (outcome === 'settled') return { reservationId, settled: true, status: 'settled',
+        outcome, hash: v.core.hash, ledger: v.core.ledger,
+        operationIndex: v.core.operationIndex, network: v.core.network,
+        evidenceDigest: v.digest, settledAt: settlement.settledAt };
+      if (outcome === 'already') return { reservationId, settled: false, status: 'settled',
+        outcome, hash: e.hash, evidenceDigest: e.settlement?.digest ?? null,
+        detail: 'Already settled with this exact ledger evidence (idempotent replay); record unchanged.' };
+      if (outcome === 'reused') return { reservationId, settled: false, outcome: 'evidence_reused',
+        detail: `This ledger operation already settled reservation ${other?.reservationId}; one operation settles at most one reservation.` };
+      if (outcome === 'expired') return { reservationId, settled: false, outcome: 'expired_reservation',
+        detail: 'Reservation lease expired before settlement; refusing — manual review, never auto-settle an expired lease.' };
+      return { reservationId, settled: false, outcome,
+        detail: 'Reservation already settled with different evidence; refusing to overwrite.' };
+    });
+  }
   release(reservationId) { return this.store.transact(() => {
     const { outcome, record: e } = this.store.release(reservationId);
     if (outcome === 'unknown') return { reservationId, released: false,
@@ -308,14 +415,23 @@ export function guardPlan(plan, onchainSettled = [], guard = null, { reservation
 // reservations made by this call are released so no partial plan is held.
 // Honest limit: two operators racing the same plan can interleave, but
 // neither can pass verifyBeforeSigning without holding every reservationId.
-export function reservePlan(plan, guard, reservedBy = 'operator', { confirmSimilar = false, confirmedBy = null, ttlMs = DEFAULT_RESERVATION_TTL_MS } = {}) {
+export function reservePlan(plan, guard, reservedBy = 'operator', { confirmSimilar = false, confirmedBy = null, ttlMs = DEFAULT_RESERVATION_TTL_MS, receiptDigest = null } = {}) {
   if (!guard) return { reserved: false, reservationIds: [], detail: 'No Duplicate Guard supplied; a plan cannot be reserved or signed safely.' };
   const intra = guardPlan(plan, [], null).verdicts.filter(v => v.verdict === 'BLOCK_intra_plan_duplicate');
   if (intra.length) return { reserved: false, reservationIds: [], verdicts: intra,
     detail: 'Plan contains identical payouts; refusing to reserve any of it until each legitimate payment carries a distinct idempotency key.' };
   const made = [];
-  for (const { payout } of planPayouts(plan)) {
-    const r = guard.reserve(payout, reservedBy, { confirmSimilar, confirmedBy, ttlMs });
+  const digest = planDigest(plan);
+  const network = networkFromPassphrase(plan.networkPassphrase);
+  for (const { payout, stepRef, paymentIndex } of planPayouts(plan)) {
+    // Bind the reservation to this exact plan/network/envelope. The
+    // operation index binds only for payment-operation steps (reissue),
+    // where payments map 1:1 onto transaction operations in order.
+    const binding = { ...(network ? { network } : {}), planDigest: digest,
+      ...(stepRef?.xdr ? { envelopeDigest: envelopeDigest(stepRef.xdr) } : {}),
+      ...(stepRef?.action === 'sender_reissues_payments' ? { operationIndex: paymentIndex } : {}),
+      ...(receiptDigest ?? plan.receiptDigest ? { receiptDigest: receiptDigest ?? plan.receiptDigest } : {}) };
+    const r = guard.reserve(payout, reservedBy, { confirmSimilar, confirmedBy, ttlMs, binding });
     if (!r.reserved) {
       const rolledBack = made.map(m => m.reservationId);
       for (const id of rolledBack) guard.release(id);
@@ -326,7 +442,7 @@ export function reservePlan(plan, guard, reservedBy = 'operator', { confirmSimil
       amount: payout.amount, memo: payout.memo, confirmedBy: r.confirmedBy ?? null });
   }
   return { reserved: true, reservationIds: made.map(m => m.reservationId), reservations: made,
-    detail: `Reserved ${made.length} payout(s). Verify with these reservationIds, sign, then markSettledUnverifiedTestOnly(reservationId, hash) per payout.` };
+    detail: `Reserved ${made.length} payout(s). Verify with these reservationIds, sign, then markSettledVerified(reservationId, ledgerEvidence) per payout.` };
 }
 
 // Release reservations this caller made when the final gate fails (stale

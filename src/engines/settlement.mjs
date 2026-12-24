@@ -1,60 +1,156 @@
-// Settlement proof from the ledger (audit 24 Dec 2026).
-// markSettledUnverifiedTestOnly(id, hash) alone is an operator
-// assertion, not proof. A
-// payout is proven settled only when a SUCCESSFUL Horizon transaction
-// contains a payment operation matching sender, destination, asset and
-// amount exactly. Failed tx / no matching op proves nothing.
+// Settlement proof from the ledger (Fase 2, top5 final hardening).
+// Production settlement is guard.markSettledVerified(reservationId,
+// ledgerEvidence) ONLY. This module fetches evidence from Horizon
+// fail-closed — timeout, 404, HTTP error, malformed JSON, truncated
+// or cross-origin operation pagination all yield UNKNOWN-style
+// non-proof, never a settlement — and hands the structured evidence
+// to the guard, which validates it against the reservation itself.
 import { HORIZON } from '../horizon.mjs';
-import { normalizeAssetLabel } from './guard.mjs';
+import { normalizeAssetLabel, HASH_RE } from './settlement-evidence.mjs';
 
-const stroops = value => {
-  const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(value ?? ''));
-  return m ? BigInt(m[1]) * 10000000n + BigInt((m[2] || '').padEnd(7, '0') || '0') : null;
-};
+export const HORIZON_URLS = { public: 'https://horizon.stellar.org', testnet: 'https://horizon-testnet.stellar.org' };
+
+// Pure payout-vs-transaction check (kept for classifier/receipt
+// callers). Strict: successful flag, positive ledger, exact
+// sender/destination/asset/amount-to-the-stroop/memo, bound or
+// unambiguous operation index.
 export function verifySettlement(payout, tx, operations, operationIndex = null) {
   if (!tx) return { proven: false, outcome: 'not_found', hash: null };
-  if (!tx.successful) return { proven: false, outcome: 'failed_on_chain', hash: tx.hash, ledger: tx.ledger };
+  if (tx.successful !== true)
+    return { proven: false, outcome: tx.successful === false ? 'failed_on_chain' : 'malformed_evidence',
+      hash: tx.hash, ledger: tx.ledger };
+  if (!Number.isInteger(tx.ledger) || tx.ledger <= 0)
+    return { proven: false, outcome: 'malformed_evidence', hash: tx.hash, ledger: tx.ledger ?? null };
   const want = normalizeAssetLabel(payout.asset);
-  const matches = (operations || []).map((op, index) => ({ op, index })).filter(({ op }) =>
-    op.type === 'payment' &&
-    payout.sender &&
+  const stroops = v => { const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(v ?? ''));
+    return m ? BigInt(m[1]) * 10000000n + BigInt((m[2] || '').padEnd(7, '0') || '0') : null; };
+  const memoType = tx.memo_type ?? (tx.memo ? 'text' : 'none');
+  const memoOk = (payout.memo ?? '')
+    ? memoType === 'text' && (tx.memo ?? '') === payout.memo
+    : memoType === 'none' && !(tx.memo ?? '');
+  const matches = memoOk ? (operations || []).map((op, index) => ({ op, index })).filter(({ op }) =>
+    op.type === 'payment' && payout.sender &&
     op.to === payout.destination &&
     (op.asset_type === 'native' || (op.asset_code && op.asset_issuer)) &&
     normalizeAssetLabel(op.asset_type === 'native' ? 'XLM' : `${op.asset_code}:${op.asset_issuer}`) === want &&
     stroops(op.amount) !== null && stroops(op.amount) > 0n &&
     stroops(op.amount) === stroops(payout.amount) &&
-    (op.source_account || tx.source_account) === payout.sender &&
-    (tx.memo ?? '') === (payout.memo ?? ''));
+    (op.source_account || tx.source_account) === payout.sender) : [];
   const chosen = operationIndex == null
     ? (matches.length === 1 ? matches[0] : null)
     : matches.find(m => m.index === operationIndex) || null;
-  if (chosen) {
-    return { proven: true, outcome: 'proven', hash: tx.hash, ledger: tx.ledger,
-      operationIndex: chosen.index, operation: chosen.op };
-  }
+  if (chosen) return { proven: true, outcome: 'proven', hash: tx.hash, ledger: tx.ledger,
+    operationIndex: chosen.index, operation: chosen.op };
   return { proven: false,
-    outcome: operationIndex == null && matches.length > 1
-      ? 'ambiguous' : 'no_matching_operation',
+    outcome: !memoOk ? 'memo_mismatch'
+      : operationIndex == null && matches.length > 1 ? 'ambiguous' : 'no_matching_operation',
     matches: matches.length, hash: tx.hash, ledger: tx.ledger };
 }
 
-export async function fetchSettlementProof(payout, hash, fetchFn = fetch) {
-  const txRes = await fetchFn(`${HORIZON}/transactions/${hash}`);
-  if (!txRes.ok) return { proven: false, outcome: 'not_found', hash };
-  const tx = await txRes.json();
-  const opsRes = await fetchFn(`${HORIZON}/transactions/${hash}/operations?limit=200`);
-  const ops = opsRes.ok ? (await opsRes.json())._embedded?.records || [] : [];
-  return verifySettlement(payout, tx, ops);
+const timeoutSignal = ms => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout)
+  ? AbortSignal.timeout(ms) : undefined;
+
+// Fetch structured ledger evidence for one transaction hash.
+// Returns {ok:true, evidence} or {ok:false, outcome, detail} where
+// outcome distinguishes not_found (404) from horizon_timeout /
+// horizon_unreachable / horizon_error / partial_evidence — all
+// UNKNOWN for settlement purposes: never settle, never reissue.
+export async function fetchLedgerEvidence(hash, {
+  network = 'public', fetchFn = fetch, timeoutMs = 8000, nowMs = Date.now(),
+  maxOperationPages = 20,
+} = {}) {
+  const base = HORIZON_URLS[network];
+  if (!base) return { ok: false, outcome: 'unknown_network', detail: `Unknown network ${network}.` };
+  if (!HASH_RE.test(String(hash ?? '').toLowerCase()))
+    return { ok: false, outcome: 'malformed_hash', detail: 'Transaction hash must be 64 hex characters.' };
+  const wantHash = String(hash).toLowerCase();
+  const get = async url => {
+    let res;
+    try { res = await fetchFn(url, { signal: timeoutSignal(timeoutMs) }); }
+    catch (e) {
+      const timedOut = e?.name === 'TimeoutError' || e?.name === 'AbortError';
+      return { error: timedOut ? 'horizon_timeout' : 'horizon_unreachable',
+        detail: timedOut ? 'Horizon request timed out; outcome UNKNOWN — never settle or reissue.'
+          : 'Horizon unreachable; outcome UNKNOWN — never settle or reissue.' };
+    }
+    if (res.status === 404) return { error: 'not_found', detail: 'Transaction not found on Horizon.' };
+    if (!res.ok) return { error: 'horizon_error', status: res.status,
+      detail: `Horizon HTTP ${res.status}; outcome UNKNOWN.` };
+    try { return { json: await res.json() }; }
+    catch { return { error: 'malformed_evidence', detail: 'Horizon returned unparsable JSON.' }; }
+  };
+  const txR = await get(`${base}/transactions/${wantHash}`);
+  if (txR.error) return { ok: false, outcome: txR.error, status: txR.status ?? null, detail: txR.detail };
+  const tx = txR.json;
+  if ((tx.hash || '').toLowerCase() !== wantHash)
+    return { ok: false, outcome: 'hash_mismatch',
+      detail: 'Horizon returned a different hash than requested; forged/mismatched evidence rejected.' };
+  // Page through ALL operations. Pagination must stay on the same
+  // Horizon origin + transaction path, and the collected count must
+  // equal operation_count when Horizon reports it — otherwise the
+  // evidence is partial and proves nothing.
+  const operations = [];
+  let url = `${base}/transactions/${wantHash}/operations?limit=200&order=asc`;
+  for (let page = 0; url; page++) {
+    if (page >= maxOperationPages)
+      return { ok: false, outcome: 'partial_evidence',
+        detail: `Operation list exceeds ${maxOperationPages} pages; refusing partial evidence.` };
+    const r = await get(url);
+    if (r.error) return { ok: false, outcome: r.error === 'not_found' ? 'partial_evidence' : r.error,
+      status: r.status ?? null, detail: `Operations fetch failed (${r.detail}) Partial evidence never settles.` };
+    const records = r.json?._embedded?.records;
+    if (!Array.isArray(records))
+      return { ok: false, outcome: 'partial_evidence', detail: 'Operations page has no records array.' };
+    operations.push(...records);
+    const next = r.json?._links?.next?.href;
+    if (!next || records.length < 200) break;
+    let parsed;
+    try { parsed = new URL(next); } catch {
+      return { ok: false, outcome: 'partial_evidence', detail: 'Pagination link is not a valid URL.' }; }
+    if (parsed.origin !== new URL(base).origin ||
+        !parsed.pathname.startsWith(`/transactions/${wantHash}/operations`))
+      return { ok: false, outcome: 'partial_evidence',
+        detail: 'Pagination link leaves the Horizon origin/transaction; refusing to follow.' };
+    url = next;
+  }
+  if (Number.isInteger(tx.operation_count) && tx.operation_count !== operations.length)
+    return { ok: false, outcome: 'partial_evidence',
+      detail: `Collected ${operations.length} operations but transaction reports ${tx.operation_count}; partial evidence never settles.` };
+  return { ok: true, evidence: {
+    network, hash: tx.hash.toLowerCase(), expectedHash: wantHash,
+    ledger: tx.ledger, successful: tx.successful,
+    sourceAccount: tx.source_account, memo: tx.memo ?? '',
+    memoType: tx.memo_type ?? (tx.memo ? 'text' : 'none'),
+    createdAt: tx.created_at ?? null, fetchedAtMs: nowMs,
+    operationsComplete: true,
+    operations: operations.map(op => ({ type: op.type,
+      source: op.source_account ?? null, to: op.to ?? null,
+      asset_type: op.asset_type, asset_code: op.asset_code,
+      asset_issuer: op.asset_issuer, amount: op.amount })),
+  } };
 }
 
-// Settle a reservation ONLY with ledger proof fetched from Horizon.
-export async function settleWithLedgerProof(guard, reservationId, payout, hash, fetchFn = fetch) {
-  const proof = await fetchSettlementProof(payout, hash, fetchFn);
-  if (proof.hash && proof.hash !== hash) {
-    return { settled: false, proof: { ...proof, proven: false, outcome: 'hash_mismatch' },
-      detail: 'Ledger evidence hash differs from expected hash; reservation left reserved.' };
-  }
-  if (!proof.proven) return { settled: false, proof, detail: 'Ledger does not prove this payout settled; reservation left reserved for manual review.' };
-  const result = guard.markSettledUnverifiedTestOnly(reservationId, proof.hash);
-  return { ...result, proof };
+// Back-compat proof fetch (payout-level). Prefer fetchLedgerEvidence +
+// guard.markSettledVerified for any state transition.
+export async function fetchSettlementProof(payout, hash, fetchFn = fetch, opts = {}) {
+  const r = await fetchLedgerEvidence(hash, { fetchFn, ...opts });
+  if (!r.ok) return { proven: false, outcome: r.outcome, hash, detail: r.detail };
+  const e = r.evidence;
+  const tx = { hash: e.hash, successful: e.successful, ledger: e.ledger,
+    source_account: e.sourceAccount, memo: e.memo, memo_type: e.memoType };
+  const ops = e.operations.map(op => ({ ...op, source_account: op.source }));
+  return { ...verifySettlement(payout, tx, ops, opts.operationIndex ?? null), evidence: e };
 }
+
+// Settle a reservation ONLY with ledger evidence fetched from Horizon
+// and validated by the guard against the reservation record itself.
+// Works with the sync DuplicateGuard and the async Postgres guard.
+export async function settleWithLedgerProof(guard, reservationId, hash, {
+  network = 'public', fetchFn = fetch, timeoutMs = 8000, nowMs = Date.now(),
+} = {}) {
+  const r = await fetchLedgerEvidence(hash, { network, fetchFn, timeoutMs, nowMs });
+  if (!r.ok) return { settled: false, outcome: r.outcome, detail: r.detail };
+  const result = await guard.markSettledVerified(reservationId, r.evidence, { nowMs });
+  return { ...result, evidence: { network, hash: r.evidence.hash, ledger: r.evidence.ledger } };
+}
+export { HORIZON };

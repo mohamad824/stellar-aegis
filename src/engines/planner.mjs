@@ -5,7 +5,8 @@
 import * as S from '@stellar/stellar-sdk';
 import { NETWORK } from '../horizon.mjs';
 import { simulatePlan } from './simulator.mjs';
-import { guardPlan, planPayouts, normalizeAssetLabel } from './guard.mjs';
+import { guardPlan, planPayouts, normalizeAssetLabel, planDigest, envelopeDigest } from './guard.mjs';
+import { networkFromPassphrase } from './settlement-evidence.mjs';
 import { validateAssetLabel } from '../validate.mjs';
 import { bindPlanXdr, issueSigningAuthorization } from '../signing-gate.mjs';
 export function assetFromLabel(label) {
@@ -157,7 +158,7 @@ export function validatePlanSequences(plan, currentSequences, diag = null) {
 // Final gate immediately before signing. Safe flow, in order:
 //   reservePlan(plan, guard, by, {confirmSimilar, confirmedBy})
 //   -> verifyBeforeSigning(plan, {guard, reservationIds, confirmations, ...})
-//   -> sign -> settleWithLedgerProof(guard, reservationId, payout, hash) per payout.
+//   -> sign -> settleWithLedgerProof(guard, reservationId, hash, {network}) per payout.
 // The gate BINDS the reservations: every payout in the plan must be held by
 // exactly one supplied reservationId whose recorded payout matches, still in
 // 'reserved' status. An unreserved plan never passes — check-only verdicts
@@ -188,7 +189,9 @@ export function verifyBeforeSigning(plan, { currentSequences = {}, states = {}, 
   const used = new Set(), missing = [], invalid = [];
   // Duplicate supplied IDs are invalid even when the ID itself is the
   // right one: exactly one supplied ID per payout, no repeats.
-  const matches = (rec, payout) => rec && rec.status === 'reserved' && rec.payout &&
+  const digest = planDigest(plan);
+  const planNetwork = networkFromPassphrase(expectedNetworkPassphrase);
+  const matches = (rec, { payout, stepRef, paymentIndex }) => rec && rec.status === 'reserved' && rec.payout &&
     rec.payout.destination === payout.destination &&
     normalizeAssetLabel(rec.payout.asset) === normalizeAssetLabel(payout.asset) &&
     Number(rec.payout.amount).toFixed(7) === Number(payout.amount).toFixed(7) &&
@@ -197,9 +200,24 @@ export function verifyBeforeSigning(plan, { currentSequences = {}, states = {}, 
     // recorded without a sender/key must not authorize a payout that
     // carries one (or vice versa) — absence is not a wildcard.
     (rec.payout.sender ?? null) === (payout.sender ?? null) &&
-    (rec.payout.idempotencyKey ?? null) === (payout.idempotencyKey ?? null);
-  for (const { payout } of payouts) {
-    const idx = ids.findIndex((i, j) => !used.has(j) && guard && matches(guard.getReservation(i), payout));
+    (rec.payout.idempotencyKey ?? null) === (payout.idempotencyKey ?? null) &&
+    // Full binding (Fase 3): when the reservation carries a binding,
+    // every bound field must match THIS plan — network, plan digest,
+    // envelope bytes, operation index, receipt digest. A reservation
+    // for another plan/network/envelope never authorizes this one.
+    (!rec.binding || (
+      (rec.binding.network == null || rec.binding.network === planNetwork) &&
+      (rec.binding.planDigest == null || rec.binding.planDigest === digest) &&
+      (rec.binding.envelopeDigest == null ||
+        rec.binding.envelopeDigest === envelopeDigest(stepRef?.xdr)) &&
+      (rec.binding.operationIndex == null ||
+        (stepRef?.action === 'sender_reissues_payments' &&
+         rec.binding.operationIndex === paymentIndex)) &&
+      (rec.binding.receiptDigest == null ||
+        rec.binding.receiptDigest === (plan.receiptDigest ?? null))));
+  for (const entry of payouts) {
+    const { payout } = entry;
+    const idx = ids.findIndex((i, j) => !used.has(j) && guard && matches(guard.getReservation(i), entry));
     if (idx >= 0) used.add(idx);
     else missing.push({ destination: payout.destination, asset: payout.asset, amount: payout.amount,
       memo: payout.memo, detail: guard
@@ -234,6 +252,6 @@ export function verifyBeforeSigning(plan, { currentSequences = {}, states = {}, 
       ? issueSigningAuthorization({ binding: xdrBinding, reservationIds: ids }) : null,
     confirmations: guardVerdict.verdicts.filter(v => v.confirmation)
       .map(v => ({ destination: v.destination, asset: v.asset, amount: v.amount, memo: v.memo, ...v.confirmation })),
-    warning: ok ? 'Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, payout, hash).'
+    warning: ok ? 'Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, hash, {network}).'
       : `DO NOT SIGN: ${reasons.join(', ')}.` };
 }

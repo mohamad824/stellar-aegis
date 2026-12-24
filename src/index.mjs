@@ -5,7 +5,8 @@ export { HORIZON, NETWORK, fetchTx, fetchAccount, sequencesFor, fetchAccountStat
 export { classifyTxStatus, detectTx, detectRetryStorms } from './engines/detector.mjs';
 export { classify, failureFamily, isPayoutRelevantRaw, payoutBreakdown, PAYOUT_FAMILIES, PAYOUT_CLASSES, PAYOUT_DEFINITION, EXPLAIN, decodeResultCodes, diagnoseTx, scanRecent } from './engines/root-cause.mjs';
 export { recoveryPlan, reportMarkdown, buildUnsigned, assetFromLabel, validatePlanSequences, verifyBeforeSigning } from './engines/planner.mjs';
-export { payoutDigest, payoutKey, DuplicateGuard, MemoryGuardStore, FileGuardStore, guardPlan, reservePlan, releasePlanReservations, planPayouts, DEFAULT_RESERVATION_TTL_MS, reservationExpired } from './engines/guard.mjs';
+export { payoutDigest, payoutKey, DuplicateGuard, MemoryGuardStore, FileGuardStore, guardPlan, reservePlan, releasePlanReservations, planPayouts, planDigest, envelopeDigest, validateBinding, DEFAULT_RESERVATION_TTL_MS, reservationExpired } from './engines/guard.mjs';
+export { validateLedgerEvidence, settlementEvidenceDigest, evidenceIdentity, networkFromPassphrase, SETTLEMENT_NETWORKS } from './engines/settlement-evidence.mjs';
 // Shared transactional stores live outside this browser-safe entry:
 //   src/stores/sqlite-store.mjs   (SqliteGuardStore, reference backend)
 //   src/stores/postgres-store.mjs (PostgresGuardStore + AsyncDuplicateGuard)
@@ -15,7 +16,7 @@ export { runFlow, feeBumpQuote, buildFeeBumpXdr } from './flow.mjs';
 export { analyzeBatch } from './batch.mjs';
 export { assertNoSecret, walletAdapter, sorobanInvocation, x402RequirementToPreflight, x402SettleToRecovery, pspBatchToPayouts, pspWebhookToEvent, handleMcpRequest, MCP_TOOLS } from './integrations.mjs';
 export { RecoveryCase, RECOVERY_STATES, REISSUE_ALLOWLIST, collectPreconditionEvidence } from './engines/recovery-verification.mjs';
-export { verifySettlement, fetchSettlementProof, settleWithLedgerProof } from './engines/settlement.mjs';
+export { verifySettlement, fetchSettlementProof, fetchLedgerEvidence, settleWithLedgerProof } from './engines/settlement.mjs';
 export { RECEIPT_STATUSES, canonicalReceiptBytes, receiptDigest, sealReceipt, verifyReceipt, ReceiptReplayRegistry } from './evidence-receipt.mjs';
 // Aegis core surface (Validate / Execute-handoff / Recover / Verify).
 export { TAGLINE, POSITIONING, MODULES, STAGES, preflight, gatePlan, recover, receipt, closedLoop } from './aegis.mjs';
