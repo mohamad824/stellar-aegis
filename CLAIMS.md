@@ -30,3 +30,13 @@ no independent reviewer yet). JS suite 66 tests (incl. 21 signing-security/recov
 | P0-B restart recovery | Persisted machine, UNKNOWN fail-closed, reissue once | src/recovery-machine.mjs + restart test | File persistence; PG-backed recovery state not yet |
 | P0-C hash chain | No fork SQLite+PG, standalone + browser verifier | src/chain.mjs, hashchain-store, Rust pg chain CI marker, verify.html | Tamper detection needs published head |
 | Testnet evidence | 5 scenarios real hashes where tx involved | docs/TESTNET-EVIDENCE.json, demo/testnet-demo.mjs | Testnet only; ephemeral accounts; S4 local guard, S5 lost-response simulated |
+
+## Fase 6–11 claims (operator-run, 24 Dec 2026)
+| Claim | Evidence |
+|---|---|
+| Rust↔JS decisions agree on 1,200 deterministic cases | `test-vectors/parity-vectors.json`, JS+Rust harnesses, CI `parity-differential` |
+| Verifier classifies VERIFIED/INVALID/INCOMPLETE/EXPIRED/UNVERIFIED incl. duplicate/missing/tamper/replay | `src/verifier.mjs`, `test/verifier.test.mjs`, CLI exit codes |
+| Sample receipt/bundle downloadable; JS-built bundle verifies in Rust | `docs/sample-*.json`, Rust `sample_bundle_from_js_verifies_in_rust` |
+| 10 testnet scenarios, all proven settlements reservation-bound + digest | `docs/TESTNET-EVIDENCE-10.json`, `test/testnet-evidence-10.test.mjs`, Horizon links |
+| Dashboard/simulator/portal compute live, not hardcoded | `index.html`/`verify.html` module imports, `test/dashboard.test.mjs` |
+| Internal receipt is not claimed as payment proof | verifier disclaimer, README Q6, DEMO-INSTRUCTIONS |

@@ -154,3 +154,23 @@ flowchart LR
 ```
 New modules: assurance, chain, recovery-machine, ledger-settlement,
 hashchain-store, simulator12; Rust assurance.rs parity mirror.
+
+## Fase 6–11 additions
+- **Parity layer:** `test-vectors/parity-vectors.json` (1,200 cases,
+  independent spec oracle in `scripts/generate-parity-vectors.mjs`)
+  executed by both `test/parity-vectors.test.mjs` and
+  `rust/tests/parity_vectors.rs`; CI `parity-differential` job also
+  checks generator drift. Rust kernel remains authoritative; JS must
+  never disagree on authorization-relevant decisions.
+- **Verifier:** `src/verifier.mjs` is pure/browser-compatible (pure-JS
+  SHA-256 `src/sha256.mjs`, pure StrKey in `src/validate.mjs`), so
+  dashboard/portal/CLI run identical production code. Statuses
+  VERIFIED/INVALID/INCOMPLETE/EXPIRED/UNVERIFIED; VERIFIED is
+  internal integrity/binding/freshness, never payment proof.
+- **Browser surfaces:** `index.html` simulator computes outcomes live
+  via `validateAssurance`; `verify.html`/`evidence.html` fetch
+  committed evidence and verifier-check it in-page. No hardcoded
+  outcome tables.
+- **Testnet evidence:** `docs/TESTNET-EVIDENCE-10.json` (10 scenarios,
+  reservation-bound settlements) supersedes the legacy 5-scenario
+  file, which is kept untouched for history.

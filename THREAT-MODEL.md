@@ -74,3 +74,16 @@ concurrent writers (UNIQUE prev_hash), restart duplicate reissue
 look-alike asset (registry + heuristics labelled). Residual: lying
 Horizon mirror, DB credential holder, compromised operator host.
 See docs/SECURITY-TEST-RESULTS.md.
+
+## Fase 6–11 additions
+- **Cross-language drift:** JS and Rust deciding differently is a
+  threat in itself; mitigated by 1,200 shared differential vectors
+  gated in CI. Residual: vectors cover decision components, not
+  every XDR byte path (covered by signing-gate suites separately).
+- **Evidence forgery:** tampered/duplicate/replayed/truncated/
+  wrong-network evidence is classified INVALID/INCOMPLETE by the
+  verifier; a fully rewritten bundle still requires an externally
+  anchored head/count to detect — stated in every verifier result.
+- **Dashboard deception:** simulator/portal run production modules
+  in-browser; a served page could still be modified by its host —
+  verify from a clean clone for independent assurance.
