@@ -21,7 +21,7 @@ docker network create aegis-sim-net 2>/dev/null || true
 docker rm -f aegis-primary aegis-standby 2>/dev/null || true
 docker run -d --name aegis-primary --network aegis-sim-net \
   -e POSTGRES_PASSWORD=aegis -e POSTGRES_DB=aegis -p 55432:5432 "$IMG" \
-  -c wal_level=replica -c max_wal_senders=5 -c hot_standby=on
+  -c wal_level=replica -c max_wal_senders=5 -c hot_standby=on -c synchronous_standby_names='*'
 for i in $(seq 1 30); do docker exec aegis-primary pg_isready -U postgres -d aegis && break; sleep 2; done
 docker exec aegis-primary psql -U postgres -d aegis -v ON_ERROR_STOP=1 -c \
   "CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD 'aegis';"
