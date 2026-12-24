@@ -30,6 +30,8 @@ const GUARD = ['test/aegis.test.mjs', 'test/top5-final-hardening.test.mjs',
 const STATES = ['test/signing-and-recovery-states.test.mjs',
   'test/top5-adversarial.test.mjs', IV];
 const EVIDENCE = ['test/verifier.test.mjs', 'test/final-hardening.test.mjs', IV];
+const V2 = ['test/distributed2-outcomes-stages.test.mjs',
+  'test/negative-auth.test.mjs'];
 
 export const MUTATIONS = [
   { id: 'settle-amount-invert', file: 'src/engines/settlement-evidence.mjs',
@@ -109,6 +111,34 @@ export const MUTATIONS = [
     replace: "|| r.ledgerVerificationResult === 'proven'",
     description: 'VERIFIED receipt gate inverted on ledger verification result',
     tests: EVIDENCE },
+  { id: 'fencing-restore-resurrection-allowed',
+    file: 'src/recovery-intelligence.mjs',
+    find: 'if ((snapFenced[id] ?? 0) < token && snap.highestToken === this.highestToken)',
+    replace: 'if (false)',
+    description: 'equal-token restore may unfence a writer (resurrection)',
+    tests: V2 },
+  { id: 'duplicate-voter-blocker-removed',
+    file: 'src/recovery-intelligence.mjs',
+    find: 'if (duplicateIds.length)',
+    replace: 'if (false)',
+    description: 'duplicate node ids no longer block promotion',
+    tests: V2 },
+  { id: 'ambiguous-ledger-success-accepted',
+    file: 'src/recovery-intelligence.mjs',
+    find: 'const successful = ledgerPayments.filter(p => p?.successful === true);',
+    replace: 'const successful = ledgerPayments.filter(p => p?.successful !== false);',
+    description: 'missing success flag counts as settled',
+    tests: V2 },
+  { id: 'rest-empty-apikey-allowed', file: 'src/rest.mjs',
+    find: '|| apiKey !== apiKey.trim())',
+    replace: '&& false)',
+    description: 'empty/whitespace apiKey no longer throws (auth silently off)',
+    tests: V2 },
+  { id: 'proof-stages-trust-upgraded', file: 'src/proof-network.mjs',
+    find: "stage('trust-anchor', anchored ? 'PASS' : 'UNANCHORED', [],",
+    replace: "stage('trust-anchor', 'PASS', [],",
+    description: 'unanchored package reported as anchored/trusted',
+    tests: V2 },
   { id: 'verifier-head-check-removed', file: 'src/verifier.mjs',
     find: 'if (doc.headDigest && doc.headDigest !== headHash)',
     replace: 'if (false)',
@@ -151,7 +181,9 @@ for (const m of selected) {
 const work = mkdtempSync(join(tmpdir(), 'aegis-mutation-'));
 const COPY = ['src', 'test', 'bin', 'docs', 'scripts', 'demo',
   'test-vectors', 'types', 'package.json', 'index.html',
-  'evidence.html', 'verify.html'];
+  'evidence.html', 'verify.html',
+  // Claim-consistency test reads these from the repo root.
+  'README.md', 'CLAIMS.md', 'TEST-RESULTS.md'];
 try {
   for (const entry of COPY) {
     const from = join(ROOT, entry);

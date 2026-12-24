@@ -1045,3 +1045,224 @@ export async function verifyPublicVerificationPackageAsync(json, opts = {}) {
     note: 'Package verified offline; Ed25519 signature(s) verified over the bundle digest. '
       + 'A signature proves the key holder signed this digest, not that receipt contents are true.' };
 }
+
+// =====================================================================
+// Proof stages — staged public-package verification.
+//
+// verifyPublicVerificationPackage answers ok/not-ok; judges and
+// operators also need WHERE a package stands. This staged verifier
+// runs the same checks as eight named stages, each PASS / FAIL /
+// UNKNOWN / SKIPPED / UNANCHORED with its own errors, and derives the
+// overall status without ever upgrading an early failure:
+//   1 structure        format + digest-seal shape + array shapes
+//   2 digest-seal      bundle digest recomputes (+ expected digest)
+//   3 batch-commitment leaves -> Merkle root -> batch root recompute
+//   4 merkle-proofs    every carried proof verifies, no duplicates
+//   5 receipts         payloads hash to leaves, proofs match entries
+//   6 anchor-relation  claimed relation == derived relation (never
+//                      upgraded; reference-only stays reference-only)
+//   7 signatures       Ed25519 present? (sync: UNKNOWN, async: checked;
+//                      absent + required: FAIL; absent: SKIPPED)
+//   8 trust-anchor     expected root/digest supplied from a trusted
+//                      channel? Absent => UNANCHORED: internally
+//                      consistent is NOT exporter-authenticated.
+// Overall: any FAIL => INVALID; else any UNKNOWN => UNKNOWN; else
+// VERIFIED (with anchored:true only when stage 8 passes). A digest
+// seal is tamper-evidence at every stage, never a signature.
+// =====================================================================
+export const PROOF_STAGES = Object.freeze([
+  'structure', 'digest-seal', 'batch-commitment', 'merkle-proofs',
+  'receipts', 'anchor-relation', 'signatures', 'trust-anchor',
+]);
+
+export function verifyPublicVerificationPackageStaged(json, {
+  expectedBatchRoot = null, expectedBundleDigest = null,
+  expectedNetwork = null, requireSignatures = false,
+} = {}) {
+  const stages = [];
+  const stage = (name, status, errors = [], detail = null) => {
+    stages.push({ stage: name, status, errors, detail });
+    return status;
+  };
+  const finish = (extra = {}) => {
+    const anyFail = stages.some(s => s.status === 'FAIL');
+    const anyUnknown = stages.some(s => s.status === 'UNKNOWN');
+    const anchored = stages.find(s => s.stage === 'trust-anchor')?.status === 'PASS';
+    const status = anyFail ? 'INVALID' : anyUnknown ? 'UNKNOWN' : 'VERIFIED';
+    return { ok: status === 'VERIFIED', status, anchored,
+      trustLevel: status !== 'VERIFIED' ? 'none'
+        : anchored ? 'anchored-to-expected-root-or-digest'
+        : 'internally-consistent-only-unanchored',
+      stages,
+      errors: stages.flatMap(s => s.errors.map(e => `${s.stage}: ${e}`)),
+      ...extra };
+  };
+  let doc;
+  try { doc = typeof json === 'string' ? JSON.parse(json) : json; }
+  catch {
+    stage('structure', 'FAIL', ['package is not valid JSON']);
+    for (const n of PROOF_STAGES.slice(1)) stage(n, 'SKIPPED', [], 'structure failed');
+    return finish();
+  }
+  const structureErrors = [];
+  if (!isObj(doc) || doc.format !== PUBLIC_VERIFICATION_PACKAGE_FORMAT)
+    structureErrors.push('package format not recognized');
+  else {
+    if (!isObj(doc.digestSeal) || doc.digestSeal.algorithm !== 'SHA-256'
+        || doc.digestSeal.kind !== 'digest-seal-not-a-signature'
+        || !HEX64.test(doc.digestSeal.bundleDigest || ''))
+      structureErrors.push('digestSeal missing/malformed or not labelled digest-seal-not-a-signature');
+    if (!Array.isArray(doc.proofs)) structureErrors.push('proofs must be an array');
+    if (!Array.isArray(doc.receipts)) structureErrors.push('receipts must be an array');
+  }
+  if (structureErrors.length) {
+    stage('structure', 'FAIL', structureErrors);
+    for (const n of PROOF_STAGES.slice(1)) stage(n, 'SKIPPED', [], 'structure failed');
+    return finish();
+  }
+  stage('structure', 'PASS');
+
+  const digestErrors = [];
+  if (packageDigestOfBody(doc) !== doc.digestSeal.bundleDigest)
+    digestErrors.push('bundle digest does not recompute (body altered after sealing)');
+  if (expectedBundleDigest !== null
+      && expectedBundleDigest !== doc.digestSeal.bundleDigest)
+    digestErrors.push('bundle digest != expected published digest');
+  stage('digest-seal', digestErrors.length ? 'FAIL' : 'PASS', digestErrors,
+    'digest seal is tamper-evidence, not a signature');
+
+  const batchErrors = [];
+  const batchVerdict = importAndVerifyProofBatch(doc.batch,
+    { expectedBatchRoot, expectedNetwork });
+  if (!batchVerdict.ok) batchErrors.push(...batchVerdict.errors);
+  else {
+    if (doc.batchRoot !== batchVerdict.batch.batchRoot)
+      batchErrors.push('package batchRoot != recomputed batch root');
+    if (doc.merkleRoot !== batchVerdict.batch.merkleRoot)
+      batchErrors.push('package merkleRoot != recomputed Merkle root');
+    if (doc.leafCount !== batchVerdict.batch.leafCount)
+      batchErrors.push('package leafCount != batch leafCount');
+    if (doc.network !== batchVerdict.batch.network
+        || doc.batchId !== batchVerdict.batch.batchId)
+      batchErrors.push('package network/batchId != batch');
+  }
+  if (expectedNetwork !== null && doc.network !== expectedNetwork)
+    batchErrors.push(`network ${JSON.stringify(doc.network)} != expected ${JSON.stringify(expectedNetwork)}`);
+  stage('batch-commitment', batchErrors.length ? 'FAIL' : 'PASS', batchErrors);
+
+  const proofErrors = [];
+  const proofByIndex = new Map();
+  for (const [i, proof] of doc.proofs.entries()) {
+    const v = verifyProof(proof, { expectedBatchRoot: doc.batchRoot,
+      expectedNetwork: doc.network });
+    if (!v.ok) proofErrors.push(`proofs[${i}]: ${v.errors.join('; ')}`);
+    else if (proofByIndex.has(proof.index))
+      proofErrors.push(`proofs[${i}] duplicates leaf index ${proof.index}`);
+    else proofByIndex.set(proof.index, proof);
+  }
+  stage('merkle-proofs',
+    proofErrors.length ? 'FAIL' : doc.proofs.length ? 'PASS' : 'SKIPPED',
+    proofErrors, doc.proofs.length ? `${doc.proofs.length} proof(s)`
+      : 'package carries no proofs (digests only)');
+
+  const receiptErrors = [];
+  const seenReceipts = new Set();
+  for (const [i, entry] of doc.receipts.entries()) {
+    if (!isObj(entry) || !Object.hasOwn(entry, 'receipt')) {
+      receiptErrors.push(`receipts[${i}] is malformed`); continue;
+    }
+    const digest = payloadDigest(entry.receipt);
+    if (digest === null)
+      receiptErrors.push(`receipts[${i}]: ${validateProofPayload(entry.receipt).errors[0]}`);
+    else if (digest !== entry.payloadDigest)
+      receiptErrors.push(`receipts[${i}] payload does not hash to payloadDigest`);
+    if (seenReceipts.has(entry.payloadDigest))
+      receiptErrors.push(`receipts[${i}] duplicates an earlier receipt digest`);
+    seenReceipts.add(entry.payloadDigest);
+    const proof = entry.proof ?? proofByIndex.get(entry.index);
+    if (!proof) receiptErrors.push(`receipts[${i}] carries no Merkle proof`);
+    else {
+      const v = verifyProof(proof, { expectedBatchRoot: doc.batchRoot,
+        expectedNetwork: doc.network, payload: entry.receipt });
+      if (!v.ok) receiptErrors.push(`receipts[${i}] proof: ${v.errors.join('; ')}`);
+      if (proof.index !== entry.index
+          || proof.payloadDigest !== entry.payloadDigest
+          || proof.proofId !== entry.proofId)
+        receiptErrors.push(`receipts[${i}] does not match its proof`);
+    }
+  }
+  stage('receipts',
+    receiptErrors.length ? 'FAIL' : doc.receipts.length ? 'PASS' : 'SKIPPED',
+    receiptErrors, doc.receipts.length ? `${doc.receipts.length} receipt(s)`
+      : 'package carries no receipts');
+
+  const anchorErrors = [];
+  let anchorRelation = 'none';
+  if (doc.anchor !== null && doc.anchor !== undefined) {
+    const normalized = normalizeAnchorRef(doc.anchor,
+      doc.digestSeal.bundleDigest, doc.batchRoot);
+    if (normalized.error) anchorErrors.push(normalized.error);
+    else {
+      anchorRelation = normalized.anchor.relation;
+      if (doc.anchor.relation !== anchorRelation)
+        anchorErrors.push(`anchor.relation claims ${JSON.stringify(doc.anchor.relation)} but evidence supports only ${JSON.stringify(anchorRelation)}`);
+    }
+  }
+  stage('anchor-relation', anchorErrors.length ? 'FAIL' : 'PASS',
+    anchorErrors, anchorRelation);
+
+  const sigErrors = [];
+  const normalizedSigs = normalizeSignatures(doc.signatures ?? []);
+  if (normalizedSigs.error) sigErrors.push(normalizedSigs.error);
+  const signatures = normalizedSigs.signatures || [];
+  for (const [i, s] of signatures.entries())
+    if (s.signedDigest !== doc.digestSeal.bundleDigest)
+      sigErrors.push(`signatures[${i}] signs a different digest`);
+  if (requireSignatures && signatures.length === 0)
+    sigErrors.push('policy requires a signature; package carries none (digest seal is not a signature)');
+  stage('signatures',
+    sigErrors.length ? 'FAIL'
+      : signatures.length ? 'UNKNOWN' : 'SKIPPED',
+    sigErrors.length ? sigErrors
+      : signatures.length
+        ? ['Ed25519 signature(s) present; sync staged verifier does not check cryptography — use the async staged verifier']
+        : [],
+    signatures.length ? `${signatures.length} signature(s) present`
+      : 'no signatures');
+
+  const anchored = expectedBatchRoot !== null || expectedBundleDigest !== null;
+  stage('trust-anchor', anchored ? 'PASS' : 'UNANCHORED', [],
+    anchored ? 'expected root/digest supplied by caller'
+      : 'no expected batch root/bundle digest supplied; exporter authenticity not established');
+
+  return finish({ bundleDigest: doc.digestSeal.bundleDigest,
+    batchRoot: doc.batchRoot ?? null, network: doc.network ?? null,
+    anchorRelation,
+    signatureStatus: signatures.length ? 'PRESENT_UNVERIFIED' : 'NONE' });
+}
+
+/** Async staged verifier: stage 7 actually checks Ed25519 via WebCrypto. */
+export async function verifyPublicVerificationPackageStagedAsync(json, opts = {}) {
+  const staged = verifyPublicVerificationPackageStaged(json, opts);
+  const sigStage = staged.stages.find(s => s.stage === 'signatures');
+  if (!sigStage || sigStage.status !== 'UNKNOWN') return staged;
+  const checked = await verifyPublicVerificationPackageAsync(json, opts);
+  if (checked.ok && checked.signatureStatus === 'VERIFIED') {
+    sigStage.status = 'PASS'; sigStage.errors = [];
+    sigStage.detail = 'Ed25519 signature(s) verified over bundle digest';
+  } else if (checked.status === 'INVALID') {
+    sigStage.status = 'FAIL'; sigStage.errors = checked.errors;
+  } else {
+    sigStage.errors = checked.errors; // stays UNKNOWN, fail-closed
+    return { ...staged, signatureStatus: checked.signatureStatus ?? 'PRESENT_UNVERIFIED' };
+  }
+  const anyFail = staged.stages.some(s => s.status === 'FAIL');
+  const anyUnknown = staged.stages.some(s => s.status === 'UNKNOWN');
+  const status = anyFail ? 'INVALID' : anyUnknown ? 'UNKNOWN' : 'VERIFIED';
+  return { ...staged, ok: status === 'VERIFIED', status,
+    trustLevel: status !== 'VERIFIED' ? 'none'
+      : staged.anchored ? 'anchored-to-expected-root-or-digest'
+      : 'internally-consistent-only-unanchored',
+    errors: staged.stages.flatMap(s => s.errors.map(e => `${s.stage}: ${e}`)),
+    signatureStatus: checked.signatureStatus ?? staged.signatureStatus };
+}

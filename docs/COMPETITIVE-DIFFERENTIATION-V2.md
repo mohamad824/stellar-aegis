@@ -26,11 +26,11 @@ so instead of filling the gap.
 
 | Category (from field sampling) | Field position | Aegis V2 position | Evidence in repo | Gap / missing proof |
 |---|---|---|---|---|
-| On-chain enforcement (Soroban-anchored controls) | Competitors stronger | Partially closed since V1: a Soroban anchor contract is deployed on **testnet** and one evidence hash is anchored (first-write-wins, duplicate rejected, single authorized submitter). It anchors evidence; it does not enforce payment policy on-chain, and the instance is frozen at one anchor (ephemeral deployer discarded). | `docs/SOROBAN-ANCHOR.md`; `contracts/aegis-anchor/` (8 unit tests); judge demo scenario 6 re-reads `get`/`count`/`has` + Horizon live | Testnet only, not mainnet; no on-chain policy enforcement; single-submitter centralization; not audited; anchor proves commitment, not correctness |
+| On-chain enforcement (Soroban-anchored controls) | Competitors stronger | Partially closed since V1: a Soroban anchor contract is deployed on **testnet** and one evidence hash is anchored (first-write-wins, duplicate rejected, single authorized submitter). It anchors evidence; it does not enforce payment policy on-chain, and the instance is frozen at one anchor (ephemeral deployer discarded). | `docs/SOROBAN-ANCHOR.md`; `contracts/aegis-anchor/` (8 unit tests); judge demo scenario 9 re-reads `get`/`count`/`has`/`submitter` + Horizon live; `docs/TESTNET-DEPLOYMENT.md`; `scripts/verify-testnet-anchor.sh` | Testnet only, not mainnet; no on-chain policy enforcement; single-submitter centralization; not audited; anchor proves commitment, not correctness |
 | Mainnet value moved | Competitors stronger | None. Aegis has moved no mainnet value and holds no custody by design. | `LIMITATIONS.md`; testnet evidence `docs/TESTNET-EVIDENCE-10.json` | No mainnet deployment, no live funds, no production operator |
 | Consumer-facing surface | Competitors stronger | Operator/developer surfaces only (CLI, REST reference, dashboard/simulator, SDK/MCP). No consumer product. | `docs/INTERFACES.md`; `TOP-5-READINESS-REPORT.md` (UX 6/10, self-assessed) | No consumer UX, no onboarding funnel, no users to measure |
 | ZK privacy features | Competitors stronger | None. Aegis hashes destinations in certificates and redacts secret-shaped input, but offers no zero-knowledge proofs or privacy protocol. | `src/top5.mjs` certificate; `src/sentinel.mjs` redaction | No ZK; privacy story is minimization/redaction only |
-| Live-fund demos | Competitors stronger | Demos are offline simulations with labelled fixture evidence plus read-only testnet verification. Nothing in the judge demo signs, submits, or settles. | `demo/judge-demo.mjs` (7 scenarios, per-scenario labels); `demo/elite-demo.mjs` | No live-fund demonstration; a judge who weights "real money moved" will score this below live demos |
+| Live-fund demos | Competitors stronger | Demos are offline simulations with labelled fixture evidence plus read-only testnet verification. Nothing in the judge demo signs, submits, or settles. | `demo/judge-demo.mjs` (9 scenarios, per-scenario labels); `docs/JUDGE-BRIEFING.md`; `demo/elite-demo.mjs` | No live-fund demonstration; a judge who weights "real money moved" will score this below live demos |
 | Traction: pilots, users, reviewers | Decisively stronger elsewhere | Zero across all three. This is the single largest competitive deficit and no V2 engineering changes it. | `CLAIMS.md`; `TOP-5-READINESS-REPORT.md` (Applicability 6, Demo 6, Submission 5, self-assessed) | One pilot and one independent reproduction would outweigh further features; neither exists |
 
 ## Where Aegis differentiates (composition claim, not absence claim)
@@ -42,12 +42,12 @@ facilitators rather than replacing them.
 
 | Differentiator | What it is | Evidence a judge can re-run |
 |---|---|---|
-| Prevent + reserve + recover + verify closed loop | Validate → Execute (unsigned handoff) → Recover → Verify in one system; predecessors GateCheck (prevent) and SettleBack (recover) each cover half | `demo/elite-demo.mjs`; `demo/judge-demo.mjs` scenarios 1–3, 5, 7 |
-| Exactly-once before signing | Reservation bound to `(sender, idempotency_key)`, PostgreSQL as arbiter; duplicate/concurrent attempts blocked before any signer sees the payment | CI race proof at 8/32/100 clients; judge demo scenarios 2 and 7 (single-process labelled; PG race is the multi-client proof) |
-| UNKNOWN as a first-class state | Uncertain submission is held (`WAIT_NO_RETRY`), expired UNKNOWN reservations are never reclaimable/reissuable on expiry alone; settlement only from bound ledger operations | Judge demo scenario 3; `src/recovery-intelligence.mjs`; `src/top5.mjs` RecoveryAutopilot |
-| Sentinel (V2) | Deterministic anomaly/duplicate/conflict/replay detection with explainable findings and digest-bound verdicts; HOLD/UNKNOWN both block | `src/sentinel.mjs`; judge demo scenarios 1, 2, 7; cost in `docs/BENCHMARKS-V2.md` |
-| Proof Network (V2) | Merkle-batched, replay-resistant inclusion proofs over evidence payloads; offline verification against a published root; single-use proof registry | `src/proof-network.mjs`; judge demo scenario 5 (forged proof INVALID, replay REPLAY) |
-| Recovery Intelligence (V2) | Failover safety: quorum + fencing token above epoch + complete replica required to promote; unsafe variants HOLD; stale-primary writes rejected | `src/recovery-intelligence.mjs`; judge demo scenario 4 (labelled simulation, one host) |
+| Prevent + reserve + recover + verify closed loop | Validate → Execute (unsigned handoff) → Recover → Verify in one system; predecessors GateCheck (prevent) and SettleBack (recover) each cover half | `demo/elite-demo.mjs`; `demo/judge-demo.mjs` scenarios 1–8 |
+| Exactly-once before signing | Reservation bound to `(sender, idempotency_key)`, PostgreSQL as arbiter; duplicate/concurrent attempts blocked before any signer sees the payment | CI race proof at 8/32/100 clients; judge demo scenario 3 (single-process labelled; PG race is the multi-client proof) |
+| UNKNOWN as a first-class state | Uncertain submission is held (`WAIT_NO_RETRY`), expired UNKNOWN reservations are never reclaimable/reissuable on expiry alone; settlement only from bound ledger operations | Judge demo scenarios 5–6; `src/recovery-intelligence.mjs`; `src/top5.mjs` RecoveryAutopilot |
+| Sentinel (V2) | Deterministic anomaly/duplicate/conflict/replay detection with explainable findings and digest-bound verdicts; HOLD/UNKNOWN both block | `src/sentinel.mjs`; judge demo scenarios 1, 3; cost in `docs/BENCHMARKS-V2.md` |
+| Proof Network (V2) | Merkle-batched, replay-resistant inclusion proofs over evidence payloads; offline verification against a published root; single-use proof registry | `src/proof-network.mjs`; judge demo scenario 8 (forged proof INVALID, replay REPLAY) |
+| Recovery Intelligence (V2) | Failover safety: quorum + fencing token above epoch + complete replica required to promote; unsafe variants HOLD; stale-primary writes rejected | `src/recovery-intelligence.mjs`; recovery-intelligence tests (labelled simulation, one host) |
 | Envelope-vs-intent binding | XDR bytes checked against declared intent/policy under a pinned passphrase at the final gate; substitution blocked even with an approval present | `src/top5.mjs` firewall/inspector; `demo/elite-demo.mjs` |
 | Verifiability as a feature | Claims mapped to tests, hash-chained evidence, standalone verifiers (JS/Rust/Python/browser), Rust↔JS parity vectors, reviewer package with reproduce commands | `CLAIMS.md`; `docs/INDEPENDENT-VALIDATION.md`; test suites |
 | Rust decision kernel | Zero-mandatory-dependency decision logic under a JS transport layer, auditable in isolation | `rust/`; `docs/RUST-JS-CONTRACT.md` |
@@ -61,7 +61,7 @@ facilitators rather than replacing them.
 2. **Independent reviewer zero.** All validation is self-produced.
    Missing proof: one external reproduction of the evidence package
    (`docs/INDEPENDENT-VALIDATION.md` is the invitation, not the result).
-3. **Video held, BUIDL not submitted.** The 7-scenario judge demo now
+3. **Video held, BUIDL not submitted.** The 9-scenario judge demo now
    runs in seconds and is script-ready, but at writing time no video
    is published and no BUIDL is in. Missing proof: the submitted
    artifacts themselves.
@@ -107,3 +107,26 @@ authenticated approvals; (5) multi-host failover evidence. Until
 the most completely verifiable payment-assurance loop in its class,
 unproven in the market** — capability-strong, evidence-of-adoption
 empty, and not guaranteed a top-5 place.
+
+## Measured outcomes update (25 Dec 2026)
+
+Positioning sharpened from feature list to measured outcomes a judge
+can re-run in seconds. Pilot 0, no independent reviewer, not
+production-ready — the adoption gaps above are unchanged and remain
+the largest deficit; what changed is that three capability claims now
+carry outcome numbers with their failure side stated:
+
+| Claim | Measured outcome | Failure side, stated | Re-run |
+|---|---|---|---|
+| Sentinel blocks attacks without blocking operators | 180 labelled cases: false ALLOW 0, attack HOLD 90/90, unassessable held 40/40 | Benign ALLOW 40/50; the 10 false HOLDs are one declared class (payroll burst after quiet baseline). Synthetic corpus, not field precision/recall | `node demo/distributed2-outcomes.mjs` |
+| Distributed recovery never double-pays or loses intents | 180-run sweep (5 seeds × 3/5/7 nodes × 20/50 payouts × 6 scenarios): VIOLATION 0, duplicate settlements 0, lost 0/6,300, reconciliation 500/500 | Single-host simulation, logical clock; stale-replica runs HELD_SAFE 30/30 by design (promote nobody). Not multi-host proof | `node demo/distributed2-outcomes.mjs` |
+| Proof packages verify in stages, trust never upgraded | 8 stages; unanchored package = internally-consistent-only; forged Ed25519 INVALID, real signature PASS (async) | Digest seal is not a signature; anchor testnet/reference-only; staged cost scales with proofs carried (~494 ms p50 for all-1024-proofs package on shared VM) | `node --test test/distributed2-outcomes-stages.test.mjs`, docs/BENCHMARKS-V2.md |
+| Auth surface fails closed | Invalid apiKey throws at construction; malformed/smuggled tokens 401 before body parse | Shared-secret only; no users/scopes/rate limiting | `node --test test/negative-auth.test.mjs` |
+
+The differentiator is not any single number: it is that the dangerous
+error (false ALLOW, duplicate settlement, dangerous false reissue,
+upgraded trust) is gated at zero in re-runnable benchmarks, while the
+friction side (false HOLDs, held scenarios, unanchored packages) is
+counted in the same table instead of hidden. Competitor categories
+stronger on mainnet value, consumer surface, ZK and traction remain
+stronger; Aegis does not contest those and says so above.

@@ -233,7 +233,7 @@ jobs:
     # idempotency/receipt/hashchain fails this job. The expected
     # count is derived from the committed vectors file (run
     # 51674362880 failed on a stale hard-coded 1200 marker after the
-    # vectors grew to 2000); a floor guards against silent shrink.
+    # vectors grew to 5000); a floor guards against silent shrink.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -251,7 +251,7 @@ jobs:
         run: |
           set -o pipefail
           COUNT=$(node -p "JSON.parse(require('fs').readFileSync('test-vectors/parity-vectors.json','utf8')).count")
-          test "$COUNT" -ge 2000 || { echo "parity vectors shrank: $COUNT"; exit 1; }
+          test "$COUNT" -ge 5000 || { echo "parity vectors shrank: $COUNT"; exit 1; }
           node --test test/parity-vectors.test.mjs 2>&1 | tee /tmp/parity-js.log
           grep -Fq "PARITY VECTORS EXECUTED: $COUNT cases" /tmp/parity-js.log
           grep -Eq "pass [1-9][0-9]*" /tmp/parity-js.log
@@ -262,7 +262,7 @@ jobs:
         run: |
           set -o pipefail
           COUNT=$(node -p "JSON.parse(require('fs').readFileSync('test-vectors/parity-vectors.json','utf8')).count")
-          test "$COUNT" -ge 2000 || { echo "parity vectors shrank: $COUNT"; exit 1; }
+          test "$COUNT" -ge 5000 || { echo "parity vectors shrank: $COUNT"; exit 1; }
           cargo test --manifest-path rust/Cargo.toml --test parity_vectors -- --nocapture 2>&1 | tee /tmp/parity.log
           grep -Fq "PARITY VECTORS EXECUTED: $COUNT cases" /tmp/parity.log
           grep -Eq "test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored" /tmp/parity.log

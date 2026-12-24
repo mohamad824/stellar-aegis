@@ -21,10 +21,13 @@ import { execSync } from 'node:child_process';
 import { writeFile, readFile } from 'node:fs/promises';
 import * as S from '@stellar/stellar-sdk';
 import { validateAssurance } from '../src/assurance.mjs';
-import { evaluateSentinel } from '../src/sentinel.mjs';
+import { evaluateSentinel, evaluateSentinel2 } from '../src/sentinel.mjs';
 import { sealReceipt, verifyReceipt } from '../src/evidence-receipt.mjs';
-import { buildProofBatch, getProof, verifyProof }
-  from '../src/proof-network.mjs';
+import { buildProofBatch, getProof, verifyProof,
+  exportPublicVerificationPackage,
+  verifyPublicVerificationPackageStaged } from '../src/proof-network.mjs';
+import { runDistributed2Sweep } from '../src/distributed2.mjs';
+import { runSentinelOutcomes } from '../src/sentinel-outcomes.mjs';
 import {
   assessFailoverSafety, planFailover, reconcileAfterFailover,
   buildRecoveryEvidence, verifyRecoveryEvidence,
@@ -87,7 +90,9 @@ function fixtures() {
   const ledgerPayments = Array.from({ length: 500 }, (_, i) => ({
     idempotencyKey: `k${i}`, hash: 'ab'.repeat(32), destination: DST,
     asset: 'XLM', amount: '10', successful: true }));
-  return { input, evidence, event, events100, receipt, batch, proof,
+  const pkg = exportPublicVerificationPackage(batch, { exportedAtMs: NOW });
+  if (!pkg.ok) throw new Error(`proof package fixture failed: ${pkg.errors}`);
+  return { input, evidence, event, events100, receipt, batch, proof, pkg,
     cluster, expected, ledgerPayments };
 }
 
@@ -150,6 +155,30 @@ function workloads(fx, quick) {
         return plan.steps.length
           + (verifyRecoveryEvidence(ev).ok ? 1 : 0);
       } },
+    { name: 'sentinel2_batch_100', pair: null, side: null,
+      unit: 'batch of 100 events', batch: 20, batches: n(30),
+      check: () => evaluateSentinel2(fx.events100,
+        { nowMs: NOW + 100000, basePolicy: { maxEvidenceAgeMs: null } })
+        .evidence.eventCount === 100,
+      run: () => evaluateSentinel2(fx.events100,
+        { nowMs: NOW + 100000, basePolicy: { maxEvidenceAgeMs: null } })
+        .evidence.verdictDigest.length },
+    { name: 'sentinel_outcomes_180', pair: null, side: null,
+      unit: 'labelled corpus (180 cases)', batch: 2, batches: n(10),
+      check: () => runSentinelOutcomes().falseAllow === 0,
+      run: () => runSentinelOutcomes().correct },
+    { name: 'proof_staged_package_1024', pair: null, side: null,
+      unit: 'package (1024 leaves, 8 stages)', batch: 5, batches: n(20),
+      check: () => verifyPublicVerificationPackageStaged(fx.pkg.json,
+        { expectedBatchRoot: fx.pkg.batchRoot }).status === 'VERIFIED',
+      run: () => verifyPublicVerificationPackageStaged(fx.pkg.json,
+        { expectedBatchRoot: fx.pkg.batchRoot }).stages.length },
+    { name: 'distributed2_sweep_12', pair: null, side: null,
+      unit: 'sweep (12 runs)', batch: 1, batches: n(10),
+      check: () => runDistributed2Sweep({ seeds: ['bench'],
+        nodeCounts: [3, 5], payoutCounts: [20] }).ok,
+      run: () => runDistributed2Sweep({ seeds: ['bench'],
+        nodeCounts: [3, 5], payoutCounts: [20] }).totalRuns },
     { name: 'recovery_reconcile_1000', pair: null, side: null,
       unit: 'batch of 1000 intents', batch: 10, batches: n(20),
       check: () => reconcileAfterFailover(fx.expected, fx.ledgerPayments,
@@ -271,6 +300,15 @@ negative after a collection). Workloads:
   evidence build + standalone verify.
 - \`recovery_reconcile_1000\`: \`reconcileAfterFailover\`, 1000 intents
   vs 500 ledger payments.
+- \`sentinel2_batch_100\`: \`evaluateSentinel2\` over 100 events
+  (v1 + 22-signal 2.0 layer).
+- \`sentinel_outcomes_180\`: full labelled outcomes corpus
+  (180 cases; false-ALLOW must stay 0 — checked before measuring).
+- \`proof_staged_package_1024\`: 8-stage verification of a public
+  package over a 1024-leaf batch, anchored to the expected root.
+- \`distributed2_sweep_12\`: Distributed 2.0 sweep, 12 fault runs
+  (1 seed × 3/5 nodes × 20 payouts × 6 scenarios) + reconciliation
+  benchmark; invariant gate must pass before measuring.
 
 ## Results (microseconds per operation unless unit says batch)
 
@@ -297,6 +335,10 @@ check — different run, possibly different host load.
 - Shared VM: p95/p99 include scheduler/GC noise from neighbouring
   work; treat tails as indicative, not an SLO. Re-run on quiet,
   dedicated hardware before quoting capacity.
+- Staged package verification scales with the proofs/receipts the
+  package carries (this fixture: all 1024 proofs + 1024 receipts,
+  each Merkle-verified); a single-proof package costs ~one
+  \`proof_verify_after_merkle1024\`, not the full-package number.
 - Sentinel cost grows with batch size and rule interactions;
   \`sentinel_batch_100\` is one point, not a scaling curve. Proof
   verify grows logarithmically in batch size (10 steps at 1024

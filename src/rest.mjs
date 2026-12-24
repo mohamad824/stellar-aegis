@@ -45,12 +45,39 @@ function assertNoSecretDeep(value, path = 'body', depth = 0) {
 // Pure-ish request handler (method, path, body, headers) →
 // {status, body}; the HTTP server below is a thin shell over it, so
 // the surface is testable without sockets.
+// Negative-auth contract (fail closed at construction, never at
+// request time by accident):
+//  * apiKey omitted/null  -> auth explicitly off (documented, /health
+//    and every route open; put a gateway in front).
+//  * apiKey present       -> must be a non-empty string. An empty
+//    string, whitespace, a number, or an object THROWS here instead
+//    of silently disabling auth (empty string is falsy) or being
+//    coerced into a guessable token.
+//  * Authorization header -> exactly `Bearer <token>` (scheme is
+//    case-insensitive per RFC 9110, one space, token byte-exact).
+//    Missing, array-valued (duplicated header), non-string, wrong
+//    scheme, extra whitespace, or a token in the query/body all fail.
+//    Comparison hashes both sides first, so timingSafeEqual never
+//    leaks token length and never throws on length mismatch.
+export function validateApiKey(apiKey) {
+  if (apiKey === null || apiKey === undefined) return null;
+  if (typeof apiKey !== 'string' || apiKey.trim().length === 0
+      || apiKey !== apiKey.trim())
+    throw new TypeError(
+      'apiKey must be a non-empty string when provided; refusing to '
+      + 'start with auth silently disabled or coerced');
+  return apiKey;
+}
 function bearerMatches(auth, apiKey) {
-  const a = createHash('sha256').update(String(auth)).digest();
-  const b = createHash('sha256').update(`Bearer ${apiKey}`).digest();
-  return timingSafeEqual(a, b);
+  if (typeof auth !== 'string') return false;
+  const m = /^Bearer ([^ ](?:.*[^ ])?)$/i.exec(auth);
+  const presented = m ? m[1] : '';
+  const a = createHash('sha256').update(presented).digest();
+  const b = createHash('sha256').update(apiKey).digest();
+  return m !== null && timingSafeEqual(a, b);
 }
 export function createRestHandler({ guard, provider, apiKey = null } = {}) {
+  apiKey = validateApiKey(apiKey);
   const g = guard || new DuplicateGuard(new MemoryGuardStore());
   return async function handleRestRequest({ method, path, body = {}, headers = {} } = {}) {
     const route = `${method} ${path}`;
@@ -63,8 +90,11 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
           execution: 'none — unsigned XDR, human signer outside Aegis; no sign/submit endpoint exists' });
       }
       if (apiKey) {
-        const auth = headers.authorization || headers.Authorization || '';
-        if (!bearerMatches(auth, apiKey)) return reply(401, { ok: false, error: 'unauthorized' });
+        const hdrs = headers && typeof headers === 'object' ? headers : {};
+        const auth = hdrs.authorization ?? hdrs.Authorization ?? '';
+        if (!bearerMatches(auth, apiKey))
+          return reply(401, { ok: false, code: 'UNAUTHORIZED',
+            error: 'unauthorized' });
       }
       if (!REST_ROUTES.includes(route)) {
         const knownPath = REST_ROUTES.some(r => r.endsWith(` ${path}`));
@@ -160,23 +190,40 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
 }
 
 export function createAegisServer(opts = {}) {
+  const apiKey = validateApiKey(opts.apiKey ?? null);
   const handle = createRestHandler(opts);
   const maxBodyBytes = opts.maxBodyBytes ?? 1024 * 1024;
+  if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0)
+    throw new TypeError('maxBodyBytes must be a positive integer');
   const server = createServer(async (req, res) => {
     const send = (status, payload) => {
       const text = JSON.stringify(payload);
       res.writeHead(status, { 'content-type': 'application/json',
-        'content-length': Buffer.byteLength(text) });
+        'content-length': Buffer.byteLength(text),
+        ...(status === 401
+          ? { 'www-authenticate': 'Bearer realm="stellar-aegis"' } : {}) });
       res.end(text);
     };
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
+      // Authenticate before reading/parsing the body: an unauthenticated
+      // caller gets 401 regardless of body size or JSON validity, and
+      // cannot make the server buffer/parse attacker bytes first.
+      // (/health stays open by design; the handler re-checks auth.)
+      if (apiKey && !(req.method === 'GET' && path === '/health')
+          && !bearerMatches(req.headers.authorization, apiKey)) {
+        req.resume();
+        return send(401, { ok: false, code: 'UNAUTHORIZED',
+          error: 'unauthorized' });
+      }
       let raw = '';
+      let rawBytes = 0;
       for await (const chunk of req) {
-        raw += chunk;
-        if (raw.length > maxBodyBytes) {
+        rawBytes += chunk.length; // bytes, not UTF-16 code units
+        if (rawBytes > maxBodyBytes) {
           return send(413, { ok: false, error: `body exceeds ${maxBodyBytes} bytes` });
         }
+        raw += chunk;
       }
       let body = {};
       if (raw.trim()) {

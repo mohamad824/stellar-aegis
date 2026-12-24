@@ -478,6 +478,99 @@ declare module 'stellar-aegis' {
   export function verifyCertificate(cert: StellarAegis.Certificate | AnyRecord): { result: 'VERIFIED' | 'INVALID'; reasons: string[] };
   export function multiNodeSimulation(opts?: { requests?: number; nodes?: number; partition?: boolean }): Promise<AnyRecord>;
   export function redTeamScenarios(): Array<{ id: string; attack: string; surface: string; expected: string }>;
+
+  // V2: Sentinel 2.0 + labelled outcomes. Decisions are three-valued
+  // and fail-closed; a risk score never upgrades a decision.
+  export type SentinelDecision = 'ALLOW' | 'HOLD' | 'UNKNOWN';
+  export const SENTINEL_DECISIONS: readonly SentinelDecision[];
+  export const SENTINEL_RULES: readonly AnyRecord[];
+  export const SENTINEL2_RULES: readonly AnyRecord[];
+  export const DEFAULT_SENTINEL2_POLICY: Readonly<AnyRecord>;
+  export function evaluateSentinel(events: AnyRecord[], opts?: AnyRecord): AnyRecord & { decision: SentinelDecision };
+  export function explainSentinel(result: AnyRecord): string;
+  export function evaluateSentinel2(events: AnyRecord[], opts?: AnyRecord): AnyRecord & { decision: SentinelDecision; riskScore: number };
+  export function explainSentinel2(result: AnyRecord): string;
+  export class Sentinel {
+    constructor(policy?: AnyRecord);
+    readonly size: number;
+    observe(event: AnyRecord, opts?: AnyRecord): AnyRecord;
+    snapshot(): string;
+    static restore(json: string): AnyRecord;
+  }
+  export class SentinelDetectionHistory {
+    constructor();
+    readonly length: number;
+    readonly head: string | null;
+    evaluateAndRecord(events: AnyRecord[], opts?: AnyRecord): AnyRecord;
+    record(result: AnyRecord, opts?: AnyRecord): AnyRecord;
+    export(): string;
+    verify(opts?: AnyRecord): AnyRecord;
+    static import(json: string, opts?: AnyRecord): AnyRecord;
+  }
+  export function verifySentinelDetectionHistory(json: string, opts?: AnyRecord): AnyRecord;
+  export const SENTINEL_OUTCOME_CLASSES: readonly AnyRecord[];
+  export function runSentinelOutcomes(opts?: { variantsPerClass?: number }): AnyRecord & { falseAllow: number; falseHold: number; digest: string };
+  export function formatSentinelOutcomesMarkdown(report: AnyRecord): string;
+
+  // V2: Proof Network (Merkle) + public packages + staged verification.
+  // A digest seal is tamper-evidence, not a signature; VERIFIED without
+  // an expected root/digest is internally-consistent only (unanchored).
+  export const PROOF_STATUSES: readonly string[];
+  export const PROOF_STAGES: readonly string[];
+  export const AEGIS_SOROBAN_TESTNET_ANCHOR: Readonly<AnyRecord>;
+  export function buildProofBatch(items: AnyRecord[], opts?: AnyRecord): AnyRecord;
+  export function getProof(batch: AnyRecord, index: number): AnyRecord;
+  export function verifyProof(proof: AnyRecord, opts?: AnyRecord): AnyRecord;
+  export function exportProofBatch(batch: AnyRecord, opts?: AnyRecord): AnyRecord;
+  export function importAndVerifyProof(json: string | AnyRecord, opts?: AnyRecord): AnyRecord;
+  export class ProofNetworkRegistry {
+    constructor(opts?: AnyRecord);
+    [key: string]: unknown;
+  }
+  export function exportPublicVerificationPackage(batch: AnyRecord, opts?: AnyRecord): AnyRecord;
+  export function verifyPublicVerificationPackage(json: string | AnyRecord, opts?: AnyRecord): AnyRecord;
+  export function verifyPublicVerificationPackageAsync(json: string | AnyRecord, opts?: AnyRecord): Promise<AnyRecord>;
+  export function verifyPublicVerificationPackageStaged(json: string | AnyRecord, opts?: AnyRecord): AnyRecord & { anchored: boolean; stages: AnyRecord[] };
+  export function verifyPublicVerificationPackageStagedAsync(json: string | AnyRecord, opts?: AnyRecord): Promise<AnyRecord>;
+  export function publicVerificationSigningMessage(bundleDigest: string): string;
+
+  // V2: Recovery Intelligence + Distributed 2.0 (single-host simulation).
+  export const FAILOVER_VERDICTS: readonly string[];
+  export const DISTRIBUTED2_OUTCOMES: readonly string[];
+  export class FencingAuthority {
+    constructor(opts?: { highestToken?: number; fenced?: Record<string, number>; holder?: { nodeId: string; token: number } | null });
+    highestToken: number;
+    issue(nodeId: string): number;
+    fence(nodeId: string): number;
+    isFenced(nodeId: string, token: number): boolean;
+    validateWrite(input: { nodeId: string; token: number }): AnyRecord;
+    snapshot(): AnyRecord;
+    restore(snap: AnyRecord): AnyRecord;
+  }
+  export function assessFailoverSafety(cluster: AnyRecord, opts?: AnyRecord): AnyRecord;
+  export function planFailover(cluster: AnyRecord, opts?: AnyRecord): AnyRecord;
+  export function analyzeStaleReservations(reservations: AnyRecord[], opts?: AnyRecord): AnyRecord;
+  export function reconcileAfterFailover(expected: AnyRecord[], ledgerPayments: AnyRecord[], opts?: AnyRecord): AnyRecord;
+  export function buildRecoveryEvidence(assessment: AnyRecord, opts?: AnyRecord): AnyRecord;
+  export function verifyRecoveryEvidence(bundle: AnyRecord): AnyRecord;
+  export const FAULT_SCENARIOS: readonly AnyRecord[];
+  export function runFaultSuite(opts?: AnyRecord): AnyRecord;
+  export function measureRecoveryMetrics(opts?: AnyRecord): AnyRecord;
+  export function computeRecoveryMetrics(results: AnyRecord[]): AnyRecord;
+  export function runReconciliationBenchmark(opts?: AnyRecord): AnyRecord;
+  export function formatRecoveryMetricsMarkdown(report: AnyRecord): string;
+  export function runDistributed2Sweep(opts?: AnyRecord): AnyRecord & { ok: boolean; totalRuns: number; digest: string };
+  export function classifyDistributedOutcome(result: AnyRecord): { outcome: string; reasons: string[] };
+  export function formatDistributed2Markdown(report: AnyRecord): string;
+
+  // Independent verifier (node:crypto only) + claim-consistency gate.
+  export const INDEPENDENT_FORMAT: string;
+  export function verifyIndependentBundle(input: unknown, opts?: AnyRecord): AnyRecord;
+  export function buildExampleBundles(): AnyRecord;
+  export const CLAIM_DOCS: readonly string[];
+  export function checkClaimConsistency(docs: Record<string, string>): { ok: boolean; errors: string[]; headlines: AnyRecord };
+  /** Throws on a present-but-invalid apiKey instead of disabling auth. */
+  export function validateApiKey(apiKey: string | null | undefined): string | null;
 }
 
 declare module 'stellar-aegis/top5' {

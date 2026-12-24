@@ -1,45 +1,57 @@
-// Judge demo — 7 scenarios in one short run (target: well under the
-// 3-minute judge window; scenario 6 network timeout is capped).
+// Judge demo — 9 scenarios in one short run (target: well under the
+// 3-minute judge window; scenario 9 network timeout is capped).
 //
-// Every scenario runs the REAL production engines in src/ (validate,
-// guard, sentinel, autopilot, recovery-intelligence, verifier,
-// proof-network, certificate). Nothing here is a mock of Aegis logic.
+//   1 GO                  valid payment validated + reserved
+//   2 WILL FAIL           destination has no trustline for the asset
+//   3 duplicate blocked   exact replay + 120-way concurrent race
+//   4 XDR modified        envelope swapped after validation: DO NOT SIGN
+//   5 UNKNOWN             outcome uncertain: held, never blind-retried
+//   6 recovery ledger     UNKNOWN resolved only by ledger proof
+//   7 receipt             sealed receipt + evidence bundle verified
+//   8 tamper rejected     forged receipt/bundle/proof/certificate
+//   9 testnet anchor      existing Soroban anchor read back live
+//
+// Every scenario runs the REAL production engines in src/ (assurance,
+// guard, sentinel, planner/signing-gate, recovery autopilot + machine,
+// ledger settlement, evidence receipt, verifier, proof network,
+// certificate). Nothing here is a mock of Aegis logic.
 //
 // HONEST LABELS, per scenario:
-//   1-3,5,7  offline, deterministic fixture evidence (labelled
-//            simulated where account evidence is fixture data).
-//            Nothing is signed, submitted, or settled; no payment is
-//            claimed. A receipt here binds a validated decision.
-//   4        SIMULATION of cluster decision logic on one host — no
-//            real cluster, no real failover happened.
-//   6        the only network scenario: read-only verification of the
-//            EXISTING Soroban testnet anchor (docs/SOROBAN-ANCHOR.md)
-//            via Soroban RPC simulation + Horizon. If the network is
-//            unreachable the scenario reports UNVERIFIED (never PASS)
-//            and the local reference is labelled offline/unverified.
-//            `--offline` skips the network entirely (same UNVERIFIED
-//            label; only local hash consistency is checked).
+//   1-8  offline, deterministic fixture evidence (labelled simulated
+//        where account/ledger evidence is fixture data). Nothing is
+//        signed, submitted, or settled; no payment is claimed. A
+//        receipt here binds a validated decision, not a settlement.
+//        Real testnet counterparts of 1/2/3/5/6/8 are in
+//        docs/TESTNET-EVIDENCE-10.json (S1/S3/S4+S10/S5+S6/S6+S7/S9).
+//   9    the only network scenario: read-only verification of the
+//        EXISTING Soroban testnet anchor (docs/TESTNET-DEPLOYMENT.md)
+//        via Soroban RPC simulation + Horizon. If the network is
+//        unreachable the scenario reports UNVERIFIED (never PASS)
+//        and the local reference is labelled offline/unverified.
+//        `--offline` skips the network entirely (same UNVERIFIED
+//        label; only local hash consistency is checked).
 //
 // Exit code: 0 when no scenario FAILs (UNVERIFIED anchor does not fail
 // the run, but is printed as UNVERIFIED, not PASS). 1 on any FAIL.
 import { readFile } from 'node:fs/promises';
 import * as S from '@stellar/stellar-sdk';
 import { validateAssurance } from '../src/assurance.mjs';
-import { DuplicateGuard, MemoryGuardStore } from '../src/engines/guard.mjs';
+import { DuplicateGuard, MemoryGuardStore, reservePlan }
+  from '../src/engines/guard.mjs';
+import { buildUnsigned, verifyBeforeSigning } from '../src/engines/planner.mjs';
 import { evaluateSentinel } from '../src/sentinel.mjs';
 import { RecoveryAutopilot, issueCertificate, verifyCertificate }
   from '../src/top5.mjs';
+import { RecoveryMachine } from '../src/recovery-machine.mjs';
+import { fetchHorizonSettlement } from '../src/ledger-settlement.mjs';
 import { sealReceipt, verifyReceipt } from '../src/evidence-receipt.mjs';
 import { buildEvidenceBundle, verifyEvidence } from '../src/verifier.mjs';
 import { buildProofBatch, getProof, verifyProof, ProofNetworkRegistry }
   from '../src/proof-network.mjs';
-import {
-  FencingAuthority, assessFailoverSafety, planFailover,
-  analyzeStaleReservations, reconcileAfterFailover,
-  buildRecoveryEvidence, verifyRecoveryEvidence,
-} from '../src/recovery-intelligence.mjs';
+import { analyzeStaleReservations, reconcileAfterFailover }
+  from '../src/recovery-intelligence.mjs';
 
-// Existing testnet anchor, copied from docs/SOROBAN-ANCHOR.md
+// Existing testnet anchor, copied from docs/TESTNET-DEPLOYMENT.md
 // (deployed 2026-12-24T21:55:04Z). This demo never deploys or anchors;
 // it only reads this reference back.
 export const ANCHOR_REFERENCE = Object.freeze({
@@ -57,7 +69,7 @@ export const ANCHOR_REFERENCE = Object.freeze({
 
 const enc = b => S.StrKey.encodeEd25519PublicKey(Buffer.alloc(32, b));
 export const JUDGE_FIXTURE = Object.freeze({
-  source: enc(21), destination: enc(22), attacker: enc(23),
+  source: enc(21), destination: enc(22), attacker: enc(23), issuer: enc(24),
   amount: '25', asset: 'XLM', memo: 'judge-demo',
   idempotencyKey: 'judge-demo-1', sequence: '101',
   networkPassphrase: S.Networks.TESTNET,
@@ -77,7 +89,7 @@ function fixtureContext() {
     feeStroops: 100, sequence: f.sequence,
     timebounds: { minTime: 0, maxTime: f.nowMs / 1000 + 300 },
     idempotencyKey: f.idempotencyKey };
-  // Fixture account evidence (simulated): no Horizon read in 1-5,7.
+  // Fixture account evidence (simulated): no Horizon read in 1-8.
   const evidence = { fetchedAtMs: f.nowMs, senderAccount: acct,
     destAccount: acct };
   const payout = { sender: f.source, destination: f.destination,
@@ -91,13 +103,15 @@ function fixtureContext() {
     guard: new DuplicateGuard(new MemoryGuardStore()) };
 }
 
-// 1. Valid payment decision + sealed receipt, independently verified.
+// 1. GO: valid payment validated, sentinel-clean, reserved exactly once.
+//    GO is a snapshot verdict, not a guarantee and not a settlement.
 function scenario1(ctx) {
   const { f } = ctx;
   const verdict = validateAssurance(ctx.input, ctx.evidence,
     { nowMs: f.nowMs });
   check(verdict.verdict === 'GO',
     `validateAssurance must GO, got ${verdict.verdict} (${verdict.reasonCodes})`);
+  check(verdict.goIsNotGuarantee === true, 'GO must carry goIsNotGuarantee');
   const sentinel = evaluateSentinel([ctx.event],
     { nowMs: f.nowMs, expectedNetwork: 'testnet' });
   check(sentinel.decision === 'ALLOW',
@@ -105,35 +119,44 @@ function scenario1(ctx) {
   const reservation = ctx.guard.reserve(ctx.payout, 'judge-demo');
   check(reservation.reserved, 'first reservation must succeed');
   ctx.reservation = reservation;
-  // Status UNKNOWN / not_proven: nothing was submitted, so the receipt
-  // binds the validated decision and claims no settlement.
-  ctx.receipt = sealReceipt({
-    paymentId: f.idempotencyKey, sender: f.source,
-    destination: f.destination, asset: f.asset, amount: f.amount,
-    memo: f.memo, idempotencyKey: f.idempotencyKey,
-    preflightVerdict: 'GO', finalGateResult: 'READY FOR HUMAN SIGNING',
-    status: 'UNKNOWN', transactionHash: null, operationIndex: null,
-    ledger: null, ledgerVerificationResult: 'not_proven',
-    recoveryActions: [], reconciliationResult: 'unknown_not_submitted',
-    issuedAtMs: f.nowMs, evidenceFetchedAtMs: f.nowMs,
-    evidenceFreshnessMs: 600000,
-  });
-  const receiptVerdict = verifyReceipt(ctx.receipt);
-  check(receiptVerdict.ok, `receipt must verify: ${receiptVerdict.detail}`);
-  ctx.bundle = buildEvidenceBundle([ctx.receipt],
-    { network: 'testnet', exportedAtMs: f.nowMs });
-  const bundleVerdict = verifyEvidence(ctx.bundle,
-    { nowMs: f.nowMs, expectedHead: ctx.bundle.headDigest,
-      expectedCount: 1, expectedNetwork: 'testnet' });
-  check(bundleVerdict.status === 'VERIFIED',
-    `bundle must VERIFY, got ${bundleVerdict.status}`);
   return `validate=GO sentinel=ALLOW reserved=${short(reservation.reservationId)} `
-    + `receipt=${short(ctx.receipt.integrityDigest)} bundle=VERIFIED `
-    + '(simulated account evidence; unsigned, not submitted/settled)';
+    + '(simulated account evidence; unsigned, not submitted/settled; '
+    + 'GO is not a guarantee)';
 }
 
-// 2. The same payment again is rejected on every surface.
+// 2. WILL FAIL trustline: sender can pay the issued asset, destination
+//    has no trustline, so the payment cannot land. Caught pre-signing,
+//    with the repair named (recipient adds trustline, then re-validate).
 function scenario2(ctx) {
+  const { f } = ctx;
+  const asset = `USDC:${f.issuer}`;
+  const evidence = { fetchedAtMs: f.nowMs,
+    senderAccount: { exists: true, sequence: '100', balanceXlm: '1000',
+      subentryCount: 1,
+      balances: { [asset]: { balance: '100', limit: '1000', authorized: true } } },
+    destAccount: { exists: true, sequence: '7', balanceXlm: '10',
+      subentryCount: 0, balances: {} } };
+  const verdict = validateAssurance(
+    { ...ctx.input, asset, idempotencyKey: 'judge-demo-trustline' },
+    evidence, { nowMs: f.nowMs });
+  check(verdict.verdict === 'WILL_FAIL',
+    `missing trustline must WILL_FAIL, got ${verdict.verdict} (${verdict.reasonCodes})`);
+  check(verdict.reasonCodes.includes('DESTINATION_NO_TRUSTLINE'),
+    `reason must name DESTINATION_NO_TRUSTLINE, got ${verdict.reasonCodes}`);
+  check(!verdict.reasonCodes.includes('SENDER_NO_TRUSTLINE'),
+    'sender trustline is present; only the destination may be blamed');
+  const repair = verdict.remediation
+    .find(r => r.code === 'DESTINATION_NO_TRUSTLINE')?.action ?? '';
+  check(/trustline/.test(repair), 'remediation must name the trustline repair');
+  return `validate=WILL_FAIL(DESTINATION_NO_TRUSTLINE) repair="${repair}" `
+    + '(simulated account evidence; nothing signed — real testnet '
+    + 'counterpart: TESTNET-EVIDENCE-10 S3)';
+}
+
+// 3. Duplicate blocked: the same payment again is rejected on every
+//    surface, and a 120-way concurrent race (20 mutated-economics
+//    attempts under the same idempotency key) yields exactly one winner.
+async function scenario3(ctx) {
   const { f } = ctx;
   const dup = ctx.guard.reserve(ctx.payout, 'judge-demo');
   check(!dup.reserved && dup.blocked, 'duplicate reservation must block');
@@ -147,11 +170,98 @@ function scenario2(ctx) {
   check(sentinel.decision === 'HOLD'
     && sentinel.findings.some(x => x.code === 'DUPLICATE_EXACT'),
     'sentinel must HOLD exact replay');
-  return 'guard=BLOCKED validate=WILL_FAIL(DUPLICATE_SEEN) sentinel=HOLD(DUPLICATE_EXACT)';
+
+  const guard = new DuplicateGuard(new MemoryGuardStore());
+  const legit = { sender: f.source, destination: f.destination,
+    asset: f.asset, amount: f.amount, memo: f.memo,
+    idempotencyKey: 'judge-demo-concurrent' };
+  const mutated = { ...legit, destination: f.attacker, amount: '2500' };
+  const attempts = [legit,
+    ...Array.from({ length: 20 }, () => mutated),
+    ...Array.from({ length: 99 }, () => legit)];
+  const results = await Promise.all(attempts.map(payout => (async () => {
+    await new Promise(r => setImmediate(r));
+    return guard.reserve(payout, 'judge-demo-race');
+  })()));
+  const winners = results.filter(r => r.reserved);
+  check(winners.length === 1,
+    `exactly one winner required, got ${winners.length}`);
+  check(results.filter(r => r.blocked).length === attempts.length - 1,
+    'every losing attempt must be blocked');
+  const held = guard.getReservation(winners[0].reservationId);
+  check(held.payout.destination === f.destination
+    && held.payout.amount === f.amount,
+    'winner must be the legit payout, not a mutated one');
+  const conflict = evaluateSentinel([
+    { id: 'race-1', ...legit, status: 'PROPOSED', network: 'testnet',
+      atMs: f.nowMs },
+    { id: 'race-2', ...mutated, status: 'PROPOSED', network: 'testnet',
+      atMs: f.nowMs },
+  ], { nowMs: f.nowMs, expectedNetwork: 'testnet' });
+  check(conflict.decision === 'HOLD'
+    && conflict.findings.some(x => x.code === 'CONFLICT_IDEMPOTENCY'),
+    'sentinel must HOLD idempotency-key economics conflict');
+  return 'guard=BLOCKED validate=WILL_FAIL(DUPLICATE_SEEN) '
+    + 'sentinel=HOLD(DUPLICATE_EXACT) 120 concurrent attempts '
+    + '(20 mutated) -> winners=1 blocked=119 winner=legit '
+    + '(single-process in-memory store; PG arbiter race is CI-proven separately)';
 }
 
-// 3. UNKNOWN outcome: held, never blind-retried or blind-reissued.
-async function scenario3(ctx) {
+// 4. XDR modified: the envelope is swapped after validation (attacker
+//    destination, 100x amount). The final gate re-binds the XDR bytes
+//    to the reserved plan and refuses: DO NOT SIGN, no authorization.
+//    The untouched envelope passes the same gate as control.
+let xdrRun = 0;
+function scenario4(ctx) {
+  const { f } = ctx;
+  // Fresh sequence/key per run: a passed gate burns its envelope in the
+  // process-wide duplicate-signing registry, by design.
+  const n = ++xdrRun;
+  const sequence = String(3000 + n * 10);
+  const plan = { memo: f.memo, networkPassphrase: f.networkPassphrase,
+    steps: [{ step: 1, action: 'sender_reissues_payments', signer: f.source,
+      sequenceUsed: sequence,
+      xdr: buildUnsigned({ source: f.source, sequence, memo: f.memo,
+        networkPassphrase: f.networkPassphrase,
+        operations: [S.Operation.payment({ destination: f.destination,
+          asset: S.Asset.native(), amount: f.amount })] }),
+      payments: [{ destination: f.destination, asset: f.asset,
+        amount: f.amount, memo: f.memo, sender: f.source,
+        idempotencyKey: `judge-demo-xdr-${n}` }] }] };
+  const guard = new DuplicateGuard(new MemoryGuardStore());
+  const res = reservePlan(plan, guard, 'judge-demo');
+  check(res.reserved, 'XDR scenario plan must reserve');
+  const states = {
+    [f.source]: { exists: true, xlm: 1000, balances: { XLM: 1000 },
+      trustlines: {}, subentryCount: 0 },
+    [f.destination]: { exists: true, xlm: 100, balances: {},
+      trustlines: {}, subentryCount: 0 },
+  };
+  const gateArgs = { guard, reservationIds: res.reservationIds,
+    currentSequences: { [f.source]: sequence }, states,
+    expectedNetworkPassphrase: f.networkPassphrase,
+    nowSeconds: f.nowMs / 1000 };
+  const modified = { ...plan, steps: [{ ...plan.steps[0],
+    xdr: buildUnsigned({ source: f.source, sequence, memo: f.memo,
+      networkPassphrase: f.networkPassphrase,
+      operations: [S.Operation.payment({ destination: f.attacker,
+        asset: S.Asset.native(), amount: '2500' })] }) }] };
+  const blocked = verifyBeforeSigning(modified, gateArgs);
+  check(blocked.ok === false && blocked.authorization === null
+    && blocked.xdrBinding.bound === false
+    && /DO NOT SIGN/.test(blocked.warning),
+    `modified XDR must be refused, got ok=${blocked.ok} "${blocked.warning}"`);
+  const control = verifyBeforeSigning(plan, gateArgs);
+  check(control.ok === true && control.xdrBinding.bound === true
+    && control.authorization,
+    `untouched XDR must pass the gate, got "${control.warning}"`);
+  return 'modified-xdr(destination+amount)=DO_NOT_SIGN authorization=none '
+    + 'xdrBinding=unbound control-xdr=READY_FOR_HUMAN_SIGNING '
+    + '(unsigned handoff; Aegis never signs)';
+}
+
+// 5. UNKNOWN outcome: held, never blind-retried or blind-reissued.
+async function scenario5(ctx) {
   const { f } = ctx;
   const autopilot = new RecoveryAutopilot({ lookup: async () => null });
   autopilot.track(f.idempotencyKey, { hash: 'ab'.repeat(32) });
@@ -178,53 +288,86 @@ async function scenario3(ctx) {
   return 'autopilot=UNKNOWN/WAIT_NO_RETRY expired-unknown=not-reclaimable reissue-eligible=0';
 }
 
-// 4. Primary crash: safe promotion only when fenced + quorum + complete
-//    replica; unsafe variants HOLD. SIMULATION (one host, decision
-//    logic only — no real cluster or failover).
-function scenario4() {
-  const NOW = JUDGE_FIXTURE.nowMs;
-  const node = (id, role, extra = {}) => ({ id, role, epoch: 3, voter: true,
-    appliedLsn: 100, reachable: role !== 'primary',
-    lastHeartbeatMs: role === 'primary' ? NOW - 60000 : NOW,
-    clockOffsetMs: 0, ...extra });
-  const crashed = {
-    fetchedAtMs: NOW, committedLsn: 100, highestSeenEpoch: 3,
-    nodes: [node('n0', 'primary', { fenced: true }), node('n1', 'standby'),
-      node('n2', 'standby'), node('n3', 'standby'), node('n4', 'standby')],
-    fencing: { primaryId: 'n0', token: 4,
-      acknowledgedBy: ['n1', 'n2', 'n3'], issuedAtMs: NOW },
-    reservations: [], ledgerEvidence: null,
-  };
-  const plan = planFailover(crashed, { nowMs: NOW });
-  check(plan.verdict === 'PROMOTE' && plan.promoteNodeId === 'n1'
-    && plan.newEpoch === 4,
-    `fenced crash + quorum must PROMOTE n1@4, got ${plan.verdict}/${plan.promoteNodeId}`);
-  const evidence = buildRecoveryEvidence(plan.assessment, { nowMs: NOW });
-  check(verifyRecoveryEvidence(evidence).ok,
-    'recovery evidence must verify standalone');
-  // Same crash, primary actually alive and unfenced: never promote.
-  const alive = structuredClone(crashed);
-  alive.fencing = null;
-  alive.nodes[0] = { ...alive.nodes[0], reachable: true, fenced: false,
-    lastHeartbeatMs: NOW };
-  const held = assessFailoverSafety(alive, { nowMs: NOW });
-  check(held.verdict === 'HOLD' && held.promoteNodeId === null
-    && held.blockers.some(b => b.code === 'PRIMARY_ALIVE_UNFENCED'),
-    'alive unfenced primary must HOLD (split-brain prevention)');
-  // Stale primary writes die at the fencing authority.
-  const authority = new FencingAuthority();
-  const oldToken = authority.issue('n0');
-  authority.fence('n0');
-  const newToken = authority.issue('n1');
-  check(!authority.validateWrite({ nodeId: 'n0', token: oldToken }).ok
-    && authority.validateWrite({ nodeId: 'n1', token: newToken }).ok,
-    'stale-primary write must be rejected, new holder accepted');
-  return 'SIMULATION: fenced-crash=PROMOTE(n1,epoch4) alive-unfenced=HOLD '
-    + 'stale-write=REJECTED evidence=VERIFIED (no real cluster)';
+// 6. Recovery by ledger: UNKNOWN cannot be reissued and cannot be
+//    confirmed on assertion; forged ledger evidence is rejected; only
+//    Horizon evidence bound to the reservation (hash, success, ledger,
+//    operation index, sender/destination/asset/amount/memo) resolves it.
+async function scenario6(ctx) {
+  const { f } = ctx;
+  const machine = new RecoveryMachine(
+    { id: 'judge-demo-recovery', payout: ctx.payout, nowMs: f.nowMs });
+  check(machine.transition('SUBMITTED', {}, f.nowMs).ok, 'submit transition');
+  check(machine.transition('UNKNOWN', {}, f.nowMs).ok, 'unknown transition');
+  check(machine.transition('REISSUE_PROPOSED', {}, f.nowMs).ok === false,
+    'UNKNOWN must have no reissue path');
+  check(machine.transition('CONFIRMED', {}, f.nowMs).ok === false,
+    'CONFIRMED without ledger proof must be refused');
+
+  const hash = 'cd'.repeat(32);
+  const reservation = { reservationId: ctx.reservation.reservationId,
+    payout: { sender: f.source, destination: f.destination, asset: f.asset,
+      amount: '25.0000000', memo: f.memo } };
+  const horizonFixture = opAmount => async url => ({ ok: true, status: 200,
+    json: async () => url.includes('/operations')
+      ? { _embedded: { records: [{ type: 'payment', to: f.destination,
+            from: f.source, source_account: f.source,
+            asset_type: 'native', amount: opAmount }] }, _links: {} }
+      : { hash, successful: true, ledger: 123456, operation_count: 1,
+          source_account: f.source, memo: f.memo, memo_type: 'text',
+          created_at: new Date(f.nowMs - 60000).toISOString() } });
+  const forged = await fetchHorizonSettlement(reservation, hash,
+    { network: 'testnet', fetchFn: horizonFixture('2500.0000000'),
+      nowMs: f.nowMs });
+  check(forged.settled === false,
+    'ledger evidence with wrong amount must not settle');
+  const proven = await fetchHorizonSettlement(reservation, hash,
+    { network: 'testnet', fetchFn: horizonFixture('25.0000000'),
+      nowMs: f.nowMs });
+  check(proven.settled === true && proven.binding.operationIndex === 0
+    && proven.binding.ledger === 123456,
+    `bound ledger evidence must prove settlement, got ${proven.outcome}`);
+  check(machine.transition('CONFIRMED', { ledgerProven: true }, f.nowMs).ok,
+    'ledger-proven CONFIRMED must pass');
+  check(machine.transition('SETTLEMENT_VERIFIED',
+    { hash, operationIndex: proven.binding.operationIndex }, f.nowMs).ok,
+    'SETTLEMENT_VERIFIED with hash+operationIndex must pass');
+  return 'UNKNOWN->reissue=REFUSED confirm-without-ledger=REFUSED '
+    + 'forged-ledger-evidence=REJECTED ledger-proof=SETTLEMENT_VERIFIED '
+    + 'op=0 (simulated Horizon evidence; real testnet counterpart: '
+    + 'TESTNET-EVIDENCE-10 S6/S7)';
 }
 
-// 5. Forged receipt / bundle / proof / certificate: all rejected.
-function scenario5(ctx) {
+// 7. Receipt: sealed receipt + evidence bundle, independently verified.
+//    Status UNKNOWN / not_proven: nothing was submitted, so the receipt
+//    binds the validated decision and claims no settlement.
+function scenario7(ctx) {
+  const { f } = ctx;
+  ctx.receipt = sealReceipt({
+    paymentId: f.idempotencyKey, sender: f.source,
+    destination: f.destination, asset: f.asset, amount: f.amount,
+    memo: f.memo, idempotencyKey: f.idempotencyKey,
+    preflightVerdict: 'GO', finalGateResult: 'READY FOR HUMAN SIGNING',
+    status: 'UNKNOWN', transactionHash: null, operationIndex: null,
+    ledger: null, ledgerVerificationResult: 'not_proven',
+    recoveryActions: [], reconciliationResult: 'unknown_not_submitted',
+    issuedAtMs: f.nowMs, evidenceFetchedAtMs: f.nowMs,
+    evidenceFreshnessMs: 600000,
+  });
+  const receiptVerdict = verifyReceipt(ctx.receipt);
+  check(receiptVerdict.ok, `receipt must verify: ${receiptVerdict.detail}`);
+  ctx.bundle = buildEvidenceBundle([ctx.receipt],
+    { network: 'testnet', exportedAtMs: f.nowMs });
+  const bundleVerdict = verifyEvidence(ctx.bundle,
+    { nowMs: f.nowMs, expectedHead: ctx.bundle.headDigest,
+      expectedCount: 1, expectedNetwork: 'testnet' });
+  check(bundleVerdict.status === 'VERIFIED',
+    `bundle must VERIFY, got ${bundleVerdict.status}`);
+  return `receipt=${short(ctx.receipt.integrityDigest)} bundle=VERIFIED `
+    + 'status=UNKNOWN/not_proven (binds the decision; claims no settlement)';
+}
+
+// 8. Tamper rejected: forged receipt / bundle / proof / certificate.
+function scenario8(ctx) {
   const { f } = ctx;
   const forgedReceipt = { ...ctx.receipt, amount: '2500' };
   check(!verifyReceipt(forgedReceipt).ok,
@@ -268,8 +411,8 @@ function scenario5(ctx) {
   return 'receipt=REJECTED bundle=INVALID proof=INVALID proof-replay=REPLAY certificate=INVALID';
 }
 
-// 6. Existing Soroban testnet anchor, read back live when possible.
-async function scenario6({ checkAnchor, rpcUrl, horizonUrl, timeoutMs }) {
+// 9. Existing Soroban testnet anchor, read back live when possible.
+async function scenario9({ checkAnchor, rpcUrl, horizonUrl, timeoutMs }) {
   const a = ANCHOR_REFERENCE;
   // Local consistency (always): anchored hash == evidence chain head.
   let local = 'local evidence file unreadable';
@@ -330,9 +473,11 @@ async function scenario6({ checkAnchor, rpcUrl, horizonUrl, timeoutMs }) {
       + `ledger=${record.ledger} network=${record.network}`);
     const count = Number(await simulate('count', []));
     const has = await simulate('has', [hashArg]);
-    check(count >= 1 && has === true, `count=${count} has=${has}`);
+    const submitter = await simulate('submitter', []);
+    check(count >= 1 && has === true && submitter === a.submitter,
+      `count=${count} has=${has} submitter=${submitter}`);
     return { status: 'PASS',
-      detail: `testnet RPC get/count/has + Horizon verified: contract=${short(a.contractId)} `
+      detail: `testnet RPC get/count/has/submitter + Horizon verified: contract=${short(a.contractId)} `
         + `hash=${short(a.anchoredHash)} index=${a.index} ledger=${a.ledger} count=${count}; ${local} `
         + '(testnet only; anchor proves commitment, not correctness)' };
   } catch (e) {
@@ -348,45 +493,6 @@ async function scenario6({ checkAnchor, rpcUrl, horizonUrl, timeoutMs }) {
   }
 }
 
-// 7. Concurrent malicious requests cannot bypass exactly-once.
-async function scenario7() {
-  const f = JUDGE_FIXTURE;
-  const guard = new DuplicateGuard(new MemoryGuardStore());
-  const legit = { sender: f.source, destination: f.destination,
-    asset: f.asset, amount: f.amount, memo: f.memo,
-    idempotencyKey: 'judge-demo-concurrent' };
-  const mutated = { ...legit, destination: f.attacker, amount: '2500' };
-  // 1 legit + 20 mutated-economics + 99 legit duplicates, all racing.
-  const attempts = [legit,
-    ...Array.from({ length: 20 }, () => mutated),
-    ...Array.from({ length: 99 }, () => legit)];
-  const results = await Promise.all(attempts.map(payout => (async () => {
-    await new Promise(r => setImmediate(r));
-    return guard.reserve(payout, 'judge-demo-race');
-  })()));
-  const winners = results.filter(r => r.reserved);
-  check(winners.length === 1,
-    `exactly one winner required, got ${winners.length}`);
-  check(results.filter(r => r.blocked).length === attempts.length - 1,
-    'every losing attempt must be blocked');
-  const held = guard.getReservation(winners[0].reservationId);
-  check(held.payout.destination === f.destination
-    && held.payout.amount === f.amount,
-    'winner must be the legit payout, not a mutated one');
-  const sentinel = evaluateSentinel([
-    { id: 'race-1', ...legit, status: 'PROPOSED', network: 'testnet',
-      atMs: f.nowMs },
-    { id: 'race-2', ...mutated, status: 'PROPOSED', network: 'testnet',
-      atMs: f.nowMs },
-  ], { nowMs: f.nowMs, expectedNetwork: 'testnet' });
-  check(sentinel.decision === 'HOLD'
-    && sentinel.findings.some(x => x.code === 'CONFLICT_IDEMPOTENCY'),
-    'sentinel must HOLD idempotency-key economics conflict');
-  return `120 concurrent attempts (20 mutated) -> winners=1 blocked=119 `
-    + 'winner=legit sentinel=HOLD(CONFLICT_IDEMPOTENCY) '
-    + '(single-process in-memory store; PG arbiter race is CI-proven separately)';
-}
-
 export async function runJudgeDemo({
   log = () => {}, checkAnchor = true,
   rpcUrl = ANCHOR_REFERENCE.rpcUrl,
@@ -395,17 +501,20 @@ export async function runJudgeDemo({
 } = {}) {
   const ctx = fixtureContext();
   const defs = [
-    ['valid payment + receipt', () => scenario1(ctx)],
-    ['duplicate rejected', () => scenario2(ctx)],
-    ['UNKNOWN: no blind retry', () => scenario3(ctx)],
-    ['primary crash recovery (simulation)', () => scenario4()],
-    ['forged receipt rejected by verifier', () => scenario5(ctx)],
-    ['Soroban anchor (testnet reference)',
-      () => scenario6({ checkAnchor, rpcUrl, horizonUrl, timeoutMs })],
-    ['concurrent malicious requests', () => scenario7()],
+    ['GO — valid payment validated + reserved', () => scenario1(ctx)],
+    ['WILL FAIL — missing trustline', () => scenario2(ctx)],
+    ['duplicate blocked (incl. concurrent race)', () => scenario3(ctx)],
+    ['XDR modified — signing gate refuses', () => scenario4(ctx)],
+    ['UNKNOWN — no blind retry/reissue', () => scenario5(ctx)],
+    ['recovery resolved by ledger proof', () => scenario6(ctx)],
+    ['receipt sealed + bundle verified', () => scenario7(ctx)],
+    ['tamper rejected (receipt/bundle/proof/certificate)',
+      () => scenario8(ctx)],
+    ['testnet anchor verified read-only',
+      () => scenario9({ checkAnchor, rpcUrl, horizonUrl, timeoutMs })],
   ];
-  log('Stellar Aegis judge demo — 7 scenarios, production engines.');
-  log('Offline fixture scenarios sign/submit/settle nothing; scenario 6 '
+  log('Stellar Aegis judge demo — 9 scenarios, production engines.');
+  log('Offline fixture scenarios sign/submit/settle nothing; scenario 9 '
     + 'is read-only testnet verification of an existing anchor.');
   const scenarios = [];
   const started = performance.now();
@@ -424,7 +533,7 @@ export async function runJudgeDemo({
     const ms = performance.now() - t0;
     scenarios.push({ n: i + 1, name, status, ms: Math.round(ms * 10) / 10,
       detail });
-    log(`[${i + 1}/7] ${status.padEnd(10)} ${name} (${ms.toFixed(1)}ms) — ${detail}`);
+    log(`[${i + 1}/9] ${status.padEnd(10)} ${name} (${ms.toFixed(1)}ms) — ${detail}`);
   }
   const totalMs = performance.now() - started;
   const counts = { PASS: 0, FAIL: 0, UNVERIFIED: 0 };
@@ -434,7 +543,7 @@ export async function runJudgeDemo({
     + `${counts.FAIL} FAIL in ${(totalMs / 1000).toFixed(2)}s `
     + '(judge window 3min). Pilot 0, reviewer 0, traction 0 — '
     + 'this proves controls compose, not market adoption.');
-  return { demo: 'stellar-aegis judge demo (7 scenarios)', ok, counts,
+  return { demo: 'stellar-aegis judge demo (9 scenarios)', ok, counts,
     totalMs: Math.round(totalMs * 10) / 10, scenarios,
     anchor: ANCHOR_REFERENCE,
     signed: false, submitted: false, settled: false,

@@ -1253,11 +1253,18 @@ export function evaluateSentinel2(events, options = {}) {
         { eventId: v.record.id, atMs: v.record.atMs, settledAtMs: v.settledAtMs,
           deltaMs: v.record.atMs - v.settledAtMs, clockSkewMs: p.authorizationClockSkewMs });
   }
-  // Regular-interval identical settlements per sender+asset+amount.
+  // Regular-interval identical settlements per
+  // sender+DESTINATION+asset+amount. Destination is part of the key on
+  // purpose: identical-amount payroll to many different recipients at
+  // regular intervals is normal operator behavior (the outcomes
+  // benchmark caught it as a false HOLD); the bot-like shape is the
+  // same sender paying the same destination the same amount on a
+  // metronome.
   const patternGroups = new Map();
   for (const v of settled) {
-    if (!v.record.sender || !v.record.amountStroops) continue;
-    const key = canonicalJson([v.record.sender, v.record.asset, v.record.amountStroops]);
+    if (!v.record.sender || !v.record.destination || !v.record.amountStroops) continue;
+    const key = canonicalJson([v.record.sender, v.record.destination,
+      v.record.asset, v.record.amountStroops]);
     if (!patternGroups.has(key)) patternGroups.set(key, []);
     patternGroups.get(key).push(v);
   }
@@ -1274,9 +1281,10 @@ export function evaluateSentinel2(events, options = {}) {
     if (cvBps <= p.settlementRegularityMaxCvBps)
       add('SETTLEMENT_PATTERN_REGULAR', timed,
         `Sender ${timed[0].record.sender} settled ${timed.length} identical payments of ${timed[0].record.amountStroops} stroops `
-        + `(${timed[0].record.asset}) at near-identical intervals (mean ${Math.round(mean)}ms, variation ${cvBps}bps <= ${p.settlementRegularityMaxCvBps}bps threshold): `
-        + 'a regularity human payment flow does not produce.',
-        { sender: timed[0].record.sender, asset: timed[0].record.asset,
+        + `(${timed[0].record.asset}) to the same destination ${timed[0].record.destination} at near-identical intervals (mean ${Math.round(mean)}ms, variation ${cvBps}bps <= ${p.settlementRegularityMaxCvBps}bps threshold): `
+        + 'a metronome regularity to one recipient that human payment flow does not produce.',
+        { sender: timed[0].record.sender, destination: timed[0].record.destination,
+          asset: timed[0].record.asset,
           amountStroops: timed[0].record.amountStroops, observedCount: timed.length,
           minCount: p.settlementPatternMinCount, intervalsMs: intervals,
           meanIntervalMs: Math.round(mean), intervalCvBps: cvBps,

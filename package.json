@@ -12,7 +12,12 @@
     "validate": "node scripts/validate.mjs",
     "pilot": "node scripts/pilot.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "mutation": "node scripts/mutation-test.mjs"
+    "mutation": "node scripts/mutation-test.mjs",
+    "demo:judge": "node demo/judge-demo.mjs",
+    "verify:testnet-anchor": "bash scripts/verify-testnet-anchor.sh",
+    "deploy:testnet": "bash scripts/deploy-testnet.sh",
+    "outcomes": "node demo/distributed2-outcomes.mjs",
+    "bench:v2": "node demo/bench-v2.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

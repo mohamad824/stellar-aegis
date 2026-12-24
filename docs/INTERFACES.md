@@ -330,6 +330,29 @@ schema creation is idempotent and advisory-lock serialized.
   report), anchor vars above. No other env configuration; no config
   files.
 
+## 8b. V2 outcome/stage interfaces (25 Dec 2026)
+
+All exported from `src/index.mjs` and declared in `types/aegis.d.ts`:
+
+- `runDistributed2Sweep(opts)` / `classifyDistributedOutcome(result)` /
+  `formatDistributed2Markdown(report)` (`src/distributed2.mjs`):
+  deterministic sweep, outcome RECOVERED/HELD_SAFE/VIOLATION per run,
+  invariant gate in `report.ok`. Simulation-labelled in every report.
+- `runSentinelOutcomes({variantsPerClass})` /
+  `formatSentinelOutcomesMarkdown(report)`
+  (`src/sentinel-outcomes.mjs`): labelled corpus confusion counts;
+  `falseAllow` is the gated dangerous error.
+- `verifyPublicVerificationPackageStaged(json, opts)` /
+  `...StagedAsync` / `PROOF_STAGES` (`src/proof-network.mjs`):
+  8 stages, `anchored`/`trustLevel` never upgrade an unanchored or
+  signature-unverified package.
+- `validateApiKey(apiKey)` (`src/rest.mjs`): throws on a
+  present-but-invalid key; REST auth is checked before body parsing
+  on the wire and 401 carries `code: "UNAUTHORIZED"` +
+  `WWW-Authenticate: Bearer`.
+- `checkClaimConsistency(docs)` (`src/claim-consistency.mjs`):
+  cross-document headline/limit gate used by the test suite.
+
 ## 9. Known interface gaps (tracked in audit report)
 
 1. Package `exports`/`types`/`bin` incomplete — typed subpath not

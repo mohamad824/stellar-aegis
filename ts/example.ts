@@ -67,3 +67,21 @@ const badVerdict: RiskVerdict = 'MAYBE';
 // @ts-expect-error basis is 'fact' | 'heuristic'
 const badBasis: ThreatFinding['basis'] = 'guess';
 console.log(badPayout, badVerdict, badBasis);
+
+// V2 surfaces: staged proof verification never upgrades trust, and the
+// outcomes/sweep reports carry their dangerous-error counts explicitly.
+import {
+  verifyPublicVerificationPackageStaged, runSentinelOutcomes,
+  runDistributed2Sweep, validateApiKey, type SentinelDecision,
+} from 'stellar-aegis';
+declare const packageJson: string;
+const staged = verifyPublicVerificationPackageStaged(packageJson);
+const anchored: boolean = staged.anchored;
+const outcomes = runSentinelOutcomes({ variantsPerClass: 1 });
+const falseAllow: number = outcomes.falseAllow;
+const sweep = runDistributed2Sweep({ seeds: ['ts'], nodeCounts: [3],
+  payoutCounts: [20] });
+const sweepOk: boolean = sweep.ok;
+const key: string | null = validateApiKey('example-key');
+const sentinelDecision: SentinelDecision = 'UNKNOWN';
+console.log(anchored, falseAllow, sweepOk, key !== null, sentinelDecision);

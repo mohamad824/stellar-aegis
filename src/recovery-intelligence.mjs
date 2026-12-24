@@ -37,13 +37,31 @@ const quorumSize = voters => Math.floor(voters / 2) + 1;
 // writer must present; once a higher token exists, every older token is
 // dead forever, including after snapshot/restore (restore never goes back).
 // ---------------------------------------------------------------------------
+function validFencedMap(fenced) {
+  return fenced !== null && typeof fenced === 'object' && !Array.isArray(fenced)
+    && Object.entries(fenced).every(([id, token]) =>
+      typeof id === 'string' && id.length > 0 && isInt(token) && token > 0);
+}
+function validHolder(holder, highestToken, fenced) {
+  if (holder === null || holder === undefined) return true;
+  return typeof holder === 'object' && !Array.isArray(holder)
+    && typeof holder.nodeId === 'string' && holder.nodeId.length > 0
+    && holder.token === highestToken
+    && !(fenced[holder.nodeId] !== undefined
+      && holder.token < fenced[holder.nodeId]);
+}
+
 export class FencingAuthority {
-  constructor({ highestToken = 0, fenced = {} } = {}) {
+  constructor({ highestToken = 0, fenced = {}, holder = null } = {}) {
     if (!isInt(highestToken) || highestToken < 0)
       throw new Error('FencingAuthority: highestToken must be a non-negative integer');
+    if (!validFencedMap(fenced))
+      throw new Error('FencingAuthority: fenced must map nodeId -> positive integer token');
+    if (!validHolder(holder, highestToken, fenced))
+      throw new Error('FencingAuthority: holder must carry highestToken and not be fenced out');
     this.highestToken = highestToken;
     this.fenced = { ...fenced }; // nodeId -> token at/above which it is fenced out
-    this.holder = null;           // { nodeId, token } of the current writer
+    this.holder = holder ? { nodeId: holder.nodeId, token: holder.token } : null;
   }
   // Issue the next token to a (candidate) primary. Strictly increasing.
   issue(nodeId) {
@@ -84,16 +102,42 @@ export class FencingAuthority {
     return { highestToken: this.highestToken, fenced: { ...this.fenced },
       holder: this.holder ? { ...this.holder } : null };
   }
-  // Restore is monotonic: a snapshot older than live state is refused, so a
-  // restarted authority can never resurrect a dead token.
+  // Restore is monotonic in STATE, not only in token: a snapshot older
+  // than live state is refused, an equal-token snapshot that would
+  // unfence a node or change the holder is refused (that was a real
+  // resurrection path: same highestToken, fenced={} , holder=old
+  // primary), and a newer snapshot is merged so fencing facts are
+  // never lost (per-node max). A restarted authority can therefore
+  // never resurrect a dead token or a fenced writer.
   restore(snap) {
-    if (!snap || !isInt(snap.highestToken))
+    if (!snap || typeof snap !== 'object' || Array.isArray(snap)
+        || !isInt(snap.highestToken) || snap.highestToken < 0
+        || !validFencedMap(snap.fenced ?? {})
+        || !validHolder(snap.holder ?? null, snap.highestToken, snap.fenced ?? {}))
       return { ok: false, reason: 'malformed fencing snapshot' };
     if (snap.highestToken < this.highestToken)
       return { ok: false, reason: `snapshot token ${snap.highestToken} < live ${this.highestToken}; refusing to go backwards` };
+    const snapFenced = snap.fenced ?? {};
+    for (const [id, token] of Object.entries(this.fenced))
+      if ((snapFenced[id] ?? 0) < token && snap.highestToken === this.highestToken)
+        return { ok: false,
+          reason: `equal-token snapshot would unfence ${id} (live fenced at ${token}); refusing resurrection` };
+    if (snap.highestToken === this.highestToken) {
+      const liveHolder = this.holder?.nodeId ?? null;
+      const snapHolder = snap.holder?.nodeId ?? null;
+      if (liveHolder !== snapHolder)
+        return { ok: false,
+          reason: `equal-token snapshot changes holder ${liveHolder} -> ${snapHolder}; refusing ambiguous restore` };
+    }
+    const merged = { ...snapFenced };
+    for (const [id, token] of Object.entries(this.fenced))
+      merged[id] = Math.max(merged[id] ?? 0, token);
     this.highestToken = snap.highestToken;
-    this.fenced = { ...snap.fenced };
-    this.holder = snap.holder ? { ...snap.holder } : null;
+    this.fenced = merged;
+    this.holder = snap.holder
+      ? { nodeId: snap.holder.nodeId, token: snap.holder.token } : null;
+    if (this.holder && this.isFenced(this.holder.nodeId, this.holder.token))
+      this.holder = null;
     return { ok: true, highestToken: this.highestToken };
   }
 }
@@ -108,7 +152,13 @@ export class FencingAuthority {
 export function analyzeStaleReservations(reservations = [], {
   nowMs = Date.now(), fencedNodeIds = [], ledgerEvidence = null,
 } = {}) {
-  const fenced = new Set(fencedNodeIds);
+  if (!Array.isArray(reservations))
+    return { rows: [{ id: null, idempotencyKey: null, ownerNodeId: null,
+        status: null, class: 'malformed', reclaimable: false,
+        blocksFailover: true,
+        detail: 'reservations is not an array; fail-closed, manual review' }],
+      summary: { malformed: 1 }, reclaimableIds: [], blockingIds: [null] };
+  const fenced = new Set(Array.isArray(fencedNodeIds) ? fencedNodeIds : []);
   const settledKeys = new Set(ledgerEvidence?.settledKeys ?? []);
   const settledHashes = new Set(ledgerEvidence?.settledHashes ?? []);
   const byKey = new Map();
@@ -171,7 +221,20 @@ export function reconcileAfterFailover(expected = [], ledgerPayments = [], {
 } = {}) {
   const ledgerFresh = isFiniteNum(ledgerCheckedAtMs)
     && ledgerCheckedAtMs <= nowMs && nowMs - ledgerCheckedAtMs <= maxLedgerAgeMs;
-  const successful = ledgerPayments.filter(p => p?.successful !== false);
+  if (!Array.isArray(expected) || !Array.isArray(ledgerPayments)
+      || !Array.isArray(reservations))
+    return { rows: [], summary: { unknown: 1 }, ledgerFresh: false,
+      reissueEligibleKeys: [],
+      violations: [{ type: 'malformed_reconciliation_input',
+        detail: 'expected/ledgerPayments/reservations must be arrays; refusing to classify or reissue' }] };
+  // Only an explicit successful===true is settlement evidence. A
+  // payment record with a missing/unknown success flag is ambiguous:
+  // it must neither prove settlement nor prove absence (reissue).
+  const successful = ledgerPayments.filter(p => p?.successful === true);
+  const ambiguous = ledgerPayments.filter(p => p
+    && p.successful !== true && p.successful !== false);
+  const ambiguousKeys = new Set(ambiguous.map(p => p.idempotencyKey).filter(Boolean));
+  const ambiguousHashes = new Set(ambiguous.map(p => p.hash).filter(Boolean));
   const byKey = new Map(), byHash = new Map();
   for (const p of successful) {
     if (p.idempotencyKey) { if (!byKey.has(p.idempotencyKey)) byKey.set(p.idempotencyKey, []); byKey.get(p.idempotencyKey).push(p); }
@@ -197,6 +260,11 @@ export function reconcileAfterFailover(expected = [], ledgerPayments = [], {
       return { idempotencyKey: e.idempotencyKey, status: 'duplicate', action: 'escalate_never_reissue',
         hashes: matches.map(p => p.hash ?? null),
         detail: 'ledger payment already consumed one-to-one by an earlier identical intent' };
+    if (ambiguousKeys.has(e.idempotencyKey)
+        || (e.hash && ambiguousHashes.has(e.hash)))
+      return { idempotencyKey: e.idempotencyKey, status: 'unknown',
+        action: 'hold_ambiguous_ledger_evidence',
+        detail: 'a ledger payment matches but its success flag is missing/unknown; neither settled nor proven-missing — never reissue on ambiguous evidence' };
     const res = resByKey.get(e.idempotencyKey);
     const maySettle = res?.submitted === true || ['unknown', 'submitted'].includes(res?.status);
     if (!ledgerFresh)
@@ -244,9 +312,21 @@ export function assessFailoverSafety(cluster = {}, {
   const blockers = [];   // cluster-level: block ANY promotion
   const warnings = [];
   const nodes = Array.isArray(cluster.nodes) ? cluster.nodes : [];
+  // Identity first: duplicated node records must not inflate the voter
+  // count, the reachable count, or fencing acks. Quorum is over
+  // DISTINCT node ids; duplicates/missing ids block promotion outright.
+  const idCounts = new Map();
+  for (const n of nodes)
+    if (typeof n?.id === 'string' && n.id)
+      idCounts.set(n.id, (idCounts.get(n.id) || 0) + 1);
+  const duplicateIds = [...idCounts].filter(([, c]) => c > 1).map(([id]) => id);
+  const missingIdCount = nodes.filter(n => typeof n?.id !== 'string' || !n.id).length;
   const voters = nodes.filter(n => n.voter !== false);
-  const reachableVoters = voters.filter(n => n.reachable === true);
-  const quorum = quorumSize(Math.max(voters.length, 1));
+  const distinctVoterIds = new Set(voters.map(n => n.id).filter(Boolean));
+  const reachableVoterIds = new Set(
+    voters.filter(n => n.reachable === true).map(n => n.id).filter(Boolean));
+  const reachableVoters = [...reachableVoterIds];
+  const quorum = quorumSize(Math.max(distinctVoterIds.size, 1));
   const primaries = nodes.filter(n => n.role === 'primary');
   const primary = primaries[0] ?? null;
   const committedLsn = cluster.committedLsn;
@@ -255,27 +335,43 @@ export function assessFailoverSafety(cluster = {}, {
     : Math.max(0, ...nodes.map(n => (isInt(n.epoch) ? n.epoch : 0)));
 
   if (!nodes.length) blockers.push({ code: 'EMPTY_CLUSTER', detail: 'no nodes in snapshot' });
+  if (duplicateIds.length)
+    blockers.push({ code: 'DUPLICATE_NODE_ID',
+      detail: `node id(s) appear more than once (${duplicateIds.join(', ')}); quorum/ack counting over duplicated records is unsafe — re-observe with distinct identities` });
+  if (missingIdCount)
+    blockers.push({ code: 'NODE_ID_MISSING',
+      detail: `${missingIdCount} node record(s) carry no id; identity cannot be proven` });
   if (!isFiniteNum(cluster.fetchedAtMs) || cluster.fetchedAtMs > nowMs
       || nowMs - cluster.fetchedAtMs > maxSnapshotAgeMs)
     blockers.push({ code: 'SNAPSHOT_STALE', detail: 'cluster snapshot missing, future-dated, or stale; re-observe before deciding' });
   if (!isInt(committedLsn) || committedLsn < 0)
     blockers.push({ code: 'COMMITTED_LSN_UNKNOWN', detail: 'committedLsn unknown; cannot prove a standby holds every committed entry' });
   if (reachableVoters.length < quorum)
-    blockers.push({ code: 'NO_QUORUM', detail: `reachable voters ${reachableVoters.length}/${voters.length} < quorum ${quorum}; promoting from a minority partition risks split-brain` });
+    blockers.push({ code: 'NO_QUORUM', detail: `reachable distinct voters ${reachableVoters.length}/${distinctVoterIds.size} < quorum ${quorum}; promoting from a minority partition risks split-brain` });
   if (primaries.length > 1)
     blockers.push({ code: 'MULTIPLE_PRIMARIES', detail: `${primaries.length} nodes claim primary (${primaries.map(p => p.id).join(', ')}); split-brain already present — fence all but one first` });
 
   // Fencing proof: token above old primary epoch, quorum-acknowledged.
   const fencing = cluster.fencing ?? null;
-  const fencingAcks = new Set(fencing?.acknowledgedBy ?? []);
-  const quorumAcked = [...fencingAcks].filter(id => voters.some(v => v.id === id)).length >= quorum;
+  const fencingAcks = new Set(
+    Array.isArray(fencing?.acknowledgedBy) ? fencing.acknowledgedBy : []);
+  // Acks count only from DISTINCT, REACHABLE voters: an ack attributed
+  // to an unreachable/ghost/duplicated node proves nothing now.
+  const quorumAcked = [...fencingAcks]
+    .filter(id => reachableVoterIds.has(id)).length >= quorum;
   const primaryEpoch = isInt(primary?.epoch) ? primary.epoch : highestSeenEpoch;
   const fencingValid = !!fencing && isInt(fencing.token)
     && fencing.token > primaryEpoch && fencing.token > highestSeenEpoch
     && quorumAcked
     && (!primary || fencing.primaryId === primary.id);
+  const primaryHeartbeatFuture = !!primary
+    && isFiniteNum(primary.lastHeartbeatMs) && primary.lastHeartbeatMs > nowMs;
+  if (primaryHeartbeatFuture)
+    blockers.push({ code: 'PRIMARY_HEARTBEAT_FUTURE',
+      detail: 'primary heartbeat is future-dated; clock/evidence cannot be trusted for lease or liveness math' });
   const primaryAlive = !!primary && primary.reachable === true
     && isFiniteNum(primary.lastHeartbeatMs)
+    && primary.lastHeartbeatMs <= nowMs
     && nowMs - primary.lastHeartbeatMs <= maxHeartbeatAgeMs
     && primary.fenced !== true;
   if (primaryAlive && !fencingValid)
@@ -311,6 +407,8 @@ export function assessFailoverSafety(cluster = {}, {
       b.push({ code: 'APPLIED_LSN_UNKNOWN', detail: 'appliedLsn unknown; cannot prove replica completeness' });
     else if (isInt(committedLsn) && n.appliedLsn < committedLsn - maxLagLsn)
       b.push({ code: 'STALE_REPLICA', detail: `appliedLsn ${n.appliedLsn} < committedLsn ${committedLsn} (allowed lag ${maxLagLsn}); promoting loses committed entries` });
+    else if (isInt(committedLsn) && n.appliedLsn > committedLsn)
+      b.push({ code: 'AHEAD_OF_COMMITTED', detail: `appliedLsn ${n.appliedLsn} > committedLsn ${committedLsn}; uncommitted/divergent tail is unproven — never promote an unproven history` });
     if (n.divergent === true)
       b.push({ code: 'DIVERGENT_LOG', detail: 'standby log diverged from committed history (fork); never promote a fork' });
     if (cluster.committedLogDigest && n.logDigestAtCommittedLsn
@@ -342,8 +440,9 @@ export function assessFailoverSafety(cluster = {}, {
     promoteNodeId: promotable ? safe[0].nodeId : null,
     newEpoch: promotable ? fencing.token : null,
     fencingToken: fencingValid ? fencing.token : null,
-    quorum: { voters: voters.length, reachable: reachableVoters.length, needed: quorum,
-      ok: reachableVoters.length >= quorum },
+    quorum: { voters: distinctVoterIds.size, reachable: reachableVoters.length, needed: quorum,
+      ok: reachableVoters.length >= quorum && duplicateIds.length === 0
+        && missingIdCount === 0 },
     primaryId: primary?.id ?? null, primaryAlive, fencingValid,
     committedLsn: committedLsn ?? null, highestSeenEpoch,
     blockers, warnings, candidates: ranked,

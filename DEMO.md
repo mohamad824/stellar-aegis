@@ -1,6 +1,67 @@
-# Demo 60-90s (video held by Zul)
-A Safe payment ALLOW -> B destination substitution DENY -> C concurrent
-duplicate one winner -> D UNKNOWN timeout, no blind retry, ledger resolves
--> E tampered receipt INVALID -> F real testnet tx + independent verify.
-Run: npm run demo; node bin/aegis.mjs verify docs/TESTNET-EVIDENCE-10.json
-Simulations labelled; testnet hashes real (docs/TESTNET-EVIDENCE-10.json).
+# Demo — Stellar Aegis
+
+Judge one-pager: [`docs/JUDGE-BRIEFING.md`](docs/JUDGE-BRIEFING.md).
+Video held by Zul; everything below is runnable without it.
+
+## Judge demo: 9 scenarios, < 3 minutes
+
+```sh
+npm ci
+node demo/judge-demo.mjs            # live testnet anchor read-back (scenario 9)
+node demo/judge-demo.mjs --offline  # no network; scenario 9 = UNVERIFIED
+node demo/judge-demo.mjs --json     # machine-readable result
+```
+
+Scenarios run the production engines in `src/` (no Aegis mocks) and
+print PASS / UNVERIFIED / FAIL with per-scenario timing; exit 1 on any
+FAIL. Scenarios 1–8 are offline with deterministic fixture evidence
+(labelled simulated where account/ledger evidence is fixture data):
+nothing is signed, submitted, or settled, and no payment is claimed.
+
+1. **GO** — valid payment validated + reserved (GO is not a guarantee).
+2. **WILL FAIL trustline** — destination has no trustline:
+   `WILL_FAIL(DESTINATION_NO_TRUSTLINE)` + repair, before any signing.
+3. **Duplicate blocked** — exact replay blocked; 120 concurrent
+   attempts (20 mutated) → exactly 1 winner.
+4. **XDR modified** — envelope swapped after validation → final gate
+   **DO NOT SIGN**, no signing authorization; untouched XDR passes.
+5. **UNKNOWN** — uncertain outcome held `WAIT_NO_RETRY`, never
+   blind-retried or blind-reissued.
+6. **Recovery ledger** — UNKNOWN resolves only via reservation-bound
+   ledger proof; forged ledger evidence rejected.
+7. **Receipt** — sealed receipt + evidence bundle verified
+   (`UNKNOWN/not_proven`: binds the decision, claims no settlement).
+8. **Tamper rejected** — forged receipt/bundle/proof/certificate
+   INVALID; proof replay = REPLAY.
+9. **Testnet anchor** — existing Soroban anchor read back live
+   (RPC `get/count/has/submitter` + Horizon). Unreachable network or
+   `--offline` reports **UNVERIFIED**, never PASS.
+
+## Testnet anchor (real; verify read-only, do not redeploy)
+
+- Contract `CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI`:
+  https://stellar.expert/explorer/testnet/contract/CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI
+- Anchor tx `18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c`
+  (ledger 6425129):
+  https://stellar.expert/explorer/testnet/tx/18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c
+- Verify: `scripts/verify-testnet-anchor.sh` (exit 0 VERIFIED /
+  1 MISMATCH / 2 UNVERIFIED; signs and submits nothing).
+- Deployment vs invocation vs verification:
+  [`docs/TESTNET-DEPLOYMENT.md`](docs/TESTNET-DEPLOYMENT.md).
+  `scripts/deploy-testnet.sh` is a dry run by default; `--execute`
+  deploys a *new* instance with a different contract ID.
+
+## Other demo surfaces
+
+```sh
+npm run demo        # end-to-end simulated fixture walkthrough
+npm test            # full test suite (incl. judge-demo tests)
+node bin/aegis.mjs verify docs/TESTNET-EVIDENCE-10.json
+```
+
+Real testnet evidence (10 scenarios, hash-chained; head is the anchored
+hash): `docs/TESTNET-EVIDENCE-10.json`. Browser path and CLI
+verification: [`docs/DEMO-INSTRUCTIONS.md`](docs/DEMO-INSTRUCTIONS.md).
+
+Honest limits: pilot 0, independent reviewer 0, traction 0; testnet
+only; simulations labelled, never presented as settlement.

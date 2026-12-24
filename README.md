@@ -191,8 +191,10 @@ node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results (final commit `f6191f9`): JS 123 pass /
-  16 skipped locally, Rust kernel 57/57, fmt/clippy clean; PostgreSQL
+  Latest operator-run results: JS suite: 250 pass / 0 fail / 16 skipped
+  locally (PostgreSQL suites skip without a server; see
+  TEST-RESULTS.md), Rust kernel 57/57 at `f6191f9`, fmt/clippy clean;
+  PostgreSQL
   suites (JS 16/16 + Rust 15/15) run in CI against a real server
   (TEST-RESULTS.md). One-command reproduction: `npm run validate`.
   Self-serve pilot kit: `npm run pilot` (docs/PILOT-KIT.md) — pilot
@@ -252,6 +254,59 @@ in-process only; out-of-band signing bypassing Aegis cannot be prevented
   independent reviewer/audit, traction 0/0, not production-ready,
   single-server PG simulation not multi-host production.
 
+## Distributed 2.0, Sentinel outcomes, Proof stages (25 Dec 2026)
+
+- **Distributed 2.0** (`src/distributed2.mjs`,
+  `node demo/distributed2-outcomes.mjs`): sweep of 180 fault runs
+  (5 seeds × 3/5/7 nodes × 20/50 payouts × 6 scenarios) with a
+  per-run invariant gate, not averages: RECOVERED 150, HELD_SAFE 30
+  (stale-replica: promote nobody), VIOLATION 0; duplicate settlements
+  0 (2,157 attempts prevented), lost 0/6,300, trace-audited
+  consistency violations 0, reconciliation 500/500 with 0 dangerous
+  false reissues. Deterministic single-host simulation, logical
+  clock — not multi-host proof. Report:
+  docs/DISTRIBUTED2-SENTINEL-OUTCOMES.md.
+- **Sentinel outcomes** (`src/sentinel-outcomes.mjs`): labelled
+  corpus, 180 cases (18 classes × 10 variants): **false ALLOW 0**,
+  attack HOLD 90/90, unassessable held 40/40, benign ALLOW 40/50 —
+  the 10 false HOLDs are one declared trade-off class (legitimate
+  payroll burst after a quiet baseline is indistinguishable from a
+  compromised-key burst on timing alone). The benchmark also caught
+  and fixed a false HOLD: identical-amount regular payroll to many
+  recipients now ALLOWs (metronome rule is destination-keyed);
+  metronome payments to one destination still HOLD. Synthetic
+  corpus, not field precision/recall (pilot 0).
+- **Proof stages** (`verifyPublicVerificationPackageStaged[Async]`):
+  8 named stages (structure → digest-seal → batch-commitment →
+  merkle-proofs → receipts → anchor-relation → signatures →
+  trust-anchor), each PASS/FAIL/UNKNOWN/SKIPPED/UNANCHORED. Without
+  an expected root/digest from a trusted channel the result is
+  `internally-consistent-only-unanchored`, never upgraded to trusted;
+  sync verification never assumes Ed25519 signatures (UNKNOWN), the
+  async verifier checks them cryptographically.
+- **Negative auth** (`src/rest.mjs`, `test/negative-auth.test.mjs`):
+  a present-but-invalid `apiKey` (empty/non-string) throws at
+  construction instead of silently disabling auth; malformed,
+  array-valued, wrong-scheme or smuggled tokens get 401 before body
+  parsing; body cap counts bytes. Still a shared-secret check, not
+  production auth — put a real gateway in front.
+- **Fail-closed fixes from this pass**: fencing restore can no
+  longer resurrect a fenced writer via an equal-token snapshot;
+  duplicate node ids cannot inflate quorum/fencing acks (acks count
+  only from distinct reachable voters); a ledger payment with a
+  missing/unknown success flag is neither settled nor proven-missing
+  (never reissued); ahead-of-committed replicas and future-dated
+  primary heartbeats block promotion.
+- **Claim consistency** (`src/claim-consistency.mjs`): README,
+  CLAIMS, TEST-RESULTS and the competitive doc must carry identical
+  JS headline counts and the honest limits (pilot 0, no independent
+  reviewer, not production-ready); drift or a positive upgrade
+  claim fails the test suite.
+- Benchmarks refreshed from an actual run incl. Sentinel 2.0 batch,
+  outcomes corpus, staged package verification and the Distributed
+  2.0 sweep: docs/BENCHMARKS-V2.md (local decision cost on a shared
+  VM, not capacity or an SLO).
+
 ## Eight questions (submission summary, Fase 6–11)
 
 1. **What problem?** Sending a Stellar payment is easy; knowing it
@@ -270,7 +325,7 @@ in-process only; out-of-band signing bypassing Aegis cannot be prevented
 4. **Why Stellar?** Cheap, fast, final payments with issued assets and
    trustlines are exactly where preflight + recovery matter; Horizon
    gives the public ledger evidence settlement proof is built on.
-5. **What is proven?** 2,000 shared Rust↔JS parity vectors
+5. **What is proven?** 5,000 shared Rust↔JS parity vectors
    (differential, CI-gated); verified-settlement-only production path;
    PostgreSQL races 8/32/100/200 clients exactly-one-winner (one
    server simulation); 10-scenario real testnet demo with every
@@ -291,7 +346,7 @@ in-process only; out-of-band signing bypassing Aegis cannot be prevented
    operator pilot on a real failed payout, published either way;
    then production multi-host deployment evidence.
 
-## Fase 6–11 hardening (historical; parity since extended to 2,000, Soroban anchor deployed — see TEST-RESULTS ELITE)
+## Fase 6–11 hardening (historical; parity since extended to 5,000, Soroban anchor deployed — see TEST-RESULTS ELITE)
 
 - **Fase 6 parity:** `test-vectors/parity-vectors.json` — 1,200
   deterministic cases (verdict/reservation/gate/settlement/recovery/

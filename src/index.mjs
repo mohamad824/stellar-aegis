@@ -47,3 +47,15 @@ export { Sentinel, evaluateSentinel, explainSentinel, SENTINEL_DECISIONS, SENTIN
 export { buildProofBatch, getProof, verifyProof, exportProofBatch, importAndVerifyProof, ProofNetworkRegistry, PROOF_STATUSES } from './proof-network.mjs';
 export { assessFailoverSafety, planFailover, FencingAuthority, analyzeStaleReservations, reconcileAfterFailover, buildRecoveryEvidence, verifyRecoveryEvidence, FAILOVER_VERDICTS } from './recovery-intelligence.mjs';
 export { runFaultSuite, FAULT_SCENARIOS } from './fault-injection.mjs';
+// V2 surfaces (previously module-only, now part of the public API):
+// Sentinel 2.0 + labelled outcomes, Proof Network public packages +
+// staged verification, distributed recovery metrics + Distributed 2.0
+// sweep, independent verifier, claim-consistency gate.
+export { evaluateSentinel2, explainSentinel2, SentinelDetectionHistory, verifySentinelDetectionHistory, SENTINEL2_RULES, DEFAULT_SENTINEL2_POLICY } from './sentinel.mjs';
+export { runSentinelOutcomes, formatSentinelOutcomesMarkdown, SENTINEL_OUTCOME_CLASSES } from './sentinel-outcomes.mjs';
+export { exportPublicVerificationPackage, verifyPublicVerificationPackage, verifyPublicVerificationPackageAsync, verifyPublicVerificationPackageStaged, verifyPublicVerificationPackageStagedAsync, publicVerificationSigningMessage, PROOF_STAGES, AEGIS_SOROBAN_TESTNET_ANCHOR } from './proof-network.mjs';
+export { measureRecoveryMetrics, computeRecoveryMetrics, runReconciliationBenchmark, formatRecoveryMetricsMarkdown } from './recovery-metrics.mjs';
+export { runDistributed2Sweep, classifyDistributedOutcome, formatDistributed2Markdown, DISTRIBUTED2_OUTCOMES } from './distributed2.mjs';
+export { verifyIndependentBundle, buildExampleBundles, INDEPENDENT_FORMAT } from './independent-verifier.mjs';
+export { checkClaimConsistency, CLAIM_DOCS } from './claim-consistency.mjs';
+export { validateApiKey } from './rest.mjs';

@@ -34,9 +34,24 @@ no independent reviewer yet). JS suite 123 pass / 16 skipped locally at `f6191f9
 ## Fase 6–11 claims (operator-run, 24 Dec 2026)
 | Claim | Evidence |
 |---|---|
-| Rust↔JS decisions agree on 2,000 deterministic cases | `test-vectors/parity-vectors.json`, JS+Rust harnesses, CI `parity-differential` |
+| Rust↔JS decisions agree on 5,000 deterministic cases | `test-vectors/parity-vectors.json`, JS+Rust harnesses, CI `parity-differential` |
 | Verifier classifies VERIFIED/INVALID/INCOMPLETE/EXPIRED/UNVERIFIED incl. duplicate/missing/tamper/replay | `src/verifier.mjs`, `test/verifier.test.mjs`, CLI exit codes |
 | Sample receipt/bundle downloadable; JS-built bundle verifies in Rust | `docs/sample-*.json`, Rust `sample_bundle_from_js_verifies_in_rust` |
 | 10 testnet scenarios, all proven settlements reservation-bound + digest | `docs/TESTNET-EVIDENCE-10.json`, `test/testnet-evidence-10.test.mjs`, Horizon links |
 | Dashboard/simulator/portal compute live, not hardcoded | `index.html`/`verify.html` module imports, `test/dashboard.test.mjs` |
 | Internal receipt is not claimed as payment proof | verifier disclaimer, README Q6, DEMO-INSTRUCTIONS |
+
+## V2 claims (operator-run, 25 Dec 2026)
+
+JS suite: 250 pass / 0 fail / 16 skipped (PostgreSQL suites run in CI).
+Pilot 0, no independent reviewer, not production-ready — unchanged.
+
+| Claim | Evidence | Limit |
+|---|---|---|
+| Distributed 2.0: 180 fault runs, invariant gate PASS (RECOVERED 150 / HELD_SAFE 30 / VIOLATION 0, duplicate settlements 0, lost 0/6,300, violations 0) | `src/distributed2.mjs`, `node demo/distributed2-outcomes.mjs`, docs/DISTRIBUTED2-SENTINEL-OUTCOMES.md | Deterministic single-host simulation, logical clock; not multi-host deployment or production proof |
+| Sentinel outcomes: false ALLOW 0/180, attack HOLD 90/90, unassessable held 40/40, benign ALLOW 40/50 | `src/sentinel-outcomes.mjs`, docs/DISTRIBUTED2-SENTINEL-OUTCOMES.md | Synthetic labelled corpus; not field precision/recall. 10 false HOLDs are the declared payroll-burst trade-off class |
+| Proof stages: 8-stage package verification; unanchored packages labelled internally-consistent-only, never trusted | `verifyPublicVerificationPackageStaged[Async]` in `src/proof-network.mjs`, `test/distributed2-outcomes-stages.test.mjs` | Digest seal is tamper-evidence, not a signature; anchor is testnet, reference-only unless the anchored hash matches |
+| Negative auth: invalid apiKey throws at construction; malformed/smuggled tokens 401 before body parse | `src/rest.mjs`, `test/negative-auth.test.mjs` | Shared-secret bearer check only; no users/scopes/rate limiting — gateway required for production |
+| Fencing/quorum fail-closed: equal-token restore cannot resurrect a fenced writer; duplicate node ids cannot inflate quorum/acks; ambiguous ledger success flag never settles or reissues | `src/recovery-intelligence.mjs`, regression tests in `test/distributed2-outcomes-stages.test.mjs` | Decision layer only; orchestrator must execute plans and persist fencing state durably |
+| Claim consistency gate: headline counts + honest limits identical across README/CLAIMS/TEST-RESULTS/competitive doc | `src/claim-consistency.mjs`, test in `test/distributed2-outcomes-stages.test.mjs` | Checks stated claims for drift; does not make them true — tests and evidence do that |
+| Benchmarks refreshed from an actual run incl. Sentinel 2.0, outcomes, staged proof, Distributed 2.0 sweep | `node demo/bench-v2.mjs --write`, docs/BENCHMARKS-V2.md | Shared-VM local decision cost; not capacity, not an SLO, no competitor measured |

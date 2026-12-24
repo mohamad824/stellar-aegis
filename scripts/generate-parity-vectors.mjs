@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Deterministic shared Rust<->JS parity vectors (Fase 6): 2,000 cases,
-// 250 per category x 8 categories, same seed as the original 1,200.
+// Deterministic shared Rust<->JS parity vectors (Fase 6): 5,000 cases,
+// 625 per category x 8 categories, same seed as the original 1,200.
 // The oracle below is an INDEPENDENT spec implementation: it imports
 // nothing from src/, so both production implementations are checked
 // against the spec, not against each other. Regenerate:
@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
-const PER_CATEGORY = 250; // 8 categories x 250 = 2,000 cases
+const PER_CATEGORY = 625; // 8 categories x 625 = 5,000 cases
 let seed = 0x2545F491;
 const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
   seed >>>= 0; return seed / 0x100000000; };

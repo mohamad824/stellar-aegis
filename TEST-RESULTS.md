@@ -8,6 +8,39 @@ Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.m
 One-command reproduction: `npm run validate` (see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)).
 
+## Distributed 2.0 / Sentinel outcomes / Proof stages — 25 Dec 2026 (current)
+
+JS suite: 250 pass / 0 fail / 16 skipped (PostgreSQL suites run in CI
+against a real server). Pilot 0, no independent reviewer, not
+production-ready.
+
+- **Distributed 2.0 sweep** (`node demo/distributed2-outcomes.mjs`):
+  180 runs (5 seeds × 3/5/7 nodes × 20/50 payouts × 6 scenarios),
+  RECOVERED 150 / HELD_SAFE 30 / VIOLATION 0, duplicate settlements 0
+  (2,157 attempts prevented), lost 0/6,300, consistency violations 0,
+  reconciliation 500/500, dangerous false reissues 0. Single-host
+  simulation, logical clock — not multi-host proof.
+  docs/DISTRIBUTED2-SENTINEL-OUTCOMES.md.
+- **Sentinel outcomes**: 180 labelled cases, false ALLOW 0, attack
+  HOLD 90/90, unassessable held 40/40, benign ALLOW 40/50 (10 false
+  HOLDs = declared payroll-burst trade-off). Synthetic corpus, not
+  field precision/recall.
+- **Proof stages**: 8-stage staged verifier; unanchored =
+  internally-consistent-only; sync signatures UNKNOWN, async Ed25519
+  verified (real keypair test, forged signature INVALID).
+- **Negative auth**: invalid apiKey throws at construction; 401
+  before body parse on the wire; byte-accurate body cap.
+- **Fail-closed fixes with regression tests**: fencing equal-token
+  restore resurrection, duplicate-voter quorum/ack inflation,
+  ambiguous ledger success flag, ahead-of-committed replica,
+  future primary heartbeat, regular-payroll false HOLD.
+- **Benchmarks**: `node demo/bench-v2.mjs --write` re-run actual
+  (12 workloads incl. sentinel2_batch_100, sentinel_outcomes_180,
+  proof_staged_package_1024, distributed2_sweep_12) —
+  docs/BENCHMARKS-V2.md.
+- **Claim consistency**: headline counts and honest limits gated
+  across README/CLAIMS/TEST-RESULTS/competitive doc by test.
+
 ## Elite engineering — 25 Dec 2026
 
 Sentinel + Proof Network (Merkle) + Recovery Intelligence + fault injection: JS **196 pass / 0 fail / 16 skipped** (PostgreSQL in CI), new suites 52/52. Fault suite (seed aegis-1): duplicate settlements 0, lost 0, consistency violations 0, stale-replica NO_SAFE_STANDBY. Simulation labelled, not multi-host production proof.
@@ -19,7 +52,7 @@ Root cause: commit `aa595fe` grew parity vectors 1,200 → 2,000 but
 `PARITY VECTORS EXECUTED: 1200 cases`; all 8 Rust parity tests passed
 (marker printed `2000 cases`), the grep exited 1. Reproduced locally
 with the exact CI step. Fix: CI derives the expected count from
-`test-vectors/parity-vectors.json` (floor 2,000), requires the JS and
+`test-vectors/parity-vectors.json` (floor 5,000), requires the JS and
 Rust EXECUTED markers plus non-zero pass / zero skipped-ignored
 summaries. Edge regression added both languages (malformed, missing,
 boundary, overflow, duplicate, UNKNOWN); it exposed an amount-overflow

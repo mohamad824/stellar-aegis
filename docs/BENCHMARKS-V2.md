@@ -6,8 +6,8 @@ docs/BENCHMARKS.md, docs/BENCHMARKS-TOP5.md, docs/BENCHMARKS-ELITE.md.
 
 ## Environment (this run)
 
-- Date (UTC): 2026-12-24T22:45:37.931Z
-- Commit: `ad7178c` (working tree may carry uncommitted files)
+- Date (UTC): 2026-12-24T23:10:17.825Z
+- Commit: `4c6d75b` (working tree may carry uncommitted files)
 - CPU: AMD EPYC 9D64 88-Core Processor (4 cores visible), RAM 7.8 GiB
 - Platform: linux x64 7.0.0-58-generic
 - Node v24.22.1, @stellar/stellar-sdk 17.4.0
@@ -36,25 +36,38 @@ negative after a collection). Workloads:
   evidence build + standalone verify.
 - `recovery_reconcile_1000`: `reconcileAfterFailover`, 1000 intents
   vs 500 ledger payments.
+- `sentinel2_batch_100`: `evaluateSentinel2` over 100 events
+  (v1 + 22-signal 2.0 layer).
+- `sentinel_outcomes_180`: full labelled outcomes corpus
+  (180 cases; false-ALLOW must stay 0 — checked before measuring).
+- `proof_staged_package_1024`: 8-stage verification of a public
+  package over a 1024-leaf batch, anchored to the expected root.
+- `distributed2_sweep_12`: Distributed 2.0 sweep, 12 fault runs
+  (1 seed × 3/5 nodes × 20 payouts × 6 scenarios) + reconciliation
+  benchmark; invariant gate must pass before measuring.
 
 ## Results (microseconds per operation unless unit says batch)
 
 | Workload | Unit | Batch × batches | p50 | p95 | p99 | ops/s @ p50 | heap Δ KiB | RSS Δ KiB |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| validate_before | payment | 500 × 30 | 26.15 | 53.60 | 92.54 | 38,247 | -15100 | 1816 |
-| validate_after_v2_sentinel | payment | 500 × 30 | 229.7 | 497.4 | 764.5 | 4,353 | -2350 | 5332 |
-| sentinel_batch_100 | batch of 100 events | 20 × 30 | 11649.8 | 25137.5 | 29992.3 | 86 | 10192 | 1904 |
-| proof_verify_before_receipt | receipt | 1000 × 30 | 73.36 | 177.5 | 197.9 | 13,631 | 20206 | 512 |
-| proof_verify_after_merkle1024 | proof (10 Merkle steps) | 1000 × 30 | 367.9 | 1015.3 | 1099.0 | 2,718 | 9400 | 184 |
-| recovery_before_assess | cluster assessment | 200 × 30 | 2.783 | 10.43 | 11.22 | 359,315 | 5068 | 0 |
-| recovery_after_plan_evidence | plan+evidence+verify | 200 × 30 | 240.1 | 457.6 | 474.9 | 4,166 | 91 | 448 |
-| recovery_reconcile_1000 | batch of 1000 intents | 10 × 20 | 417.3 | 581.7 | 693.0 | 2,396 | 10763 | 128 |
+| validate_before | payment | 500 × 30 | 25.93 | 37.96 | 54.53 | 38,572 | 17185 | 5504 |
+| validate_after_v2_sentinel | payment | 500 × 30 | 216.4 | 335.6 | 371.6 | 4,620 | -2484 | 5128 |
+| sentinel_batch_100 | batch of 100 events | 20 × 30 | 9976.7 | 16150.8 | 29317.5 | 100 | 9969 | 17664 |
+| proof_verify_before_receipt | receipt | 1000 × 30 | 75.87 | 99.13 | 99.79 | 13,181 | 20196 | 640 |
+| proof_verify_after_merkle1024 | proof (10 Merkle steps) | 1000 × 30 | 262.7 | 317.2 | 399.0 | 3,807 | 9413 | 128 |
+| recovery_before_assess | cluster assessment | 200 × 30 | 4.926 | 6.365 | 9.739 | 203,003 | 22763 | 0 |
+| recovery_after_plan_evidence | plan+evidence+verify | 200 × 30 | 168.8 | 379.7 | 417.0 | 5,922 | -14726 | 384 |
+| sentinel2_batch_100 | batch of 100 events | 20 × 30 | 17342.6 | 31280.0 | 33458.4 | 58 | -5892 | 70400 |
+| sentinel_outcomes_180 | labelled corpus (180 cases) | 2 × 10 | 245968.6 | 300048.7 | 300048.7 | 4 | -44924 | 3456 |
+| proof_staged_package_1024 | package (1024 leaves, 8 stages) | 5 × 20 | 494177.2 | 610729.6 | 708642.2 | 2 | 94555 | 58680 |
+| distributed2_sweep_12 | sweep (12 runs) | 1 × 10 | 14205.0 | 18349.4 | 18349.4 | 70 | -35924 | 0 |
+| recovery_reconcile_1000 | batch of 1000 intents | 10 × 20 | 432.7 | 664.4 | 679.5 | 2,311 | -18341 | 128 |
 
 ## Before/after reading
 
-- **validate**: before p50 26.15 µs → after 229.7 µs (8.79× the before cost; the after path does strictly more work — this is overhead quantified, not a speedup claim).
-- **proof**: before p50 73.36 µs → after 367.9 µs (5.01× the before cost; the after path does strictly more work — this is overhead quantified, not a speedup claim).
-- **recovery**: before p50 2.783 µs → after 240.1 µs (86.26× the before cost; the after path does strictly more work — this is overhead quantified, not a speedup claim).
+- **validate**: before p50 25.93 µs → after 216.4 µs (8.35× the before cost; the after path does strictly more work — this is overhead quantified, not a speedup claim).
+- **proof**: before p50 75.87 µs → after 262.7 µs (3.46× the before cost; the after path does strictly more work — this is overhead quantified, not a speedup claim).
+- **recovery**: before p50 4.926 µs → after 168.8 µs (34.28× the before cost; the after path does strictly more work — this is overhead quantified, not a speedup claim).
 
 Historical reference (not a same-run comparison): docs/BENCHMARKS-TOP5.md
 recorded `validateAssurance` ×1000 median 7.49 ms on 24 Dec 2026
@@ -71,6 +84,10 @@ check — different run, possibly different host load.
 - Shared VM: p95/p99 include scheduler/GC noise from neighbouring
   work; treat tails as indicative, not an SLO. Re-run on quiet,
   dedicated hardware before quoting capacity.
+- Staged package verification scales with the proofs/receipts the
+  package carries (this fixture: all 1024 proofs + 1024 receipts,
+  each Merkle-verified); a single-proof package costs ~one
+  `proof_verify_after_merkle1024`, not the full-package number.
 - Sentinel cost grows with batch size and rule interactions;
   `sentinel_batch_100` is one point, not a scaling curve. Proof
   verify grows logarithmically in batch size (10 steps at 1024
