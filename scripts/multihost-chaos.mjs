@@ -42,7 +42,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 export function discoverPgBin(env = process.env, home = homedir()) {
   const has = d => d && existsSync(join(d, 'initdb')) &&
     existsSync(join(d, 'postgres')) && existsSync(join(d, 'pg_ctl'));
-  if (has(env.PRAESIDIUM_PG_BIN)) return env.PRAESIDIUM_PG_BIN;
+  if (env.PRAESIDIUM_PG_BIN) return has(env.PRAESIDIUM_PG_BIN) ? env.PRAESIDIUM_PG_BIN : null;
   for (const d of (env.PATH || '').split(':')) if (has(d)) return d;
   try {
     for (const v of readdirSync('/usr/lib/postgresql').sort().reverse())
