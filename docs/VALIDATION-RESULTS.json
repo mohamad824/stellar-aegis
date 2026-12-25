@@ -1,0 +1,105 @@
+{
+  "kind": "stellar-praesidium/validation-results",
+  "generatedAt": "2026-12-25T19:44:43.105Z",
+  "commit": "cefdc9ad138652f8584f39cdd671bdc4b1f1e4ba",
+  "runner": "project operator (NOT an independent reviewer)",
+  "note": "Aggregated from committed evidence + one offline demo A-G re-run. Author/CI evidence is not external validation; external, pilot, and production stay NOT_PROVEN until real evidence exists. Publish pass or fail.",
+  "categories": {
+    "author": {
+      "status": "PROVEN_OPERATOR_RUN",
+      "jsSuiteExpectedPass": 456,
+      "demoAG": {
+        "ok": true,
+        "label": "SIMULATION (A-G offline fixture evidence; nothing signed, submitted, or settled)",
+        "outcomes": [
+          "A:GO",
+          "B:RISKY",
+          "C:WILL FAIL",
+          "D:BLOCKED",
+          "E:UNKNOWN",
+          "F:SETTLED",
+          "G:REJECTED + UNVERIFIED"
+        ]
+      },
+      "benchmarkCritical": {
+        "at": "2026-12-25T19:44:41.033Z",
+        "commit": "cefdc9ad138652f8584f39cdd671bdc4b1f1e4ba",
+        "workloads": [
+          "validate_assurance",
+          "duplicate_guard_reserve",
+          "sentinel_batch_100",
+          "receipt_seal_verify",
+          "reconcile_1000_intents"
+        ],
+        "allZeroErrors": true
+      },
+      "evidence": [
+        "TEST-RESULTS.md",
+        "docs/INDEPENDENT-VALIDATION.json",
+        "docs/BENCHMARKS-CRITICAL.json",
+        "npm run demo:a-g"
+      ]
+    },
+    "ci": {
+      "status": "WORKFLOWS_PRESENT_GREEN_VERIFIED_ON_GITHUB",
+      "workflows": [
+        "api-security.yml",
+        "ci.yml",
+        "codeql.yml",
+        "database-integrity.yml",
+        "differential-testing.yml",
+        "distributed-chaos.yml",
+        "docs-consistency.yml",
+        "fuzzing.yml",
+        "independent-validation-package.yml",
+        "independent-verification.yml",
+        "javascript-quality.yml",
+        "multihost-chaos.yml",
+        "performance.yml",
+        "physical-multihost-chaos.yml",
+        "rust-quality.yml",
+        "rust-security.yml",
+        "stellar-testnet.yml",
+        "supply-chain-security.yml"
+      ],
+      "workflowCount": 18,
+      "note": "This aggregator does not assert a green run; check GitHub Actions for the commit above. Two-VM chaos run id is recorded in docs/DISTRIBUTED-RELIABILITY.json.",
+      "distributed": {
+        "proven": [
+          "physical two-VM PostgreSQL chaos (two separate GitHub Actions runner VMs)",
+          "PostgreSQL multi-client reservation races in CI (8/32/100/200 clients, one server)",
+          "network-namespace isolation chaos on one VM/kernel",
+          "duplicate-signing burn + signed authorization consumption shared cross-process"
+        ],
+        "notProven": [
+          "production multi-host/multi-server deployment",
+          "chassis/AZ anti-affinity of the two CI runner VMs",
+          "multi-host shared burn/authorization registry",
+          "async-replication failover without committed-reservation loss",
+          "customer pilot (0), independent reviewer (0), security audit"
+        ]
+      }
+    },
+    "external": {
+      "status": "NOT_PROVEN",
+      "independentReviewer": 0,
+      "securityAudit": false,
+      "howToChange": "someone other than the author clones, runs npm run validate, and publishes validation-report.json via docs/REVIEWER-RESULT-TEMPLATE.md (pass or fail)"
+    },
+    "pilot": {
+      "status": "NOT_PROVEN",
+      "externalOperators": 0,
+      "willingnessToPayMeasured": false,
+      "howToChange": "one external operator runs the self-serve testnet pilot kit (docs/PILOT-KIT.md) and publishes metrics/feedback; a dry run is not a pilot"
+    },
+    "production": {
+      "status": "NOT_PROVEN",
+      "productionReady": false,
+      "deploymentProven": false,
+      "howToChange": "a real operator deployment on mainnet with published operational evidence; testnet proof is not production proof"
+    }
+  },
+  "pilot": 0,
+  "independentReviewer": 0,
+  "productionReady": false
+}

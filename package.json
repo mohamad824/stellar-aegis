@@ -47,7 +47,11 @@
     "wtp:analyze": "node scripts/wtp-analyze.mjs",
     "readiness:gate": "node scripts/readiness-gate.mjs",
     "demo:core": "node scripts/core-workflow-demo.mjs",
-    "validate:top5": "node scripts/top5-validation.mjs"
+    "validate:top5": "node scripts/top5-validation.mjs",
+    "demo:a-g": "node scripts/demo-a-g.mjs",
+    "bench:critical": "node scripts/benchmark-critical.mjs",
+    "validate:independent": "node scripts/independent-validation.mjs",
+    "reliability:distributed": "node scripts/distributed-reliability.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

@@ -1,0 +1,52 @@
+{
+  "kind": "stellar-praesidium/distributed-reliability",
+  "generatedAt": "2026-12-25T19:44:41.587Z",
+  "commit": "cefdc9ad138652f8584f39cdd671bdc4b1f1e4ba",
+  "source": "docs/INDEPENDENT-VALIDATION.json honestStatus.postgresEvidence (operator-run; aggregated, not re-run by this script)",
+  "proven": [
+    {
+      "claim": "physical two-VM PostgreSQL chaos (two separate GitHub Actions runner VMs)",
+      "status": "PROVEN_OPERATOR_RUN",
+      "runId": "51739053477",
+      "verdict": "16/16",
+      "duplicate": 0,
+      "lostAcked": "0/18",
+      "lostSyncAcked": "0/10",
+      "limits": "chassis/AZ anti-affinity NOT guaranteed by GitHub; not a production multi-server deployment; async-replication failover can lose a committed reservation"
+    },
+    {
+      "claim": "PostgreSQL multi-client reservation races in CI (8/32/100/200 clients, one server)",
+      "status": "PROVEN_IN_CI",
+      "report": "docs/POSTGRESQL-CHAOS-REPORT.md",
+      "limits": "one PostgreSQL server; not partition/failover proof"
+    },
+    {
+      "claim": "network-namespace isolation chaos on one VM/kernel",
+      "status": "PROVEN_OPERATOR_RUN",
+      "report": "docs/PHYSICAL-MULTIHOST-CHAOS-20261225.md",
+      "limits": "one VM, one kernel: boundary proof, explicitly not physical multi-host"
+    },
+    {
+      "claim": "duplicate-signing burn + signed authorization consumption shared cross-process",
+      "status": "PROVEN_OPERATOR_RUN",
+      "limits": "one host/shared filesystem via locked file registry; not multi-host; unsigned authorization is in-process only"
+    }
+  ],
+  "notProven": [
+    "production multi-host/multi-server deployment",
+    "chassis/AZ anti-affinity of the two CI runner VMs",
+    "multi-host shared burn/authorization registry",
+    "async-replication failover without committed-reservation loss",
+    "customer pilot (0), independent reviewer (0), security audit"
+  ],
+  "reports": [
+    "docs/PHYSICAL-MULTIHOST-CHAOS-20261225.md",
+    "docs/MULTIHOST-CHAOS-20261225.md",
+    "docs/TWO-RUNNER-CHAOS-20261225.md",
+    "docs/POSTGRESQL-CHAOS-REPORT.md",
+    "docs/DISTRIBUTED2-SENTINEL-OUTCOMES.md"
+  ],
+  "pilot": 0,
+  "independentReviewer": 0,
+  "productionReady": false
+}

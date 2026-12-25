@@ -1,0 +1,37 @@
+{
+    "generatedAt": "2026-12-25T19:43:35Z",
+    "independentReviewer": 0,
+    "kind": "stellar-praesidium/pilot-metrics",
+    "nextProofThatMatters": "one external operator runs the self-serve testnet pilot kit without author help and publishes metrics/feedback, pass or fail",
+    "note": "Honest zeros: no external operator pilot has happened. Operator-led testnet runs by the author are recorded separately and are not pilot evidence. Nothing here is customer, willingness-to-pay, or production evidence.",
+    "operatorLedTestnetEvidenceNotPilot": {
+        "operator100": "docs/OPERATOR-100-TESTNET-20261225.md (operator-run)",
+        "pilotValidationScenarios": "15/15 PASS (docs/PILOT-RESULTS.md, operator-led, disposable friendbot accounts)",
+        "selfServiceKit": "docs/PILOT-KIT.md + npm run pilot (ready, unused by any external operator)"
+    },
+    "pilot": {
+        "duplicatePaymentsPreventedByOperator": null,
+        "externalOperators": 0,
+        "feedbackReceived": 0,
+        "integrationTimeMeasuredHours": null,
+        "operatorTimeSavedMinutes": null,
+        "operatorsCompleted": 0,
+        "operatorsStarted": 0,
+        "reconciliationAccuracyByOperator": null,
+        "status": "NOT_COMPLETED",
+        "unknownOutcomesResolvedByOperator": null,
+        "usabilityScore": null,
+        "willingnessToPay": {
+            "measured": false,
+            "payingCustomers": 0,
+            "pricePointsTested": [],
+            "revenueUsd": 0
+        }
+    },
+    "productionReady": false,
+    "traction": {
+        "forks": 0,
+        "note": "as recorded 25 Dec 2026 in docs/INDEPENDENT-VALIDATION.json",
+        "stars": 0
+    }
+}
