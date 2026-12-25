@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 22952bd
+commit: 077a08e
 timestamp: 2026-12-25T08:00:16Z
 reproduction: npm ci && npm run pilot
 result: operator workflow shipped; pilot 0, no customer validation claimed

@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 26ec0a1
+commit: 077a08e
 timestamp: 2026-12-25T06:12:06Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 26ec0a1; JS 357 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, not production-ready
+result: synchronized to anchor 077a08e; JS 362 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, not production-ready
 validation: operator-run
 -->
 
@@ -24,7 +24,7 @@ GateCheck + SettleBack = Stellar Praesidium
 | Rust main engine | Verdict, reservation, final gate, diagnosis/recovery decision, fee-bump pricing decided in Rust | `cargo test` 62/62 at `2c23fd5` clean clone (57/57 at `f6191f9`) + PostgreSQL suites JS 16/16 / Rust 15/15 in CI, CI rust-kernel job | JS layer remains Horizon/XDR transport; kernel decision core in-memory; shared-host safety via the PostgreSQL transactional store above; production multi-host deployment not proven |
 | No custody, no keys, no execution | No signing code in product path | Code inspection; receipt states it | Signer is outside Praesidium |
 
-Known gaps, stated plainly (synchronized 25 Dec 2026 to `26ec0a1`):
+Known gaps, stated plainly (synchronized 25 Dec 2026 to `077a08e`):
 customer pilot 0 (highest impact), no independent reviewer, no
 independent validation, no security audit, traction 0 stars / 0 forks,
 not production-ready. Physical multi-host evidence is one operator-run
@@ -35,7 +35,7 @@ standby 63/63, duplicate=0, lostAcked=0/18, lostSyncAcked=0/10,
 anti-affinity is not guaranteed by GitHub, and that is not a production
 multi-server deployment. Signing authorization remains in-process; the
 shared signing-burn registry is single-host/shared-filesystem.
-Current anchor `26ec0a1` is operator-run (JS suite: 357 pass / 0 fail / 18 skipped; earlier clean-clone reproduction at `2c23fd5` was JS 336/0/18,
+Current anchor `077a08e` is operator-run (JS suite: 362 pass / 0 fail / 18 skipped; earlier clean-clone reproduction at `2c23fd5` was JS 336/0/18,
 Rust 62/0, judge:path 4/4, judge 8 PASS / 1 UNVERIFIED / 0 FAIL, all
 exit 0 — TEST-RESULTS.md), not independent validation.
 
@@ -43,7 +43,7 @@ Final hardening evidence: rust/tests/final_hardening.rs + test/final-hardening.t
 docs/INDEPENDENT-VALIDATION.md (reviewer packages: threat model,
 assumptions, exact reproduce commands, expected results, limitations,
 failed/skipped, production risks, async-replication data-loss window;
-no independent reviewer yet). JS suite: 357 pass / 0 fail / 18 skipped locally at anchor `26ec0a1` operator-run (18 PostgreSQL tests skip without a server and run in CI; 336/0/18 at `2c23fd5` clean clone and 123/16 at `f6191f9` are historical). Latest operator-run results in TEST-RESULTS.md; machine-readable report docs/INDEPENDENT-VALIDATION.json; SECURITY.md / ARCHITECTURE.md / THREAT-MODEL.md at repo root. The Rust core has zero mandatory external dependencies; PostgreSQL is an optional feature with additional dependencies.
+no independent reviewer yet). JS suite: 362 pass / 0 fail / 18 skipped locally at anchor `077a08e` operator-run (18 PostgreSQL tests skip without a server and run in CI; 336/0/18 at `2c23fd5` clean clone and 123/16 at `f6191f9` are historical). Latest operator-run results in TEST-RESULTS.md; machine-readable report docs/INDEPENDENT-VALIDATION.json; SECURITY.md / ARCHITECTURE.md / THREAT-MODEL.md at repo root. The Rust core has zero mandatory external dependencies; PostgreSQL is an optional feature with additional dependencies.
 | TOP5 assurance + Monitor | Deterministic verdict incl. UNVERIFIED, lifecycle, polling monitor | src/assurance.mjs, test/top5-assurance.test.mjs | Polling not real-time; GO not a guarantee |
 | P0-A ledger settlement | Settle only on Horizon evidence bound to reservation | src/ledger-settlement.mjs + testnet S1/S2/S5 hashes in docs/TESTNET-EVIDENCE.json | Horizon trusted; compare independent mirror |
 | P0-B restart recovery | Persisted machine, UNKNOWN fail-closed, reissue once | src/recovery-machine.mjs + restart test | File persistence + PostgreSQL-backed recovery repository (src/stores/postgres-recovery.mjs) |

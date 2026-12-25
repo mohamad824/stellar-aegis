@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 22952bd
+commit: 077a08e
 timestamp: 2026-12-25T08:00:16Z
 reproduction: npm ci && ./verify.sh && npm test
 result: JS 362 pass / 0 fail / 18 skipped operator-run at product commit after 22952bd; pilot 0, no independent reviewer
@@ -22,7 +22,7 @@ the five differentiators were not stated in one judge-readable report.
 After: `src/operator.mjs` (RFC4180 CSV, explainable SAFE/WARNING/
 BLOCKED/UNVERIFIED batch risk, HMAC webhooks with replay window and
 bounded retry, 100-row sample), MPP challenge/receipt adapters, this
-report set. JS 357 → 362 pass, 0 fail, 18 skipped (PostgreSQL in CI).
+report set. JS 362 → 362 pass, 0 fail, 18 skipped (PostgreSQL in CI).
 
 ## Five differentiators (shipped, evidence-linked)
 1. **Adaptive payment risk** — deterministic rules (trustline, issuer,

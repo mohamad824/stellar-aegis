@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 26ec0a1
+commit: 077a08e
 timestamp: 2026-12-25T06:12:21Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
-result: synchronized to anchor 26ec0a1 (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 357 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
+result: synchronized to anchor 077a08e (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 362 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -15,14 +15,14 @@ Machine-readable companion:
 [docs/INDEPENDENT-VALIDATION.json](docs/INDEPENDENT-VALIDATION.json).
 Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.md).
 One-command reproduction: `npm run validate` (expected judge:path
-4/4 PASS, JS suite: 357 pass / 0 fail / 18 skipped, Rust 62 pass /
+4/4 PASS, JS suite: 362 pass / 0 fail / 18 skipped, Rust 62 pass /
 0 fail, exit 0, `validation-report.json` written; see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)
 and its publication checklist).
 
 ## Live dual-Horizon + judge testnet E2E — 25 Dec 2026 (current)
 
-Operator-run; pilot 0, independent reviewer 0. JS suite: 357 pass /
+Operator-run; pilot 0, independent reviewer 0. JS suite: 362 pass /
 0 fail / 18 skipped (+3 evidence-guard tests in
 `test/dual-horizon-live.test.mjs`; +6 from key-ceremony/multi-host
 at `6283e03`). Item 5: `node scripts/dual-horizon-live.mjs` PASS
@@ -42,7 +42,7 @@ hashes from both testnet sources PASS
 
 ## Operator key rotation/revocation + reviewer package — 25 Dec 2026 (current)
 
-JS suite: 357 pass / 0 fail / 18 skipped (was 336/0/18 at
+JS suite: 362 pass / 0 fail / 18 skipped (was 336/0/18 at
 `3ebeb92`; +8 regression tests in
 `test/operator-key-rotation.test.mjs`, all passing). New
 `src/operator-key-registry.mjs`: append-only hash-chained registry

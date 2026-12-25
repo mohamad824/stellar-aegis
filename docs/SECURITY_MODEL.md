@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 22952bd
+commit: 077a08e
 timestamp: 2026-12-25T08:00:16Z
 reproduction: ./verify.sh && npm test
 result: fail-closed boundaries documented; pilot 0, no independent audit
