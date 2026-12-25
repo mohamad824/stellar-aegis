@@ -34,7 +34,8 @@
     "verify:e2e": "node scripts/verify-judge-e2e.mjs",
     "ceremony:key": "node scripts/key-rotation-ceremony.mjs",
     "ceremony:verify": "node scripts/key-rotation-ceremony.mjs --verify docs/key-ceremony-evidence-20261225.json",
-    "operator:100": "node scripts/operator-100-testnet.mjs"
+    "operator:100": "node scripts/operator-100-testnet.mjs",
+    "operator": "node scripts/operator-batch.mjs"
   },
   "engines": {
     "node": ">=22.13.0"
@@ -50,5 +51,14 @@
   "devDependencies": {
     "pg": "^8.23.1",
     "typescript": "^7.1.2"
-  }
+  },
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mohamad824/stellar-praesidium.git"
+  },
+  "homepage": "https://mohamad824.github.io/stellar-praesidium/judge.html"
 }

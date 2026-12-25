@@ -33,7 +33,7 @@ test('sample dataset: 100 rows parse and classify', () => {
   const r = classifyOperatorBatch(parsePayoutCsv(samplePayoutCsv(100)));
   assert.equal(r.total, 100);
   assert.equal(r.summary.SAFE, 100);
-  assert.equal(r.duplicateRecipients[0].count, 100);
+  assert.equal(r.duplicateRecipients.length, 0);
 });
 test('webhook: HMAC verify, replay window, bounded retry', async () => {
   const body = '{"type":"settled"}', ts = 1700000000;

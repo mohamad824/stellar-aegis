@@ -2,39 +2,39 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 19b9692
-timestamp: 2026-12-25T07:53:49.078Z
+commit: 8609d1b
+timestamp: 2026-12-25T08:14:39.100Z
 reproduction: node scripts/operator-100-testnet.mjs
 result: PASS 100/100 settled exactly once; 1 duplicate rejected; 0 pending; 1 failed recovered, 1 UNKNOWN resolved, 1 duplicate rejected; pilot 0
 validation: operator-run
 -->
 
-- Verdict: **PASS** · run `my2oz908` · base commit `19b9692`
+- Verdict: **PASS** · run `my2pq3w1` · base commit `8609d1b`
 - Reconciliation: **100/100 settled exactly once; 1 duplicate rejected; 0 pending**
 - Settled 100/100 · duplicate attempts rejected 1 · pending 0
 
 ## Transactions (refetch any hash from Horizon testnet)
 
-- batch: `1cea96ae7dbaf526b897f8598604b4f3ca4b7aeac64b61a7fae07acdbc9a9f94` ledger 6432304 successful=true — https://stellar.expert/explorer/testnet/tx/1cea96ae7dbaf526b897f8598604b4f3ca4b7aeac64b61a7fae07acdbc9a9f94
-- batch: `0d29d3c7c5c750fbdf070fa13a4440629826409c193302e658fe036be55e4424` ledger 6432305 successful=true — https://stellar.expert/explorer/testnet/tx/0d29d3c7c5c750fbdf070fa13a4440629826409c193302e658fe036be55e4424
-- batch: `dc7b13b7eb9a5a08b84c0ea3238166015f99a8c3d53f15692eae41fa31e9a1b2` ledger 6432306 successful=true — https://stellar.expert/explorer/testnet/tx/dc7b13b7eb9a5a08b84c0ea3238166015f99a8c3d53f15692eae41fa31e9a1b2
-- batch: `749632dbdafc667589ab89e6496274a4ac908de801c4b92a4b685bc04312e892` ledger 6432307 successful=true — https://stellar.expert/explorer/testnet/tx/749632dbdafc667589ab89e6496274a4ac908de801c4b92a4b685bc04312e892
-- batch: `443ffb031da008cb7ddb10903a98cb90f662e4cc7aa1845b6298990cbcf3e7a5` ledger 6432308 successful=true — https://stellar.expert/explorer/testnet/tx/443ffb031da008cb7ddb10903a98cb90f662e4cc7aa1845b6298990cbcf3e7a5
-- batch: `0973af1acc8735ea4dc486c8fbb923b31239957bb0f0c1f8e6b95f1511cd9d56` ledger 6432309 successful=true — https://stellar.expert/explorer/testnet/tx/0973af1acc8735ea4dc486c8fbb923b31239957bb0f0c1f8e6b95f1511cd9d56
-- batch: `1a1bad646b11f316bc89a97b5e8586540a181d5d7009ad25ffce859ce041ca26` ledger 6432310 successful=true — https://stellar.expert/explorer/testnet/tx/1a1bad646b11f316bc89a97b5e8586540a181d5d7009ad25ffce859ce041ca26
-- unknown-resolved: `3f0e72ba8b83b8d9fe167e876f4be7ab30e468d44b6536af30021b0d1c32ab52` ledger 6432311 successful=true — https://stellar.expert/explorer/testnet/tx/3f0e72ba8b83b8d9fe167e876f4be7ab30e468d44b6536af30021b0d1c32ab52
-- failed-fault-injection: `dec57cd15aa4170934d784ba8110a94f2bb6e0782038bdad29893a1e398ad9ae` ledger 6432312 successful=false — https://stellar.expert/explorer/testnet/tx/dec57cd15aa4170934d784ba8110a94f2bb6e0782038bdad29893a1e398ad9ae
-- recovery-trustline: `4310a808acfde51d977af45edb9b393d48ab13b6d0544a8f7b6ad0e7a007d3ab` ledger 6432313 successful=true — https://stellar.expert/explorer/testnet/tx/4310a808acfde51d977af45edb9b393d48ab13b6d0544a8f7b6ad0e7a007d3ab
-- recovery-corrected: `2f4df3815ff1fd8287def1db8326359f4b5f8ccdd5afd7aa0c46eaa9ebda962c` ledger 6432314 successful=true — https://stellar.expert/explorer/testnet/tx/2f4df3815ff1fd8287def1db8326359f4b5f8ccdd5afd7aa0c46eaa9ebda962c
+- batch: `61de7fd1c04c60736a2779f8767cc7a4bbe890050e11b1fc5b4ad3ebeaab92e1` ledger 6432554 successful=true — https://stellar.expert/explorer/testnet/tx/61de7fd1c04c60736a2779f8767cc7a4bbe890050e11b1fc5b4ad3ebeaab92e1
+- batch: `d3d0f5d1bdd55975e71369f423cdd5f1963e8909b8887aae37404589d56dac5e` ledger 6432555 successful=true — https://stellar.expert/explorer/testnet/tx/d3d0f5d1bdd55975e71369f423cdd5f1963e8909b8887aae37404589d56dac5e
+- batch: `2daf54d6e39b0c53e2f75e48723c339fe634485c3e04430b41e07eac3d4a81d3` ledger 6432556 successful=true — https://stellar.expert/explorer/testnet/tx/2daf54d6e39b0c53e2f75e48723c339fe634485c3e04430b41e07eac3d4a81d3
+- batch: `651deb4209005b0247075e198dfa332084e9ade2090b4228130e98116f609208` ledger 6432557 successful=true — https://stellar.expert/explorer/testnet/tx/651deb4209005b0247075e198dfa332084e9ade2090b4228130e98116f609208
+- batch: `16a7daa21b74353382e95dccf64c13142676b4fc1a6cad207473e5c33cacf64f` ledger 6432558 successful=true — https://stellar.expert/explorer/testnet/tx/16a7daa21b74353382e95dccf64c13142676b4fc1a6cad207473e5c33cacf64f
+- batch: `f50587deed6ac88c1dae6bb970a73016fc0284b8265b21902cd76562893d3154` ledger 6432559 successful=true — https://stellar.expert/explorer/testnet/tx/f50587deed6ac88c1dae6bb970a73016fc0284b8265b21902cd76562893d3154
+- batch: `eec1431f304a559bb16f9bcae27982b90bf967bfed9a1d0db2184d24867cc9ff` ledger 6432560 successful=true — https://stellar.expert/explorer/testnet/tx/eec1431f304a559bb16f9bcae27982b90bf967bfed9a1d0db2184d24867cc9ff
+- unknown-resolved: `5d00f35bc471fbcc564a58478febe833858ce3d7f4632227b723b19854df2fb6` ledger 6432561 successful=true — https://stellar.expert/explorer/testnet/tx/5d00f35bc471fbcc564a58478febe833858ce3d7f4632227b723b19854df2fb6
+- failed-fault-injection: `c548069b9ff5c2f65ecb51e49865c49dfedc71b974b6d139f53c5bc61048759e` ledger 6432562 successful=false — https://stellar.expert/explorer/testnet/tx/c548069b9ff5c2f65ecb51e49865c49dfedc71b974b6d139f53c5bc61048759e
+- recovery-trustline: `ecafbf7b61abbab7f4c81fbfacd557dd4be457e70f80303ce14fae531226ee60` ledger 6432563 successful=true — https://stellar.expert/explorer/testnet/tx/ecafbf7b61abbab7f4c81fbfacd557dd4be457e70f80303ce14fae531226ee60
+- recovery-corrected: `9e2701e63a0787ee3909cc31c1eeb960034b9903611421583b5c0c29ad8170fb` ledger 6432564 successful=true — https://stellar.expert/explorer/testnet/tx/9e2701e63a0787ee3909cc31c1eeb960034b9903611421583b5c0c29ad8170fb
 
 ## Checks
 
-- PASS setup funded + trustline + PRST issued — run my2oz908
-- PASS 98 normal payments settled in 7 batch transactions — 1cea96ae@6432304,0d29d3c7@6432305,dc7b13b7@6432306,749632db@6432307,443ffb03@6432308,0973af1a@6432309,1a1bad64@6432310
-- PASS 1 UNKNOWN held fail-closed then confirmed by hash, zero reissues — hash=3f0e72ba8b83b8d9fe167e876f4be7ab30e468d44b6536af30021b0d1c32ab52 ledger=6432311
+- PASS setup funded + trustline + PRST issued — run my2pq3w1
+- PASS 98 normal payments settled in 7 batch transactions — 61de7fd1@6432554,d3d0f5d1@6432555,2daf54d6@6432556,651deb42@6432557,16a7daa2@6432558,f50587de@6432559,eec1431f@6432560
+- PASS 1 UNKNOWN held fail-closed then confirmed by hash, zero reissues — hash=5d00f35bc471fbcc564a58478febe833858ce3d7f4632227b723b19854df2fb6 ledger=6432561
 - PASS 1 duplicate attempt rejected (same idempotency key) — {"ok":false,"reason":"duplicate_idempotency_key","priorState":"SETTLED"}
-- PASS 1 payment failed on-chain as predicted (op_no_trust) — hash=dec57cd15aa4170934d784ba8110a94f2bb6e0782038bdad29893a1e398ad9ae ledger=6432312 codes={"transaction":"tx_failed","operations":["op_no_trust"]}
-- PASS recovery settles exactly once after trustline repair — hash=2f4df3815ff1fd8287def1db8326359f4b5f8ccdd5afd7aa0c46eaa9ebda962c balance=10.0000000
+- PASS 1 payment failed on-chain as predicted (op_no_trust) — hash=c548069b9ff5c2f65ecb51e49865c49dfedc71b974b6d139f53c5bc61048759e ledger=6432562 codes={"transaction":"tx_failed","operations":["op_no_trust"]}
+- PASS recovery settles exactly once after trustline repair — hash=9e2701e63a0787ee3909cc31c1eeb960034b9903611421583b5c0c29ad8170fb balance=10.0000000
 - PASS reconciliation 100/100 settled, 0 pending — 100/100 settled exactly once; 1 duplicate rejected; 0 pending
 
 ## Limits

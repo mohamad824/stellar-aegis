@@ -6,7 +6,9 @@
 // RISKY->WARNING, WILL_FAIL->BLOCKED, UNVERIFIED stays UNVERIFIED.
 // SAFE is not a guarantee; it means no rule fired on supplied evidence.
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { validateDestination } from './validate.mjs';
+import { validateDestination, validateIssuer } from './validate.mjs';
+import { createHash } from 'node:crypto';
+import * as S from '@stellar/stellar-sdk';
 
 export const OPERATOR_RISK_CLASSES = ['SAFE', 'WARNING', 'BLOCKED', 'UNVERIFIED'];
 
@@ -54,11 +56,21 @@ export function classifyOperatorBatch(rows, { evidenceByDestination = {}, nowMs 
     const findings = [];
     const add = (rule, cls, reason, evidence) =>
       findings.push({ rule, class: cls, reason, evidence: evidence ?? null,
-        ledger: evidenceByDestination[r.destination]?.ledger ?? null,
+        ledger: (evidenceByDestination[`${r.destination}|${r.asset}:${r.issuer || ''}`] ?? evidenceByDestination[r.destination])?.ledger ?? null,
         timestamp: new Date(nowMs).toISOString(),
         confidence: 'deterministic rule on supplied evidence; not a guarantee' });
     const dest = validateDestination(r.destination || '');
     if (!dest.ok) add('DESTINATION_INVALID', 'BLOCKED', dest.errors.join('; '));
+    if (r.sender && !validateDestination(r.sender).ok)
+      add('SENDER_INVALID', 'BLOCKED', 'sender is not a valid Stellar account id');
+    if (r.memo && Buffer.byteLength(String(r.memo), 'utf8') > 28)
+      add('MEMO_TOO_LONG', 'BLOCKED', 'text memo exceeds Stellar 28-byte limit');
+    if (r.asset && r.asset !== 'XLM' && !/^[A-Za-z0-9]{1,12}$/.test(r.asset))
+      add('ASSET_INVALID', 'BLOCKED', 'asset code must be 1-12 alphanumeric characters');
+    if (r.issuer && !validateIssuer(r.issuer).ok)
+      add('ISSUER_INVALID', 'BLOCKED', 'issuer is not a valid Stellar account id');
+    if (AMOUNT_RE.test(String(r.amount)) && Number(r.amount) > 922337203685.4775807)
+      add('AMOUNT_OVERFLOW', 'BLOCKED', 'amount exceeds int64 stroops maximum');
     if (!AMOUNT_RE.test(String(r.amount)) || Number(r.amount) <= 0)
       add('AMOUNT_INVALID', 'BLOCKED', `amount ${r.amount} not a positive <=7dp decimal`);
     else if (Number(r.amount) >= largeAmountThreshold)
@@ -73,7 +85,7 @@ export function classifyOperatorBatch(rows, { evidenceByDestination = {}, nowMs 
       add('DUPLICATE_INTENT', 'WARNING', `same destination/asset/amount/memo as ${seenIntent.get(intent)}`);
     else seenIntent.set(intent, r.id);
     seenDest.set(r.destination, (seenDest.get(r.destination) || 0) + 1);
-    const ev = evidenceByDestination[r.destination];
+    const ev = evidenceByDestination[`${r.destination}|${r.asset}:${r.issuer || ''}`] ?? evidenceByDestination[r.destination];
     if (r.asset && r.asset !== 'XLM') {
       if (!r.issuer) add('ISSUER_MISSING', 'BLOCKED', 'non-native asset without issuer');
       if (!ev) add('TRUSTLINE_UNVERIFIED', 'UNVERIFIED', 'no Horizon evidence supplied for trustline');
@@ -86,8 +98,9 @@ export function classifyOperatorBatch(rows, { evidenceByDestination = {}, nowMs 
     const cls = findings.some(f => f.class === 'BLOCKED') ? 'BLOCKED'
       : findings.some(f => f.class === 'UNVERIFIED') ? 'UNVERIFIED'
       : findings.length ? 'WARNING' : 'SAFE';
+    const hardHold = findings.some(f => ['IDEMPOTENCY_KEY_MISSING','DUPLICATE_INTENT'].includes(f.rule));
     return { ...r, riskClass: cls, findings,
-      signable: cls === 'SAFE' || cls === 'WARNING' };
+      signable: (cls === 'SAFE' || cls === 'WARNING') && !hardHold };
   });
   const summary = Object.fromEntries(OPERATOR_RISK_CLASSES.map(c =>
     [c, out.filter(r => r.riskClass === c).length]));
@@ -136,7 +149,10 @@ export async function deliverWebhook({ url, event, secret, fetchImpl = fetch,
 // Deterministic sample dataset (testnet-shaped, labelled sample).
 export function samplePayoutCsv(n = 100) {
   const lines = ['id,destination,amount,asset,memo,idempotency_key'];
-  for (let i = 1; i <= n; i++)
-    lines.push(`pay-${i},GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF,${(i / 100).toFixed(2)},XLM,"salary, january",sample-${i}`);
+  for (let i = 1; i <= n; i++) {
+    const dest = S.Keypair.fromRawEd25519Seed(
+      createHash('sha256').update(`praesidium-sample-recipient-${i}`).digest()).publicKey();
+    lines.push(`pay-${i},${dest},${(i / 100).toFixed(2)},XLM,"salary, january",sample-${i}`);
+  }
   return lines.join('\n') + '\n';
 }

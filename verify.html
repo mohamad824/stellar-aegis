@@ -78,6 +78,6 @@ document.getElementById('btn-export').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(
     [JSON.stringify(lastResult, null, 2)], { type: 'application/json' }));
-  a.download = 'aegis-verification-result.json'; a.click();
+  a.download = 'praesidium-verification-result.json'; a.click();
 };
 </script></main></body></html>

@@ -2,7 +2,7 @@
 // Stellar Praesidium — Secure Every Payment. Recover Every Failure.
 import { preflight, closedLoop, TAGLINE } from '../src/aegis.mjs';
 const [cmd, ...args] = process.argv.slice(2);
-if (cmd === '--version') console.log('stellar-aegis 0.2.0');
+if (cmd === '--version') console.log('stellar-praesidium 0.2.0');
 else if (cmd === 'check') { const [destination, amount, asset] = args; const [code, issuer] = (asset||'XLM').split(':');
   console.log(JSON.stringify(await preflight({ destination, amount, assetCode: code, assetIssuer: issuer || '' }), null, 2)); }
 else if (cmd === 'recover') console.log(JSON.stringify(await closedLoop(args[0]), null, 2));
@@ -70,4 +70,4 @@ else if (cmd === 'verify') { // aegis verify <evidence-bundle> — structured re
   const r = spawnSync(process.execPath, [new URL('./aegis-verify.mjs', import.meta.url).pathname, ...args], { stdio: 'inherit' });
   process.exit(r.status ?? 3);
 }
-else console.log(`Stellar Praesidium — ${TAGLINE}\nUsage: aegis check <destination> <amount> [CODE:ISSUER] | aegis recover <txHash> | aegis demo [--json] | aegis rest [port] | aegis benchmark [--quick] | aegis verify <evidence-bundle>`);
+else console.log(`Stellar Praesidium — ${TAGLINE}\nUsage: praesidium check <destination> <amount> [CODE:ISSUER] | aegis recover <txHash> | aegis demo [--json] | aegis rest [port] | aegis benchmark [--quick] | aegis verify <evidence-bundle>`);

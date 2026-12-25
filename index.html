@@ -94,7 +94,7 @@ recovers uncertain outcomes from ledger proof instead of blind-retrying, and
 seals evidence anyone can verify. <b>No custody, no keys, never signs, never submits.</b></p>
 <div class="chips">
 <span class="chip"><span class="dot">●</span> Version <b>0.2.0</b></span>
-<span class="chip">JS suite: <b>336 pass / 0 fail / 18 skipped</b> (PostgreSQL suites run in CI)</span>
+<span class="chip">JS suite: <b>365 pass / 0 fail / 18 skipped</b> (PostgreSQL suites run in CI)</span>
 <span class="chip">Judge path <b>4/4</b> · judge demo <b>9 scenarios</b></span>
 <span class="chip">Pilot <b>0</b> · independent reviewer <b>0</b> · traction <b>0/0</b></span>
 <span class="chip"><a href="https://github.com/mohamad824/stellar-praesidium">GitHub repo</a></span>
@@ -153,7 +153,7 @@ hash-chained audit log, tampering fails closed, reissue is never automatic.</p><
 Disagreement or silence means UNKNOWN — the favourable source is never picked.</p></div>
 <div class="card"><span class="k">P1 · Shared</span><h3>Signing-burn registry</h3>
 <p>One-time signing authorizations burn in a cross-process registry, so a
-second signer instance cannot consume the same envelope twice.</p></div>
+second signer instance cannot consume the same envelope twice (one-host/shared-filesystem registry; not multi-host).</p></div>
 <div class="card"><span class="k">P1 · Isolated</span><h3>Tenants + idempotency</h3>
 <p>REST tenants are isolated by API key with per-tenant rate limits, and
 mutating routes require idempotency keys: replays return the first result,
@@ -194,7 +194,7 @@ verification portal, and a live Horizon read.</p>
 production-ready · not audited.</b> Testnet only; no mainnet deployment and no
 live funds move in any demo. Simulations are labelled where they run; anything
 not labelled real did not touch a network. PostgreSQL multi-host behaviour is
-simulated on one VM. An internal receipt is not proof of payment, and an anchor
+proven on two separate GitHub-hosted VMs (anti-affinity chassis/AZ not guaranteed; not production HA). An internal receipt is not proof of payment, and an anchor
 proves commitment, not evidence correctness. Benchmarks are operator-run on one
 machine with synthetic fixtures.</div>
 

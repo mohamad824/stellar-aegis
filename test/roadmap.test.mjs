@@ -103,7 +103,7 @@ test('P3 soroban/x402/PSP adapters map shapes, refuse secrets/missing keys', () 
   assert.match(pspWebhookToEvent({ type: 'payment.failed' }).action, /do not blind-retry/);
 });
 test('P3 MCP: initialize, tools/list, tools/call fail-closed gate', () => {
-  assert.equal(handleMcpRequest({ id: 1, method: 'initialize' }).result.serverInfo.name, 'stellar-aegis');
+  assert.equal(handleMcpRequest({ id: 1, method: 'initialize' }).result.serverInfo.name, 'stellar-praesidium');
   assert.equal(handleMcpRequest({ id: 2, method: 'tools/list' }).result.tools.length, 7);
   const call = handleMcpRequest({ id: 3, method: 'tools/call', params: { name: 'aegis_validate_sequences',
     arguments: { plan: { steps: [{ step: 1, signer: SRC, xdr: 'AAAA', sequenceUsed: null }] }, currentSequences: { [SRC]: '100' } } } });

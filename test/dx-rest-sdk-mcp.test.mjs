@@ -188,7 +188,7 @@ test('REST errors: internal exception text/stack never reaches the client (CodeQ
 
 test('MCP: initialize/list/call new tools, ping, notification, secret + unknown refusal', async () => {
   const init = handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize' });
-  assert.equal(init.result.serverInfo.name, 'stellar-aegis');
+  assert.equal(init.result.serverInfo.name, 'stellar-praesidium');
   const list = handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const names = list.result.tools.map(t => t.name);
   for (const n of ['aegis_recovery_plan', 'aegis_validate_sequences',
@@ -232,7 +232,7 @@ test('MCP stdio: bin/aegis-mcp.mjs answers newline JSON-RPC', async () => {
   });
   const replies = lines.join('').trim().split('\n').map(l => JSON.parse(l));
   assert.equal(replies.length, 2);
-  assert.equal(replies[0].result.serverInfo.name, 'stellar-aegis');
+  assert.equal(replies[0].result.serverInfo.name, 'stellar-praesidium');
   assert.ok(replies[1].result.tools.length >= 7);
 });
 

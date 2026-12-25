@@ -200,7 +200,7 @@ export async function runDemo({ log = () => {} } = {}) {
       settlementProven: settlement.proven });
 
   const result = {
-    demo: 'stellar-aegis end-to-end (simulated fixture)',
+    demo: 'stellar-praesidium end-to-end (simulated fixture)',
     simulated: true, live: false, signed: false, submitted: false,
     settled: false, custody: 'none', keys: 'never enter Aegis',
     steps, receipt: sealed,
