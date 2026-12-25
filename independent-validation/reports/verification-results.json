@@ -26,6 +26,26 @@
     ],
     "issuerId": "fixture-issuer-operator-run"
   },
+  "recoveryEvidence": {
+    "status": "VERIFIED",
+    "ok": true,
+    "errors": [],
+    "duplicateSettlement": 0,
+    "fencing": {
+      "status": "VERIFIED",
+      "maxEpoch": 2,
+      "ackedPresent": [
+        "d448f7d6-3efd-452d-8a96-3bfe89c7a761"
+      ]
+    },
+    "bundle": {
+      "status": "VERIFIED",
+      "count": 1,
+      "headHash": "917a9c0b1a87c56ab109b6446e40ab904ca5ab75fea5f9c1c5ed47a5098723d6"
+    },
+    "limit": "two-VM chaos evidence is not production HA; chassis/AZ anti-affinity not guaranteed",
+    "disclaimer": "Internal receipt/chain/certificate integrity only \u2014 NOT proof of payment. Verify each ledger hash independently on Horizon/explorer. A fully rewritten bundle is only caught against an externally anchored head/count."
+  },
   "ok": true,
   "disclaimer": "Internal receipt/chain/certificate integrity only \u2014 NOT proof of payment. Verify each ledger hash independently on Horizon/explorer. A fully rewritten bundle is only caught against an externally anchored head/count."
 }
