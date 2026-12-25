@@ -1,0 +1,38 @@
+name: Independent validation report
+description: Publish your own reproduction result (pass or fail). Authors cannot count as reviewers.
+title: "[validation] "
+labels: ["independent-validation"]
+body:
+  - type: input
+    id: commit
+    attributes:
+      label: Exact commit tested
+      placeholder: full git hash
+    validations:
+      required: true
+  - type: textarea
+    id: commands
+    attributes:
+      label: Commands run (verbatim)
+      placeholder: "./verify.sh\nRIVF_SEED=my-seed ./verify.sh"
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Actual output / verdict
+      description: Paste the SUMMARY lines. A failure report is welcome and counts.
+    validations:
+      required: true
+  - type: textarea
+    id: tampering
+    attributes:
+      label: Tampering / adversarial attempts you chose yourself
+      placeholder: What you modified and whether it was rejected.
+  - type: checkboxes
+    id: independence
+    attributes:
+      label: Independence
+      options:
+        - label: I am not an author of this repository and was not paid to review it.
+          required: true

@@ -40,7 +40,10 @@
     "demo:market-fit": "node scripts/market-fit-demo.mjs",
     "compare:ecosystem": "node scripts/comparative-validation.mjs",
     "pilot:validation": "node scripts/pilot-validation.mjs",
-    "verify:pilot": "node scripts/verify-pilot-evidence.mjs"
+    "verify:pilot": "node scripts/verify-pilot-evidence.mjs",
+    "sdp:smoke": "node scripts/sdp-live-smoke.mjs",
+    "wtp:analyze": "node scripts/wtp-analyze.mjs",
+    "readiness:gate": "node scripts/readiness-gate.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

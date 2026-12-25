@@ -342,32 +342,91 @@ export class ExecutionAuthorizationGate {
 // Optional and non-invasive: Praesidium observes and assures; SDP (or
 // any payment system) keeps bulk processing, channel accounts, retry,
 // and submission. NOT tested against an actual SDP environment.
+//
+// Field mapping verified 25 Dec 2026 against the upstream SDP backend
+// source (stellar/stellar-disbursement-platform-backend @ 1766011,
+// internal/data/payments.go Payment JSON): id, amount,
+// stellar_transaction_id, status (DRAFT/READY/PENDING/PAUSED/SUCCESS/
+// FAILED/CANCELED), type, asset{code,issuer},
+// receiver_wallet{stellar_address,stellar_memo}, sender_address,
+// external_payment_id. The earlier adapter assumed a flat invented
+// shape (distributionAccount/receiver/asset-string) that real SDP
+// never emits; mapSdpPayment accepts the real shape first and keeps
+// the flat shape only as a documented fallback for local fixtures.
+// Schema-verified is still NOT deployment-tested: no direct
+// integration claim until scripts/sdp-live-smoke.mjs runs green
+// against a real SDP tenant.
+export const SDP_PAYMENT_STATUSES = Object.freeze([
+  'DRAFT', 'READY', 'PENDING', 'PAUSED', 'SUCCESS', 'FAILED', 'CANCELED']);
+export function mapSdpPayment(sdpPayment = {}, context = {}) {
+  const asset = sdpPayment.asset && typeof sdpPayment.asset === 'object'
+    ? (sdpPayment.asset.issuer
+      ? `${sdpPayment.asset.code}:${sdpPayment.asset.issuer}`
+      : sdpPayment.asset.code)
+    : sdpPayment.asset;
+  return {
+    externalSystem: 'stellar-disbursement-platform',
+    externalId: sdpPayment.id || sdpPayment.payment_id
+      || sdpPayment.external_payment_id,
+    tenant: sdpPayment.tenant || context.tenant,
+    sender: sdpPayment.sender_address || sdpPayment.distributionAccount
+      || sdpPayment.sender || '',
+    destination: sdpPayment.receiver_wallet?.stellar_address
+      || sdpPayment.receiver || sdpPayment.destination,
+    asset, amount: sdpPayment.amount,
+    memo: sdpPayment.receiver_wallet?.stellar_memo
+      || sdpPayment.memo || '',
+    network: context.network || 'testnet',
+    initiatedBy: context.initiatedBy || null,
+    // SDP outcome evidence carried alongside, never trusted alone:
+    // SUCCESS without stellar_transaction_id is unverified, matching
+    // SDP's own invariant in payments.go.
+    sdpStatus: SDP_PAYMENT_STATUSES.includes(sdpPayment.status)
+      ? sdpPayment.status : null,
+    stellarTransactionId: sdpPayment.stellar_transaction_id || null,
+  };
+}
+export function classifySdpOutcome(sdpPayment = {}) {
+  const status = sdpPayment.status;
+  if (!SDP_PAYMENT_STATUSES.includes(status))
+    return { outcome: 'UNVERIFIED', safeToRetry: false,
+      detail: 'Unknown SDP payment status; investigate, never blind-retry.' };
+  if (status === 'SUCCESS')
+    return sdpPayment.stellar_transaction_id
+      ? { outcome: 'SETTLED_CLAIMED_BY_SDP', safeToRetry: false,
+          txHash: sdpPayment.stellar_transaction_id,
+          detail: 'SDP claims success; verify hash against ledger before treating as settled.' }
+      : { outcome: 'UNVERIFIED', safeToRetry: false,
+          detail: 'SDP SUCCESS without stellar_transaction_id is unverified.' };
+  if (status === 'FAILED' || status === 'CANCELED')
+    return { outcome: status, safeToRetry: false,
+      detail: 'Terminal SDP state; recovery requires a new authorized instruction, not a blind retry.' };
+  return { outcome: 'IN_FLIGHT_OR_UNKNOWN', safeToRetry: false,
+    detail: `SDP status ${status}: outcome not final; investigate by hash before any retry.` };
+}
 export function createSdpAdapter({ policy, guard = new DuplicateGuard() } = {}) {
   const idempotency = new CrossSystemIdempotencyGuard(guard);
   const gate = new ExecutionAuthorizationGate();
   return {
     adapterStatus: 'mapping-and-local-engine',
+    schemaVerifiedAgainst: 'stellar-disbursement-platform-backend@1766011 internal/data/payments.go',
     directIntegrationClaim: false,
-    limitation: 'Not tested against an actual SDP deployment; maps SDP-shaped instructions/events into Praesidium engines only.',
+    limitation: 'Not tested against an actual SDP deployment; field mapping verified against upstream SDP source schema only.',
     receiveInstruction(sdpPayment = {}, context = {}) {
-      const instruction = normalizePaymentInstruction({
-        externalSystem: 'stellar-disbursement-platform',
-        externalId: sdpPayment.id || sdpPayment.payment_id,
-        tenant: sdpPayment.tenant || context.tenant,
-        sender: sdpPayment.distributionAccount || sdpPayment.sender || '',
-        destination: sdpPayment.receiver || sdpPayment.destination,
-        asset: sdpPayment.asset, amount: sdpPayment.amount,
-        memo: sdpPayment.memo || '',
-        network: context.network || 'testnet',
-        initiatedBy: context.initiatedBy || null,
-      });
+      const mapped = mapSdpPayment(sdpPayment, context);
+      const instruction = normalizePaymentInstruction(mapped);
       const policyDecision = evaluatePolicy(policy, instruction, context);
       const reservation = policyDecision.decision === 'ALLOW'
         ? idempotency.reserveInstruction(instruction, 'sdp-adapter')
         : { reserved: false, outcome: 'policy_denied' };
       const authorization = reservation.reserved
         ? gate.issue({ instruction, policyDecision }) : { issued: false };
-      return { instruction, policyDecision, reservation, authorization };
+      return { instruction, policyDecision, reservation, authorization,
+        sdpStatus: mapped.sdpStatus,
+        sdpOutcome: classifySdpOutcome(sdpPayment) };
+    },
+    observeSdpOutcome(sdpPayment = {}) {
+      return classifySdpOutcome(sdpPayment);
     },
     observeOutcome(instruction, outcome = {}, prior = {}) {
       return idempotency.classifyObservation(instruction, outcome, prior);
