@@ -115,8 +115,10 @@ labelled simulation fixture; real testnet evidence is one button further down.</
   <div class="verdict" aria-live="polite">waiting…</div></section>
  <section class="stage" id="stage-execute"><div class="n">2</div>
   <h3>Execute</h3><p>Exactly-once reservation + final gate + one-time signing
-  authorization. The same payout presented again is rejected as a duplicate;
-  the operator signs outside Praesidium.</p>
+  authorization (in-process only — it binds this validated envelope
+  inside the gate process). The same payout presented again is rejected as a duplicate;
+  the operator and their signer live outside Praesidium and are not controlled
+  by this application: signing a DRAFT or out-of-band bypasses these controls.</p>
   <div class="verdict" aria-live="polite">waiting…</div></section>
  <section class="stage" id="stage-recover"><div class="n">3</div>
   <h3>Recover</h3><p>An uncertain outcome lands in UNKNOWN and stays fail-closed:

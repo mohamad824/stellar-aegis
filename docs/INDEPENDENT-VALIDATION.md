@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 2480274
-timestamp: 2026-12-25T01:40:23Z
-reproduction: reviewer package commands in body; start: npm run validate
-result: package for outside reviewer; no independent reproduction published yet
+commit: f051500
+timestamp: 2026-12-25T05:03:24Z
+reproduction: npm ci && npm run judge:path && npm test (full: npm run validate)
+result: JS 336 pass / 0 fail / 18 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
 validation: operator-run
 -->
 
@@ -22,9 +22,12 @@ Status, stated plainly (25 Dec 2026):
 - **No independent reviewer, no independent validation, no security
   audit.** Everything reproduced so far is operator-run.
 - **Traction: 0** (0 stars / 0 forks at time of writing).
-- PostgreSQL evidence is a **multi-client simulation against one real
-  server** — not a production multi-server deployment, not physical
-  partition/failover, not a database-server restart test.
+- PostgreSQL evidence now includes a **physical two-VM chaos run**
+  (two separate GitHub Actions runner VMs, run 51722520659, verdict
+  13/13, duplicate=0, lostAcked=0; partition both ways, primary
+  SIGKILL, promote, split-brain fencing). GitHub does **not**
+  guarantee chassis/AZ anti-affinity, and this is **not** a production
+  multi-server deployment claim.
 - Praesidium never signs, never submits, holds no keys and no custody.
   "Praesidium Execute" is an unsigned handoff to the operator's human
   signer outside Praesidium.
@@ -42,9 +45,12 @@ hardening evidence), [ADVERSARIAL-VALIDATION.md](ADVERSARIAL-VALIDATION.md)
 (every claim mapped to evidence and its limit),
 [../SECURITY.md](../SECURITY.md), [../ARCHITECTURE.md](../ARCHITECTURE.md),
 [../THREAT-MODEL.md](../THREAT-MODEL.md),
-[../TEST-RESULTS.md](../TEST-RESULTS.md) (latest operator-run results:
-JS 251 pass / 16 skipped locally, Rust 58/58; PostgreSQL JS 16/16 +
-Rust 15/15 against a real server; historical `f6191f9`: JS 123, Rust 57),
+[../TEST-RESULTS.md](../TEST-RESULTS.md) (latest operator-run results
+at `f051500`: JS **336 pass / 0 fail / 18 skipped** locally —
+PostgreSQL suites skip without a server and run in CI — Rust 62/62,
+PostgreSQL JS 16/16 + Rust 15/15 against a real server, parity
+10,000 shared vectors plus a 100,000-vector differential run with
+zero mismatches; historical `f6191f9`: JS 123, Rust 57),
 and the machine-readable report
 [INDEPENDENT-VALIDATION.json](INDEPENDENT-VALIDATION.json) (schema,
 controls, states, test counts, reproduce commands, limitations).
@@ -57,7 +63,62 @@ explicit (NOT_SUBMITTED/SUBMITTED/PENDING/CONFIRMED/FAILED/UNKNOWN);
 uncertain is never confirmed (`src/engines/submission-state.mjs`,
 `rust/src/submission.rs`).
 
+**Security boundary — read this before trusting the gate.** The
+one-time signing authorization is **in-process only**: it binds one
+validated envelope inside the process that ran the gate, and the
+shared signing-burn registry extends duplicate-signing refusal across
+processes on one host/shared filesystem. The human operator and
+their signer live **outside Praesidium** and are not controlled by
+this application: an operator who signs a DRAFT, signs out-of-band,
+or reissues manually bypasses every control here. Praesidium's duty
+is to make the unsafe state unmissable and the evidence
+tamper-evident — it cannot prevent out-of-band signing (no custody,
+by design). On-chain sequence consumption is the only backstop.
+
 ---
+
+## What landed since the previous revision (P0/P1/P2, 25 Dec 2026)
+
+Operator-run, test-covered, labelled honestly — none of this is a
+pilot, an audit, or production traffic. JS suite grew 308 → 336
+(P0 +10, P1 +15, P2 +3 regression tests).
+
+- **P0 Authenticated:** Signed Proof Certificate (Ed25519, pinned
+  issuer, unsigned issuance refused — the old digest-only certificate
+  was forgeable by recomputing the digest); Authenticated Approval &
+  Policy (signed, bound to transaction fingerprint + policy digest,
+  expiring, replay-checked across restarts); Persistent Recovery
+  Autopilot (atomic hash-chained state, UNKNOWN resumes without a
+  reissue path, tamper fails closed). `test/p0-authenticated.test.mjs`,
+  [P0-AUTHENTICATED-20261225.md](P0-AUTHENTICATED-20261225.md).
+- **P1:** Dual-Horizon corroboration (≥2 independent origins must
+  agree exactly; disagreement = UNKNOWN/UNVERIFIED, no single-source
+  fallback); shared cross-process signing-burn registry (lockfile,
+  fail-closed); REST tenant isolation with per-tenant rate limit
+  (429 labelled); Idempotency-Key enforcement on `POST /v1/reserve`
+  (replay returns the same result, different payload = 409).
+  `test/p1-dual-shared-tenant-idempotency.test.mjs`,
+  [P1-DUAL-SHARED-TENANT-IDEMPOTENCY-20261225.md](P1-DUAL-SHARED-TENANT-IDEMPOTENCY-20261225.md).
+- **P2:** Critical-path benchmark, one command
+  (`npm run bench -- --write`, p50/p95/p99 + throughput, environment
+  recorded; operator-run synthetic fixtures, not a production SLO)
+  and the 60-second judge demo flow (Validate → Execute duplicate
+  rejected → Recover UNKNOWN → Verify) on the demo page and in
+  `npm run judge:path`. [P2-BENCHMARK-DEMO-20261225.md](P2-BENCHMARK-DEMO-20261225.md).
+- **Physical multi-host chaos:** two separate GitHub Actions runner
+  VMs (different boot_id and egress IP), PostgreSQL primary/standby
+  over cloudflared tunnels, partition both ways, primary SIGKILL +
+  promote, split-brain fencing — run
+  [51722520659](https://github.com/mohamad824/stellar-praesidium/actions/runs/51722520659),
+  verdict 13/13, duplicate=0, lostAcked=0. **Limit:** GitHub does not
+  guarantee chassis/AZ anti-affinity; this proves the invariants
+  across two VMs, not a production deployment.
+
+Residual limits, stated plainly: no operator key rotation/revocation
+registry yet; burn registry is one host/shared filesystem;
+dual-Horizon corroborates indexers, not consensus, and its tests use
+mock sources; benchmark fixtures are synthetic; pilot/reviewer/
+traction remain 0.
 
 ## 1. What is being validated
 
@@ -179,19 +240,25 @@ common cause of irreproducible results.
 Run from a clean clone. Do not reuse an existing `node_modules/` or
 `rust/target/` — a clean tree is part of the claim.
 
+Start with the judge path exactly as README.md does (Node ≥ 22.13
+only — no PostgreSQL, no Rust, no keys; nothing signed or submitted),
+then run the full suites:
+
 ```bash
 git clone https://github.com/mohamad824/stellar-praesidium
 cd stellar-praesidium
 git rev-parse HEAD            # record this; results are per-commit
+npm ci                        # once, after clone (JS dependencies only)
+npm run judge:path            # 4 stages; exit 0 only if 4/4 PASS
+npm run judge                 # 60-second path; 8 PASS + 1 UNVERIFIED anchor
 
-# --- JavaScript suite (45 tests: unit, critical-fixes, security
-#     acceptance, roadmap, final-hardening incl. fault injection,
-#     replay, adversarial settlement/receipt) ---
-npm install
+# --- JavaScript suite (336 pass / 0 fail / 18 skipped locally at
+#     f051500; the 18 PostgreSQL suites skip without a server and
+#     run in CI — a local skip is not a pass, see notes below) ---
 npm test
 
-# --- Rust kernel (39 tests: kernel 20, p0_regression 2, evidence_verifier 10,
-#     final_hardening 7 incl. 1,000 deterministic property cases) ---
+# --- Rust kernel (62/62 at last full run; incl. parity vectors and
+#     deterministic property cases) ---
 cargo test --manifest-path rust/Cargo.toml -- --nocapture
 cargo run  --manifest-path rust/Cargo.toml -- demo
 
@@ -205,7 +272,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path rust/Cargo.toml --no-deps -
 printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | node bin/aegis-mcp.mjs
 ```
 
-PostgreSQL integration (6 tests) against **your own** PostgreSQL 17
+PostgreSQL integration (JS 16/16 + Rust 15/15 in CI) against **your own** PostgreSQL 17
 server — using your server, not ours, is the point:
 
 ```bash
@@ -239,9 +306,10 @@ shows:
 
 | Check | Expected |
 |---|---|
-| `npm test` | 45 tests, 45 pass, 0 fail |
-| `cargo test` (no features) | 29 pass: `kernel` 20, `p0_regression` 2, `final_hardening` 7 (incl. 1,000 deterministic property cases) |
-| `cargo test --features postgres` with `AEGIS_PG_URL` | above + 6 PostgreSQL integration tests pass, with `PG ... EXECUTED` lines in `--nocapture` output |
+| `npm run judge:path` | 4/4 PASS, exit 0 (offline, local simulation labelled) |
+| `npm test` | 336 pass, 0 fail, 18 skipped locally (PostgreSQL suites; they run in CI) |
+| `cargo test` (no features) | 62 pass, 0 fail (incl. parity marker `PARITY VECTORS EXECUTED: 10000 cases`) |
+| `cargo test --features postgres` with `AEGIS_PG_URL` | above + PostgreSQL integration tests pass (Rust 15/15, JS 16/16 in CI), with `PG ... EXECUTED` lines in `--nocapture` output |
 | `cargo fmt --check`, `clippy -D warnings`, `cargo doc` with `RUSTDOCFLAGS=-D warnings` | clean, no output |
 | MCP `tools/list` | decision/read tools only; no sign/submit tool |
 | Cross-language receipt vector | identical fixture seals to the same SHA-256 digest in Rust (`rust/tests/final_hardening.rs`) and JS (`test/final-hardening.test.mjs`) |
@@ -317,14 +385,17 @@ command, and full output — including deviations you consider minor.
 - **Pilot 0, independent reviewer 0, audit 0, traction 0.** The
   highest-impact gap is the missing pilot: no real operator, no real
   failed payout, no real signer behaviour observed.
-- **Single-server simulation.** PostgreSQL evidence is multi-client
-  against one real server. Not proven: production multi-server
-  deployment, physical network partition, failover, database-server
-  restart (reconnect persistence and backend termination *are*
-  tested; server restart is not claimed).
-- **Property tests ≠ fuzzing.** 1,000 deterministic seeded cases are
-  regression evidence. There is no coverage-guided fuzzing campaign,
-  no mutation testing, and no formal verification.
+- **Two-VM chaos, not production multi-host.** The physical run
+  (51722520659) proves duplicate/lost-acked invariants across two
+  separate runner VMs under partition/crash/fencing. GitHub does not
+  guarantee chassis/AZ anti-affinity, promotion was manual, and no
+  production deployment (Patroni/STONITH, managed failover) is
+  claimed or proven.
+- **Fuzzing is bounded.** Deterministic property cases, bounded
+  JS/Rust fuzz suites, and a time-boxed cargo-fuzz campaign
+  (622,315 runs, no crash) are regression evidence, not exhaustive
+  coverage; mutation testing is 18/18 killed on the targeted set.
+  No formal verification.
 - **JS lint is syntax-only** (`node --check`); there is no ESLint
   rule set yet, deliberately — adding one is future work, not a
   claim.
@@ -345,10 +416,11 @@ command, and full output — including deviations you consider minor.
 
 - No test has been run by an independent party; all results above
   are operator-run (local + CI).
-- Database-server restart, physical partition, and failover tests:
-  **not run** (simulated connection interruption/partition only).
-- Load/throughput testing: **not run.** No latency or TPS claim is
-  made anywhere; reject any reading of this project that implies one.
+- Production failover with anti-affinity guarantees, managed
+  database restart, and split-brain under a real network (not
+  tunnels): **not run.**
+- Benchmarks are operator-run synthetic fixtures on one VM
+  (`npm run bench`), not a production SLO or TPS claim.
 - Mainnet value transfer end-to-end: **not run.** Praesidium never signs
   or submits, so there is no Praesidium-executed mainnet payment to cite.
 - If you reproduce and any suite is skipped (especially PostgreSQL
@@ -436,7 +508,8 @@ Publish, anywhere public and linkable:
 
 Until such a report exists, the correct summary of Stellar Praesidium
 remains: **operator-verified, pilot 0, no independent reviewer, no
-audit, single-server simulation — promising, unproven.**
+audit, two-VM chaos proven but no production deployment —
+promising, unproven.**
 
 ## TOP5 verification addendum
 `node bin/aegis-verify.mjs docs/TESTNET-EVIDENCE.json` (exit 0, head
@@ -450,7 +523,8 @@ No independent reviewer has done this yet.
 - Parity: `node scripts/generate-parity-vectors.mjs --check`,
   `node --test test/parity-vectors.test.mjs`,
   `cargo test --manifest-path rust/Cargo.toml --test parity_vectors`
-  — identical 2,000 vectors; any disagreement is a finding.
+  — identical 10,000 vectors (plus a 100,000-vector differential
+  run, zero mismatches); any disagreement is a finding.
 - Verifier: `node bin/aegis-verify.mjs docs/sample-evidence-bundle.json
   --network testnet` (VERIFIED), tamper one character (INVALID),
   truncate with `--expected-count 3` (INCOMPLETE), wrong
