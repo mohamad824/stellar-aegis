@@ -255,7 +255,7 @@ test('benchmark smoke (quick): scenarios, percentiles, throughput, env, 1 race w
     assert.ok(s.throughputPerSec > 0, s.name);
   }
   const md = formatBenchmarkMarkdown(r);
-  assert.match(md, /Median \(ms\)/);
+  assert.match(md, /p50 \(ms\)/);
   assert.match(md, /p95/);
   assert.match(md, /not production capacity/);
   assert.equal(REST_ROUTES.length, 8);

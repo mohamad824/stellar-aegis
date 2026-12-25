@@ -17,7 +17,7 @@ keys, never signs, never submits, never custodies.**
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
-JS suite: 333 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+JS suite: 336 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 
 ## Run this first (< 3 minutes)
 
@@ -28,6 +28,7 @@ node demo/judge-demo.mjs            # 9 scenarios; live anchor read-back
 node demo/judge-demo.mjs --offline  # same, anchor labelled UNVERIFIED
 scripts/verify-testnet-anchor.sh    # anchor only, read-only, exit 0/1/2
 npm test                            # full suite
+npm run bench                       # critical-path p50/p95/p99 (operator-run)
 ```
 
 `npm run judge:path` (`scripts/judge-path.mjs`) tells the whole
@@ -37,6 +38,12 @@ proof with zero reissues, (4) missing-trustline failure repaired
 (unsigned repair plan → staged verification → reissue). Its
 evidence is labelled **local simulation**; real testnet
 counterparts S1/S4+S10/S6+S7/S3 below are referenced, not contacted.
+
+Browser first look: the demo page opens with a 60-second
+Validate → Execute (duplicate rejected) → Recover UNKNOWN → Verify
+flow computed live by the production engine, then P0/P1 cards and
+the measured critical-path benchmark table (docs/BENCHMARKS.md,
+operator-run synthetic fixtures — not capacity, not an SLO).
 
 Expected: scenarios 1–8 PASS offline in well under a second of engine
 time; scenario 9 PASS when testnet RPC/Horizon are reachable, otherwise

@@ -1,48 +1,208 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Stellar Praesidium — Payment Assurance Infrastructure. Secure Every Payment. Recover Every Failure. Validate, reserve exactly-once, recover UNKNOWN from ledger proof, verify evidence. No custody, no keys, never signs or submits.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230b1020%27/%3E%3Cpath d=%27M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4z%27 fill=%27%236ee7a0%27/%3E%3C/svg%3E">
 <title>Stellar Praesidium — Secure Every Payment. Recover Every Failure.</title>
 <style>
-:root{--bg:#0b1020;--card:#141a33;--line:#2a3468;--fg:#e8ecf8;--mut:#9aa7cc;--acc:#6ee7a0;--warn:#ffd166;--bad:#ff7b7b}
-*{box-sizing:border-box}body{font-family:system-ui;background:var(--bg);color:var(--fg);margin:0;padding:32px;max-width:1100px;margin:auto}
-h1{font-size:44px;margin:0}.tag{color:var(--acc);font-size:22px;margin:6px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:20px 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
-.card h3{margin:0 0 6px}.card p{color:var(--mut);margin:0;font-size:14px}
-button{font-size:15px;padding:11px 16px;border-radius:10px;border:0;background:var(--acc);cursor:pointer;margin:4px 4px 4px 0;font-weight:600}
+:root{--bg:#070b18;--card:#111833;--card2:#0d142c;--line:#27336b;--fg:#e9edfb;--mut:#9aa7cc;--acc:#6ee7a0;--acc2:#8ab4ff;--warn:#ffd166;--bad:#ff7b7b}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fg);margin:0;
+ background:
+  radial-gradient(900px 480px at 85% -10%,rgba(110,231,160,.14),transparent 60%),
+  radial-gradient(800px 500px at -10% 20%,rgba(138,180,255,.16),transparent 60%),
+  radial-gradient(2px 2px at 12% 8%,#cfe0ff 50%,transparent 51%),
+  radial-gradient(1.5px 1.5px at 72% 14%,#cfe0ff 50%,transparent 51%),
+  radial-gradient(1.5px 1.5px at 38% 4%,#9fd8ff 50%,transparent 51%),
+  radial-gradient(2px 2px at 92% 30%,#cfe0ff 50%,transparent 51%),
+  radial-gradient(1.5px 1.5px at 55% 22%,#cfe0ff 50%,transparent 51%),
+  var(--bg)}
+main{max-width:1120px;margin:auto;padding:36px 24px 56px}
+.hero{display:flex;gap:22px;align-items:flex-start}
+.shield{flex:0 0 auto;filter:drop-shadow(0 0 18px rgba(110,231,160,.45));animation:float 5s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+h1{font-size:48px;line-height:1.02;margin:0;letter-spacing:-.5px}
+h1 .grad{background:linear-gradient(92deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{color:var(--acc);font-size:22px;font-weight:650;margin:8px 0 4px}
+.lede{color:var(--mut);max-width:76ch;line-height:1.55}
+.lede b{color:var(--fg)}
+a{color:var(--acc2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+.chip{border:1px solid var(--line);background:rgba(17,24,51,.75);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--mut)}
+.chip b{color:var(--fg)}
+.chip .dot{color:var(--acc)}
+h2{font-size:24px;margin:38px 0 6px}
+.sub{color:var(--mut);margin:0 0 16px;max-width:80ch;line-height:1.55}
+button{font-size:15px;padding:11px 18px;border-radius:10px;border:0;background:var(--acc);color:#06240f;cursor:pointer;margin:4px 6px 4px 0;font-weight:700;transition:transform .12s,box-shadow .12s}
+button:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(110,231,160,.25)}
 button.alt{background:#24306b;color:var(--fg)}
-pre{background:var(--card);border:1px solid var(--line);padding:16px;border-radius:12px;white-space:pre-wrap;word-break:break-word;font-size:13px}
-table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:7px;text-align:left;vertical-align:top}
-a{color:#8ab4ff}.GO{color:var(--acc)}.WILL_FAIL{color:var(--bad)}.RISKY,.UNVERIFIED{color:var(--warn)}
-@media(max-width:640px){body{padding:16px}h1{font-size:32px}}
-button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+button.alt:hover{box-shadow:0 6px 18px rgba(138,180,255,.22)}
+button:disabled{opacity:.55;cursor:wait;transform:none;box-shadow:none}
+button:focus-visible,a:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+/* 60-second judge flow */
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:18px 0 8px;position:relative}
+.stage{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:16px;padding:18px 16px;margin:0 6px;position:relative;opacity:.55;transition:opacity .35s,border-color .35s,box-shadow .35s}
+.stage:first-child{margin-left:0}.stage:last-child{margin-right:0}
+.stage .n{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800;color:var(--mut);margin-bottom:10px;background:var(--bg)}
+.stage h3{margin:0 0 6px;font-size:18px}
+.stage p{color:var(--mut);font-size:13.5px;line-height:1.5;margin:0}
+.stage .verdict{margin-top:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;min-height:3.2em;white-space:pre-wrap;word-break:break-word;color:var(--mut)}
+.stage.active{opacity:1;border-color:var(--acc2);box-shadow:0 0 0 1px var(--acc2),0 10px 30px rgba(0,0,0,.35)}
+.stage.active .n{border-color:var(--acc2);color:var(--acc2);animation:pulse 1s ease-in-out infinite}
+.stage.done{opacity:1;border-color:rgba(110,231,160,.55)}
+.stage.done .n{border-color:var(--acc);background:var(--acc);color:#06240f;animation:none}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(138,180,255,.45)}50%{box-shadow:0 0 0 8px rgba(138,180,255,0)}}
+.stage:not(:last-child)::after{content:"›";position:absolute;right:-13px;top:44%;font-size:24px;color:var(--line);z-index:1;font-weight:800}
+.stage.done:not(:last-child)::after{color:var(--acc)}
+.GO{color:var(--acc);font-weight:700}.WILL_FAIL{color:var(--bad);font-weight:700}
+.RISKY,.UNVERIFIED{color:var(--warn);font-weight:700}
+.flow-note{color:var(--mut);font-size:13.5px;line-height:1.55}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:18px 0}
+.card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h3{margin:0 0 6px;font-size:16px}
+.card p{color:var(--mut);margin:0;font-size:13.5px;line-height:1.55}
+.card .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);font-weight:700}
+pre{background:var(--card2);border:1px solid var(--line);padding:16px;border-radius:12px;white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;color:#c9d8ff}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:13px;background:var(--card2)}
+td,th{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:650}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.honest{border:1px solid rgba(255,209,102,.45);background:rgba(255,209,102,.06);border-radius:14px;padding:16px 18px;line-height:1.6;color:var(--mut)}
+.honest b{color:var(--warn)}
+footer{margin-top:40px;color:var(--mut);font-size:13.5px;line-height:1.7;border-top:1px solid var(--line);padding-top:18px}
+@media(max-width:860px){.flow{grid-template-columns:1fr 1fr}.stage{margin:6px}.stage:not(:last-child)::after{display:none}}
+@media(max-width:640px){main{padding:20px 14px 40px}h1{font-size:34px}.tag{font-size:18px}
+ .hero{flex-direction:column;gap:10px}.flow{grid-template-columns:1fr}.stage{margin:6px 0}
+ button{width:100%;margin-right:0}}
+@media(prefers-reduced-motion:reduce){.shield,.stage.active .n{animation:none}button{transition:none}}
 </style></head><body><main>
-<h1>Stellar Praesidium</h1>
+<header class="hero">
+<svg class="shield" width="76" height="88" viewBox="0 0 76 88" role="img" aria-label="Praesidium shield">
+ <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#6ee7a0"/><stop offset="1" stop-color="#8ab4ff"/></linearGradient></defs>
+ <path d="M38 3 70 14v26c0 22-14 36-32 45C20 76 6 62 6 40V14Z" fill="none" stroke="url(#g)" stroke-width="4"/>
+ <path d="M24 44l10 10 18-20" fill="none" stroke="url(#g)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<div>
+<h1>Stellar <span class="grad">Praesidium</span></h1>
 <p class="tag">Secure Every Payment. Recover Every Failure.</p>
-<p><b>Payment Assurance Infrastructure</b> — GateCheck + SettleBack = Stellar Praesidium.
-Version 0.2.0 · <a href="https://github.com/mohamad824/stellar-praesidium">Repo</a> ·
-JS suite: 333 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
-Validate → Execute (unsigned handoff, no custody, no keys, never signs/submits) →
-Monitor → Recover → Verify. One closed loop, one receipt chain.</p>
-<p><b>This page runs the production engine in your browser</b>
-(<code>src/assurance.mjs</code>, <code>src/chain.mjs</code>,
-<code>src/verifier.mjs</code> imported as ES modules — the same code the
-test suite and parity vectors exercise). Simulator outcomes are computed
-live from scenario inputs, never hardcoded. Testnet rows are fetched from
-the committed evidence file; hashes link to Horizon/explorer.</p>
-<div class="grid">
-<div class="card"><h3>Validate</h3><p>Deterministic GO / RISKY / WILL_FAIL / UNVERIFIED with reason codes, evidence expiry, remediation. GO is not a guarantee.</p></div>
-<div class="card"><h3>Execute</h3><p>Anti-duplicate reservation + final gate + one-time signing authorization. Operator signs outside Praesidium.</p></div>
-<div class="card"><h3>Monitor</h3><p>Polling (not real-time): submitted / pending / expired / sequence change / uncertain / duplicate alerts, bounded backoff.</p></div>
-<div class="card"><h3>Recover</h3><p>Restart-resumable state machine. UNKNOWN never reissues; success only from ledger proof.</p></div>
-<div class="card"><h3>Verify</h3><p>SHA-256 hash chain, standalone CLI + browser portal. Internal receipt ≠ proof of payment.</p></div>
+<p class="lede"><b>Payment Assurance Infrastructure</b> — GateCheck + SettleBack = Stellar Praesidium.
+Praesidium sits beside your signer: it validates before signing, reserves
+exactly-once so a payout can never go twice, hands off <b>unsigned XDR only</b>,
+recovers uncertain outcomes from ledger proof instead of blind-retrying, and
+seals evidence anyone can verify. <b>No custody, no keys, never signs, never submits.</b></p>
+<div class="chips">
+<span class="chip"><span class="dot">●</span> Version <b>0.2.0</b></span>
+<span class="chip">JS suite: <b>336 pass / 0 fail / 18 skipped</b> (PostgreSQL suites run in CI)</span>
+<span class="chip">Judge path <b>4/4</b> · judge demo <b>9 scenarios</b></span>
+<span class="chip">Pilot <b>0</b> · independent reviewer <b>0</b> · traction <b>0/0</b></span>
+<span class="chip"><a href="https://github.com/mohamad824/stellar-praesidium">GitHub repo</a></span>
 </div>
+</div></header>
+
+<h2>The 60-second judge flow — live engine, in your browser</h2>
+<p class="sub">One click runs the whole closed loop through the production modules
+(<code>src/assurance.mjs</code>, <code>src/chain.mjs</code>, <code>src/verifier.mjs</code> —
+the same code the test suite exercises). Every verdict below is computed from
+scenario inputs at click time, never hardcoded. Account evidence here is a
+labelled simulation fixture; real testnet evidence is one button further down.</p>
+<button id="btn-flow">▶ Run Validate → Execute → Recover → Verify</button>
+<div class="flow" id="flow">
+ <section class="stage" id="stage-validate"><div class="n">1</div>
+  <h3>Validate</h3><p>Deterministic GO / RISKY / WILL_FAIL / UNVERIFIED with reason
+  codes and remediation, before anything is signed. GO is not a guarantee.</p>
+  <div class="verdict" aria-live="polite">waiting…</div></section>
+ <section class="stage" id="stage-execute"><div class="n">2</div>
+  <h3>Execute</h3><p>Exactly-once reservation + final gate + one-time signing
+  authorization. The same payout presented again is rejected as a duplicate;
+  the operator signs outside Praesidium.</p>
+  <div class="verdict" aria-live="polite">waiting…</div></section>
+ <section class="stage" id="stage-recover"><div class="n">3</div>
+  <h3>Recover</h3><p>An uncertain outcome lands in UNKNOWN and stays fail-closed:
+  direct reissue is refused by the state machine. Only ledger proof resolves it.</p>
+  <div class="verdict" aria-live="polite">waiting…</div></section>
+ <section class="stage" id="stage-verify"><div class="n">4</div>
+  <h3>Verify</h3><p>Every decision is sealed into a SHA-256 hash chain. Flip one
+  character and verification fails — try it in the portal below.</p>
+  <div class="verdict" aria-live="polite">waiting…</div></section>
+</div>
+<p class="flow-note" id="flow-note">Prefer the terminal? <code>npm ci &amp;&amp; npm run judge:path</code>
+runs the same story offline in 4 stages (payment succeeds → duplicate rejected →
+UNKNOWN resolved without reissue → failure repaired), exit 0 only on 4/4 PASS.
+One-page briefing: <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/JUDGE-BRIEFING.md">docs/JUDGE-BRIEFING.md</a>.</p>
+
+<h2>What landed in P0 + P1 (25 Dec 2026)</h2>
+<p class="sub">Operator-run, test-covered, labelled honestly — none of this is a
+pilot, an audit, or production traffic.</p>
+<div class="grid">
+<div class="card"><span class="k">P0 · Authenticated</span><h3>Signed proof certificates</h3>
+<p>Ed25519-signed certificates verified against a pinned issuer key. An unsigned
+digest-only certificate is refused — anyone can recompute a digest.</p></div>
+<div class="card"><span class="k">P0 · Authenticated</span><h3>Approvals &amp; policy</h3>
+<p>Approvals are signed, bound to one subject + policy digest, expiring, and
+replay-checked. A plain string “approval” counts for nothing.</p></div>
+<div class="card"><span class="k">P0 · Durable</span><h3>Persistent recovery</h3>
+<p>The recovery autopilot survives restarts: UNKNOWN cases persist with a
+hash-chained audit log, tampering fails closed, reissue is never automatic.</p></div>
+<div class="card"><span class="k">P1 · Corroborated</span><h3>Dual Horizon</h3>
+<p>Settlement proof must agree across two independent Horizon origins.
+Disagreement or silence means UNKNOWN — the favourable source is never picked.</p></div>
+<div class="card"><span class="k">P1 · Shared</span><h3>Signing-burn registry</h3>
+<p>One-time signing authorizations burn in a cross-process registry, so a
+second signer instance cannot consume the same envelope twice.</p></div>
+<div class="card"><span class="k">P1 · Isolated</span><h3>Tenants + idempotency</h3>
+<p>REST tenants are isolated by API key with per-tenant rate limits, and
+mutating routes require idempotency keys: replays return the first result,
+conflicting reuse is refused.</p></div>
+</div>
+
+<h2>Performance — critical paths, measured</h2>
+<p class="sub">Operator-run 25 Dec 2026 on this project’s VM (Node v24.22.1,
+AMD EPYC, commit <code>c4af1a2</code>), synthetic fixtures, one warmup excluded.
+Full p50/p95/p99 table and scope limits:
+<a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/BENCHMARKS.md">docs/BENCHMARKS.md</a> —
+regenerate with <code>npm run bench -- --write</code>. JS-layer numbers on one
+machine: not production capacity, not an SLO.</p>
+<div class="tablewrap"><table>
+<tr><th scope="col">Critical path</th><th scope="col" class="num">Throughput</th><th scope="col">What was timed</th></tr>
+<tr><td>Validate verdict</td><td class="num">44,163 /s</td><td>1,000 deterministic GO validations, fixture evidence</td></tr>
+<tr><td>Duplicate-guard race</td><td class="num">91,406 /s</td><td>100 concurrent same-key reserves → exactly 1 winner</td></tr>
+<tr><td>Signing gate</td><td class="num">3,341 /s</td><td>Unsigned XDR build + reserve + final gate + one-time consume</td></tr>
+<tr><td>Signed certificate</td><td class="num">3,090 /s</td><td>Ed25519 issue + pinned-issuer verify</td></tr>
+<tr><td>Dual-Horizon corroboration</td><td class="num">31,723 /s</td><td>Two-source agreement logic, injected fake fetch (network excluded)</td></tr>
+<tr><td>REST reserve (tenant + idempotency)</td><td class="num">19,701 /s</td><td>Handler in-process; HTTP transport excluded</td></tr>
+<tr><td>Persistent recovery</td><td class="num">2,714 /s</td><td>Track + reconcile UNKNOWN cases, fsync per mutation</td></tr>
+<tr><td>Evidence bundle verify</td><td class="num">6,193 /s</td><td>Standalone verifier, receipt verifications</td></tr>
+</table></div>
+
+<h2>Go deeper</h2>
+<p class="sub">The 12-scenario failure simulator, the real testnet evidence
+(10 scenarios, hash-chained, anchored on Soroban testnet), the independent
+verification portal, and a live Horizon read.</p>
 <button id="btn-sim">▶ Run 12-scenario Failure Simulator (live engine)</button>
 <button class="alt" id="btn-testnet">Real testnet evidence (10 scenarios)</button>
 <button class="alt" onclick="location.href='verify.html'">Independent Verification Portal</button>
 <button class="alt" id="btn-live">Live Horizon check</button>
-<div id="out" aria-live="polite"><pre>Judge path: `npm run judge:path` (4 stages, one offline run: payment succeeds → duplicate rejected → UNKNOWN resolved without reissue → failure repaired; local simulation labelled, testnet evidence referenced not contacted) — or in the browser: run the simulator → open testnet evidence → verify in the portal → tamper one character and watch it fail.
-Honest limits: pilot 0 · no independent reviewer/audit · traction 0/0 · not production-ready · single-server PG simulation, not multi-host.</pre></div>
+<div id="out" aria-live="polite"><pre>Judge path: `npm run judge:path` (4 stages, one offline run: payment succeeds → duplicate rejected → UNKNOWN resolved without reissue → failure repaired; local simulation labelled, testnet evidence referenced not contacted) — or in the browser: run the 60-second flow above → run the simulator → open testnet evidence → verify in the portal → tamper one character and watch it fail.</pre></div>
+
+<h2>Honest limits</h2>
+<div class="honest"><b>Pilot 0 · independent reviewer 0 · traction 0/0 · not
+production-ready · not audited.</b> Testnet only; no mainnet deployment and no
+live funds move in any demo. Simulations are labelled where they run; anything
+not labelled real did not touch a network. PostgreSQL multi-host behaviour is
+simulated on one VM. An internal receipt is not proof of payment, and an anchor
+proves commitment, not evidence correctness. Benchmarks are operator-run on one
+machine with synthetic fixtures.</div>
+
+<footer>Stellar Praesidium 0.2.0 ·
+<a href="https://github.com/mohamad824/stellar-praesidium">Repo</a> ·
+<a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/JUDGE-BRIEFING.md">Judge briefing</a> ·
+<a href="verify.html">Verification portal</a> ·
+<a href="evidence.html">Testnet evidence</a> ·
+<a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/BENCHMARKS.md">Benchmarks</a><br>
+Secure Every Payment. Recover Every Failure. — no custody, no keys, never signs, never submits.</footer>
+</main>
 <script type="module">
 import { validateAssurance, lifecycleTransition } from './src/assurance.mjs';
 import { appendEntry, verifyChain } from './src/chain.mjs';
@@ -55,6 +215,87 @@ async function accounts() {
   if (A) return A;
   const doc = await (await fetch('docs/TESTNET-EVIDENCE-10.json')).json();
   A = doc.accounts; return A;
+}
+const sleep = ms => new Promise(r =>
+  setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
+
+// 60-second judge flow: four stages, each computed live by the
+// production engine from fixture inputs at click time.
+async function runFlow() {
+  const btn = document.getElementById('btn-flow');
+  btn.disabled = true;
+  const stages = ['validate', 'execute', 'recover', 'verify'].map(id =>
+    document.getElementById('stage-' + id));
+  for (const s of stages) {
+    s.classList.remove('active', 'done');
+    s.querySelector('.verdict').textContent = 'waiting…';
+  }
+  try {
+    const a = await accounts();
+    const nowMs = Date.now();
+    const input = { sender: a.sender, destination: a.destination, asset: 'XLM',
+      amount: '10', memo: 'pay-1',
+      networkPassphrase: 'Test SDF Network ; September 2015',
+      expectedNetwork: 'testnet', feeStroops: 100,
+      timebounds: { minTime: 0, maxTime: Math.floor(nowMs / 1000) + 300 },
+      sequence: '101', idempotencyKey: 'flow-1' };
+    const acct = { exists: true, sequence: '100', balanceXlm: '1000',
+      subentryCount: 1, balances: {} };
+    const evidence = { fetchedAtMs: nowMs, senderAccount: acct, destAccount: acct };
+    let chain = [];
+    const seal = (type, payload) => {
+      chain = appendEntry(chain, { type, atMs: Date.now(),
+        payload: { ...payload, simulation: true } });
+    };
+    const step = async (i, compute) => {
+      stages[i].classList.add('active');
+      await sleep(650);
+      const t0 = performance.now();
+      const html = compute();
+      const ms = (performance.now() - t0).toFixed(2);
+      stages[i].querySelector('.verdict').innerHTML =
+        html + `\n<span style="color:var(--mut)">computed live in ${ms} ms</span>`;
+      stages[i].classList.remove('active');
+      stages[i].classList.add('done');
+      await sleep(350);
+    };
+    await step(0, () => {
+      const v = validateAssurance(input, evidence, { nowMs });
+      seal('validate', { verdict: v.verdict, codes: v.reasonCodes });
+      return `<span class="${v.verdict}">${v.verdict}</span> — ready for human signing (unsigned handoff)\nreason codes: ${esc(v.reasonCodes.join(', ') || 'none')}`;
+    });
+    await step(1, () => {
+      const first = validateAssurance(input, evidence, { nowMs });
+      const replay = validateAssurance(input,
+        { ...evidence, duplicate: { seen: true } }, { nowMs });
+      seal('execute', { first: first.verdict, replay: replay.verdict,
+        codes: replay.reasonCodes });
+      return `first reserve: <span class="${first.verdict}">${first.verdict}</span>\nsame payout again: <span class="${replay.verdict}">${replay.verdict}</span> — duplicate rejected (${esc(replay.reasonCodes.join(', '))})`;
+    });
+    await step(2, () => {
+      const reissue = lifecycleTransition('UNKNOWN', 'DRAFT');
+      const recover = lifecycleTransition('UNKNOWN', 'RECOVERY');
+      seal('recover', { reissueRefused: !reissue.ok, recoverOk: recover.ok });
+      return `outcome UNKNOWN → direct reissue <span class="WILL_FAIL">refused</span> (${esc(reissue.reason)})\nUNKNOWN → RECOVERY: ${recover.ok ? '<span class="GO">allowed</span>' : 'refused'} — resolve from ledger proof only`;
+    });
+    await step(3, () => {
+      const check = verifyChain(chain, { nowMs: Date.now() });
+      const tampered = chain.map((e, i) => i === 0
+        ? { ...e, payload: { ...e.payload, verdict: 'FORGED' } } : e);
+      const forged = verifyChain(tampered, { nowMs: Date.now() });
+      return `evidence chain: ${chain.length} entries, verify <span class="GO">ok=${check.ok}</span>\nhead ${esc(check.head.slice(0, 16))}…\none forged character: <span class="WILL_FAIL">ok=${forged.ok}</span> (${esc(forged.errors[0] || '')})`;
+    });
+    document.getElementById('flow-note').innerHTML =
+      'Flow complete — every verdict above was computed in your browser just now ' +
+      'from simulation fixtures. Real testnet counterparts: open the testnet ' +
+      'evidence below, then verify it yourself in the portal. Terminal version: ' +
+      '<code>npm ci &amp;&amp; npm run judge:path</code> (4/4 PASS = exit 0).';
+  } catch (e) {
+    document.getElementById('flow-note').textContent =
+      `Flow error: ${e.message} — offline/unreachable evidence is UNVERIFIED, never GO.`;
+  } finally {
+    btn.disabled = false;
+  }
 }
 async function runSim() {
   const a = await accounts();
@@ -113,8 +354,8 @@ async function runSim() {
     <code>validateAssurance</code>, not live funds or testnet proof.
     Evidence chain: ${chain.length} entries, head <code>${check.head}</code>,
     verify ok=${check.ok}.</p>
-    <table><tr><th scope="col">Scenario</th><th scope="col">Verdict</th><th scope="col">Reason codes</th>
-    <th scope="col">Decision</th><th scope="col">Remediation</th></tr>${rows}</table>`;
+    <div class="tablewrap"><table><tr><th scope="col">Scenario</th><th scope="col">Verdict</th><th scope="col">Reason codes</th>
+    <th scope="col">Decision</th><th scope="col">Remediation</th></tr>${rows}</table></div>`;
 }
 async function loadTestnet() {
   const doc = await (await fetch('docs/TESTNET-EVIDENCE-10.json')).json();
@@ -130,8 +371,8 @@ async function loadTestnet() {
     <code>docs/TESTNET-EVIDENCE-10.json</code> (generated ${esc(doc.generatedAt)}).
     Verifier: <b>${r.status}</b>, head <code>${esc(r.headHash)}</code>.
     ${esc(r.disclaimer)}</p>
-    <table><tr><th scope="col">Scenario</th><th scope="col">Kind</th><th scope="col">Tx</th><th scope="col">Ledger</th>
-    <th scope="col">Reservation</th><th scope="col">Outcome</th></tr>${rows}</table>`;
+    <div class="tablewrap"><table><tr><th scope="col">Scenario</th><th scope="col">Kind</th><th scope="col">Tx</th><th scope="col">Ledger</th>
+    <th scope="col">Reservation</th><th scope="col">Outcome</th></tr>${rows}</table></div>`;
 }
 async function liveHorizon() {
   const a = await accounts();
@@ -147,9 +388,10 @@ async function liveHorizon() {
     out.innerHTML = `<pre>Horizon unreachable: ${esc(e.message)} — offline result is UNVERIFIED, never GO.</pre>`;
   }
 }
+document.getElementById('btn-flow').onclick = runFlow;
 document.getElementById('btn-sim').onclick = () =>
   runSim().catch(e => out.innerHTML = `<pre>Simulator error: ${esc(e.message)}</pre>`);
 document.getElementById('btn-testnet').onclick = () =>
   loadTestnet().catch(e => out.innerHTML = `<pre>Evidence load error: ${esc(e.message)}</pre>`);
 document.getElementById('btn-live').onclick = liveHorizon;
-</script></main></body></html>
+</script></body></html>

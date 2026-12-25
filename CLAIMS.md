@@ -43,7 +43,7 @@ no independent reviewer yet). JS suite 123 pass / 16 skipped locally at `f6191f9
 
 ## V2 claims (operator-run, 25 Dec 2026)
 
-JS suite: 333 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+JS suite: 336 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 Pilot 0, no independent reviewer, not production-ready — unchanged.
 
 | Claim | Evidence | Limit |
@@ -57,3 +57,4 @@ Pilot 0, no independent reviewer, not production-ready — unchanged.
 | Fencing/quorum fail-closed: equal-token restore cannot resurrect a fenced writer; duplicate node ids cannot inflate quorum/acks; ambiguous ledger success flag never settles or reissues | `src/recovery-intelligence.mjs`, regression tests in `test/distributed2-outcomes-stages.test.mjs` | Decision layer only; orchestrator must execute plans and persist fencing state durably |
 | Claim consistency gate: headline counts + honest limits identical across README/CLAIMS/TEST-RESULTS/competitive doc | `src/claim-consistency.mjs`, test in `test/distributed2-outcomes-stages.test.mjs` | Checks stated claims for drift; does not make them true — tests and evidence do that |
 | Benchmarks refreshed from an actual run incl. Sentinel 2.0, outcomes, staged proof, Distributed 2.0 sweep | `node demo/bench-v2.mjs --write`, docs/BENCHMARKS-V2.md | Shared-VM local decision cost; not capacity, not an SLO, no competitor measured |
+| Critical-path benchmarks incl. P0/P1 surfaces (validate, reserve race, signing gate, Ed25519 certificate, approval/policy, persistent recovery, dual-Horizon logic, REST reserve handler, evidence verify) with p50/p95/p99 + throughput + recorded environment; 60-second live-engine judge flow on the demo page | `npm run bench -- --write`, docs/BENCHMARKS.md, `test/benchmark-p2.test.mjs`, index.html flow stages | Operator-run, single process, synthetic fixtures; dual-Horizon fake fetch and REST handler-only (network/transport excluded); not production capacity or an SLO; pilot 0 |

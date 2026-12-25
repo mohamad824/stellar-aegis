@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 298c04a
-timestamp: 2026-12-25T04:38:54Z
+commit: c4af1a2
+timestamp: 2026-12-25T04:52:00Z
 reproduction: npm test
-result: JS 333 pass / 0 fail / 18 skipped locally; P1 dual/shared/tenant/idempotency 25 Dec below
+result: JS 336 pass / 0 fail / 18 skipped locally; P2 benchmark + demo 25 Dec below
 validation: operator-run
 -->
 
@@ -17,9 +17,22 @@ Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.m
 One-command reproduction: `npm run validate` (see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)).
 
-## P1 dual Horizon / shared burn / tenants / idempotency — 25 Dec 2026 (current)
+## P2 performance benchmarking + competition demo — 25 Dec 2026 (current)
 
-JS suite: 333 pass / 0 fail / 18 skipped (was 318/0/18 at `298c04a`;
+JS suite: 336 pass / 0 fail / 18 skipped (was 333/0/18 at `c4af1a2`;
++3 benchmark tests in `test/benchmark-p2.test.mjs`, all passing).
+Critical-path benchmark one command (`npm run bench -- --write` →
+docs/BENCHMARKS.md, p50/p95/p99 + throughput, environment recorded,
+operator-run synthetic fixtures; loose-ceiling `bench:check` in the
+manual/weekly Performance workflow only) and a 60-second
+Validate → Execute → Recover → Verify live-engine flow at the top of
+the demo page. Full report:
+[docs/P2-BENCHMARK-DEMO-20261225.md](docs/P2-BENCHMARK-DEMO-20261225.md).
+Operator-run; pilot 0, independent reviewer 0.
+
+## P1 dual Horizon / shared burn / tenants / idempotency — 25 Dec 2026
+
+JS suite at that checkpoint: 333 pass / 0 fail / 18 skipped (was 318/0/18 at `298c04a`;
 +15 P1 regression tests in
 `test/p1-dual-shared-tenant-idempotency.test.mjs`, all passing).
 Dual-Horizon corroboration (disagreement = UNKNOWN/UNVERIFIED),

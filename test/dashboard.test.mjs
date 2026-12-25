@@ -14,6 +14,14 @@ test('dashboard imports production engine, outcomes computed live', () => {
   assert.match(html, /TESTNET-EVIDENCE-10\.json/);
   assert.doesNotMatch(html, /const SCEN\s*=/);
   assert.doesNotMatch(html, /\['happy-path','GO'/);
+  // 60-second judge flow: four live stages, computed not hardcoded.
+  for (const id of ['btn-flow', 'stage-validate', 'stage-execute',
+    'stage-recover', 'stage-verify'])
+    assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.match(html, /lifecycleTransition\('UNKNOWN', 'DRAFT'\)/);
+  assert.match(html, /duplicate: \{ seen: true \}/);
+  assert.match(html, /336 pass \/ 0 fail \/ 18 skipped/);
+  assert.match(html, /Pilot <b>0<\/b>/);
 });
 test('portal uses production verifier + sample downloads', () => {
   const html = read('verify.html');

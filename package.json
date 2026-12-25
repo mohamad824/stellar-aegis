@@ -22,6 +22,8 @@
     "verify:registry": "node scripts/verify-evidence-registry.mjs",
     "deploy:testnet": "bash scripts/deploy-testnet.sh",
     "outcomes": "node demo/distributed2-outcomes.mjs",
+    "bench": "node bin/aegis.mjs benchmark",
+    "bench:check": "node bin/aegis.mjs benchmark --quick --check",
     "bench:v2": "node demo/bench-v2.mjs",
     "chaos:multihost": "node scripts/multihost-chaos.mjs",
     "chaos:netns": "node scripts/netns-multihost-chaos.mjs",

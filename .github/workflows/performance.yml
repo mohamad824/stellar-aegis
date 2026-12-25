@@ -15,4 +15,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with: { toolchain: stable, components: 'rustfmt, clippy' }
       - run: npm ci
+      # Critical-path benchmark with loose p95 regression ceilings.
+      # This workflow is manual/weekly only — never a push gate —
+      # so shared-runner variance cannot redden main CI.
+      - run: npm run bench:check
       - run: npm run bench:v2

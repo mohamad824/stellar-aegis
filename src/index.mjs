@@ -27,7 +27,7 @@ export { KNOWN_NETWORK_PASSPHRASES, addressKind, validateDestination, validateIs
 export { REST_ROUTES, createRestHandler, createAegisServer } from './rest.mjs';
 // Offline end-to-end demo + local benchmarks (simulated fixtures).
 export { runDemo, DEMO_FIXTURE } from './demo.mjs';
-export { runBenchmarks, formatBenchmarkMarkdown, summarize } from './benchmark.mjs';
+export { runBenchmarks, formatBenchmarkMarkdown, summarize, checkBenchmarks, BENCH_P95_CEILINGS_MS } from './benchmark.mjs';
 // Signing security: XDR-to-plan binding + one-time signing authorization.
 export { inspectUnsignedXdr, bindPlanXdr, issueSigningAuthorization, consumeSigningAuthorization, isLiveSigningAuthorization } from './signing-gate.mjs';
 // Explicit submission/recovery outcome states (uncertain != confirmed).

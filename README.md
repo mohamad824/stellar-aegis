@@ -62,7 +62,7 @@ Account/Horizon evidence there is labelled **local simulation**
 submitted, or settled on any network); the real testnet
 counterparts (S1, S4/S10, S6/S7, S3) are referenced, not contacted:
 `docs/TESTNET-EVIDENCE-10.json` (a slow Horizon in live paths degrades
-to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 333 pass / 0 fail / 18 skipped
+to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 336 pass / 0 fail / 18 skipped
 (PostgreSQL suites skip locally without a server and run in CI).
 
 `npm run judge` (`scripts/judge-60.mjs`) runs the 9-scenario judge
@@ -264,7 +264,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results: JS suite: 333 pass / 0 fail / 18 skipped
+  Latest operator-run results: JS suite: 336 pass / 0 fail / 18 skipped
   locally (PostgreSQL suites skip without a server; see
   TEST-RESULTS.md), Rust kernel 58/58 (57/57 at `f6191f9`), fmt/clippy clean;
   PostgreSQL
@@ -383,6 +383,18 @@ in-process only; out-of-band signing bypassing Praesidium cannot be prevented
   outcomes corpus, staged package verification and the Distributed
   2.0 sweep: docs/BENCHMARKS-V2.md (local decision cost on a shared
   VM, not capacity or an SLO).
+- Critical-path benchmarks (P2, 25 Dec 2026): one command,
+  `npm run bench -- --write`, regenerates docs/BENCHMARKS.md with
+  p50/p95/p99 + throughput for validate, duplicate-guard reserve,
+  signing gate, signed certificate, approval/policy, persistent
+  recovery, dual-Horizon corroboration (fake fetch), REST reserve
+  (handler-only) and evidence verify — environment (Node/CPU/OS/
+  commit/timestamp) recorded, operator-run, synthetic fixtures.
+  `npm run bench:check` enforces loose p95 regression ceilings in
+  the manual/weekly Performance workflow only, never on main CI.
+  The live demo (index.html) opens with the same story as a
+  60-second Validate → Execute → Recover → Verify flow computed by
+  the production engine in the browser.
 
 ## Eight questions (submission summary, Fase 6–11)
 

@@ -4,10 +4,18 @@
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
-JS suite: 308 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+JS suite: 336 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 
 Judge one-pager: [`docs/JUDGE-BRIEFING.md`](docs/JUDGE-BRIEFING.md).
 Video held by Zul; everything below is runnable without it.
+
+Browser: https://mohamad824.github.io/stellar-praesidium/ opens with
+a 60-second Validate → Execute (duplicate rejected) → Recover
+UNKNOWN → Verify flow computed live by the production engine in the
+page (simulation fixtures labelled), followed by P0/P1 cards, the
+critical-path benchmark table (`npm run bench -- --write`,
+docs/BENCHMARKS.md, operator-run), the 12-scenario simulator, real
+testnet evidence, and the verification portal.
 
 ## Judge path: 4 stages, one run (start here)
 
