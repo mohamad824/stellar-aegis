@@ -15,7 +15,7 @@ export { parseCsv, reconcile, classifyClaimable } from './engines/reconciler.mjs
 export { simulatePlan, simulateBatch } from './engines/simulator.mjs';
 export { runFlow, feeBumpQuote, buildFeeBumpXdr } from './flow.mjs';
 export { analyzeBatch } from './batch.mjs';
-export { assertNoSecret, walletAdapter, sorobanInvocation, x402RequirementToPreflight, x402SettleToRecovery, pspBatchToPayouts, pspWebhookToEvent, handleMcpRequest, MCP_TOOLS } from './integrations.mjs';
+export { assertNoSecret, walletAdapter, sorobanInvocation, x402RequirementToPreflight, x402SettleToRecovery, pspBatchToPayouts, pspWebhookToEvent, mppChallengeToPreflight, mppReceiptToRecovery, handleMcpRequest, MCP_TOOLS } from './integrations.mjs';
 export { RecoveryCase, RECOVERY_STATES, REISSUE_ALLOWLIST, collectPreconditionEvidence } from './engines/recovery-verification.mjs';
 export { verifySettlement, fetchSettlementProof, fetchLedgerEvidence, settleWithLedgerProof } from './engines/settlement.mjs';
 export { RECEIPT_STATUSES, canonicalReceiptBytes, receiptDigest, sealReceipt, verifyReceipt, ReceiptReplayRegistry } from './evidence-receipt.mjs';
@@ -76,3 +76,4 @@ export { fetchDualLedgerEvidence, settleWithDualLedgerProof, validateDualSources
 // entry (Node fs + cross-process lock): src/shared-registry.mjs
 //   (FileSigningBurnRegistry, MemorySigningBurnRegistry).
 export { createStructuredLogger, formatLogLine, attachPoolErrorHandler } from './observability.mjs';
+export { OPERATOR_RISK_CLASSES, parsePayoutCsv, classifyOperatorBatch, signWebhookPayload, verifyWebhookSignature, deliverWebhook, samplePayoutCsv } from './operator.mjs';

@@ -6,3 +6,19 @@ Praesidium differentiation: prevent+reserve+recover+verify closed loop, Rust
 kernel, reservation-bound ledger evidence, UNKNOWN-safe recovery, independent
 verifier. Judge-visible weaknesses: pilot/reviewer/traction zero, entry #3
 perception. Highest-impact remaining: pilot, independent reproduction, video.
+
+## Alternatives and why an operator would switch (25 Dec 2026)
+- **SDP / disbursement platforms** send payouts; Praesidium sits beside
+  them as the assurance/recovery layer, it does not replace sending.
+- **Spending guardrails** (OrbitGuard/Policy Pay class) enforce caps
+  on-chain — stronger enforcement, but no UNKNOWN recovery or batch
+  reconciliation.
+- **Preflight-only tools** (Agent Guard class) stop at DENY; Praesidium
+  adds repair, reservation, recovery, and proof.
+- **x402 recovery** (Encore402 class) is deep but narrow to API payments;
+  Praesidium covers batch payout operators plus x402/MPP adapters.
+Switching cost is low by design: unsigned handoff, operator keeps keys
+and signer, CSV in, evidence out. Underserved problem: the uncertain
+middle — timeout/UNKNOWN/duplicate — where double-pay actually happens.
+No competitor weakness or market statistic is invented here; field
+sample limits (~600 of 791 builds not publicly visible) apply.

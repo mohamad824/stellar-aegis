@@ -134,3 +134,26 @@ export function handleMcpRequest(req = {}) {
     return fail(-32601, `unknown method ${req.method}`);
   } catch (e) { return fail(-32000, String(e?.message || e)); }
 }
+
+// Machine Payments Protocol (MPP) adapter mapping only: an MPP payment
+// challenge becomes a Praesidium preflight input and an MPP receipt
+// becomes a recovery/reconciliation lookup. Praesidium does not speak
+// MPP on the wire and never holds facilitator keys; compatibility is
+// at the assurance layer, labelled as such.
+export function mppChallengeToPreflight(ch = {}) {
+  const payTo = ch.payTo || ch.recipient || ch.destination;
+  if (!payTo) throw new Error('mpp: payTo/recipient required');
+  return { destination: payTo, amount: String(ch.amount ?? ''),
+    assetCode: ch.assetCode || ch.currency || 'XLM',
+    assetIssuer: ch.assetIssuer || ch.issuer || '',
+    memo: ch.memo || ch.reference || '',
+    idempotencyKey: ch.idempotencyKey || ch.challengeId || ch.nonce || null,
+    source: 'mpp-challenge-adapter' };
+}
+export function mppReceiptToRecovery(receipt = {}) {
+  const hash = receipt.transaction || receipt.txHash || receipt.hash || null;
+  if (receipt.status === 'success' || receipt.success)
+    return { status: 'success', hash, action: 'verify settlement against ledger before marking paid' };
+  return { status: 'unknown', hash,
+    action: 'UNKNOWN: investigate by hash, never blind-retry an MPP payment' };
+}

@@ -89,6 +89,33 @@ UNVERIFIED on any network failure). Full validation is separate and
 heavier (`npm run validate`: JS suite + Rust kernel; PostgreSQL
 suites run in CI) — it is not needed for the judge path.
 
+## Operator batch workflow (CSV in, evidence out)
+
+Batch payout operators: import 100+ recipients from CSV, get an
+explainable SAFE / WARNING / BLOCKED / UNVERIFIED risk summary
+(duplicate recipients/requests flagged, BLOCKED/UNVERIFIED never
+signable), keep signing authority, reconcile against the ledger,
+recover UNKNOWN by hash, receive HMAC-signed webhooks, export
+cryptographic evidence. Sample data: `samplePayoutCsv(100)`;
+self-service testnet pilot: `npm run pilot` (pilot count today: 0).
+
+```js
+import { parsePayoutCsv, classifyOperatorBatch } from 'stellar-praesidium';
+const batch = classifyOperatorBatch(parsePayoutCsv(csvText));
+console.log(batch.summary); // { SAFE, WARNING, BLOCKED, UNVERIFIED }
+```
+
+```mermaid
+flowchart LR
+  CSV --> Validate --> Authorize --> Execute[Execute: unsigned handoff]
+  Execute --> Reconcile --> Recover --> Verify[Verify: offline proof]
+  Sentinel -. monitors .-> Validate
+```
+
+Reports: docs/TOP5_TECHNICAL_REPORT.md · docs/MARKET_FIT_REPORT.md ·
+docs/SECURITY_MODEL.md · COMPETITIVE-ANALYSIS.md ·
+docs/INDEPENDENT-VALIDATION.md · docs/DEMO-SCRIPT.md
+
 ## Why Praesidium exists (competition positioning)
 
 **The problem.** Sending a Stellar payment is easy; knowing it landed

@@ -83,3 +83,9 @@ Then Monitor, simulator+portal, Rust parity, benchmarks, docs.
 9. Adversarial suite passes; SECURITY-TEST-RESULTS honest residual list.
 10. Benchmarks median/p95/p99 both languages, same inputs, no invented gain.
 11. Clean clone: npm ci + JS + Rust green; CI green; claims match tests.
+
+## Addendum 25 Dec 2026 — Top5 Domination mission
+Gaps closed: operator CSV import + explainable batch risk, signed
+webhook delivery, MPP adapters, TOP5_TECHNICAL_REPORT / MARKET_FIT_REPORT
+/ SECURITY_MODEL, expanded competitive analysis. Gaps that code cannot
+close: pilot 0, independent reviewer 0, video held, BUIDL unsubmitted.
