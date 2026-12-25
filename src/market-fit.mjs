@@ -4,12 +4,14 @@
 // submits, or claims a settlement. Real testnet evidence lives in
 // docs/OPERATOR-100-TESTNET-20261225.md and live.html.
 import { classifyOperatorBatch } from './operator.mjs';
+import { sha256Hex } from './sha256.mjs';
 
 export const MARKET_FIT_POSITIONING = {
-  headline: 'Never Lose Track of a Stellar Payment.',
-  subtitle: 'Payment assurance infrastructure that prevents unsafe payouts, resolves uncertain outcomes, and proves settlement.',
+  headline: 'Never Lose Track of a Stellar Payout.',
+  subtitle: 'Prevent duplicate marketplace payouts, resolve uncertain payment outcomes, and verify every settlement with ledger-backed evidence.',
   category: 'Payment Assurance Infrastructure for Stellar',
-  primaryTarget: 'Developers and operators building payroll, remittance, marketplace, and batch payout systems on Stellar',
+  primaryTarget: 'Marketplace payout operators using Stellar',
+  secondaryTargets: ['Payroll operators', 'Remittance platforms', 'Batch disbursement infrastructure'],
   benefits: [
     'Prevent duplicate payout attempts.',
     'Recover uncertain transaction outcomes.',
@@ -43,7 +45,7 @@ export function buildMarketFitDemo({ destinations, issuer, amountEach = '10', no
   const outcome = (id, status, plain, technical, action, evidence) =>
     ({ id, status, plain, technical, action, evidence, evidenceLabel: 'SIMULATED' });
   const cases = [
-    outcome('pay-1', 'CONFIRMED', 'Employee paid normally.',
+    outcome('pay-1', 'CONFIRMED', 'Marketplace seller paid normally.',
       'validate GO -> reserve -> unsigned handoff -> ledger proof',
       'No operator action needed.', 'simulated receipt + ledger reference'),
     outcome('pay-11', 'BLOCKED', 'Recipient cannot receive USDC yet.',
@@ -93,12 +95,50 @@ export function buildMarketFitDemo({ destinations, issuer, amountEach = '10', no
     reconciliation: '492 confirmed + 2 failed + 1 UNKNOWN = 495 attempted; 5 prevented before signing; 500 total',
     riskSummary: classified.summary,
     trustlineBlocked: ['pay-11', 'pay-12', 'pay-13'].filter(id => byId.get(id)?.riskClass === 'BLOCKED').length,
+    operatorPerspective: 'Marketplace payout operator paying 500 sellers; every seller is accounted for exactly once, and no uncertain payout is retried blind.',
+    // Financial exposure is arithmetic on the simulated batch only:
+    // amounts prevented/rejected/unproven, never claimed savings.
+    financialExposure: {
+      totalBatchAmount: String(500 * Number(amountEach)),
+      confirmedAmount: String(492 * Number(amountEach)),
+      preventedBeforeSigningAmount: String(5 * Number(amountEach)),
+      duplicateExposureRejectedAmount: String(1 * Number(amountEach)),
+      unknownUnprovenAmount: String(1 * Number(amountEach)),
+      failedAmount: String(2 * Number(amountEach)),
+      note: 'Simulated exposure accounting only; not customer savings or a financial outcome claim.',
+    },
+    recoveryDecisions: [
+      { id: 'pay-31', decision: 'RECOVERED_BY_HASH', action: 'Investigate by transaction hash; ledger proof found; zero reissues.' },
+      { id: 'pay-32', decision: 'HOLD_UNKNOWN', action: 'No authoritative ledger evidence yet; wait and re-check by hash; never blind-retry.' },
+      { id: 'pay-41', decision: 'ESCALATE_FAILED', action: 'Fix root cause, then create a new reviewed payout if still owed.' },
+    ],
+    reconciliationOutput: {
+      accountedFor: 500, confirmed: 492, failed: 2, unknown: 1,
+      preventedBeforeSigning: 5, duplicateAttemptsRejected: 1,
+      balanced: 492 + 2 + 1 + 5 === 500,
+    },
     limits: [
       'Simulated scenario: no transaction was signed, submitted, or settled by this demo.',
       'SAFE/GO is not a guarantee; it means no deterministic rule fired on supplied evidence.',
       'UNKNOWN is never confirmed and never automatically reissued.',
       'Pilot 0, independent reviewer 0: market demand is not yet proven by a customer.',
     ],
+  };
+  // Independently verifiable receipt for this simulated batch: a
+  // canonical summary anyone can re-hash offline. It proves the
+  // summary was not altered; it does not prove any payment settled.
+  const canonicalReceipt = [
+    'stellar-praesidium/market-fit-demo/v1', 'evidence=SIMULATED',
+    `recipients=${dashboard.totalRecipients}`, `asset=${dashboard.asset}`,
+    `total=${dashboard.totalPayoutAmount}`, `confirmed=${dashboard.confirmedSettlements}`,
+    `failed=${dashboard.failedPayments}`, `unknown=${dashboard.unknownPayments}`,
+    `prevented=${dashboard.preventedBeforeSigning}`,
+    `duplicateRejected=${dashboard.duplicateAttemptsRejected}`,
+  ].join('|');
+  dashboard.receipt = {
+    canonical: canonicalReceipt,
+    sha256: sha256Hex(canonicalReceipt),
+    verify: 'Recompute SHA-256 over `canonical` offline; a match proves summary integrity only, not settlement.',
   };
   return { positioning: MARKET_FIT_POSITIONING, dashboard, cases };
 }
@@ -113,6 +153,9 @@ export function formatMarketFitDemo(demo) {
     `Ready ${d.readyPayments} | Blocked ${d.blockedPayments} | Duplicate rejected ${d.duplicateAttemptsRejected}`,
     `Confirmed ${d.confirmedSettlements} | Failed ${d.failedPayments} | UNKNOWN ${d.unknownPayments} (recovered ${d.unknownRecovered})`,
     `Reconciliation: ${d.reconciliation}`,
+    `Exposure (${d.asset}, simulated): confirmed ${d.financialExposure.confirmedAmount} | prevented ${d.financialExposure.preventedBeforeSigningAmount} | duplicate rejected ${d.financialExposure.duplicateExposureRejectedAmount} | UNKNOWN unproven ${d.financialExposure.unknownUnprovenAmount} | failed ${d.financialExposure.failedAmount}`,
+    ...d.recoveryDecisions.map(r => `Recovery ${r.id}: ${r.decision} — ${r.action}`),
+    `Receipt SHA-256: ${d.receipt.sha256} (integrity only, not settlement proof)`,
     '',
     ...demo.cases.map(c => `[${c.status}] ${c.plain} Action: ${c.action} (${c.evidenceLabel})`),
   ];

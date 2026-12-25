@@ -1,8 +1,8 @@
-//! Stellar Aegis decision kernel — Rust main engine.
+//! Stellar Praesidium decision kernel — Rust main engine.
 //!
 //! **Secure Every Payment. Recover Every Failure.**
 //!
-//! This crate is the decision kernel of Stellar Aegis, ported from the
+//! This crate is the decision kernel of Stellar Praesidium, ported from the
 //! Gatecheck + SettleBack JavaScript engines (24 Dec 2026, Zul confirmed
 //! Rust). It owns every safety decision:
 //!

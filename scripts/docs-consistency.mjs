@@ -749,6 +749,27 @@ export function runSyncChecks(root, { anchor, syncDocs = SYNC_DOCS } = {}) {
       { anchor: resolvedAnchor, canonical });
     results.push({ file: SYNC_JSON, outcome: errors.length ? 'fail' : 'pass', errors, via: 'sync' });
   }
+  // Authoritative generated metrics (docs/EVIDENCE-METRICS.json,
+  // scripts/evidence-metrics.mjs): when present it must cite the
+  // anchor and the canonical JS count, so headline numbers have one
+  // generated source instead of hand-copied drift.
+  const metricsPath = join(root, 'docs/EVIDENCE-METRICS.json');
+  if (existsSync(metricsPath)) {
+    const errors = [];
+    let metrics;
+    try { metrics = JSON.parse(readFileSync(metricsPath, 'utf8')); }
+    catch (e) { errors.push(`docs/EVIDENCE-METRICS.json: invalid JSON (${e.message})`); }
+    if (metrics) {
+      if (!metrics.anchorCommit || !resolvedAnchor.sha.startsWith(metrics.anchorCommit))
+        errors.push(`docs/EVIDENCE-METRICS.json: stale anchorCommit ${metrics.anchorCommit ?? '(missing)'} != anchor ${resolvedAnchor.sha.slice(0, 7)}; regenerate with node scripts/evidence-metrics.mjs --anchor ${resolvedAnchor.sha.slice(0, 7)}`);
+      const jsPass = metrics.categories?.unitAndIntegration?.jsSuite?.pass;
+      if (jsPass !== canonical)
+        errors.push(`docs/EVIDENCE-METRICS.json: jsSuite.pass ${jsPass ?? '(missing)'} != canonical JS ${canonical}`);
+      if (metrics.pilot !== 0 || metrics.independentReviewer !== 0)
+        errors.push('docs/EVIDENCE-METRICS.json: pilot/independentReviewer must stay 0 until real validation exists');
+    }
+    results.push({ file: 'docs/EVIDENCE-METRICS.json', outcome: errors.length ? 'fail' : 'pass', errors, via: 'sync' });
+  }
   const ivErrors = checkIndependentValidationPackage(root, { anchor: resolvedAnchor });
   results.push({ file: 'independent-validation/', outcome: ivErrors.length ? 'fail' : 'pass', errors: ivErrors, via: 'sync' });
   return results;

@@ -12,7 +12,7 @@ const demo = () => buildMarketFitDemo({
 });
 
 test('market-fit positioning is judge-readable in 10 seconds', () => {
-  assert.equal(MARKET_FIT_POSITIONING.headline, 'Never Lose Track of a Stellar Payment.');
+  assert.equal(MARKET_FIT_POSITIONING.headline, 'Never Lose Track of a Stellar Payout.');
   assert.equal(MARKET_FIT_POSITIONING.benefits.length, 3);
   assert.deepEqual(MARKET_FIT_POSITIONING.workflow, ['VALIDATE', 'EXECUTE', 'RECOVER', 'VERIFY']);
 });
@@ -45,4 +45,28 @@ test('UNKNOWN is never presented as confirmed or reissued', () => {
 
 test('demo rejects a non-500 batch instead of silently rescaling', () => {
   assert.throws(() => buildMarketFitDemo({ destinations: [], issuer: key('x') }), /exactly 500/);
+});
+
+test('primary market is marketplace payout operators, secondary markets named', () => {
+  assert.match(MARKET_FIT_POSITIONING.primaryTarget, /Marketplace payout operators/);
+  assert.deepEqual(MARKET_FIT_POSITIONING.secondaryTargets,
+    ['Payroll operators', 'Remittance platforms', 'Batch disbursement infrastructure']);
+  assert.match(MARKET_FIT_POSITIONING.subtitle, /duplicate marketplace payouts/);
+});
+
+test('financial exposure and recovery decisions trace to the demo engine', () => {
+  const d = demo().dashboard;
+  assert.equal(d.financialExposure.totalBatchAmount, '5000');
+  assert.equal(d.financialExposure.confirmedAmount, '4920');
+  assert.equal(d.financialExposure.duplicateExposureRejectedAmount, '10');
+  assert.equal(d.reconciliationOutput.balanced, true);
+  assert.deepEqual(d.recoveryDecisions.map(r => r.decision),
+    ['RECOVERED_BY_HASH', 'HOLD_UNKNOWN', 'ESCALATE_FAILED']);
+});
+
+test('demo receipt re-hashes offline and claims integrity only', () => {
+  const d = demo().dashboard;
+  const digest = createHash('sha256').update(d.receipt.canonical).digest('hex');
+  assert.equal(d.receipt.sha256, digest);
+  assert.match(d.receipt.verify, /not settlement/);
 });

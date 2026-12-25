@@ -28,6 +28,7 @@
     "chaos:multihost": "node scripts/multihost-chaos.mjs",
     "chaos:netns": "node scripts/netns-multihost-chaos.mjs",
     "docs:check": "node scripts/docs-consistency.mjs",
+    "evidence:metrics": "node scripts/evidence-metrics.mjs",
     "pilot:testnet": "node scripts/testnet-pilot.mjs",
     "dual:live": "node scripts/dual-horizon-live.mjs",
     "demo:e2e-testnet": "node scripts/judge-testnet-e2e.mjs",
