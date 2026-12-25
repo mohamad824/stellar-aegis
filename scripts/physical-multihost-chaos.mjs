@@ -685,8 +685,15 @@ async function reserveWithEpoch(conn, key, { epoch,
       return { reserved: false, blocked: false, fenced: true,
         reason: decision.reason, currentEpoch: Number(rows[0]?.epoch) };
     }
+    // Shim without .connect: withTransaction() treats any object
+    // with connect() as a Pool and would call client.connect()
+    // again ("Client has already been connected", dispatch run
+    // 51738492860 S1E/S4E). The shim keeps every store query on
+    // this connection, inside the epoch-lock transaction.
+    const shim = { query: (t, params) => client.query(t, params),
+      on: () => {} };
     const guard = new AsyncDuplicateGuard(
-      new PostgresGuardStore(client));
+      new PostgresGuardStore(shim));
     const r = await guard.reserve(
       { sender: 'G' + 'A'.repeat(55),
         destination: 'G' + 'B'.repeat(55), asset: 'XLM',
