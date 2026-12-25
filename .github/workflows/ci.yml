@@ -251,6 +251,10 @@ jobs:
             grep -Fq "$marker" /tmp/js-postgres-tests.log || { echo "MISSING EXECUTED MARKER: $marker"; exit 1; }
           done
           echo "All 14 required JS PostgreSQL EXECUTED markers present"
+          node --test test/multi-instance-failure.test.mjs 2>&1 | tee /tmp/js-multi-instance.log
+          grep -Fq "MULTI-INSTANCE PG EXECUTED: exactly 1/8 winners" /tmp/js-multi-instance.log
+          node scripts/benchmark-postgres.mjs --quick --json > /tmp/bench-postgres.json
+          node -e "const d=JSON.parse(require('fs').readFileSync('/tmp/bench-postgres.json','utf8')); if(d.status!=='MEASURED') { console.error('postgres benchmark not MEASURED in CI:', d.status); process.exit(1); } const dup=d.workloads.find(w=>w.name.includes('duplicate')); if(dup.duplicateBlocked!==dup.duplicateAttempted) process.exit(1); console.log('bench:postgres MEASURED, duplicates blocked', dup.duplicateBlocked+'/'+dup.duplicateAttempted)" 
 
   parity-differential:
     # Fase 6: identical shared vectors (independent spec oracle)

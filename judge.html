@@ -146,8 +146,20 @@ independent validation.</li>
 <li>Testnet only; not production-ready, not audited.</li>
 <li>Two-VM chaos is not production HA: chassis/AZ anti-affinity is
 not guaranteed by the runner provider.</li>
-<li>Signing authorization is in-process only; an operator signing
+<li>Unsigned signing authorization is in-process only; a signed
+authorization registered in the durable registry is consumed exactly
+once cross-process on one host/shared filesystem, not multi-host; a
+serialized token alone never authorizes signing. An operator signing
 outside Praesidium cannot be controlled by the application.</li>
+<li>Evidence provenance: every artifact a judge is asked to trust is
+catalogued with sha256, commit, timestamp, environment and one
+classification (REAL TESTNET / LOCAL INTEGRATION / SIMULATION /
+MOCK / OPERATOR-RUN — never INDEPENDENT while reviewer is 0) in
+<a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/EVIDENCE-MANIFEST.json">docs/EVIDENCE-MANIFEST.json</a>;
+stale hashes fail CI. Performance numbers carry raw per-request
+samples (docs/PERFORMANCE-METHODOLOGY.md); the mapping-only baseline
+is a simulation, not SDP. Final readiness:
+docs/FINAL-READINESS-REPORT.md.</li>
 <li>A receipt is not proof of payment — the ledger transaction is;
 verify hashes on Horizon/explorer.</li>
 </ul>

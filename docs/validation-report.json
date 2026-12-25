@@ -1,0 +1,100 @@
+{
+  "kind": "stellar-praesidium/final-readiness-validation",
+  "generatedAt": "2026-12-25T20:37:58.572Z",
+  "commit": "269fdfd382ae85985396e3022838367ba3517663",
+  "mode": "standard",
+  "validation": "operator-run",
+  "independent": false,
+  "pilot": 0,
+  "independentReviewer": 0,
+  "productionReady": false,
+  "note": "Operator-run. Independent only if run and published by someone other than the author.",
+  "checks": [
+    {
+      "name": "evidence manifest hashes/classifications current",
+      "status": "PASS",
+      "detail": "23 artifacts, vocabulary REAL TESTNET | LOCAL INTEGRATION | SIMULATION | MOCK | OPERATOR-RUN, no INDEPENDENT label"
+    },
+    {
+      "name": "performance results carry raw per-request samples",
+      "status": "PASS",
+      "detail": "sections: cpu, postgres, network; baseline note states mapping simulation is NOT SDP: true"
+    },
+    {
+      "name": "postgres benchmark honestly labelled",
+      "status": "PASS",
+      "detail": "status SKIPPED_NO_POSTGRES — AEGIS_PG_URL not set; no PostgreSQL server measured and no numbers substituted. CI runs this against postgres:17."
+    },
+    {
+      "name": "network benchmark honestly labelled",
+      "status": "PASS",
+      "detail": "status MEASURED classification REAL TESTNET"
+    },
+    {
+      "name": "honest status fields (pilot/reviewer/audit/production)",
+      "status": "PASS",
+      "detail": "customerPilot=0 independentReviewer=false securityAudit=false productionDeploymentProven=false"
+    },
+    {
+      "name": "README: VALIDATE/PROTECT/RECOVER/VERIFY + pilot 0",
+      "status": "PASS",
+      "detail": "four verbs present"
+    },
+    {
+      "name": "judge.html: VALIDATE/PROTECT/RECOVER/VERIFY + pilot 0",
+      "status": "PASS",
+      "detail": "four verbs present"
+    },
+    {
+      "name": "60-second demo script: VALIDATE/PROTECT/RECOVER/VERIFY + pilot 0",
+      "status": "PASS",
+      "detail": "four verbs present"
+    },
+    {
+      "name": "deliverable exists: docs/EVIDENCE-PROVENANCE.md",
+      "status": "PASS",
+      "detail": "docs/EVIDENCE-PROVENANCE.md"
+    },
+    {
+      "name": "deliverable exists: docs/PERFORMANCE-METHODOLOGY.md",
+      "status": "PASS",
+      "detail": "docs/PERFORMANCE-METHODOLOGY.md"
+    },
+    {
+      "name": "deliverable exists: docs/MULTI-HOST-SECURITY-BOUNDARY.md",
+      "status": "PASS",
+      "detail": "docs/MULTI-HOST-SECURITY-BOUNDARY.md"
+    },
+    {
+      "name": "deliverable exists: docs/DISTRIBUTED-FAILURE-TESTS.md",
+      "status": "PASS",
+      "detail": "docs/DISTRIBUTED-FAILURE-TESTS.md"
+    },
+    {
+      "name": "deliverable exists: docs/STELLAR-END-TO-END-REPORT.md",
+      "status": "PASS",
+      "detail": "docs/STELLAR-END-TO-END-REPORT.md"
+    },
+    {
+      "name": "deliverable exists: docs/BUYER-PROBLEM-MAPPING.md",
+      "status": "PASS",
+      "detail": "docs/BUYER-PROBLEM-MAPPING.md"
+    },
+    {
+      "name": "deliverable exists: docs/PILOT-EVALUATION-PLAN.md",
+      "status": "PASS",
+      "detail": "docs/PILOT-EVALUATION-PLAN.md"
+    },
+    {
+      "name": "deliverable exists: docs/MARKET-FIT.md",
+      "status": "PASS",
+      "detail": "docs/MARKET-FIT.md"
+    },
+    {
+      "name": "market-fit ROI labelled as assumptions, pilot 0",
+      "status": "PASS",
+      "detail": "ROI figures are labelled assumptions, not measured demand"
+    }
+  ],
+  "verdict": "PASS"
+}

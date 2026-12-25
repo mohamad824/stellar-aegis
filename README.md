@@ -18,6 +18,22 @@ risk. Secondary markets: payroll, remittance, and batch disbursement.
 
 Pilot 0, independent reviewer 0 — market demand is not yet customer-proven.
 
+**Judge in 30 seconds:** marketplace payout operators cannot safely
+retry a Stellar payment whose outcome is uncertain — retrying can
+pay a seller twice, waiting strands the seller.
+**VALIDATE** before execution → **PROTECT** against duplicate/
+unauthorized execution → **RECOVER** UNKNOWN outcomes by ledger
+proof, never blind retry → **VERIFY** with evidence anyone can
+check. Evidence provenance (hash/commit/classification per
+artifact, stale hashes fail CI): [docs/EVIDENCE-PROVENANCE.md](docs/EVIDENCE-PROVENANCE.md) ·
+End-to-end testnet report: [docs/STELLAR-END-TO-END-REPORT.md](docs/STELLAR-END-TO-END-REPORT.md) ·
+Performance methodology + raw samples: [docs/PERFORMANCE-METHODOLOGY.md](docs/PERFORMANCE-METHODOLOGY.md) ·
+Multi-host boundary: [docs/MULTI-HOST-SECURITY-BOUNDARY.md](docs/MULTI-HOST-SECURITY-BOUNDARY.md) ·
+Buyer/pilot/market (ROI = labelled assumptions): [docs/BUYER-PROBLEM-MAPPING.md](docs/BUYER-PROBLEM-MAPPING.md),
+[docs/PILOT-EVALUATION-PLAN.md](docs/PILOT-EVALUATION-PLAN.md), [docs/MARKET-FIT.md](docs/MARKET-FIT.md) ·
+Final readiness: [docs/FINAL-READINESS-REPORT.md](docs/FINAL-READINESS-REPORT.md)
+(`node scripts/final-readiness.mjs --full`).
+
 **In one sentence:** Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery.
 It complements the Stellar SDK, Horizon/RPC, SEP standards, SDP,
 wallets and signers — it replaces none of them, holds no keys, and never

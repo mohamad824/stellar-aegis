@@ -55,7 +55,14 @@
     "bench:scale": "node scripts/benchmark-scale.mjs",
     "verify:differential": "node scripts/differential-verification.mjs",
     "adversarial:exceptional": "node scripts/adversarial-exceptional.mjs",
-    "demo:60-7": "node scripts/demo-60-7.mjs"
+    "demo:60-7": "node scripts/demo-60-7.mjs",
+    "evidence:manifest": "node scripts/evidence-manifest.mjs --generate",
+    "evidence:verify": "node scripts/evidence-manifest.mjs --verify",
+    "bench:cpu": "node scripts/benchmark-cpu.mjs",
+    "bench:postgres": "node scripts/benchmark-postgres.mjs",
+    "bench:network": "node scripts/benchmark-network.mjs",
+    "report:e2e": "node scripts/stellar-e2e-report.mjs --write",
+    "readiness:final": "node scripts/final-readiness.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

@@ -34,3 +34,8 @@ jobs:
       # must find no contradiction across the sync docs + JSON.
       - name: Documentation Consistency Gate (incl. living sync set)
         run: node scripts/docs-consistency.mjs
+      # Evidence provenance: catalogued artifacts must hash-match the
+      # manifest with a closed-vocabulary classification (never
+      # INDEPENDENT while reviewer is 0); stale evidence fails here.
+      - name: Evidence manifest verify (stale evidence rejected)
+        run: node scripts/evidence-manifest.mjs --verify

@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 7666097
-timestamp: 2026-12-25T12:38:00Z
+commit: 269fdfd
+timestamp: 2026-12-25T20:36:00Z
 reproduction: npm run demo:core && npm run judge:path
-result: 60-second script: problem risk solution result; SIMULATED demo + real testnet evidence labelled; JS 448 pass
+result: 60-second script: problem risk solution result; VALIDATE PROTECT RECOVER VERIFY; SIMULATED demo + real testnet evidence labelled; pilot 0, reviewer 0
 validation: operator-run
 -->
 
@@ -51,3 +51,15 @@ never blind-retries → ledger shows success → SETTLED with evidence;
 or ledger shows failure/absent after time bounds → safe reissue
 eligibility decided explicitly. Pilot 0, reviewer 0, not
 production-ready — stated, not hidden.
+
+## Evidence behind the script
+
+Every hash shown is catalogued in docs/EVIDENCE-MANIFEST.json
+(classification REAL TESTNET, operator-run; stale hashes fail CI —
+docs/EVIDENCE-PROVENANCE.md) and compiled in
+docs/STELLAR-END-TO-END-REPORT.md. Performance claims use raw
+per-request samples (docs/PERFORMANCE-METHODOLOGY.md); the
+mapping-only baseline is a simulation, not SDP. Buyer/pilot/market
+status with labelled ROI assumptions: docs/BUYER-PROBLEM-MAPPING.md,
+docs/PILOT-EVALUATION-PLAN.md, docs/MARKET-FIT.md. Final readiness:
+docs/FINAL-READINESS-REPORT.md.

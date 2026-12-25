@@ -90,6 +90,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verifyManifest, MANIFEST_REL } from './evidence-manifest.mjs';
 
 export const ROOT_REPORTS = [
   'ARCHITECTURE-REVIEW.md',
@@ -772,6 +773,18 @@ export function runSyncChecks(root, { anchor, syncDocs = SYNC_DOCS } = {}) {
   }
   const ivErrors = checkIndependentValidationPackage(root, { anchor: resolvedAnchor });
   results.push({ file: 'independent-validation/', outcome: ivErrors.length ? 'fail' : 'pass', errors: ivErrors, via: 'sync' });
+  // Evidence provenance manifest (26 Dec 2026): catalogued artifacts
+  // must hash-match docs/EVIDENCE-MANIFEST.json with a classification
+  // from the closed vocabulary; INDEPENDENT is forbidden while
+  // reviewer is 0. A changed artifact without manifest regeneration
+  // is stale evidence and fails this gate (CI included).
+  const manifestPath = join(root, MANIFEST_REL);
+  if (existsSync(manifestPath)) {
+    let errors = [];
+    try { errors = verifyManifest(root, JSON.parse(readFileSync(manifestPath, 'utf8'))); }
+    catch (e) { errors = [`${MANIFEST_REL}: unreadable (${e.message})`]; }
+    results.push({ file: MANIFEST_REL, outcome: errors.length ? 'fail' : 'pass', errors, via: 'sync' });
+  }
   return results;
 }
 
