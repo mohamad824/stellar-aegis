@@ -62,7 +62,10 @@ artifact, a catalogued artifact absent from the manifest, an
 unknown or INDEPENDENT classification, a non-operator-run validation
 field, missing commit/timestamp/environment, pilot/reviewer counts
 other than 0, and a manifest generated from a commit that is not an
-ancestor of HEAD. The docs-consistency gate
+ancestor of HEAD (ancestry is enforced where full history exists —
+the docs-consistency workflow checks out fetch-depth: 0; in a
+shallow clone the hash checks still reject stale artifacts). The
+docs-consistency gate
 (`scripts/docs-consistency.mjs`, run in CI on every push) runs the
 same verification, so stale evidence turns CI red instead of
 drifting quietly behind newer claims.

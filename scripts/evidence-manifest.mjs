@@ -136,9 +136,16 @@ export function verifyManifest(root, manifest) {
     errors.push(`evidence manifest: independentReviewer must be 0, got ${manifest.independentReviewer}`);
   // git() returns '' on success (merge-base --is-ancestor is silent),
   // null when git exits non-zero (unresolvable / not an ancestor).
-  if (!manifest.generatedFromCommit
-      || git(root, ['merge-base', '--is-ancestor', manifest.generatedFromCommit, 'HEAD']) === null)
-    errors.push(`evidence manifest: generatedFromCommit ${manifest.generatedFromCommit ?? '(missing)'} does not resolve or is not an ancestor of HEAD (stale)`);
+  // In a shallow clone ancestry is unverifiable (CI test job checks
+  // out depth 1): hash checks below still reject stale artifacts,
+  // and the docs-consistency workflow (fetch-depth: 0) enforces
+  // ancestry with full history. A malformed commit is always stale.
+  const shallow = git(root, ['rev-parse', '--is-shallow-repository']) === 'true';
+  if (!/^[0-9a-f]{7,40}$/.test(manifest.generatedFromCommit ?? ''))
+    errors.push(`evidence manifest: generatedFromCommit ${manifest.generatedFromCommit ?? '(missing)'} is not a commit SHA (stale)`);
+  else if (!shallow
+      && git(root, ['merge-base', '--is-ancestor', manifest.generatedFromCommit, 'HEAD']) === null)
+    errors.push(`evidence manifest: generatedFromCommit ${manifest.generatedFromCommit.slice(0, 7)} does not resolve or is not an ancestor of HEAD (stale)`);
   const seen = new Set();
   for (const a of manifest.artifacts ?? []) {
     const rel = a.path;
