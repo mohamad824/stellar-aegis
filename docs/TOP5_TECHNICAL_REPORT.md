@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 0224292
+commit: fe3f2ad
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && ./verify.sh && npm test
-result: synchronized to anchor 0224292; JS 413 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, BUIDL not submitted
+result: synchronized to anchor fe3f2ad; JS 413 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, BUIDL not submitted
 validation: operator-run
 -->
 
@@ -19,7 +19,7 @@ Before (22952bd): closed loop, Rust kernel, RIVF verifier, live testnet
 demo, operator-100 evidence — but no operator CSV import, no signed
 webhook delivery, no MPP adapter, competitive analysis was 8 lines, and
 the five differentiators were not stated in one judge-readable report.
-After (through anchor `0224292`): `src/operator.mjs` (RFC4180 CSV,
+After (through anchor `fe3f2ad`): `src/operator.mjs` (RFC4180 CSV,
 explainable SAFE/WARNING/BLOCKED/UNVERIFIED batch risk, HMAC webhooks
 with replay window and bounded retry, 100-row sample), operator CSV
 journey CLI, durable signing authorization registry, pilot feedback +
