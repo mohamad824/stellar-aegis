@@ -13,4 +13,7 @@ test('core workflow demo: five scenarios, simulated labeled', () => {
   assert.equal(r.scenarios[3].status, 'SETTLED_VERIFIED');
   assert.equal(r.scenarios[3].receipt.settlement, 'VERIFIED');
   assert.equal(r.scenarios[4].receipt.integrity, 'INVALID');
+  assert.deepEqual(r.scenarios.map(x => x.outcome),
+    ['SAFE TO PROCEED','BLOCKED','OUTCOME UNCERTAIN — RECOVERY NOT SAFE','VERIFIED','BLOCKED']);
+  assert.ok(r.scenarios.every(x => x.why.length > 10));
 });

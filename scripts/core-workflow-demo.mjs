@@ -36,14 +36,14 @@ export function runCoreWorkflowDemo() {
     { ...receipt, instructed: { ...receipt.instructed, amount: '250.00' } }, evidence);
   return { label: 'SIMULATED', workflow: 'VALIDATE -> PROTECT -> RECOVER -> PROVE',
     scenarios: [
-      { name: 'valid payout', policy: decision.decision, reserved: first.reserved,
+      { name: 'valid payout', outcome: 'SAFE TO PROCEED', why: 'Policy allowed it and duplicate payment protection reserved it once.', policy: decision.decision, reserved: first.reserved,
         authorizationConsumed: consumed.consumed },
-      { name: 'duplicate payout', reserved: duplicate.reserved, outcome: duplicate.outcome },
-      { name: 'UNKNOWN outcome', status: unknown.rows[0].status,
+      { name: 'duplicate payout', outcome: 'BLOCKED', why: 'The same payment identity was already reserved; paying again is refused.', reserved: duplicate.reserved, detail: duplicate.outcome },
+      { name: 'UNKNOWN outcome', outcome: 'OUTCOME UNCERTAIN — RECOVERY NOT SAFE', why: 'No ledger proof yet, so a blind retry could pay twice; investigate by hash first.', status: unknown.rows[0].status,
         blindRetry: false, authorizationReplay: replay.outcome },
-      { name: 'successful settlement', status: settled.rows[0].status,
+      { name: 'successful settlement', outcome: 'VERIFIED', why: 'Ledger evidence matches destination, asset, and amount; receipt issued.', status: settled.rows[0].status,
         receipt: verified },
-      { name: 'tampered evidence', receipt: tampered },
+      { name: 'tampered evidence', outcome: 'BLOCKED', why: 'Modified receipt fails independent verification.', receipt: tampered },
     ] };
 }
 if (import.meta.url === `file://${process.argv[1]}`) {

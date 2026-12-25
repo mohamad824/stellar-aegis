@@ -21,6 +21,34 @@ Market-fit report: [docs/FINAL-MARKET-FIT-REPORT.md](docs/FINAL-MARKET-FIT-REPOR
 
 Pilot 0, independent reviewer 0 — market demand is not yet customer-proven.
 
+**In one sentence:** Stellar Praesidium protects Stellar payment operators
+from duplicate payments, uncertain payment outcomes, and unsafe payment
+recovery. It complements the Stellar SDK, Horizon/RPC, SEP standards, SDP,
+wallets and signers — it replaces none of them, holds no keys, and never
+signs or submits.
+
+**Judge walkthrough:** 30 seconds — this screen (problem + who). 2 minutes —
+VALIDATE → PROTECT → RECOVER → PROVE below. 5 minutes —
+`npm run demo:core` (SIMULATED, five outcomes) or the live testnet demo.
+10 minutes — `./verify.sh`, `npm run judge:path`, docs/INDEX.md evidence.
+
+**Plain language first** (technical names live in developer docs):
+Duplicate Guard = Duplicate Payment Protection · Recovery Intelligence =
+Safe Payment Recovery · Proof Network = Verifiable Payment Evidence ·
+Final Signing Gate = Payment Authorization Check · Sentinel = Payment Risk
+Monitoring · Differential Testing = Cross-Implementation Testing ·
+Fuzz Regression = Automated Edge-Case Testing.
+
+**Market clarity:** marketplace payout operators (then payroll/remittance/
+batch teams) lose money and support time when a payout is duplicated, a
+recipient cannot receive, or a timeout leaves the outcome UNKNOWN. Stellar
+infrastructure settles transactions; it does not by itself give an operator
+an independent duplicate-protection, UNKNOWN-recovery, and audit-evidence
+layer across their own systems. That layer is Praesidium. Who would pay and
+how often this bites are unproven: pilot 0, willingness-to-pay not measured
+(instruments in docs/MARKET-FIT.md; outreach to two SDP-based operators sent
+25 Dec 2026, no reply claimed).
+
 One workflow: **VALIDATE → PROTECT → RECOVER → PROVE**
 (`npm run demo:core`, five scenarios, SIMULATED labeled; real
 testnet via `npm run operator:100`). SDP handles disbursement
@@ -72,7 +100,7 @@ GateCheck + SettleBack = Stellar Praesidium
   UNKNOWN — uncertain is never confirmed and never reissued), diagnose
   root cause per operation, recovery plan as unsigned XDR per signer,
   reconcile expected vs on-chain one-to-one.
-- **Praesidium Sentinel / Recovery Intelligence / Proof Network** — deterministic anomaly monitoring (HOLD/UNKNOWN), failover safety with fencing (never promote an unsafe standby), Merkle batch proofs with offline verification. See [docs/ELITE-ENGINEERING-REPORT.md](docs/ELITE-ENGINEERING-REPORT.md) and [docs/INTERFACES.md](docs/INTERFACES.md).
+- **Payment Risk Monitoring / Safe Payment Recovery / Verifiable Payment Evidence** (Sentinel / Recovery Intelligence / Proof Network in developer docs) — deterministic anomaly monitoring (HOLD/UNKNOWN), failover safety with fencing (never promote an unsafe standby), Merkle batch proofs with offline verification. See [docs/ELITE-ENGINEERING-REPORT.md](docs/ELITE-ENGINEERING-REPORT.md) and [docs/INTERFACES.md](docs/INTERFACES.md).
 - **Praesidium Verify** — cryptographic evidence. Receipt binding verdict, gate,
   recovery and reconciliation; every claim mapped to reproducible evidence
   in CLAIMS.md.
