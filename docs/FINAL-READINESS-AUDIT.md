@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 63c41c4
+commit: bf3587d
 timestamp: 2026-12-25T19:45:00Z
 reproduction: npm run demo:a-g && npm run bench:critical -- --quick && npm run validate:independent -- --check && npm run docs:check
 result: 10 readiness scores with evidence/weakness/reproduction/action; pilot 0, reviewer 0, video held, BUIDL not submitted; top-5 not guaranteed

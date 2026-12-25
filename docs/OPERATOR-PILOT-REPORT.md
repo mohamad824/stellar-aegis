@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 63c41c4
+commit: bf3587d
 timestamp: 2026-12-25T19:43:35Z
 reproduction: npm run pilot -- --help; npm run validate:independent -- --check
 result: pilot NOT COMPLETED: external operators 0, feedback 0, willingness-to-pay not measured; template ready for the first operator
