@@ -3,7 +3,7 @@
 <!-- docs-consistency: v1
 status: current
 commit: 4fbcdfa
-timestamp: 2026-12-25T05:27:51Z
+timestamp: 2026-12-25T06:12:21Z
 reproduction: npm run judge:path && npm run demo && node scripts/docs-consistency.mjs
 result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
@@ -103,5 +103,9 @@ Real testnet evidence (10 scenarios, hash-chained; head is the anchored
 hash): `docs/TESTNET-EVIDENCE-10.json`. Browser path and CLI
 verification: [`docs/DEMO-INSTRUCTIONS.md`](docs/DEMO-INSTRUCTIONS.md).
 
-Honest limits: pilot 0, independent reviewer 0, traction 0; testnet
-only; simulations labelled, never presented as settlement.
+Honest limits: pilot 0, independent reviewer 0, traction 0, no
+security audit, not production-ready; testnet only; simulations
+labelled, never presented as settlement. PostgreSQL evidence
+includes one operator-run physical two-VM chaos PASS (run
+51722520659, 13/13; chassis/AZ anti-affinity not guaranteed), not a
+production multi-server deployment.

@@ -3,7 +3,7 @@
 <!-- docs-consistency: v1
 status: current
 commit: 4fbcdfa
-timestamp: 2026-12-25T05:27:51Z
+timestamp: 2026-12-25T06:12:21Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
 result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
@@ -126,9 +126,12 @@ Rust Duplicate Guard, and transactionally in PostgreSQL
 races in CI produce exactly one winner. Retries, double-clicks,
 queue redeliveries and racing workers collapse to one reservation;
 everything else is rejected before signing, not detected after
-paying twice. (Honest limit: multi-client simulation on one server,
-not production multi-server deployment — and an async-replication
-failover can lose a committed reservation; see
+paying twice. (Honest limits: CI races are multi-client simulation
+on one server, plus one operator-run physical two-VM chaos PASS
+(run 51722520659, 13/13, duplicate=0, lostAcked=0) across two
+separate runner VMs — chassis/AZ anti-affinity not guaranteed by
+GitHub, not a production multi-server deployment, and an
+async-replication failover can lose a committed reservation; see
 docs/INDEPENDENT-VALIDATION.md §9.)
 
 **Recovery, staged and verified.** When a payout does fail, Praesidium
@@ -236,6 +239,20 @@ Three gaps closed with real Ed25519 cryptography (`src/operator-auth.mjs`,
   re-querying the ledger, and tampered state fails closed. Single-writer
   file; multi-process writers use `PostgresRecoveryRepository`.
 
+- **Operator key rotation/revocation registry**
+  (`src/operator-key-registry.mjs`, `test/operator-key-rotation.test.mjs`,
+  8 tests): append-only hash-chained event log signed by a pinned
+  registry admin key, covering certificate issuers and
+  evidence-registry authorizers. Register/rotate require proof of
+  possession; rotation preserves pre-rotation documents and refuses
+  post-rotation old-key use; revocation refuses the compromise
+  window (fully retroactive when unknown); tampered/unpinned
+  registries fail closed. Limits: issuer-asserted timestamps can be
+  backdated into a trusted window (revocation bounds, not erases),
+  the admin key needs cold custody, the registry does not itself
+  call on-chain `rotate_authorizer`, and no real rotation ceremony
+  run yet.
+
 Operator-run only: pilot 0, independent reviewer 0, not production-ready.
 
 ## Roadmap P0–P3 (24 Dec 2026)
@@ -278,7 +295,14 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   TEST-RESULTS.md), Rust kernel 62/62 (57/57 at `f6191f9` is historical), fmt/clippy clean;
   PostgreSQL
   suites (JS 16/16 + Rust 15/15) run in CI against a real server
-  (TEST-RESULTS.md). One-command reproduction: `npm run validate`.
+  (TEST-RESULTS.md). Reviewer package ready for an independent
+  party — one command after clone + `npm ci`:
+  `AEGIS_REVIEWER="<your name/handle>" npm run validate` (expected:
+  judge:path 4/4 PASS, JS suite: 344 pass / 0 fail / 18 skipped,
+  Rust 62 pass / 0 fail, exit 0, `validation-report.json` written);
+  fill in docs/REVIEWER-RESULT-TEMPLATE.md and follow its
+  publication checklist, pass or fail. Independent reviewer
+  remains 0 until someone else publishes that result.
   Self-serve pilot kit: `npm run pilot` (docs/PILOT-KIT.md) — pilot
   count is still 0.
 - **P3 ecosystem:** adapters in `src/integrations.mjs` — Stellar wallets
@@ -300,7 +324,9 @@ reissue is an explicit allowlist (unknown classes = manual review);
 settlement is proven from the ledger, not by a bare hash alone;
 the Rust Duplicate Guard has a PostgreSQL transactional store
 (feature `postgres`) integration-tested in CI — multi-client
-simulation on one server, not production multi-server deployment.
+simulation on one server plus one operator-run physical two-VM
+chaos PASS (run 51722520659, 13/13; chassis/AZ anti-affinity not
+guaranteed), not a production multi-server deployment.
 Praesidium Execute is unsigned handoff only — Praesidium does not execute payments
 itself. The one-time signing authorization is in-process only (a
 serialized verdict never authorizes signing elsewhere); the
@@ -340,7 +366,9 @@ Out-of-band signing bypassing Praesidium cannot be prevented
   `docs/SECURITY-TEST-RESULTS.md`, `docs/BENCHMARKS-TOP5.md`,
   `docs/RUST-JS-CONTRACT.md`. Honest limits unchanged: pilot 0, no
   independent reviewer/audit, traction 0/0, not production-ready,
-  single-server PG simulation not multi-host production.
+  PG evidence is one-server CI simulation plus the two-VM chaos
+  run 51722520659 (anti-affinity not guaranteed), not a production
+  multi-server deployment.
 
 ## Distributed 2.0, Sentinel outcomes, Proof stages (25 Dec 2026)
 
@@ -443,9 +471,18 @@ Out-of-band signing bypassing Praesidium cannot be prevented
    receipt is not proof of payment — the ledger transaction is.
 7. **What are the limits?** Pilot 0, no independent reviewer or
    security audit, traction 0/0, not production-ready. PostgreSQL
-   evidence is multi-client simulation on one server, not production
-   multi-server/failover. Signing authorization is in-process;
-   out-of-band signing cannot be prevented (no custody by design).
+   evidence is CI multi-client races on one server plus one
+   operator-run physical two-VM chaos PASS (run 51722520659, 13/13;
+   chassis/AZ anti-affinity not guaranteed), not a production
+   multi-server deployment. Signing authorization is in-process
+   only (a serialized verdict never authorizes signing elsewhere);
+   the duplicate-signing burn is shared cross-process on one
+   host/shared filesystem when the locked file registry is supplied,
+   not multi-host. Dual-Horizon corroboration: two distinct-origin
+   sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED,
+   no single-source fallback, it corroborates the indexer view not
+   consensus, tests use mock sources, and no live dual-source run
+   claimed. Out-of-band signing cannot be prevented (no custody).
 8. **What is next?** One independent reviewer reproduction and one
    operator pilot on a real failed payout, published either way;
    then production multi-host deployment evidence.

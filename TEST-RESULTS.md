@@ -3,7 +3,7 @@
 <!-- docs-consistency: v1
 status: current
 commit: 4fbcdfa
-timestamp: 2026-12-25T05:27:51Z
+timestamp: 2026-12-25T06:12:21Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
 result: synchronized to anchor 4fbcdfa (operator key rotation/revocation registry + reviewer package); JS 344 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
@@ -14,8 +14,11 @@ reviewer, no security audit, customer pilot 0 (25 Dec 2026).
 Machine-readable companion:
 [docs/INDEPENDENT-VALIDATION.json](docs/INDEPENDENT-VALIDATION.json).
 Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.md).
-One-command reproduction: `npm run validate` (see
-[docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)).
+One-command reproduction: `npm run validate` (expected judge:path
+4/4 PASS, JS suite: 344 pass / 0 fail / 18 skipped, Rust 62 pass /
+0 fail, exit 0, `validation-report.json` written; see
+[docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)
+and its publication checklist).
 
 ## Operator key rotation/revocation + reviewer package — 25 Dec 2026 (current)
 
@@ -41,6 +44,29 @@ authorization remains in-process). Verified this run, operator-run:
 two-VM chaos remains run 51722520659 (13/13) with its stated
 anti-affinity limit — no stronger multi-host claim. Pilot 0,
 independent reviewer 0; no real rotation ceremony run yet.
+
+Semantic documentation gate (25 Dec 2026, same anchor `4fbcdfa`,
+JS 344 unchanged): `SEMANTIC_CLAIMS` in
+`scripts/docs-consistency.mjs` now checks the meaning of key
+claims across the living sync set + JSON (key registry, burn
+scope, in-process signing authorization, dual-Horizon limits,
+two-VM/anti-affinity limits, pilot/reviewer/audit/production
+status, reviewer package), not only headers/counts. It caught
+real contradictions the header gate missed — SECURITY.md and
+docs/INDEPENDENT-VALIDATION.json still denied that the shipped
+key registry existed (JSON also
+`product.currentCommit f051500`), JUDGE-BRIEFING still called
+multi-host behaviour "simulated on one VM", README presented
+one-server simulation as the whole PostgreSQL evidence — failed
+`checked=76 passed=18 exempt=49 failed=9` before the docs fix and
+passes `checked=76 passed=27 exempt=49 failed=0` after it, with
+injected-contradiction fixture tests in
+`test/docs-consistency.test.mjs` (8/8, suite count unchanged) and
+CI enforcement in the docs-consistency workflow. Reviewer package
+refreshed to one command + expected output + template/publication
+checklist (docs/REVIEWER-RESULT-TEMPLATE.md); independent
+reviewer remains 0. Operator-run; pilot 0, independent
+reviewer 0.
 
 ## Synchronization + clean-clone validation at `2c23fd5` — 25 Dec 2026
 

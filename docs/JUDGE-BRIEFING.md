@@ -3,7 +3,7 @@
 <!-- docs-consistency: v1
 status: current
 commit: 4fbcdfa
-timestamp: 2026-12-25T05:27:51Z
+timestamp: 2026-12-25T06:12:21Z
 reproduction: npm run judge:path (plus paths in body)
 result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
@@ -89,6 +89,20 @@ Real testnet counterparts (10 scenarios, hash-chained, anchored):
   judge demo, anchor instance frozen at one anchor (ephemeral deployer
   discarded). An anchor proves commitment, not evidence correctness.
 - **Not production-ready, not audited.** Single authorized anchor
-  submitter; PostgreSQL multi-host behaviour is simulated on one VM.
+  submitter. PostgreSQL evidence: CI races on one server plus one
+  operator-run physical two-VM chaos PASS (run 51722520659, 13/13,
+  duplicate=0, lostAcked=0; chassis/AZ anti-affinity not
+  guaranteed), not a production multi-server deployment.
+- **Security boundary.** Signing authorization is in-process only
+  (a serialized verdict never authorizes signing elsewhere); the
+  duplicate-signing burn is shared cross-process on one
+  host/shared filesystem via the locked file registry when
+  supplied, not multi-host. Dual-Horizon: two distinct-origin
+  sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED,
+  no single-source fallback, corroborates the indexer view not
+  consensus, mock sources in tests, no live dual-source run
+  claimed. Operator key rotation/revocation registry shipped
+  (append-only hash-chained, pinned registry admin key, proof of
+  possession; no real rotation ceremony run yet).
 - Simulations are labelled per scenario above; anything not labelled
   real did not touch a network.

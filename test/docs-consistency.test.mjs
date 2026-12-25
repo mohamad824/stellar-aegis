@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ROOT_REPORTS, checkReport, checkSyncDoc, isAnchorPath, parseHeader, runGate } from '../scripts/docs-consistency.mjs';
+import { ROOT_REPORTS, checkReport, checkSemanticClaims, checkSyncDoc, checkSyncJson, isAnchorPath, parseHeader, runGate } from '../scripts/docs-consistency.mjs';
 
 const NOW = new Date('2026-12-25T12:00:00Z');
 
@@ -35,10 +35,18 @@ function fixtureRepo(t) {
   // Living sync docs must cite the anchor, state the canonical
   // count, keep pilot/reviewer limits, and (where they claim it)
   // state the cross-process one-host burn registry form.
-  const burn = 'Duplicate-signing burn shared cross-process on one host / shared filesystem via the locked file registry; signing authorization remains in-process; not multi-host. Pilot 0, no independent reviewer.';
+  const burn = 'Duplicate-signing burn shared cross-process on one host / shared filesystem via the locked file registry; signing authorization remains in-process only, a serialized verdict never authorizes signing; not multi-host. Pilot 0, no independent reviewer.';
+  // Canonical semantic claims (SEMANTIC_CLAIMS): every sync doc
+  // fixture carries the shipped meaning, so the gate's required
+  // patterns pass and only injected contradictions fail.
+  const semantic = burn + ' Operator key rotation/revocation registry: append-only hash-chained, pinned registry admin key, proof of possession; no real rotation ceremony run yet. '
+    + 'Dual-Horizon: two distinct-origin sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED, no single-source fallback, corroborates the indexer view not consensus, mock sources in tests, no live dual-source run claimed. '
+    + 'Physical two-VM chaos run 51722520659 PASS 13/13; chassis/AZ anti-affinity not guaranteed; not a production multi-server deployment. '
+    + 'Pilot 0, independent reviewer 0, no security audit, not production-ready. '
+    + 'Reviewer package: npm run validate, judge:path 4/4 PASS, Rust 62 pass / 0 fail, docs/REVIEWER-RESULT-TEMPLATE.md publication checklist, validation-report.json.';
   const syncBody = (extra = '') => header({
     commit: sha, result: 'JS 10 pass / 0 fail / 0 skipped; pilot 0, independent reviewer 0',
-  }) + `JS suite: 10 pass / 0 fail / 0 skipped. Pilot 0, no independent reviewer. ${extra}\n`;
+  }) + `JS suite: 10 pass / 0 fail / 0 skipped. Pilot 0, no independent reviewer. ${semantic} ${extra}\n`;
   for (const name of ['TEST-RESULTS.md', 'DEMO.md']) {
     writeFileSync(join(root, name), syncBody());
   }
@@ -49,9 +57,13 @@ function fixtureRepo(t) {
   writeFileSync(join(root, 'docs', 'JUDGE-BRIEFING.md'), syncBody());
   writeFileSync(join(root, 'docs', 'REVIEWER-RESULT-TEMPLATE.md'), syncBody());
   writeFileSync(join(root, 'docs', 'INDEPENDENT-VALIDATION.json'), JSON.stringify({
+    product: { currentCommit: sha.slice(0, 7) },
+    honestStatus: { customerPilot: 0, independentReviewer: false,
+      independentValidation: false, securityAudit: false,
+      productionDeploymentProven: false },
     testResults: { finalCommit: sha.slice(0, 7),
       suites: [{ name: 'js-all', passed: 10 }] },
-    limits: [burn],
+    limits: [burn, semantic],
   }));
   return { root, sha };
 }
@@ -131,12 +143,54 @@ test('commit that is not an ancestor of HEAD is rejected', (t) => {
   assert.match(stale.join(' '), /header result JS 336 pass != canonical JS 344/);
   assert.match(stale.join(' '), /stale JS headline/);
   assert.match(stale.join(' '), /stale burn claim/);
+  // Semantic contradiction class (25 Dec 2026): correct header and
+  // counts, wrong meaning. Each injected sentence must fail with
+  // its claim id; the canonical form and explicitly historical
+  // sentences must not.
+  const injected = [
+    ['key-registry', 'There is no key rotation/revocation registry yet.'],
+    ['burn', 'The burn registry is multi-host and shared across hosts.'],
+    ['signing-auth', 'The signing authorization is cross-process and a serialized verdict authorizes signing.'],
+    ['dual-horizon', 'Dual-Horizon is a consensus proof with a single-source fallback.'],
+    ['dual-horizon', 'A live dual-source run passed yesterday.'],
+    ['two-vm', 'PostgreSQL multi-host behaviour is simulated on one VM.'],
+    ['two-vm', 'Chassis/AZ anti-affinity guaranteed; production multi-server deployment proven.'],
+    ['honest-status', 'Customer pilot: 1. Independent reviewer has validated this. It is production-ready.'],
+    ['honest-status', 'Praesidium signs and submits payments itself.'],
+  ];
+  for (const [id, sentence] of injected) {
+    const errors = checkSemanticClaims('INJECTED.md', sentence, []);
+    assert.match(errors.join(' '), new RegExp(`semantic contradiction \\[${id}\\]`),
+      `${id}: ${sentence} -> ${errors.join(' ')}`);
+  }
+  assert.deepEqual(checkSemanticClaims('HISTORY.md',
+    'Historical: at that stage there was no key rotation/revocation registry yet.', []), []);
+  const jsonStale = checkSyncJson(JSON.stringify({
+    product: { currentCommit: 'f051500' },
+    honestStatus: { customerPilot: 1, independentReviewer: true,
+      independentValidation: false, securityAudit: false,
+      productionDeploymentProven: false },
+    testResults: { finalCommit: '4fbcdfa', suites: [{ name: 'js-all', passed: 344 }] },
+    limits: ['no operator key rotation/revocation registry yet'],
+  }), { anchor, canonical: 344 });
+  assert.match(jsonStale.join(' '), /semantic contradiction \[key-registry\]/);
+  assert.match(jsonStale.join(' '), /stale product\.currentCommit f051500/);
+  assert.match(jsonStale.join(' '), /customerPilot must be 0/);
   const fresh = checkSyncDoc(
-    { file: 'CLAIMS.md', countScope: 'all', burn: true },
+    { file: 'CLAIMS.md', countScope: 'all', burn: true,
+      semantic: ['key-registry', 'burn', 'signing-auth', 'dual-horizon', 'two-vm', 'honest-status'] },
     header({ commit: '4fbcdfa', result: 'JS 344 pass / 0 fail; pilot 0, reviewer 0' })
       + 'JS suite: 344 pass / 0 fail / 18 skipped. Pilot 0, no independent reviewer. '
       + 'Duplicate-signing burn shared cross-process on one host / shared filesystem '
-      + 'via the locked file registry; signing authorization remains in-process; not multi-host.\n',
+      + 'via the locked file registry; signing authorization remains in-process only, '
+      + 'a serialized verdict never authorizes signing; not multi-host. '
+      + 'Operator key rotation/revocation registry: append-only hash-chained, pinned '
+      + 'registry admin key, proof of possession; no real rotation ceremony run yet. '
+      + 'Dual-Horizon: two distinct-origin sources must agree exactly, disagreement is '
+      + 'UNKNOWN/UNVERIFIED, no single-source fallback, corroborates the indexer view '
+      + 'not consensus, mock sources in tests, no live dual-source run claimed. '
+      + 'Physical two-VM chaos run 51722520659 PASS 13/13; chassis/AZ anti-affinity '
+      + 'not guaranteed; not a production multi-server deployment. Not production-ready.\n',
     { anchor, canonical: 344 });
   assert.deepEqual(fresh, []);
   // Docs-only and gate-tooling commits do not move the anchor;

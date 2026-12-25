@@ -3,9 +3,9 @@
 <!-- docs-consistency: v1
 status: current
 commit: 4fbcdfa
-timestamp: 2026-12-25T05:27:51Z
+timestamp: 2026-12-25T06:13:06Z
 reproduction: node scripts/docs-consistency.mjs && node --test test/docs-consistency.test.mjs
-result: living sync set enforced against anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0
+result: living sync set + semantic claim gate enforced against anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -141,6 +141,64 @@ does run the suite). Changing this gate's fixture-test *count*
 changes the suite count and must be treated as a product change
 (new anchor subject + docs sync); the anchor exclusion for the
 fixture test covers assert-level edits only.
+
+## Semantic claim gate (added 25 Dec 2026)
+
+Headers and counts were still not meaning. After the sync rules
+landed, SECURITY.md described the shipped operator key
+rotation/revocation registry in its status paragraph and still
+said "there is no key rotation/revocation registry yet" in
+Evidence integrity; docs/INDEPENDENT-VALIDATION.json carried the
+same stale sentence plus `product.currentCommit f051500`;
+JUDGE-BRIEFING still called PostgreSQL multi-host behaviour
+"simulated on one VM" after the physical two-VM run; README's
+limits answer presented one-server simulation as the whole
+PostgreSQL evidence. Every header cited the anchor and every JS
+count was 344, so the gate was green over contradictory meaning.
+
+`SEMANTIC_CLAIMS` in `scripts/docs-consistency.mjs` is the curated
+registry of key claims at the anchor, each with its canonical
+form (mechanism + honest limit), required patterns for docs that
+state the claim, and contradiction phrasing rejected in every
+living sync doc and the JSON companion:
+
+| Claim | Canonical meaning |
+|---|---|
+| `key-registry` | Operator key rotation/revocation registry shipped: append-only hash-chained, pinned registry admin, proof of possession; no real rotation ceremony run yet |
+| `burn` | Duplicate-signing burn shared cross-process on one host/shared filesystem via the locked file registry when supplied; not multi-host |
+| `signing-auth` | One-time signing authorization in-process only; a serialized verdict never authorizes signing elsewhere |
+| `dual-horizon` | ≥2 distinct-origin sources must agree exactly; disagreement UNKNOWN/UNVERIFIED; no single-source fallback; corroborates the indexer view, not consensus; mock-source tests; no live dual-source run claimed |
+| `two-vm` | One operator-run physical two-VM chaos PASS (run 51722520659, 13/13); chassis/AZ anti-affinity not guaranteed; not a production multi-server deployment |
+| `honest-status` | Pilot 0, independent reviewer 0, no security audit, not production-ready; Praesidium never signs/submits/custodies |
+| `reviewer-package` | Ready for an independent party: one command (`npm run validate`), expected output (judge:path 4/4, JS 344, Rust 62), result template + publication checklist + `validation-report.json`; reviewer still 0 |
+
+Contradiction scan is sentence-level: present-tense negation of a
+shipped mechanism ("no … registry yet", "multi-host behaviour is
+simulated on one VM") and positive upgrades of honest limits
+("customer pilot: 1", "independent reviewer has validated", "is
+production-ready", anti-affinity "guaranteed", dual-Horizon as
+"consensus proof") fail with the claim id and the offending
+sentence. Correctly negated forms pass; explicitly
+historical/superseded sentences are exempt so dated history is
+not rewritten. The JSON companion is checked the same way, plus
+structured fields (`product.currentCommit` = anchor,
+`honestStatus` pilot 0 / reviewer, validation, audit and
+production deployment all false). This is a curated registry, not
+NLP: shipping a mechanism or changing a limit requires adding it
+here in the same change, or meaning can drift again.
+
+Verified at introduction (25 Dec 2026, anchor `4fbcdfa`, JS 344):
+the semantic gate **failed** on the pre-fix tree
+(`checked=76 passed=18 exempt=49 failed=9` — SECURITY/JSON
+key-registry contradictions, JUDGE-BRIEFING one-VM contradiction,
+README one-server-only PostgreSQL evidence, JSON
+`currentCommit f051500`, plus missing canonical claims in
+README/JUDGE/DEMO/template/INDEPENDENT-VALIDATION/TEST-RESULTS)
+and passes after the docs fix (`checked=76 passed=27 exempt=49
+failed=0`). Fixture tests inject one contradiction per claim
+class (plus JSON structured drift) inside the existing 8 test
+cases, so the suite count stays 344; CI runs them in the
+docs-consistency workflow on every push/PR.
 
 Verified at introduction of the sync rules (25 Dec 2026,
 anchor `4fbcdfa`, JS 344): the strengthened gate **failed** on

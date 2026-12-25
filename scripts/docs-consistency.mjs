@@ -64,14 +64,26 @@
 //     historical headline sections). The machine-readable
 //     docs/INDEPENDENT-VALIDATION.json must agree on finalCommit
 //     and the js-all passed count.
-//   * Burn-registry claims in the sync docs that state them must
-//     reflect the shipped mechanism: duplicate-signing burn
-//     shared cross-process on one host / shared filesystem via
-//     the locked file registry, explicitly not multi-host, with
-//     the signing authorization itself remaining in-process.
-//     Stale foregrounding ("burn is in-process by default" as
-//     the headline claim) is rejected. Honest limits pilot 0 /
-//     no independent reviewer must remain stated.
+//   * Semantic claim gate (25 Dec 2026, after SECURITY.md and
+//     docs/INDEPENDENT-VALIDATION.json still said "no key
+//     rotation/revocation registry yet" in one paragraph while
+//     the shipped registry was described in another, and
+//     JUDGE-BRIEFING still called multi-host behaviour
+//     "simulated on one VM" after the two-VM run): the key
+//     claims in SEMANTIC_CLAIMS below are checked for meaning,
+//     not just headers/counts. Every sync doc is scanned for
+//     contradiction phrasing (present-tense negation of a
+//     shipped mechanism, or a positive upgrade of an honest
+//     limit: key registry, burn scope, in-process signing
+//     authorization, dual-Horizon limits, two-VM/anti-affinity
+//     limits, pilot/reviewer/audit/production status, reviewer
+//     package readiness); docs that state a claim must also
+//     carry its canonical form (required patterns). Sentences
+//     explicitly marked historical/superseded are exempt from
+//     the contradiction scan so dated history is not rewritten.
+//     This is a curated claim registry, not NLP: new shipped
+//     mechanisms and new honest limits must be added here in
+//     the same change that ships them, or drift can return.
 //
 // See docs/DOCUMENTATION-CONSISTENCY-GATE.md.
 import { execFileSync } from 'node:child_process';
@@ -104,14 +116,22 @@ export const ROOT_REPORTS = [
 // burn: the doc states the duplicate-signing burn claim and must
 // carry the cross-process one-host form with its multi-host limit.
 export const SYNC_DOCS = [
-  { file: 'TEST-RESULTS.md', countScope: 'first', burn: false },
-  { file: 'docs/INDEPENDENT-VALIDATION.md', countScope: 'first', burn: true },
-  { file: 'SECURITY.md', countScope: 'all', burn: true },
-  { file: 'CLAIMS.md', countScope: 'all', burn: true },
-  { file: 'README.md', countScope: 'all', burn: true },
-  { file: 'DEMO.md', countScope: 'all', burn: false },
-  { file: 'docs/JUDGE-BRIEFING.md', countScope: 'all', burn: false },
-  { file: 'docs/REVIEWER-RESULT-TEMPLATE.md', countScope: 'all', burn: false },
+  { file: 'TEST-RESULTS.md', countScope: 'first', burn: false,
+    semantic: ['key-registry', 'two-vm', 'honest-status', 'reviewer-package'] },
+  { file: 'docs/INDEPENDENT-VALIDATION.md', countScope: 'first', burn: true,
+    semantic: ['key-registry', 'burn', 'signing-auth', 'dual-horizon', 'two-vm', 'honest-status', 'reviewer-package'] },
+  { file: 'SECURITY.md', countScope: 'all', burn: true,
+    semantic: ['key-registry', 'burn', 'signing-auth', 'dual-horizon', 'two-vm', 'honest-status'] },
+  { file: 'CLAIMS.md', countScope: 'all', burn: true,
+    semantic: ['key-registry', 'burn', 'signing-auth', 'dual-horizon', 'two-vm', 'honest-status'] },
+  { file: 'README.md', countScope: 'all', burn: true,
+    semantic: ['key-registry', 'burn', 'signing-auth', 'dual-horizon', 'two-vm', 'honest-status', 'reviewer-package'] },
+  { file: 'DEMO.md', countScope: 'all', burn: false,
+    semantic: ['two-vm', 'honest-status'] },
+  { file: 'docs/JUDGE-BRIEFING.md', countScope: 'all', burn: false,
+    semantic: ['key-registry', 'burn', 'signing-auth', 'dual-horizon', 'two-vm', 'honest-status'] },
+  { file: 'docs/REVIEWER-RESULT-TEMPLATE.md', countScope: 'all', burn: false,
+    semantic: ['key-registry', 'honest-status', 'reviewer-package'] },
 ];
 export const SYNC_JSON = 'docs/INDEPENDENT-VALIDATION.json';
 
@@ -350,6 +370,167 @@ const STALE_BURN_RES = [
   /burn registry is in-process/i,
 ];
 
+
+// Canonical key claims at the anchor, checked for meaning across
+// the living sync set. `required`: patterns a doc that states the
+// claim must carry (its canonical form, incl. the honest limit).
+// `forbidden`: contradiction phrasing rejected in EVERY sync doc
+// (and the JSON companion), sentence by sentence; `allowIf`
+// exempts the correctly negated form of the same sentence, and
+// explicitly historical/superseded sentences are exempt so dated
+// history sections are not rewritten. Curated registry, not NLP:
+// ship a mechanism or change a limit -> update this table in the
+// same change.
+export const SEMANTIC_CLAIMS = {
+  'key-registry': {
+    canonical: 'operator key rotation/revocation registry shipped (append-only hash-chained, pinned registry admin, proof of possession); no real rotation ceremony run yet',
+    required: [
+      [/operator key rotation\/revocation registry/i, 'operator key rotation/revocation registry named'],
+      [/append-only/i, 'append-only event log'],
+      [/pinned (?:registry )?admin/i, 'pinned registry admin key'],
+      [/proof of possession/i, 'proof of possession on register/rotate'],
+      [/no real rotation ceremony/i, 'no real rotation ceremony run yet'],
+    ],
+    forbidden: [
+      { re: /\b(?:no|not|without|never|lacks?|missing)\b[^.,;|]{0,40}\b(?:key rotation|rotation\/revocation|operator key)\b[^.,;|]{0,30}\bregistry\b/i },
+      { re: /\b(?:key rotation|rotation\/revocation)(?:\/revocation)? registry\b[^.|]{0,40}\b(?:not|never)\b[^.|]{0,20}\b(?:implemented|shipped|available|exists?)\b/i },
+      { re: /\brotation\/revocation\b[^.|]{0,30}\bnot (?:yet )?(?:implemented|supported|available)\b/i },
+    ],
+  },
+  burn: {
+    canonical: 'duplicate-signing burn shared cross-process on one host/shared filesystem via the locked file registry when supplied; not multi-host',
+    required: [
+      [/cross-process/i, 'cross-process'],
+      [/one host|single-host/i, 'one host / single-host'],
+      [/shared filesystem/i, 'shared filesystem'],
+      [/not (?:a )?multi-host/i, 'not multi-host limit'],
+    ],
+    forbidden: [
+      { re: /\bburn\b[^.|]{0,80}\b(?:across hosts|shared across hosts|multi-host registry)\b/i,
+        allowIf: /\b(?:not|never|no)\b[^.]{0,30}\bmulti-host\b/i },
+      { re: /\bburn registry\b[^.|]{0,40}\b(?:is|are)\b[^.|]{0,20}\bmulti-host\b/i,
+        allowIf: /\b(?:not|never)\b/i },
+    ],
+  },
+  'signing-auth': {
+    canonical: 'one-time signing authorization is in-process only; a serialized verdict never authorizes signing elsewhere',
+    required: [
+      [/authorization[^.]{0,80}in-process|in-process[^.]{0,80}authorization/i, 'authorization remains in-process'],
+      [/seriali[sz]ed verdict[^.]{0,60}(?:never|refused|not|does not)/i, 'serialized verdict never authorizes / is refused'],
+    ],
+    forbidden: [
+      { re: /\bsigning authorization\b[^.|]{0,80}\b(?:cross-process|shared across|multi-host)\b/i,
+        allowIf: /\b(?:not|never|no)\b/i },
+      { re: /\bseriali[sz]ed verdict\b[^.|]{0,40}\b(?:authorizes|is accepted|can sign)\b/i,
+        allowIf: /\b(?:never|not|refused|does not)\b/i },
+    ],
+  },
+  'dual-horizon': {
+    canonical: 'dual-Horizon: >=2 distinct-origin sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED, no single-source fallback, corroborates the indexer view not consensus, mock-source tests, no live dual-source run claimed',
+    required: [
+      [/dual[- ]horizon/i, 'dual-Horizon named'],
+      [/distinct[- ]origin|independent origins/i, 'distinct-origin sources'],
+      [/agree exactly/i, 'sources must agree exactly'],
+      [/disagreement[^.]{0,60}(?:UNKNOWN|UNVERIFIED)/i, 'disagreement is UNKNOWN/UNVERIFIED'],
+      [/no (?:silent )?single-source fallback/i, 'no single-source fallback'],
+      [/corroborates[^.]{0,60}(?:indexer|not consensus)|not (?:a )?(?:second )?consensus/i, 'corroborates indexer view, not consensus'],
+      [/mock sources|mock-source|fake fetch/i, 'mock-source tests labelled'],
+      [/no live dual[- ]source run/i, 'no live dual-source run claimed'],
+    ],
+    forbidden: [
+      { re: /\bdual[- ]horizon\b[^.|]{0,100}\b(?:consensus proof|proves consensus|second consensus)\b/i,
+        allowIf: /\b(?:not|never|no)\b/i },
+      { re: /\bdual[- ]horizon\b[^.|]{0,100}\bsingle-source fallback\b/i,
+        allowIf: /\b(?:no|never|without)\b[^.]{0,30}\bsingle-source fallback\b/i },
+      { re: /\blive dual[- ]source run\b[^.|]{0,40}\b(?:passed|completed|proven|claimed)\b/i,
+        allowIf: /\b(?:no|not|never)\b/i },
+    ],
+  },
+  'two-vm': {
+    canonical: 'one operator-run physical two-VM chaos PASS (run 51722520659, 13/13); chassis/AZ anti-affinity not guaranteed; not a production multi-server deployment',
+    required: [
+      [/two[- ]VM|two separate[^.]{0,40}runner VMs/i, 'two-VM evidence stated'],
+      [/51722520659/, 'two-VM run 51722520659 cited'],
+      [/anti-affinity[^.]{0,50}(?:not guaranteed|limit)|does not guarantee[^.]{0,50}anti-affinity|no chassis\/AZ anti-affinity guarantee/i, 'anti-affinity not guaranteed'],
+      [/not (?:a )?production (?:multi-(?:host|server)|deployment)/i, 'not a production multi-server deployment'],
+    ],
+    forbidden: [
+      { re: /\bmulti-host behaviou?r is simulated on one (?:vm|host)\b/i },
+      { re: /\banti-affinity\b[^.|]{0,30}\bguaranteed\b/i,
+        allowIf: /\b(?:not|no|does not|never)\b/i },
+      { re: /\bproduction multi-(?:host|server)\b[^.|]{0,50}\b(?:proven|deployed|ready)\b/i,
+        allowIf: /\b(?:not|no|never)\b/i },
+      { re: /\bphysical (?:multi-host|two-vm)\b[^.|]{0,60}\b(?:not run|not proven|never run)\b/i },
+      { re: /\bpostgre?sql evidence is (?:only )?multi-client simulation on one server\b/i },
+    ],
+  },
+  'honest-status': {
+    canonical: 'pilot 0, independent reviewer 0, no security audit, not production-ready',
+    required: [
+      [/pilot(?: is| count)?:? 0|customer pilot: 0|pilot 0/i, 'pilot 0'],
+      [/no independent reviewer|independent reviewer 0|reviewer 0/i, 'independent reviewer 0'],
+      [/not production-ready/i, 'not production-ready'],
+    ],
+    forbidden: [
+      { re: /\b(?:customer )?pilot(?: count)?[: ]+[1-9]\d*\b/i },
+      { re: /\bindependent reviewer[: ]+[1-9]\d*\b/i },
+      { re: /\bindependent reviewer (?:has|have) (?:validated|reproduced|published|completed)\b/i,
+        allowIf: /\b(?:no|not|never)\b/i },
+      { re: /\bindependent validation (?:is )?(?:complete|completed|done|passed)\b/i,
+        allowIf: /\b(?:no|not|never)\b/i },
+      { re: /\bsecurity audit (?:completed|passed|done)\b/i,
+        allowIf: /\b(?:no|not|never)\b/i },
+      { re: /\b(?:is|are|now) production-ready\b/i,
+        allowIf: /\b(?:not|never)\b/i },
+      { re: /\bpraesidium (?:signs|submits|custodies|holds (?:the )?keys)\b/i,
+        allowIf: /\b(?:never|does not|no)\b/i },
+    ],
+  },
+  'reviewer-package': {
+    canonical: 'reviewer package ready for an independent party: one command (npm run validate), expected output stated, result template + publication checklist; independent reviewer still 0',
+    required: [
+      [/npm run validate/, 'one command: npm run validate'],
+      [/judge:path[^.]{0,40}4\/4|4\/4 PASS/i, 'expected judge:path 4/4'],
+      [/rust[^.]{0,30}62\s*(?:pass|\/)/i, 'expected Rust 62 pass'],
+      [/REVIEWER-RESULT-TEMPLATE/, 'reviewer result template linked'],
+      [/publication checklist/i, 'publication checklist'],
+      [/validation-report\.json/, 'validation-report.json published with the result'],
+    ],
+    forbidden: [
+      { re: /\breviewer package\b[^.|]{0,60}\b(?:validated|approved) by (?:an? )?independent\b/i,
+        allowIf: /\b(?:no|not|never)\b/i },
+    ],
+  },
+};
+
+const HISTORICAL_SENTENCE_RE = /\b(?:historical|previously|superseded|dated snapshot|at that (?:stage|checkpoint)|before the anchor)\b/i;
+
+export function checkSemanticClaims(name, text, requiredIds = []) {
+  const errors = [];
+  const flat = text.replace(/\s+/g, ' ');
+  const sentences = flat.split(/(?<=[.!?])\s+/);
+  for (const [id, claim] of Object.entries(SEMANTIC_CLAIMS)) {
+    for (const sentence of sentences) {
+      if (HISTORICAL_SENTENCE_RE.test(sentence)) continue;
+      for (const { re, allowIf } of claim.forbidden) {
+        const m = sentence.match(re);
+        if (m && !(allowIf && allowIf.test(sentence))) {
+          const at = Math.max(0, m.index - 60);
+          errors.push(`${name}: semantic contradiction [${id}] "...${sentence.slice(at, m.index + m[0].length + 60).trim()}..." contradicts canonical claim: ${claim.canonical}`);
+        }
+      }
+    }
+    if (requiredIds.includes(id)) {
+      for (const [re, label] of claim.required) {
+        if (!re.test(flat)) {
+          errors.push(`${name}: semantic claim [${id}] missing "${label}" (canonical: ${claim.canonical})`);
+        }
+      }
+    }
+  }
+  return errors;
+}
+
 function checkBurnClaim(name, text, errors) {
   const flat = text.replace(/\s+/g, ' ');
   for (const re of STALE_BURN_RES) {
@@ -369,7 +550,7 @@ function checkBurnClaim(name, text, errors) {
   }
 }
 
-export function checkSyncDoc({ file, countScope, burn }, text, { anchor, canonical }) {
+export function checkSyncDoc({ file, countScope, burn, semantic = [] }, text, { anchor, canonical }) {
   const errors = [];
   const parsed = parseHeader(text);
   if (!parsed) {
@@ -404,6 +585,7 @@ export function checkSyncDoc({ file, countScope, burn }, text, { anchor, canonic
     }
   }
   if (burn) checkBurnClaim(file, text, errors);
+  errors.push(...checkSemanticClaims(file, text, semantic));
   if (!/pilot(?: is)?[: ]+0|customer pilot: 0|pilot 0/i.test(text)) {
     errors.push(`${file}: honest limit missing: pilot 0 must stay stated`);
   }
@@ -429,6 +611,19 @@ export function checkSyncJson(text, { anchor, canonical }) {
     errors.push(`${SYNC_JSON}: js-all passed ${jsAll.passed} != canonical JS ${canonical} at anchor ${anchor.sha.slice(0, 7)}`);
   }
   checkBurnClaim(SYNC_JSON, JSON.stringify(doc), errors);
+  errors.push(...checkSemanticClaims(SYNC_JSON, JSON.stringify(doc),
+    ['key-registry', 'burn', 'signing-auth', 'dual-horizon', 'two-vm',
+     'honest-status', 'reviewer-package']));
+  const currentCommit = doc.product?.currentCommit;
+  if (!currentCommit || !anchor.sha.startsWith(currentCommit)) {
+    errors.push(`${SYNC_JSON}: stale product.currentCommit ${currentCommit ?? '(missing)'} != anchor ${anchor.sha.slice(0, 7)}`);
+  }
+  const honest = doc.honestStatus ?? {};
+  if (honest.customerPilot !== 0) errors.push(`${SYNC_JSON}: honestStatus.customerPilot must be 0, got ${honest.customerPilot}`);
+  if (honest.independentReviewer !== false) errors.push(`${SYNC_JSON}: honestStatus.independentReviewer must be false until a reviewer publishes`);
+  if (honest.independentValidation !== false) errors.push(`${SYNC_JSON}: honestStatus.independentValidation must be false until a reviewer publishes`);
+  if (honest.securityAudit !== false) errors.push(`${SYNC_JSON}: honestStatus.securityAudit must be false (no audit yet)`);
+  if (honest.productionDeploymentProven !== false) errors.push(`${SYNC_JSON}: honestStatus.productionDeploymentProven must be false`);
   return errors;
 }
 

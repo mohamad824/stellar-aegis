@@ -3,7 +3,7 @@
 <!-- docs-consistency: v1
 status: current
 commit: 4fbcdfa
-timestamp: 2026-12-25T05:27:51Z
+timestamp: 2026-12-25T06:12:06Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
 result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
 validation: operator-run
@@ -213,8 +213,23 @@ shared under the P1 file lock); signed policies verify against
 pinned signers and fail closed, with no fallback to an unverified
 policy body. Operator private keys live outside the repo (env or
 explicit argument, never logged, no default key); public keys must
-be pinned out-of-band, and there is no key rotation/revocation
-registry yet. The P0 persistent recovery autopilot
+be pinned out-of-band. Key lifecycle is the operator key
+rotation/revocation registry (`src/operator-key-registry.mjs`,
+`test/operator-key-rotation.test.mjs`, 8 tests): an append-only
+hash-chained event log signed by a pinned registry admin key,
+covering certificate issuers and evidence-registry authorizers.
+Register/rotate require proof of possession by the new key;
+rotation preserves pre-rotation documents and refuses
+post-rotation use of the old key; revocation refuses documents
+from the compromise window (fully retroactive when the window is
+unknown); tampered or unpinned registries fail closed. Limits:
+document timestamps are issuer-asserted, so a compromised key can
+backdate into its trusted window — revocation bounds exposure, it
+does not erase it; the registry admin key is the root of trust and
+needs cold custody; the registry does not itself call the on-chain
+`rotate_authorizer` (record that contract call in the same
+ceremony); no real rotation ceremony run yet — mechanism + tests,
+operator-run. The P0 persistent recovery autopilot
 (`src/persistent-recovery.mjs`) keeps an atomic, hash-chained state
 file: after a restart, pending cases resume UNKNOWN/WAIT_NO_RETRY
 with no reissue path, and tampering with the state file fails

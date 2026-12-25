@@ -3,7 +3,7 @@
 <!-- docs-consistency: v1
 status: current
 commit: 4fbcdfa
-timestamp: 2026-12-25T05:27:51Z
+timestamp: 2026-12-25T06:12:21Z
 reproduction: npm ci && npm run judge:path && npm test (full: npm run validate)
 result: JS 344 pass / 0 fail / 18 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
 validation: operator-run
@@ -37,6 +37,25 @@ with the exact commit, commands, and outputs. That publication is the
 independent validation this project does not yet have. A failed
 reproduction is as valuable as a passing one; do not silently fix
 things and report a pass.
+
+## Reviewer package — start here (one command)
+
+Independent reviewer remains **0**: this package is ready for an
+independent party, and nothing here claims one has run it. From a
+clean clone, the one command is:
+
+```bash
+git clone https://github.com/mohamad824/stellar-praesidium && cd stellar-praesidium && npm ci && AEGIS_REVIEWER="<your name/handle>" npm run validate
+```
+
+Expected output: `PASS` for judge:path (4/4 PASS), JS suite
+(344 pass / 0 fail / 18 skipped without a PostgreSQL server), Rust
+kernel (62 pass / 0 fail), evidence verifier, and demo; exit 0;
+`validation-report.json` written with the exact commit. Then fill
+in [REVIEWER-RESULT-TEMPLATE.md](REVIEWER-RESULT-TEMPLATE.md) and
+follow its publication checklist — publish pass or fail with the
+exact commands, unedited outputs, and `validation-report.json`.
+Sections 5–6 below are the expanded form of the same package.
 
 Companion documents: [VALIDATION.md](VALIDATION.md) (short reviewer
 checklist), [FINAL-HARDENING.md](FINAL-HARDENING.md) (operator-run
@@ -131,14 +150,15 @@ pilot, an audit, or production traffic. JS suite grew 308 → 336
   registry admin key is the root of trust and needs cold custody,
   and the registry does not itself call the on-chain
   `rotate_authorizer` — record that contract call here in the same
-  ceremony. No operator has run a real rotation ceremony yet;
-  this is mechanism + tests, operator-run.
+  ceremony; no real rotation ceremony run yet — mechanism +
+  tests, operator-run.
 
 Residual limits, stated plainly: burn registry is one host/shared
-filesystem;
-dual-Horizon corroborates indexers, not consensus, and its tests use
-mock sources; benchmark fixtures are synthetic; pilot/reviewer/
-traction remain 0.
+filesystem, not multi-host; signing authorization is in-process
+only and a serialized verdict never authorizes signing elsewhere;
+dual-Horizon corroborates the indexer view, not consensus, its
+tests use mock sources, and no live dual-source run claimed;
+benchmark fixtures are synthetic; pilot/reviewer/traction remain 0.
 
 ## 1. What is being validated
 
@@ -508,9 +528,13 @@ Therefore, for any production deployment:
   ledger before allowing reissue. Never bulk-release reservations
   after a failover.
 
-None of this is proven by the current test evidence: CI runs one
-PostgreSQL server, no replica, no failover. A reviewer with a
-two-node setup who can demonstrate (or refute) the window above
+The async window itself is not demonstrated by the current test
+evidence: CI races run on one PostgreSQL server, the multi-server
+simulation uses `synchronous_commit=remote_apply`, and the
+physical two-VM chaos run (51722520659) promoted a standby after
+partition/SIGKILL without measuring an async-replication loss
+window on an operator's own hosts. A reviewer with a two-node
+async setup who can demonstrate (or refute) the window above
 would be producing genuinely new evidence — please publish it.
 
 ## 10. How to report

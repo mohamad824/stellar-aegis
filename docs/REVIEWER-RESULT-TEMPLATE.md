@@ -3,39 +3,55 @@
 <!-- docs-consistency: v1
 status: current
 commit: 4fbcdfa
-timestamp: 2026-12-25T05:27:51Z
+timestamp: 2026-12-25T06:12:28Z
 reproduction: npm run validate (reviewer fills this template)
 result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped expected; template only — no independent reviewer result published yet (25 Dec 2026)
 validation: operator-run
 -->
 
 **Status: no independent reviewer has published a reproduction yet
-(25 Dec 2026). Pilot 0, independent reviewer 0, traction 0.** This
-template is how that changes. Operator-run results in
-TEST-RESULTS.md are not independent validation, and nothing in this
-repository should be read as claiming otherwise.
+(25 Dec 2026). Pilot 0, independent reviewer 0, traction 0, no
+security audit, not production-ready.** This template
+(docs/REVIEWER-RESULT-TEMPLATE.md) is how that changes: the package
+is ready for an independent party, and independent reviewer
+remains 0 until someone other than the author runs it and
+publishes the result. Operator-run results in TEST-RESULTS.md are
+not independent validation, and nothing in this repository should
+be read as claiming otherwise.
 
 Full package (threat model, assumptions, expected results, limits):
 [INDEPENDENT-VALIDATION.md](INDEPENDENT-VALIDATION.md).
 
 ## One command
 
-```
-git clone https://github.com/mohamad824/stellar-praesidium
-cd stellar-praesidium && npm ci
-AEGIS_REVIEWER="<your name/handle>" npm run validate
+From a clean machine, one command (clone + lockfile-exact install
++ full validation):
+
+```bash
+git clone https://github.com/mohamad824/stellar-praesidium && cd stellar-praesidium && npm ci && AEGIS_REVIEWER="<your name/handle>" npm run validate
 ```
 
-`npm run validate` runs, in order: `npm run judge:path` (4 stages —
-payment succeeds, duplicate rejected, UNKNOWN investigated without
-reissue, failure repaired; expect 4/4 PASS), the JS suite (expect
-JS suite: 344 pass / 0 fail / 18 skipped locally; the 18 PostgreSQL suites
-skip without a server and run in CI — a local skip is not a pass),
-the Rust kernel (expect **62 pass / 0 fail**), the evidence verifier
-on the sample testnet bundle, and the simulated demo. It writes
-`validation-report.json` with the exact commit. Requires Node
->= 22.13 and a Rust toolchain; no keys, no network for the suites,
-nothing signed or submitted.
+Already cloned and installed? The validation itself is the single
+command `AEGIS_REVIEWER="<your name/handle>" npm run validate`.
+
+## Expected output
+
+Exit code **0**, five `PASS` lines in this order, then the commit
+and report lines:
+
+| Step | Expected |
+|---|---|
+| Judge path | `PASS Judge path (expect 4/4 PASS: success, duplicate rejected, UNKNOWN investigated, recovery repaired)` |
+| JS suite | `PASS JS suite (expect 344 pass / 0 fail / 18 skipped without AEGIS_PG_URL; PostgreSQL suites run in CI)` — JS suite: 344 pass / 0 fail / 18 skipped locally; the 18 PostgreSQL suites skip without a server and run in CI, a local skip is not a pass |
+| Rust kernel | `PASS Rust kernel (expect 62 pass / 0 fail)` |
+| Evidence verifier | `PASS Evidence verifier on sample bundle` |
+| Demo | `PASS Demo (simulated, nothing signed/submitted)` |
+| Report | `Commit <full HEAD sha>` and `Wrote validation-report.json — publish it (pass or fail) using docs/REVIEWER-RESULT-TEMPLATE.md`; `validation-report.json` carries the exact commit, your `AEGIS_REVIEWER` name, per-step results, and `independent: false` (it becomes independent evidence only when you, not the author, publish it) |
+
+Any `FAIL` line, a different count, or a non-zero exit is a
+finding: publish it exactly as observed, do not silently fix and
+re-run to a pass. Requires Node >= 22.13 and a Rust toolchain; no
+keys, no network for the suites, nothing signed or submitted.
 
 ## Checklist (tick only what you personally observed)
 
@@ -46,8 +62,17 @@ nothing signed or submitted.
 - [ ] Tamper test: edit one byte of docs/TESTNET-EVIDENCE-10.json → verifier rejects
 - [ ] Duplicate test: `npm run pilot` → second reservation refused
 - [ ] Key lifecycle: `node --test test/operator-key-rotation.test.mjs`
-      → rotation preserves pre-rotation certificates, revocation
-      refuses the compromise window, tampered registry fails closed
+      → operator key rotation/revocation registry (append-only
+      hash-chained, pinned registry admin key, proof of
+      possession; no real rotation ceremony run yet): rotation
+      preserves pre-rotation certificates, revocation refuses the
+      compromise window, tampered registry fails closed
+- [ ] Signing boundary + dual-Horizon:
+      `node --test test/signing-and-recovery-states.test.mjs test/p1-dual-shared-tenant-idempotency.test.mjs`
+      → authorization in-process only, burn shared cross-process
+      on one host, dual-source disagreement UNKNOWN/UNVERIFIED
+- [ ] Docs semantic gate: `npm run docs:check` → 0 failed (key
+      claims mean the same thing across the living sync set)
 - [ ] No signing/submission/key code in product path (grep + read)
 - [ ] Claims in CLAIMS.md match code you read; limits stated honestly
 

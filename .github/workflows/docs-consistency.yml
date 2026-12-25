@@ -23,10 +23,14 @@ jobs:
       - name: Full history present (anchor derivation needs it)
         run: test "$(git rev-parse --is-shallow-repository)" = "false"
       # No npm ci: the gate and its tests use only the Node stdlib.
-      - name: Gate unit tests (fixtures, incl. stale-sync class)
+      - name: Gate unit tests (fixtures, incl. stale-sync + semantic contradiction classes)
         run: node --test test/docs-consistency.test.mjs
       # Includes the living sync set: header commit must equal the
       # anchor product commit, JS counts must equal the canonical
-      # count, burn claim must be cross-process one-host form.
+      # count, and the semantic claim gate (SEMANTIC_CLAIMS: key
+      # registry, burn scope, in-process signing authorization,
+      # dual-Horizon limits, two-VM/anti-affinity limits,
+      # pilot/reviewer/audit/production status, reviewer package)
+      # must find no contradiction across the sync docs + JSON.
       - name: Documentation Consistency Gate (incl. living sync set)
         run: node scripts/docs-consistency.mjs
