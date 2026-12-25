@@ -1,8 +1,8 @@
 {
   "kind": "stellar-praesidium/rivf-report/v1",
-  "commit": "1c32d3586fbb3861cd19dde78334362895567cd7",
-  "ranAtUtc": "2026-12-25T09:08:33Z",
-  "generatedAtMs": 1798189741066,
+  "commit": "bb401b647564c10fd8ec984cd5b20e5a5b857cf6",
+  "ranAtUtc": "2026-12-25T07:35:53Z",
+  "generatedAtMs": 1798184164289,
   "environment": {
     "compilers": {
       "python3": "Python 3.12.3",
@@ -24,10 +24,10 @@
     },
     "python": "3.12.3",
     "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
-    "commit": "1c32d3586fbb3861cd19dde78334362895567cd7",
+    "commit": "bb401b647564c10fd8ec984cd5b20e5a5b857cf6",
     "branch": "main",
     "remote": "https://github.com/mohamad824/stellar-praesidium.git",
-    "ranAtUtc": "2026-12-25T09:08:33Z",
+    "ranAtUtc": "2026-12-25T07:35:53Z",
     "validation": "operator-run until an outside reviewer publishes their own run; this script is the package they run",
     "networkUsed": false,
     "mainImplementationImported": false
@@ -159,11 +159,11 @@
   },
   "validation": "operator-run; NOT independent until an outside reviewer publishes their own run (see public challenge issue)",
   "disclaimer": "Internal receipt/chain/certificate integrity only \u2014 NOT proof of payment. Verify each ledger hash independently on Horizon/explorer. A fully rewritten bundle is only caught against an externally anchored head/count.",
-  "reportDigest": "2caae77fb6061c1a8f9c81a5ce0500bb592a67a88106594a624af58fd7f4f1ed",
+  "reportDigest": "25163ef4a3c18ecbe7358bc17103737ef104191d5a335b6d3630fed6eb6eb8dd",
   "signature": {
     "algorithm": "Ed25519",
     "issuerId": "praesidium-operator-2026",
     "publicKeyHex": "9a707ea542fa3e95058fdad3f26a3c3340d57e7b08fc93cf2cbaad748243337e",
-    "signatureHex": "57d9b5d6bdaf697b304b534845b30ab8893a79c56244a1d67bb0a9b7e8a2f7f3942c68da4ac24168bd6963c5d9881ea9f184cbebb1c7d9dc45e22219fd31a403"
+    "signatureHex": "fe22e5ef816aafbd5dbf3c5cb2d7af41113fbb3166f4043951922f7195ef120e2fa270a38e09dde492233ac76c12d2f84d04d9d3f4a902244c19ff82d262750e"
   }
 }
