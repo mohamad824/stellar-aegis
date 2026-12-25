@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 2e0ce60
+commit: 1ccd33f
 timestamp: 2026-12-25T06:12:21Z
 reproduction: npm run judge:path && npm run demo && node scripts/docs-consistency.mjs
-result: synchronized to anchor 2e0ce60; JS 353 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 1ccd33f; JS 353 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -120,5 +120,6 @@ Honest limits: pilot 0, independent reviewer 0, traction 0, no
 security audit, not production-ready; testnet only; simulations
 labelled, never presented as settlement. PostgreSQL evidence
 includes one operator-run physical two-VM chaos PASS (run
-51722520659, 13/13; chassis/AZ anti-affinity not guaranteed), not a
+51739053477, verdict 16/16; chassis/AZ anti-affinity not
+guaranteed), not a
 production multi-server deployment.

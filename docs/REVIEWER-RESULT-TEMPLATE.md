@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 2e0ce60
+commit: 1ccd33f
 timestamp: 2026-12-25T06:12:28Z
 reproduction: npm run validate (reviewer fills this template)
-result: synchronized to anchor 2e0ce60; JS 353 pass / 0 fail / 18 skipped expected; template only — no independent reviewer result published yet (25 Dec 2026)
+result: synchronized to anchor 1ccd33f; JS 353 pass / 0 fail / 18 skipped expected; template only — no independent reviewer result published yet (25 Dec 2026)
 validation: operator-run
 -->
 
@@ -64,7 +64,7 @@ keys, no network for the suites, nothing signed or submitted.
 - [ ] Key lifecycle: `node --test test/operator-key-rotation.test.mjs`
       → operator key rotation/revocation registry (append-only
       hash-chained, pinned registry admin key, proof of
-      possession; no real rotation ceremony run yet): rotation
+      possession; operator-run ceremony drill with ephemeral keys run 25 Dec 2026 (19/19, testnet-anchored, docs/KEY-ROTATION-CEREMONY-20261225.md), not a production ceremony): rotation
       preserves pre-rotation certificates, revocation refuses the
       compromise window, tampered registry fails closed
 - [ ] Signing boundary + dual-Horizon:

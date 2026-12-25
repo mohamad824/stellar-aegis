@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 2e0ce60
+commit: 1ccd33f
 timestamp: 2026-12-25T06:12:21Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 2e0ce60; JS 353 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 1ccd33f; JS 353 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -128,7 +128,10 @@ queue redeliveries and racing workers collapse to one reservation;
 everything else is rejected before signing, not detected after
 paying twice. (Honest limits: CI races are multi-client simulation
 on one server, plus one operator-run physical two-VM chaos PASS
-(run 51722520659, 13/13, duplicate=0, lostAcked=0) across two
+(run 51739053477, verdict 16/16, standby 63/63, duplicate=0,
+  lostAcked=0/18, lostSyncAcked=0/10, 3 partition cycles,
+  fencing epoch 1→2; strengthened over run 51722520659, 13/13)
+  across two
 separate runner VMs — chassis/AZ anti-affinity not guaranteed by
 GitHub, not a production multi-server deployment, and an
 async-replication failover can lose a committed reservation; see
@@ -250,8 +253,10 @@ Three gaps closed with real Ed25519 cryptography (`src/operator-auth.mjs`,
   registries fail closed. Limits: issuer-asserted timestamps can be
   backdated into a trusted window (revocation bounds, not erases),
   the admin key needs cold custody, the registry does not itself
-  call on-chain `rotate_authorizer`, and no real rotation ceremony
-  run yet.
+  call on-chain `rotate_authorizer`, and an operator-run ceremony drill with ephemeral keys
+  run 25 Dec 2026 (19/19, testnet-anchored;
+  docs/KEY-ROTATION-CEREMONY-20261225.md), not a production
+  ceremony.
 
 Operator-run only: pilot 0, independent reviewer 0, not production-ready.
 
@@ -325,7 +330,7 @@ settlement is proven from the ledger, not by a bare hash alone;
 the Rust Duplicate Guard has a PostgreSQL transactional store
 (feature `postgres`) integration-tested in CI — multi-client
 simulation on one server plus one operator-run physical two-VM
-chaos PASS (run 51722520659, 13/13; chassis/AZ anti-affinity not
+chaos PASS (run 51739053477, verdict 16/16; chassis/AZ anti-affinity not
 guaranteed), not a production multi-server deployment.
 Praesidium Execute is unsigned handoff only — Praesidium does not execute payments
 itself. The one-time signing authorization is in-process only (a
@@ -367,7 +372,8 @@ Out-of-band signing bypassing Praesidium cannot be prevented
   `docs/RUST-JS-CONTRACT.md`. Honest limits unchanged: pilot 0, no
   independent reviewer/audit, traction 0/0, not production-ready,
   PG evidence is one-server CI simulation plus the two-VM chaos
-  run 51722520659 (anti-affinity not guaranteed), not a production
+  run 51739053477 (verdict 16/16, anti-affinity not guaranteed),
+  not a production
   multi-server deployment.
 
 ## Distributed 2.0, Sentinel outcomes, Proof stages (25 Dec 2026)
@@ -472,7 +478,8 @@ Out-of-band signing bypassing Praesidium cannot be prevented
 7. **What are the limits?** Pilot 0, no independent reviewer or
    security audit, traction 0/0, not production-ready. PostgreSQL
    evidence is CI multi-client races on one server plus one
-   operator-run physical two-VM chaos PASS (run 51722520659, 13/13;
+   operator-run physical two-VM chaos PASS (run 51739053477,
+   verdict 16/16;
    chassis/AZ anti-affinity not guaranteed), not a production
    multi-server deployment. Signing authorization is in-process
    only (a serialized verdict never authorizes signing elsewhere);

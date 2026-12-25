@@ -58,7 +58,7 @@
     "test/operator-key-rotation.test.mjs"
    ],
    "id": "key-registry",
-   "limit": "Append-only hash-chained, pinned registry admin key; no real rotation ceremony run yet; issuer-asserted timestamps; admin key cold custody; does not itself call on-chain rotate_authorizer"
+   "limit": "Append-only hash-chained, pinned registry admin key; operator-run ceremony drill with ephemeral keys run 25 Dec 2026 (19/19, testnet-anchored), not a production ceremony; issuer-asserted timestamps; admin key cold custody; does not itself call on-chain rotate_authorizer"
   },
   {
    "claim": "Dual-Horizon corroboration: two distinct-origin sources must agree exactly; disagreement is UNKNOWN/UNVERIFIED",
@@ -85,7 +85,7 @@
   "customerPilot": 0,
   "independentReviewer": false,
   "independentValidation": false,
-  "postgresEvidence": "physical two-VM chaos PASS run 51722520659 verdict 13/13 duplicate=0 lostAcked=0 (two separate GitHub Actions runner VMs; chassis/AZ anti-affinity NOT guaranteed); not a production multi-server deployment; async-replication failover can lose a committed reservation",
+  "postgresEvidence": "physical two-VM chaos PASS run 51739053477 verdict 16/16 standby 63/63 duplicate=0 lostAcked=0/18 lostSyncAcked=0/10 3 partition cycles fencing epoch 1-2 (strengthened over run 51722520659, 13/13) (two separate GitHub Actions runner VMs; chassis/AZ anti-affinity NOT guaranteed); not a production multi-server deployment; async-replication failover can lose a committed reservation",
   "productionDeploymentProven": false,
   "securityAudit": false,
   "traction": {
@@ -97,16 +97,16 @@
  "kind": "stellar-praesidium/independent-validation-report",
  "knownLimitations": [
   "customer pilot 0; no independent reviewer/validation/audit; traction 0",
-  "two-VM chaos proven (run 51722520659) but GitHub gives no chassis/AZ anti-affinity guarantee; not production multi-host deployment",
+  "two-VM chaos proven (run 51739053477, verdict 16/16) but GitHub gives no chassis/AZ anti-affinity guarantee; not production multi-host deployment",
   "signing authorization is in-process only; shared burn registry is one host/shared filesystem; operator/signer outside Praesidium is not controlled by the application and out-of-band signing cannot be prevented",
   "Rust kernel does not parse XDR; JS XDR binding required before signing",
   "receipt integrity is tamper-evidence; proof certificates are Ed25519-signed with pinned issuer (unsigned issuance refused)",
   "without a stable idempotency key, duplicate protection degrades to similarity warning + operator confirmation",
-  "operator key rotation/revocation registry shipped (append-only hash-chained, pinned registry admin key, proof of possession; no real rotation ceremony run yet; issuer-asserted timestamps can be backdated into a trusted window, admin key needs cold custody, registry does not itself call on-chain rotate_authorizer); not production-ready",
+  "operator key rotation/revocation registry shipped (append-only hash-chained, pinned registry admin key, proof of possession; operator-run ceremony drill with ephemeral keys run 25 Dec 2026 (19/19, testnet-anchored), not a production ceremony; issuer-asserted timestamps can be backdated into a trusted window, admin key needs cold custody, registry does not itself call on-chain rotate_authorizer); not production-ready",
   "dual-Horizon: two distinct-origin sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED, no single-source fallback, corroborates the indexer view not consensus, mock sources in tests, live dual-source run recorded operator-run"
  ],
  "product": {
-  "currentCommit": "2e0ce60",
+  "currentCommit": "1ccd33f",
   "modules": [
    "Praesidium Validate (GateCheck engine)",
    "Praesidium Execute (unsigned handoff; never signs/submits, no custody, no keys)",
@@ -213,7 +213,7 @@
  },
  "testResults": {
   "ciMainRun": "https://github.com/mohamad824/stellar-praesidium/actions/runs/51727036204",
-  "finalCommit": "2e0ce60",
+  "finalCommit": "1ccd33f",
   "historicalStages": "JS123/Rust57 at f6191f9; JS251 at independent adversarial; JS308 pre-P0; JS318 P0; JS333 P1; JS336 P2 f051500; JS344 at anchor 4fbcdfa",
   "independentValidation": false,
   "operatorRun": true,
@@ -250,7 +250,7 @@
    {
     "command": "GitHub Actions two-runner dispatch",
     "name": "physical-multihost-chaos",
-    "note": "run 51722520659; two separate runner VMs; anti-affinity not guaranteed; not production deployment",
+    "note": "run 51739053477 verdict 16/16 (strengthened over 51722520659); two separate runner VMs; anti-affinity not guaranteed; not production deployment",
     "passed": "13/13 verdict, duplicate=0, lostAcked=0"
    }
   ]

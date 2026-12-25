@@ -39,9 +39,9 @@ function fixtureRepo(t) {
   // Canonical semantic claims (SEMANTIC_CLAIMS): every sync doc
   // fixture carries the shipped meaning, so the gate's required
   // patterns pass and only injected contradictions fail.
-  const semantic = burn + ' Operator key rotation/revocation registry: append-only hash-chained, pinned registry admin key, proof of possession; no real rotation ceremony run yet. '
+  const semantic = burn + ' Operator key rotation/revocation registry: append-only hash-chained, pinned registry admin key, proof of possession; operator-run ceremony drill with ephemeral keys run 25 Dec 2026, not a production ceremony. '
     + 'Dual-Horizon: two distinct-origin sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED, no single-source fallback, corroborates the indexer view not consensus, mock sources in tests, live dual-source run recorded operator-run. '
-    + 'Physical two-VM chaos run 51722520659 PASS 13/13; chassis/AZ anti-affinity not guaranteed; not a production multi-server deployment. '
+    + 'Physical two-VM chaos run 51739053477 PASS 16/16; chassis/AZ anti-affinity not guaranteed; not a production multi-server deployment. '
     + 'Pilot 0, independent reviewer 0, no security audit, not production-ready. '
     + 'Reviewer package: npm run validate, judge:path 4/4 PASS, Rust 62 pass / 0 fail, docs/REVIEWER-RESULT-TEMPLATE.md publication checklist, validation-report.json.';
   const syncBody = (extra = '') => header({
@@ -185,11 +185,11 @@ test('commit that is not an ancestor of HEAD is rejected', (t) => {
       + 'via the locked file registry; signing authorization remains in-process only, '
       + 'a serialized verdict never authorizes signing; not multi-host. '
       + 'Operator key rotation/revocation registry: append-only hash-chained, pinned '
-      + 'registry admin key, proof of possession; no real rotation ceremony run yet. '
+      + 'registry admin key, proof of possession; operator-run ceremony drill with ephemeral keys run 25 Dec 2026, not a production ceremony. '
       + 'Dual-Horizon: two distinct-origin sources must agree exactly, disagreement is '
       + 'UNKNOWN/UNVERIFIED, no single-source fallback, corroborates the indexer view '
       + 'not consensus, mock sources in tests, live dual-source run recorded operator-run. '
-      + 'Physical two-VM chaos run 51722520659 PASS 13/13; chassis/AZ anti-affinity '
+      + 'Physical two-VM chaos run 51739053477 PASS 16/16; chassis/AZ anti-affinity '
       + 'not guaranteed; not a production multi-server deployment. Not production-ready.\n',
     { anchor, canonical: 344 });
   assert.deepEqual(fresh, []);

@@ -383,13 +383,13 @@ const STALE_BURN_RES = [
 // same change.
 export const SEMANTIC_CLAIMS = {
   'key-registry': {
-    canonical: 'operator key rotation/revocation registry shipped (append-only hash-chained, pinned registry admin, proof of possession); no real rotation ceremony run yet',
+    canonical: 'operator key rotation/revocation registry shipped (append-only hash-chained, pinned registry admin, proof of possession); operator-run ceremony drill with ephemeral keys run 25 Dec 2026 (19/19, testnet-anchored), not a production ceremony',
     required: [
       [/operator key rotation\/revocation registry/i, 'operator key rotation/revocation registry named'],
       [/append-only/i, 'append-only event log'],
       [/pinned (?:registry )?admin/i, 'pinned registry admin key'],
       [/proof of possession/i, 'proof of possession on register/rotate'],
-      [/no real rotation ceremony/i, 'no real rotation ceremony run yet'],
+      [/operator-run ceremony drill/i, 'operator-run ceremony drill (ephemeral keys, not a production ceremony)'],
     ],
     forbidden: [
       { re: /\b(?:no|not|without|never|lacks?|missing)\b[^.,;|]{0,40}\b(?:key rotation|rotation\/revocation|operator key)\b[^.,;|]{0,30}\bregistry\b/i },
@@ -447,10 +447,10 @@ export const SEMANTIC_CLAIMS = {
     ],
   },
   'two-vm': {
-    canonical: 'one operator-run physical two-VM chaos PASS (run 51722520659, 13/13); chassis/AZ anti-affinity not guaranteed; not a production multi-server deployment',
+    canonical: 'one operator-run physical two-VM chaos PASS (run 51739053477, verdict 16/16, standby 63/63, 3 partition cycles, fencing epoch 1-2, lostSyncAcked=0/10; strengthened over run 51722520659, 13/13); chassis/AZ anti-affinity not guaranteed; not a production multi-server deployment',
     required: [
       [/two[- ]VM|two separate[^.]{0,40}runner VMs/i, 'two-VM evidence stated'],
-      [/51722520659/, 'two-VM run 51722520659 cited'],
+      [/51739053477/, 'two-VM strengthened run 51739053477 cited'],
       [/anti-affinity[^.]{0,50}(?:not guaranteed|limit)|does not guarantee[^.]{0,50}anti-affinity|no chassis\/AZ anti-affinity guarantee/i, 'anti-affinity not guaranteed'],
       [/not (?:a )?production (?:multi-(?:host|server)|deployment)/i, 'not a production multi-server deployment'],
     ],

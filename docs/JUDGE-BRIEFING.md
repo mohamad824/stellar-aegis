@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 2e0ce60
+commit: 1ccd33f
 timestamp: 2026-12-25T06:12:21Z
 reproduction: npm run judge:path (plus paths in body)
-result: synchronized to anchor 2e0ce60; JS 353 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 1ccd33f; JS 353 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -90,8 +90,9 @@ Real testnet counterparts (10 scenarios, hash-chained, anchored):
   discarded). An anchor proves commitment, not evidence correctness.
 - **Not production-ready, not audited.** Single authorized anchor
   submitter. PostgreSQL evidence: CI races on one server plus one
-  operator-run physical two-VM chaos PASS (run 51722520659, 13/13,
-  duplicate=0, lostAcked=0; chassis/AZ anti-affinity not
+  operator-run physical two-VM chaos PASS (run 51739053477,
+  verdict 16/16, duplicate=0, lostAcked=0/18,
+  lostSyncAcked=0/10; chassis/AZ anti-affinity not
   guaranteed), not a production multi-server deployment.
 - **Security boundary.** Signing authorization is in-process only
   (a serialized verdict never authorizes signing elsewhere); the
@@ -103,6 +104,6 @@ Real testnet counterparts (10 scenarios, hash-chained, anchored):
   consensus, mock sources in tests, live dual-source run recorded
   operator-run (docs/DUAL-HORIZON-LIVE-20261225.md). Operator key rotation/revocation registry shipped
   (append-only hash-chained, pinned registry admin key, proof of
-  possession; no real rotation ceremony run yet).
+  possession; operator-run ceremony drill with ephemeral keys run 25 Dec 2026 (19/19, testnet-anchored, docs/KEY-ROTATION-CEREMONY-20261225.md), not a production ceremony).
 - Simulations are labelled per scenario above; anything not labelled
   real did not touch a network.

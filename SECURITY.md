@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 2e0ce60
+commit: 1ccd33f
 timestamp: 2026-12-25T06:12:06Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 2e0ce60; JS 353 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
+result: synchronized to anchor 1ccd33f; JS 353 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -16,7 +16,7 @@ engine) → Praesidium Execute (unsigned handoff) → Praesidium Recover
 (SettleBack engine) → Praesidium Verify (cryptographic evidence).
 
 Status, stated plainly (synchronized 25 Dec 2026 to commit
-`2e0ce60`): **no security audit, no independent reviewer, no
+`1ccd33f`): **no security audit, no independent reviewer, no
 independent validation, customer pilot 0, traction 0, not
 production-ready.** Current tested surfaces include the P0
 authenticated surfaces (Ed25519-signed proof certificates,
@@ -26,9 +26,10 @@ registry, REST tenant isolation, Idempotency-Key enforcement), the
 P2 critical-path benchmarks and 60-second demo flow (operator-run,
 synthetic fixtures — not a production SLO), the operator key
 rotation/revocation registry (`src/operator-key-registry.mjs`,
-append-only hash-chained, pinned admin key; no real rotation
-ceremony run yet), and one physical two-VM chaos PASS
-(run 51722520659, limits below). Current anchor `2e0ce60`
+append-only hash-chained, pinned admin key, proof of possession;
+operator-run ceremony drill with ephemeral keys run 25 Dec 2026,
+not a production ceremony), and one physical two-VM chaos PASS
+(run 51739053477, verdict 16/16, limits below). Current anchor `1ccd33f`
 operator-run: JS suite: 353 pass / 0 fail / 18 skipped,
 Rust 62/0, judge:path 4/4, judge 8 PASS / 1 UNVERIFIED / 0 FAIL
 (TEST-RESULTS.md; the earlier clean-clone run at `2c23fd5` was
@@ -184,8 +185,10 @@ winner; verified settlement is an atomic row-locked transition on
 exact ledger evidence; the bare-hash settle helper is test-only).
 Physical multi-host evidence (25 Dec 2026): one operator-run
 two-VM chaos dispatch, GitHub Actions run
-[51722520659](https://github.com/mohamad824/stellar-praesidium/actions/runs/51722520659)
-at `76a7731`, verdict PASS 13/13, duplicate=0, lostAcked=0,
+[51739053477](https://github.com/mohamad824/stellar-praesidium/actions/runs/51739053477)
+at `1ccd33f`, verdict PASS 16/16, standby 63/63, duplicate=0,
+lostAcked=0/18, lostSyncAcked=0/10, 3 partition cycles, fencing
+epoch 1→2 (strengthened over run 51722520659, 13/13),
 timeline 1→2, distinct boot_ids and egress IPs, PostgreSQL 16.16 on
 both runners (docs/TWO-RUNNER-CHAOS-20261225.md). Honest limits:
 GitHub does not guarantee chassis/AZ anti-affinity for the two
@@ -228,8 +231,10 @@ backdate into its trusted window — revocation bounds exposure, it
 does not erase it; the registry admin key is the root of trust and
 needs cold custody; the registry does not itself call the on-chain
 `rotate_authorizer` (record that contract call in the same
-ceremony); no real rotation ceremony run yet — mechanism + tests,
-operator-run. The P0 persistent recovery autopilot
+ceremony); operator-run ceremony drill with ephemeral keys run
+25 Dec 2026 (19/19, testnet-anchored;
+docs/KEY-ROTATION-CEREMONY-20261225.md) — mechanism + drill,
+not a production ceremony, operator-run. The P0 persistent recovery autopilot
 (`src/persistent-recovery.mjs`) keeps an atomic, hash-chained state
 file: after a restart, pending cases resume UNKNOWN/WAIT_NO_RETRY
 with no reissue path, and tampering with the state file fails

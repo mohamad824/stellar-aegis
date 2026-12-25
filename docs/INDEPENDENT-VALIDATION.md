@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 2e0ce60
+commit: 1ccd33f
 timestamp: 2026-12-25T06:12:21Z
 reproduction: npm ci && npm run judge:path && npm test (full: npm run validate)
 result: JS 353 pass / 0 fail / 18 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
@@ -23,8 +23,10 @@ Status, stated plainly (25 Dec 2026):
   audit.** Everything reproduced so far is operator-run.
 - **Traction: 0** (0 stars / 0 forks at time of writing).
 - PostgreSQL evidence now includes a **physical two-VM chaos run**
-  (two separate GitHub Actions runner VMs, run 51722520659, verdict
-  13/13, duplicate=0, lostAcked=0; partition both ways, primary
+  (two separate GitHub Actions runner VMs, run 51739053477, verdict
+  16/16, standby 63/63, duplicate=0, lostAcked=0/18,
+  lostSyncAcked=0/10; 3 partition cycles both ways, fencing epoch
+  1→2, primary
   SIGKILL, promote, split-brain fencing). GitHub does **not**
   guarantee chassis/AZ anti-affinity, and this is **not** a production
   multi-server deployment claim.
@@ -129,8 +131,10 @@ pilot, an audit, or production traffic. JS suite grew 308 → 336
   VMs (different boot_id and egress IP), PostgreSQL primary/standby
   over cloudflared tunnels, partition both ways, primary SIGKILL +
   promote, split-brain fencing — run
-  [51722520659](https://github.com/mohamad824/stellar-praesidium/actions/runs/51722520659),
-  verdict 13/13, duplicate=0, lostAcked=0. **Limit:** GitHub does not
+  [51739053477](https://github.com/mohamad824/stellar-praesidium/actions/runs/51739053477),
+  verdict 16/16, standby 63/63, duplicate=0, lostAcked=0/18,
+  lostSyncAcked=0/10 (strengthened over run 51722520659, 13/13).
+  **Limit:** GitHub does not
   guarantee chassis/AZ anti-affinity; this proves the invariants
   across two VMs, not a production deployment.
 - **Operator key rotation/revocation registry**
@@ -150,8 +154,10 @@ pilot, an audit, or production traffic. JS suite grew 308 → 336
   registry admin key is the root of trust and needs cold custody,
   and the registry does not itself call the on-chain
   `rotate_authorizer` — record that contract call here in the same
-  ceremony; no real rotation ceremony run yet — mechanism +
-  tests, operator-run.
+  ceremony; operator-run ceremony drill with ephemeral keys run
+  25 Dec 2026 (19/19, testnet-anchored;
+  docs/KEY-ROTATION-CEREMONY-20261225.md) — mechanism +
+  drill, not a production ceremony, operator-run.
 
 Residual limits, stated plainly: burn registry is one host/shared
 filesystem, not multi-host; signing authorization is in-process
@@ -426,7 +432,8 @@ command, and full output — including deviations you consider minor.
   highest-impact gap is the missing pilot: no real operator, no real
   failed payout, no real signer behaviour observed.
 - **Two-VM chaos, not production multi-host.** The physical run
-  (51722520659) proves duplicate/lost-acked invariants across two
+  (51739053477, verdict 16/16) proves duplicate/lost-acked
+  invariants across two
   separate runner VMs under partition/crash/fencing. GitHub does not
   guarantee chassis/AZ anti-affinity, promotion was manual, and no
   production deployment (Patroni/STONITH, managed failover) is
@@ -532,7 +539,7 @@ Therefore, for any production deployment:
 The async window itself is not demonstrated by the current test
 evidence: CI races run on one PostgreSQL server, the multi-server
 simulation uses `synchronous_commit=remote_apply`, and the
-physical two-VM chaos run (51722520659) promoted a standby after
+physical two-VM chaos run (51739053477) promoted a standby after
 partition/SIGKILL without measuring an async-replication loss
 window on an operator's own hosts. A reviewer with a two-node
 async setup who can demonstrate (or refute) the window above

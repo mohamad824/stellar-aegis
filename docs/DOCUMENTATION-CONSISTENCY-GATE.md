@@ -164,11 +164,11 @@ living sync doc and the JSON companion:
 
 | Claim | Canonical meaning |
 |---|---|
-| `key-registry` | Operator key rotation/revocation registry shipped: append-only hash-chained, pinned registry admin, proof of possession; no real rotation ceremony run yet |
+| `key-registry` | Operator key rotation/revocation registry shipped: append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill with ephemeral keys run 25 Dec 2026 (19/19, testnet-anchored), not a production ceremony |
 | `burn` | Duplicate-signing burn shared cross-process on one host/shared filesystem via the locked file registry when supplied; not multi-host |
 | `signing-auth` | One-time signing authorization in-process only; a serialized verdict never authorizes signing elsewhere |
 | `dual-horizon` | ≥2 distinct-origin sources must agree exactly; disagreement UNKNOWN/UNVERIFIED; no single-source fallback; corroborates the indexer view, not consensus; mock-source tests; live dual-source run recorded operator-run (docs/DUAL-HORIZON-LIVE-20261225.md) |
-| `two-vm` | One operator-run physical two-VM chaos PASS (run 51722520659, 13/13); chassis/AZ anti-affinity not guaranteed; not a production multi-server deployment |
+| `two-vm` | One operator-run physical two-VM chaos PASS (run 51739053477, verdict 16/16, standby 63/63, 3 partition cycles, fencing epoch, lostSyncAcked=0/10; strengthened over run 51722520659, 13/13); chassis/AZ anti-affinity not guaranteed; not a production multi-server deployment |
 | `honest-status` | Pilot 0, independent reviewer 0, no security audit, not production-ready; Praesidium never signs/submits/custodies |
 | `reviewer-package` | Ready for an independent party: one command (`npm run validate`), expected output (judge:path 4/4, JS 344, Rust 62), result template + publication checklist + `validation-report.json`; reviewer still 0 |
 

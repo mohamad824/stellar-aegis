@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 2e0ce60
+commit: 1ccd33f
 timestamp: 2026-12-25T06:12:21Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
-result: synchronized to anchor 2e0ce60 (operator key rotation/revocation registry + reviewer package); JS 353 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
+result: synchronized to anchor 1ccd33f (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 353 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -61,9 +61,12 @@ limits burn-registry line corrected (shared burn registry exists;
 authorization remains in-process). Verified this run, operator-run:
 `npm test` 344/0/18 exit 0, `npm run judge:path` 4/4 PASS,
 `npm run demo` exit 0, `npm run docs:check` 0 failed. Physical
-two-VM chaos remains run 51722520659 (13/13) with its stated
-anti-affinity limit — no stronger multi-host claim. Pilot 0,
-independent reviewer 0; no real rotation ceremony run yet.
+two-VM chaos strengthened run 51739053477 (verdict 16/16,
+standby 63/63, duplicate=0, lostAcked=0/18, lostSyncAcked=0/10,
+3 partition cycles, fencing epoch 1→2; over run 51722520659
+13/13) with its stated anti-affinity limit; one-host failover-back
+38/38 (docs/MULTIHOST-STRENGTHENING-20261225.md). Pilot 0,
+independent reviewer 0; operator-run ceremony drill with ephemeral keys run 25 Dec 2026 (19/19, testnet-anchored, docs/KEY-ROTATION-CEREMONY-20261225.md), not a production ceremony.
 
 Semantic documentation gate (25 Dec 2026, same anchor `4fbcdfa`,
 JS 344 unchanged): `SEMANTIC_CLAIMS` in

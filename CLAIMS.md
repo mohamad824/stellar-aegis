@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 2e0ce60
+commit: 1ccd33f
 timestamp: 2026-12-25T06:12:06Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 2e0ce60; JS 353 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, not production-ready
+result: synchronized to anchor 1ccd33f; JS 353 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, not production-ready
 validation: operator-run
 -->
 
@@ -24,16 +24,18 @@ GateCheck + SettleBack = Stellar Praesidium
 | Rust main engine | Verdict, reservation, final gate, diagnosis/recovery decision, fee-bump pricing decided in Rust | `cargo test` 62/62 at `2c23fd5` clean clone (57/57 at `f6191f9`) + PostgreSQL suites JS 16/16 / Rust 15/15 in CI, CI rust-kernel job | JS layer remains Horizon/XDR transport; kernel decision core in-memory; shared-host safety via the PostgreSQL transactional store above; production multi-host deployment not proven |
 | No custody, no keys, no execution | No signing code in product path | Code inspection; receipt states it | Signer is outside Praesidium |
 
-Known gaps, stated plainly (synchronized 25 Dec 2026 to `2e0ce60`):
+Known gaps, stated plainly (synchronized 25 Dec 2026 to `1ccd33f`):
 customer pilot 0 (highest impact), no independent reviewer, no
 independent validation, no security audit, traction 0 stars / 0 forks,
 not production-ready. Physical multi-host evidence is one operator-run
-two-VM chaos PASS (GitHub Actions run 51722520659, verdict 13/13,
-duplicate=0, lostAcked=0) — two separate runner VMs, but chassis/AZ
+two-VM chaos PASS (GitHub Actions run 51739053477, verdict 16/16,
+standby 63/63, duplicate=0, lostAcked=0/18, lostSyncAcked=0/10,
+3 partition cycles, fencing epoch 1→2; strengthened over run
+51722520659, 13/13) — two separate runner VMs, but chassis/AZ
 anti-affinity is not guaranteed by GitHub, and that is not a production
 multi-server deployment. Signing authorization remains in-process; the
 shared signing-burn registry is single-host/shared-filesystem.
-Current anchor `2e0ce60` is operator-run (JS suite: 353 pass / 0 fail / 18 skipped; earlier clean-clone reproduction at `2c23fd5` was JS 336/0/18,
+Current anchor `1ccd33f` is operator-run (JS suite: 353 pass / 0 fail / 18 skipped; earlier clean-clone reproduction at `2c23fd5` was JS 336/0/18,
 Rust 62/0, judge:path 4/4, judge 8 PASS / 1 UNVERIFIED / 0 FAIL, all
 exit 0 — TEST-RESULTS.md), not independent validation.
 
@@ -41,7 +43,7 @@ Final hardening evidence: rust/tests/final_hardening.rs + test/final-hardening.t
 docs/INDEPENDENT-VALIDATION.md (reviewer packages: threat model,
 assumptions, exact reproduce commands, expected results, limitations,
 failed/skipped, production risks, async-replication data-loss window;
-no independent reviewer yet). JS suite: 353 pass / 0 fail / 18 skipped locally at anchor `2e0ce60` operator-run (18 PostgreSQL tests skip without a server and run in CI; 336/0/18 at `2c23fd5` clean clone and 123/16 at `f6191f9` are historical). Latest operator-run results in TEST-RESULTS.md; machine-readable report docs/INDEPENDENT-VALIDATION.json; SECURITY.md / ARCHITECTURE.md / THREAT-MODEL.md at repo root. The Rust core has zero mandatory external dependencies; PostgreSQL is an optional feature with additional dependencies.
+no independent reviewer yet). JS suite: 353 pass / 0 fail / 18 skipped locally at anchor `1ccd33f` operator-run (18 PostgreSQL tests skip without a server and run in CI; 336/0/18 at `2c23fd5` clean clone and 123/16 at `f6191f9` are historical). Latest operator-run results in TEST-RESULTS.md; machine-readable report docs/INDEPENDENT-VALIDATION.json; SECURITY.md / ARCHITECTURE.md / THREAT-MODEL.md at repo root. The Rust core has zero mandatory external dependencies; PostgreSQL is an optional feature with additional dependencies.
 | TOP5 assurance + Monitor | Deterministic verdict incl. UNVERIFIED, lifecycle, polling monitor | src/assurance.mjs, test/top5-assurance.test.mjs | Polling not real-time; GO not a guarantee |
 | P0-A ledger settlement | Settle only on Horizon evidence bound to reservation | src/ledger-settlement.mjs + testnet S1/S2/S5 hashes in docs/TESTNET-EVIDENCE.json | Horizon trusted; compare independent mirror |
 | P0-B restart recovery | Persisted machine, UNKNOWN fail-closed, reissue once | src/recovery-machine.mjs + restart test | File persistence + PostgreSQL-backed recovery repository (src/stores/postgres-recovery.mjs) |
@@ -75,7 +77,7 @@ Pilot 0, no independent reviewer, not production-ready — unchanged.
 | Claim consistency + semantic documentation gate: headline counts, anchor, and the meaning of key claims (key registry, burn scope, in-process signing authorization, dual-Horizon limits, two-VM/anti-affinity limits, pilot/reviewer/audit/production status, reviewer package) identical across the living sync set | `src/claim-consistency.mjs`; `scripts/docs-consistency.mjs` (`SEMANTIC_CLAIMS`, CI docs-consistency workflow, fixture tests in `test/docs-consistency.test.mjs`) | Curated claim registry, not NLP: checks stated claims for drift/contradiction; does not make them true — tests and evidence do that. New mechanisms/limits must be added to the registry in the same change |
 | Benchmarks refreshed from an actual run incl. Sentinel 2.0, outcomes, staged proof, Distributed 2.0 sweep | `node demo/bench-v2.mjs --write`, docs/BENCHMARKS-V2.md | Shared-VM local decision cost; not capacity, not an SLO, no competitor measured |
 | Critical-path benchmarks incl. P0/P1 surfaces (validate, reserve race, signing gate, Ed25519 certificate, approval/policy, persistent recovery, dual-Horizon logic, REST reserve handler, evidence verify) with p50/p95/p99 + throughput + recorded environment; 60-second live-engine judge flow on the demo page | `npm run bench -- --write`, docs/BENCHMARKS.md, `test/benchmark-p2.test.mjs`, index.html flow stages | Operator-run, single process, synthetic fixtures; dual-Horizon fake fetch and REST handler-only (network/transport excluded); not production capacity or an SLO; pilot 0 |
-| Physical multi-host chaos: two separate GitHub Actions runner VMs, verdict PASS 13/13, duplicate=0, lostAcked=0, timeline 1→2, distinct boot_ids and egress IPs, PostgreSQL 16.16 both runners | dispatch run [51722520659](https://github.com/mohamad824/stellar-praesidium/actions/runs/51722520659) at `76a7731`, docs/TWO-RUNNER-CHAOS-20261225.md | Chassis/AZ anti-affinity not guaranteed by GitHub; one operator-run dispatch, not a production multi-server deployment, not failover/replication proof for an operator's own hosts; pilot 0, no independent reviewer |
-| Operator key rotation/revocation registry: append-only hash-chained event log signed by a pinned registry admin key; register/rotate require proof of possession, rotation preserves pre-rotation documents and refuses post-rotation old-key use, revocation refuses the compromise window (fully retroactive when unknown), tampered/unpinned registries fail closed | `src/operator-key-registry.mjs`, `test/operator-key-rotation.test.mjs` (8 tests, JS 336 → 344 at anchor `4fbcdfa`), docs/INDEPENDENT-VALIDATION.md | Document timestamps are issuer-asserted (backdating into a trusted window is bounded by revocation, not erased); registry admin key is the root of trust and needs cold custody; registry does not itself call the on-chain `rotate_authorizer`; no real rotation ceremony run yet; pilot 0, no independent reviewer |
+| Physical multi-host chaos: two separate GitHub Actions runner VMs, verdict PASS 16/16, standby 63/63, duplicate=0, lostAcked=0/18, lostSyncAcked=0/10, 3 repeated bidirectional partition cycles, fencing epoch 1→2 with stale writer refused, distinct boot_ids and egress IPs, PostgreSQL 16 both runners; one-host failover-back 38/38 | dispatch run [51739053477](https://github.com/mohamad824/stellar-praesidium/actions/runs/51739053477) at `1ccd33f` (strengthened over run 51722520659, 13/13), docs/MULTIHOST-STRENGTHENING-20261225.md, docs/TWO-RUNNER-CHAOS-20261225.md | Chassis/AZ anti-affinity not guaranteed by GitHub; one operator-run dispatch, not a production multi-server deployment, not failover/replication proof for an operator's own hosts; pilot 0, no independent reviewer |
+| Operator key rotation/revocation registry: append-only hash-chained event log signed by a pinned registry admin key; register/rotate require proof of possession, rotation preserves pre-rotation documents and refuses post-rotation old-key use, revocation refuses the compromise window (fully retroactive when unknown), tampered/unpinned registries fail closed | `src/operator-key-registry.mjs`, `test/operator-key-rotation.test.mjs` (8 tests, JS 336 → 344 at anchor `4fbcdfa`), docs/INDEPENDENT-VALIDATION.md | Document timestamps are issuer-asserted (backdating into a trusted window is bounded by revocation, not erased); registry admin key is the root of trust and needs cold custody; registry does not itself call the on-chain `rotate_authorizer`; operator-run ceremony drill with ephemeral keys run 25 Dec 2026 (19/19, testnet-anchored, docs/KEY-ROTATION-CEREMONY-20261225.md), not a production ceremony; pilot 0, no independent reviewer |
 | Signing boundary: one-time signing authorization is object-identity, in-process only; envelope burn before the wallet call, optionally recorded in the shared locked file registry so a second process on the same host refuses the same envelope | `src/signing-gate.mjs`, `src/shared-registry.mjs`, `test/signing-and-recovery-states.test.mjs`, `test/p1-dual-shared-tenant-idempotency.test.mjs`, SECURITY.md "Signing security" | Shared burn is single-host/shared-filesystem (not NFS, not multi-host); Praesidium holds no keys and cannot prevent out-of-band signing in a wallet; on-chain sequence consumption is the backstop |
 | Clean-clone synchronization at `2c23fd5`: fresh clone, `npm ci`, `npm run judge:path` 4/4, `npm run judge` 8 PASS / 1 UNVERIFIED / 0 FAIL, `npm test` 336/0/18, `cargo test` 62/0 — every step exit 0 | TEST-RESULTS.md "Synchronization + clean-clone validation at `2c23fd5`" | Operator-run on the operator's VM; UNVERIFIED judge scenario is not a pass; not independent validation; pilot 0, reviewer 0 |
