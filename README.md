@@ -14,10 +14,7 @@ risk. Secondary markets: payroll, remittance, and batch disbursement.
 2. **Recover uncertain transaction outcomes** — UNKNOWN investigated by hash, never blindly resubmitted.
 3. **Verify settlement with ledger-backed evidence** anyone can check offline.
 
-500-payment demo (SIMULATED): `npm run demo:market-fit` · Real testnet:
-`npm run operator:100` · Quickstart: [docs/DEVELOPER-QUICKSTART.md](docs/DEVELOPER-QUICKSTART.md) ·
-Positioning: [docs/PRODUCT-POSITIONING.md](docs/PRODUCT-POSITIONING.md) ·
-Market-fit report: [docs/FINAL-MARKET-FIT-REPORT.md](docs/FINAL-MARKET-FIT-REPORT.md)
+500-payment demo (SIMULATED): `npm run demo:market-fit` · Real testnet: `npm run operator:100` · Quickstart: [docs/DEVELOPER-QUICKSTART.md](docs/DEVELOPER-QUICKSTART.md) · Positioning: [docs/PRODUCT-POSITIONING.md](docs/PRODUCT-POSITIONING.md) · Market-fit: [docs/FINAL-MARKET-FIT-REPORT.md](docs/FINAL-MARKET-FIT-REPORT.md)
 
 Pilot 0, independent reviewer 0 — market demand is not yet customer-proven.
 
@@ -50,10 +47,9 @@ how often this bites are unproven: pilot 0, willingness-to-pay not measured
 
 One workflow: **VALIDATE → PROTECT → RECOVER → VERIFY**
 
-1. **VALIDATE** — Check payments before execution.
-2. **PROTECT** — Prevent duplicate and unauthorized payment execution.
-3. **RECOVER** — Resolve uncertain and failed payments safely.
-4. **VERIFY** — Prove payment outcomes with verifiable evidence.
+**VALIDATE** check before execution · **PROTECT** prevent duplicate/
+unauthorized execution · **RECOVER** resolve uncertain/failed safely ·
+**VERIFY** prove outcomes with verifiable evidence.
 
 **Business layer:** marketplace payout operators cannot safely retry a
 payment when its outcome is uncertain — retrying can pay a seller twice,
@@ -74,10 +70,10 @@ Market fit: [docs/MARKET-FIT.md](docs/MARKET-FIT.md)
 
 <!-- docs-consistency: v1
 status: current
-commit: 646d028
+commit: 37d7dbf
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 646d028; JS 421 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 37d7dbf; JS 421 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
