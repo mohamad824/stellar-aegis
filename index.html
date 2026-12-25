@@ -86,10 +86,10 @@ footer{margin-top:40px;color:var(--mut);font-size:13.5px;line-height:1.7;border-
 </svg>
 <div>
 <h1>Protect Every Stellar Payment <span class="grad">Before, During, and After Execution</span></h1>
-<p class="tag">Stellar Praesidium protects Stellar payment operators from duplicate payments, uncertain payment outcomes, and unsafe payment recovery.</p>
+<p class="tag">Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery.</p>
 <p class="lede">Praesidium helps payment operators prevent duplicate transactions, investigate uncertain outcomes, and recover safely with verifiable evidence.</p>
 <p><button onclick="location.href='live.html'">Try Live Demo</button><button class="alt" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">See How It Works</button></p>
-<p class="flow-note" id="how"><b>VALIDATE → PROTECT → RECOVER → PROVE</b> — check before signing, stop duplicates, investigate uncertain outcomes without blind retries, and prove settlement with ledger-backed evidence. Simulation, testnet evidence, and production evidence are always labeled separately; production pilot evidence does not exist yet (pilot 0).</p>
+<p class="flow-note" id="how"><b>VALIDATE → PROTECT → RECOVER → VERIFY</b> — check before signing, stop duplicates, investigate uncertain outcomes without blind retries, and prove settlement with ledger-backed evidence. Simulation, testnet evidence, and production evidence are always labeled separately; production pilot evidence does not exist yet (pilot 0).</p>
 <p class="lede"><b>Prevent duplicate marketplace payouts, resolve uncertain
 payment outcomes, and verify every settlement with ledger-backed evidence.</b>
 Built first for <b>marketplace payout operators using Stellar</b> (secondary:
@@ -123,7 +123,7 @@ and the live demo. Prevented, attempted, failed, and confirmed are never mixed.<
 <div class="card"><span class="k">Outcome</span><h3>492 confirmed · 2 failed · 1 UNKNOWN</h3><p>One UNKNOWN recovered by hash; one still awaits ledger proof. No blind retry.</p></div>
 <div class="card"><span class="k">Reconciliation</span><h3>500 accounted for</h3><p>492 + 2 + 1 = 495 attempted; 5 prevented; 500 total. Exposure (simulated): 4,920 USDC confirmed, 50 prevented, 10 duplicate rejected, 10 UNKNOWN unproven, 20 failed — accounting, not claimed savings. Recovery: UNKNOWN investigated by hash, never blind-retried; batch receipt re-hashes offline (integrity only).</p></div>
 </div>
-<p class="flow-note">Workflow: <b>VALIDATE → PROTECT → RECOVER → PROVE</b>.
+<p class="flow-note">Workflow: <b>VALIDATE → PROTECT → RECOVER → VERIFY</b>.
 Developer quickstart (10 minutes): <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/DEVELOPER-QUICKSTART.md">docs/DEVELOPER-QUICKSTART.md</a> ·
 Market-fit report: <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/FINAL-MARKET-FIT-REPORT.md">docs/FINAL-MARKET-FIT-REPORT.md</a></p>
 
@@ -133,7 +133,7 @@ Market-fit report: <a href="https://github.com/mohamad824/stellar-praesidium/blo
 the same code the test suite exercises). Every verdict below is computed from
 scenario inputs at click time, never hardcoded. Account evidence here is a
 labelled simulation fixture; real testnet evidence is one button further down.</p>
-<button id="btn-flow">▶ Run Validate → Protect → Recover → Prove</button>
+<button id="btn-flow">▶ Run Validate → Protect → Recover → Verify</button>
 <button class="alt" onclick="location.href='live.html'">Live end-to-end testnet: connect Freighter or one-click disposable</button>
 <div class="flow" id="flow">
  <section class="stage" id="stage-validate"><div class="n">1</div>
@@ -152,7 +152,7 @@ labelled simulation fixture; real testnet evidence is one button further down.</
   direct reissue is refused by the state machine. Only ledger proof resolves it.</p>
   <div class="verdict" aria-live="polite">waiting…</div></section>
  <section class="stage" id="stage-verify"><div class="n">4</div>
-  <h3>Prove</h3><p>Every decision is sealed into a SHA-256 hash chain. Flip one
+  <h3>Verify</h3><p>Every decision is sealed into a SHA-256 hash chain. Flip one
   character and verification fails — try it in the portal below.</p>
   <div class="verdict" aria-live="polite">waiting…</div></section>
 </div>

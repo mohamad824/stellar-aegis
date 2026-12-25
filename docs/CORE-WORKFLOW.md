@@ -1,4 +1,4 @@
-# Core Workflow — VALIDATE → PROTECT → RECOVER → PROVE
+# Core Workflow — VALIDATE → PROTECT → RECOVER → VERIFY
 
 <!-- docs-consistency: v1
 status: current
@@ -22,7 +22,7 @@ independently verify every payout without accidentally paying twice?
 3. **RECOVER** — UNKNOWN outcomes are investigated by hash against
    ledger evidence, never blindly retried; settled / failed /
    pending / unverified are distinct states.
-4. **PROVE** — reconciliation compares instruction vs ledger;
+4. **VERIFY** — Prove payment outcomes with verifiable evidence: reconciliation compares instruction vs ledger;
    the verifiable receipt is tamper-evident and offline-checkable.
    A valid digest alone never proves payment — matching ledger
    evidence does.

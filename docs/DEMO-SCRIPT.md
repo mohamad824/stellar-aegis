@@ -11,9 +11,12 @@ validation: operator-run
 
 **Secure Every Payment. Recover Every Failure.**
 
+Positioning, say it once: "Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery."
 Canonical workflow, say it once and use it throughout:
-VALIDATE → AUTHORIZE → EXECUTE (unsigned handoff) → MONITOR/RECONCILE →
-RECOVER → VERIFY. Praesidium never signs, never submits, holds no keys.
+VALIDATE (check before execution) → PROTECT (prevent duplicate and
+unauthorized execution; unsigned handoff to the operator's signer) →
+RECOVER (resolve uncertain/failed safely) → VERIFY (prove outcomes
+with verifiable evidence). Praesidium never signs, never submits, holds no keys.
 Label every segment out loud: **simulation**, **fault injection**, or
 **real testnet** — never let a simulated segment sound settled.
 
@@ -22,8 +25,7 @@ Label every segment out loud: **simulation**, **fault injection**, or
 not. A payout fails on a missing trustline, or worse — it times out
 after submission and nobody knows if the recipient was paid. Retry
 blindly and you pay twice. GateCheck prevents, SettleBack recovers;
-Praesidium closes the loop: Validate, Authorize, Execute as unsigned
-handoff, Monitor/Reconcile, Recover, Verify — one receipt chain, no
+Praesidium closes the loop: Validate, Protect, Recover, Verify — one receipt chain, no
 custody, no keys, Praesidium never signs or submits."
 
 ## 0:30–1:30 Simulator (dashboard, one click) — SIMULATION
@@ -60,7 +62,7 @@ recompute." Note: no independent reviewer has published a
 reproduction yet; this is the package for one, not the result.
 
 ## 3:45–4:30 Engineering proof — OPERATOR-RUN NUMBERS
-JS suite: 391 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail;
+JS suite: 421 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail;
 Rust↔JS parity 10,000 vectors; PostgreSQL races 8/32/100/200 clients
 exactly-one-winner in CI (one server, plus one operator-run two-VM
 chaos PASS 16/16, anti-affinity not guaranteed); RIVF adversarial

@@ -49,7 +49,7 @@ payment-status tracking are consolidated conceptually under the six
 core capabilities above; no module was deleted (dependency and
 security analysis: each carries tested invariants), but the public
 product surface is now one workflow — VALIDATE → PROTECT → RECOVER
-→ PROVE (`npm run demo:core`, docs/CORE-WORKFLOW.md). Historical
+→ VERIFY (`npm run demo:core`, docs/CORE-WORKFLOW.md). Historical
 dated reports are preserved as records, not current claims.
 
 ## Honest status

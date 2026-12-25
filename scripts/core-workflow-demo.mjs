@@ -1,4 +1,4 @@
-// Primary product demo: VALIDATE -> PROTECT -> RECOVER -> PROVE.
+// Primary product demo: VALIDATE -> PROTECT -> RECOVER -> VERIFY.
 // SIMULATED ledger evidence, labeled; real testnet proof is
 // `npm run operator:100` and `npm run pilot:validation`.
 import { normalizePaymentInstruction, evaluatePolicy,
@@ -34,7 +34,7 @@ export function runCoreWorkflowDemo() {
   const verified = verifyVerifiableReceipt(receipt, evidence);
   const tampered = verifyVerifiableReceipt(
     { ...receipt, instructed: { ...receipt.instructed, amount: '250.00' } }, evidence);
-  return { label: 'SIMULATED', workflow: 'VALIDATE -> PROTECT -> RECOVER -> PROVE',
+  return { label: 'SIMULATED', workflow: 'VALIDATE -> PROTECT -> RECOVER -> VERIFY',
     scenarios: [
       { name: 'valid payout', outcome: 'SAFE TO PROCEED', why: 'Policy allowed it and duplicate payment protection reserved it once.', policy: decision.decision, reserved: first.reserved,
         authorizationConsumed: consumed.consumed },

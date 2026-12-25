@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Never Lose Track of a Stellar Payout. Payment Assurance Infrastructure for marketplace payout operators: prevent duplicate payouts, recover UNKNOWN outcomes, verify settlement with ledger-backed evidence. Judge page: problem, architecture, one-command reproduction, honest limits. Pilot 0.">
+<meta name="description" content="Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery. Judge page: problem, four stages, one-command reproduction, honest limits. Pilot 0.">
 <title>Stellar Praesidium — Judge Page</title>
 <style>
 :root{--bg:#070b18;--card:#111833;--line:#27336b;--fg:#e9edfb;--mut:#9aa7cc;--acc:#6ee7a0;--acc2:#8ab4ff;--warn:#ffd166}
@@ -11,23 +11,39 @@ h2{font-size:23px;margin:34px 0 8px}p,li{color:var(--mut);line-height:1.6;max-wi
 b,code{color:var(--fg)}a{color:var(--acc2)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0}
 pre{background:#0a0f24;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;color:var(--fg)}
-.warn{color:var(--warn)}
+.warn{color:var(--warn)} .stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px} .stage{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px} .stage b{color:var(--acc);letter-spacing:.04em} details{border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:14px 0;background:var(--card)} summary{cursor:pointer;font-weight:700;color:var(--fg)}
 </style></head><body><main>
 <h1>Stellar Praesidium</h1>
-<p class="tag">Secure Every Payment. Recover Every Failure.</p>
-<p>Payment assurance infrastructure beside the signer. Praesidium
-<b>never holds keys, never signs, never submits, never custodies</b> —
-it validates, reserves exactly-once, hands off unsigned XDR, recovers
-uncertain outcomes from ledger proof, and seals verifiable evidence.</p>
+<p class="tag">Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery.</p>
+<p><b>Who needs it:</b> marketplace payout operators paying many sellers
+on Stellar. <b>The financial problem it prevents:</b> an operator cannot
+safely retry a payment when its outcome is uncertain — retrying can pay
+a seller twice, waiting strands the seller, and neither side can prove
+what happened. Praesidium prevents duplicate payouts, determines
+whether a payment actually settled, and provides verifiable evidence.
+It <b>complements</b> Stellar infrastructure (SDK, Horizon/RPC, SDP,
+wallets, signers) and replaces none of it: it
+<b>never holds keys, never signs, never submits, never custodies</b>.</p>
+<div class="stages" aria-label="Four stages">
+<div class="stage"><b>1 · VALIDATE</b><p>Check payments before execution — recipient, asset, trustline, balance.</p></div>
+<div class="stage"><b>2 · PROTECT</b><p>Prevent duplicate and unauthorized payment execution.</p></div>
+<div class="stage"><b>3 · RECOVER</b><p>Resolve uncertain and failed payments safely — never blind-retry.</p></div>
+<div class="stage"><b>4 · VERIFY</b><p>Prove payment outcomes with verifiable, ledger-backed evidence.</p></div>
+</div>
+<p><b>Judge journey:</b> 0–30 seconds — this screen (problem + who).
+30–120 seconds — the four stages above. 2–5 minutes — the
+<a href="live.html">live testnet demo</a> or <code>npm run demo:core</code>
+(SIMULATED, labelled). 5–10 minutes — technical proof and reproduction
+below (<code>./verify.sh</code>). Simulated results are labelled
+simulation; testnet results are operator-run testnet evidence; pilot 0.</p>
 
-<h2>The problem</h2>
+<h2>Business layer — the payment problem</h2>
 <p>Stellar payments fail in ways senders discover too late: missing
 trustlines, look-alike issuers, insufficient balance, frozen assets —
 and the dangerous case, a timeout where nobody knows whether the
 payment landed. Blind retry can pay twice; doing nothing strands the
-recipient. Batch payout operators and AI agents that pay (x402/MPP)
-need a fail-closed answer before signing and a safe recovery path
-after an UNKNOWN outcome.</p>
+recipient. Marketplace payout operators need a fail-closed answer
+before signing and a safe recovery path after an UNKNOWN outcome.</p>
 
 <h2>Why Stellar</h2>
 <p>Stellar is built for payments: fast finality, low fees, issued
@@ -37,27 +53,27 @@ above — trustline/issuer checks are Stellar-specific, and Soroban
 lets evidence heads be anchored on-chain. Praesidium is the assurance
 layer beside SDP, wallets and x402 facilitators, not a replacement.</p>
 
-<h2>Architecture</h2>
-<div class="card"><ul>
-<li><b>Praesidium Validate</b> — GO / RISKY / WILL FAIL verdicts with
+<h2>Technical layer</h2>
+<details><summary>Architecture — internal components mapped to the four stages</summary><ul>
+<li><b>VALIDATE — Praesidium Validate</b> — GO / RISKY / WILL FAIL verdicts with
 reasons, repair plans as unsigned XDR per signer, Sentinel policy
 firewall (false ALLOW 0 on the adversarial corpus).</li>
-<li><b>Praesidium Execute</b> — exactly-once reservation
+<li><b>PROTECT — Praesidium Execute</b> — exactly-once reservation
 (PostgreSQL-transactional Duplicate Guard), authenticated approval
 bound to the transaction fingerprint, signing gate that rejects any
 altered XDR. Handoff is unsigned; the operator's signer decides.</li>
-<li><b>Praesidium Recover</b> — UNKNOWN is investigated by hash,
+<li><b>RECOVER — Praesidium Recover</b> — UNKNOWN is investigated by hash,
 never blind-retried; reissue only on an allowlist of proven failure
 classes; persistent recovery autopilot, dual-Horizon corroboration
 (disagreement = UNKNOWN, fail-closed).</li>
-<li><b>Praesidium Verify</b> — hash-chained receipts, Ed25519 signed
+<li><b>VERIFY — Praesidium Verify</b> — hash-chained receipts, Ed25519 signed
 proof certificates, Soroban evidence anchor, and a separate
 pure-Python verifier that shares no code with the main implementation.</li>
-</ul></div>
+</ul><p>Rust kernel, PostgreSQL idempotency, signing authorization, XDR binding, Ed25519, Merkle proofs, Soroban anchoring, Horizon verification, adversarial testing — details in the repository docs. SDP evidence levels: actual deployment testing = operator-run local SDP 7.2.0 on testnet (SUCCESS ledger 6434451, smoke 1/1 Horizon-verified; not a third-party tenant, not production); adapter mapping = regression-tested upstream JSON shapes; local simulation = labelled fixtures; Stellar testnet evidence = operator-run hashes, pilot 0.</p></details>
 
 <h2>What is different</h2>
 <ul>
-<li>One closed loop — validate → reserve → recover → prove — for batch
+<li>One closed loop — VALIDATE → PROTECT → RECOVER → VERIFY — for batch
 payout operators, not only agent spending caps.</li>
 <li>Rust decision kernel with JS parity (10,000 vectors; 100,000
 differential vectors, zero mismatch, operator-run).</li>
@@ -102,8 +118,7 @@ claimed) in
 <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/PAIN-EVIDENCE.md">docs/PAIN-EVIDENCE.md</a>;
 pilot kit one command: <code>npm ci &amp;&amp; npm run pilot</code>.</li>
 <li>Live demo: <a href="https://mohamad824.github.io/stellar-praesidium/">mohamad824.github.io/stellar-praesidium</a>
-— 60-second Validate → Execute (duplicate rejected) → Recover
-UNKNOWN → Verify flow.</li>
+— 60-second VALIDATE → PROTECT (duplicate rejected) → RECOVER UNKNOWN → VERIFY flow.</li>
 <li>Judge path (offline, Node): <code>npm ci &amp;&amp; npm run judge:path</code> — 4/4 PASS.</li>
 <li>Testnet anchor read-back and judge E2E evidence are linked from
 <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/JUDGE-BRIEFING.md">docs/JUDGE-BRIEFING.md</a>.</li>

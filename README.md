@@ -21,16 +21,15 @@ Market-fit report: [docs/FINAL-MARKET-FIT-REPORT.md](docs/FINAL-MARKET-FIT-REPOR
 
 Pilot 0, independent reviewer 0 — market demand is not yet customer-proven.
 
-**In one sentence:** Stellar Praesidium protects Stellar payment operators
-from duplicate payments, uncertain payment outcomes, and unsafe payment
-recovery. It complements the Stellar SDK, Horizon/RPC, SEP standards, SDP,
+**In one sentence:** Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery.
+It complements the Stellar SDK, Horizon/RPC, SEP standards, SDP,
 wallets and signers — it replaces none of them, holds no keys, and never
 signs or submits.
 
 **Judge walkthrough:** 30 seconds — this screen (problem + who). 2 minutes —
-VALIDATE → PROTECT → RECOVER → PROVE below. 5 minutes —
+VALIDATE → PROTECT → RECOVER → VERIFY below. 2–5 minutes —
 `npm run demo:core` (SIMULATED, five outcomes) or the live testnet demo.
-10 minutes — `./verify.sh`, `npm run judge:path`, docs/INDEX.md evidence.
+5–10 minutes — `./verify.sh`, `npm run judge:path`, docs/INDEX.md evidence.
 
 **Plain language first** (technical names live in developer docs):
 Duplicate Guard = Duplicate Payment Protection · Recovery Intelligence =
@@ -49,7 +48,21 @@ how often this bites are unproven: pilot 0, willingness-to-pay not measured
 (instruments in docs/MARKET-FIT.md; outreach to two SDP-based operators sent
 25 Dec 2026, no reply claimed).
 
-One workflow: **VALIDATE → PROTECT → RECOVER → PROVE**
+One workflow: **VALIDATE → PROTECT → RECOVER → VERIFY**
+
+1. **VALIDATE** — Check payments before execution.
+2. **PROTECT** — Prevent duplicate and unauthorized payment execution.
+3. **RECOVER** — Resolve uncertain and failed payments safely.
+4. **VERIFY** — Prove payment outcomes with verifiable evidence.
+
+**Business layer:** marketplace payout operators cannot safely retry a
+payment when its outcome is uncertain — retrying can pay a seller twice,
+waiting strands the seller. Praesidium prevents duplicate payouts,
+determines whether a payment actually settled, and provides verifiable
+evidence. **Technical layer** (below the first screen): Rust kernel,
+PostgreSQL idempotency, signing authorization, XDR binding, Ed25519,
+Merkle proofs, Soroban anchoring, Horizon verification, adversarial
+testing.
 (`npm run demo:core`, five scenarios, SIMULATED labeled; real
 testnet via `npm run operator:100`). SDP handles disbursement
 operations, Stellar handles settlement infrastructure, Praesidium

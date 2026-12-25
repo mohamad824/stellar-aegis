@@ -51,7 +51,28 @@ proven creates support cost, reconciliation work, and audit risk. Public
 mainnet pain evidence: docs/PAIN-EVIDENCE.md (154–174 payout-relevant failures
 per 5,000 sampled transactions, trading noise excluded; pilot still 0).
 
-**How:** VALIDATE → EXECUTE → RECOVER → VERIFY, beside the operator's signer.
+**Positioning (one story, every surface):** Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery.
+
+**Primary problem:** an operator cannot safely retry a payment when its
+outcome is uncertain. **Primary value:** prevent duplicate payouts,
+determine whether a payment actually settled, and provide verifiable
+evidence.
+
+**How:** VALIDATE (check payments before execution) → PROTECT (prevent
+duplicate and unauthorized payment execution) → RECOVER (resolve
+uncertain and failed payments safely) → VERIFY (prove payment outcomes
+with verifiable evidence), beside the operator's signer. Internal
+components map into these four stages; internal APIs, Rust modules,
+protocol identifiers, and historical evidence keep their names.
+
+**SDP claim levels (never conflated):** (1) actual SDP deployment
+testing — operator-run local SDP 7.2.0 on testnet, real disbursement
+SUCCESS at ledger 6434451, smoke mapped 1/1 Horizon-verified
+(docs/SDP-LIVE-DEPLOYMENT-20261225.md); (2) adapter mapping —
+`mapSdpPayment` against verified upstream JSON shapes, regression-tested;
+(3) local simulation — labelled mock/comparative fixtures, not SDP;
+(4) Stellar testnet evidence — operator-run hashes, pilot 0. No
+third-party SDP tenant, no production claim.
 No custody, no keys, never signs, never submits.
 
 **Different:** integrated assurance loop, not a generic blockchain security

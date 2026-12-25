@@ -9,7 +9,7 @@ result: one-map architecture navigation at anchor 646d028; JS 421 pass / 0 fail 
 validation: operator-run
 -->
 
-One product, one workflow **VALIDATE → PROTECT → RECOVER → PROVE**,
+One product, one workflow **VALIDATE → PROTECT → RECOVER → VERIFY**,
 six core capabilities. This page is the only architecture map a new
 reader needs; dated reports under `docs/` are evidence records, not
 architecture (see [INDEX.md](INDEX.md) for navigation).

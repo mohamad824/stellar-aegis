@@ -3,7 +3,12 @@
 **Payment Assurance Infrastructure — Secure Every Payment. Recover Every Failure.**
 
 GateCheck + SettleBack = Stellar Praesidium. One closed loop, one receipt:
-Validate → Execute (unsigned handoff) → Recover → Verify. Praesidium sits
+Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery.
+User-facing stages: VALIDATE (check payments before execution) →
+PROTECT (prevent duplicate and unauthorized payment execution; unsigned
+handoff) → RECOVER (resolve uncertain and failed payments safely) →
+VERIFY (prove payment outcomes with verifiable evidence). Internal
+modules below map into these four stages; internal names are unchanged. Praesidium sits
 beside SDP, wallets and x402 facilitators; it does not replace them.
 No custody, no keys, no signing, no submission anywhere in Praesidium.
 
@@ -59,10 +64,10 @@ operator payout (+ idempotency key)
 
 | Module | Decision | Rust kernel (authoritative) | JS transport |
 |---|---|---|---|
-| Praesidium Validate | preflight verdict + unsigned repair | `rust/src/verdict.rs` aggregation | `stellar-gatecheck@2.1.7`, `src/aegis.mjs` |
-| Praesidium Execute (unsigned handoff) | reservation + final gate | `rust/src/guard.rs`, `gate.rs`, `pg_store.rs` | `src/engines/guard.mjs`, `planner.mjs`, `src/signing-gate.mjs` (XDR byte binding), `src/integrations.mjs` wallet adapter |
-| Praesidium Recover | diagnosis, staged repair verification, recovery plan, reconciliation | `rust/src/diagnosis.rs`, `recovery.rs`, `settlement.rs`, `submission.rs` | `src/engines/root-cause.mjs`, `recovery-verification.mjs`, `submission-state.mjs`, `reconciler.mjs`, `detector.mjs` |
-| Praesidium Verify | receipt integrity + replay | `rust/src/receipt.rs`, `evidence.rs` | `src/evidence-receipt.mjs` |
+| VALIDATE — Praesidium Validate | preflight verdict + unsigned repair | `rust/src/verdict.rs` aggregation | `stellar-gatecheck@2.1.7`, `src/aegis.mjs` |
+| PROTECT — Praesidium Execute (unsigned handoff) | reservation + final gate | `rust/src/guard.rs`, `gate.rs`, `pg_store.rs` | `src/engines/guard.mjs`, `planner.mjs`, `src/signing-gate.mjs` (XDR byte binding), `src/integrations.mjs` wallet adapter |
+| RECOVER — Praesidium Recover | diagnosis, staged repair verification, recovery plan, reconciliation | `rust/src/diagnosis.rs`, `recovery.rs`, `settlement.rs`, `submission.rs` | `src/engines/root-cause.mjs`, `recovery-verification.mjs`, `submission-state.mjs`, `reconciler.mjs`, `detector.mjs` |
+| VERIFY — Praesidium Verify | receipt integrity + replay | `rust/src/receipt.rs`, `evidence.rs` | `src/evidence-receipt.mjs` |
 
 Surfaces: SDK `src/index.mjs`, CLI `bin/aegis.mjs`, MCP stdio
 `bin/aegis-mcp.mjs` (read/decision tools only), REST `src/rest.mjs`

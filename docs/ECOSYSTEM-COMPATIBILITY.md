@@ -5,7 +5,7 @@ status: current
 commit: 5725d22
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && node --test test/ecosystem.test.mjs && npm run compare:ecosystem
-result: ecosystem-native assurance layer operator-run; SDP adapter mapping-and-local-engine, not tested against an actual SDP deployment; pilot 0, independent reviewer 0
+result: ecosystem-native assurance layer operator-run; SDP tested on an actual operator-run local SDP 7.2.0 testnet deployment (ledger 6434451), adapter mapping regression-tested, simulation labelled separately; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -30,6 +30,18 @@ already exist and are deliberately not recreated. The differentiating
 layer is `src/ecosystem.mjs`: policy-as-code, cross-system
 idempotency, independent reconciliation, verifiable receipts,
 execution authorization, and external adapters.
+
+**Positioning:** Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery. Stages: VALIDATE → PROTECT → RECOVER → VERIFY.
+
+**SDP evidence levels, kept separate:** actual deployment testing =
+operator-run local SDP 7.2.0 on Stellar testnet, real disbursement
+SUCCESS at ledger 6434451, Praesidium smoke mapped 1/1 and
+Horizon-verified (docs/SDP-LIVE-DEPLOYMENT-20261225.md) — not a
+third-party tenant, not production. Adapter mapping = `mapSdpPayment`
+against verified upstream JSON shapes with regression tests. Local
+simulation = labelled mock/comparative fixtures (`compare:ecosystem`),
+never presented as SDP. Stellar testnet evidence = operator-run
+hashes (pilot 0), distinct from all three above.
 
 Sources (official Stellar docs, checked 25 Dec 2026):
 https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/design-and-architecture
