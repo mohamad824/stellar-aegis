@@ -1,6 +1,9 @@
 // Independent evidence verifier (Fase 7) — pure, browser-compatible,
 // no trust in the exporter and no network. Classifies evidence as
-// VERIFIED / INVALID / INCOMPLETE / EXPIRED / UNVERIFIED and reports
+// VERIFIED / INVALID / INCOMPLETE / EXPIRED / UNVERIFIED / UNANCHORED.
+// Internally consistent evidence without an externally anchored head
+// is UNANCHORED, never VERIFIED: a fully rewritten bundle passes every
+// internal check. Reports
 // head hash, binding, ledger-evidence references and network.
 //
 // Honest limit, stated in every result: VERIFIED means the exported
@@ -15,7 +18,7 @@ import { verifyReceipt, ReceiptReplayRegistry } from './evidence-receipt.mjs';
 import { sha256Hex } from './sha256.mjs';
 
 export const VERIFIER_STATUSES =
-  ['VERIFIED', 'INVALID', 'INCOMPLETE', 'EXPIRED', 'UNVERIFIED'];
+  ['VERIFIED', 'INVALID', 'INCOMPLETE', 'EXPIRED', 'UNVERIFIED', 'UNANCHORED'];
 export const NETWORK_PASSPHRASES = Object.freeze({
   public: 'Public Global Stellar Network ; September 2015',
   testnet: 'Test SDF Network ; September 2015',
@@ -190,7 +193,8 @@ function verifyBundle(doc, opts) {
     headMatches: !errors.some(e => /head/.test(e)),
     networkMatches: !errors.some(e => /network mismatch/.test(e)),
     complete: !errors.some(e => /receiptCount/.test(e)) };
-  const status = errors.length ? 'INVALID' : expired ? 'EXPIRED' : 'VERIFIED';
+  const status = errors.length ? 'INVALID' : expired ? 'EXPIRED'
+    : !opts.expectedHead ? 'UNANCHORED' : 'VERIFIED';
   return result(status, { network, count: entries.length, headHash,
     declaredHeadHash: doc.headDigest ?? null, binding, ledgerEvidence,
     checks, errors, warnings,
@@ -221,7 +225,8 @@ function verifyChainDoc(doc, opts) {
     type: e?.type ?? null, hash: e?.hash ?? null,
     payloadHash: e?.payload?.hash ?? null,
     reservationId: e?.payload?.reservationId ?? null }));
-  return result(v.ok ? 'VERIFIED' : expiredOnly ? 'EXPIRED' : 'INVALID',
+  return result(v.ok && !opts.expectedHead ? 'UNANCHORED'
+      : v.ok ? 'VERIFIED' : expiredOnly ? 'EXPIRED' : 'INVALID',
     { network: opts.network ?? null, count: chain.length, headHash: v.head,
       declaredHeadHash: inner.head ?? doc.head ?? null, binding,
       ledgerEvidence,
@@ -253,7 +258,8 @@ function verifySingleReceipt(receipt, opts) {
     && opts.nowMs > receipt.issuedAtMs + receipt.evidenceFreshnessMs;
   const network = opts.network ?? null;
   const ok = v.ok && !extraErrors.length;
-  return result(!ok ? 'INVALID' : expired ? 'EXPIRED' : 'VERIFIED', {
+  return result(!ok ? 'INVALID' : expired ? 'EXPIRED'
+    : !opts.expectedHead ? 'UNANCHORED' : 'VERIFIED', {
     network, count: 1, headHash: receipt.integrityDigest,
     binding: [{ paymentId: receipt.paymentId, sender: receipt.sender,
       destination: receipt.destination, asset: receipt.asset,

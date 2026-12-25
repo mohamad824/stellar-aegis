@@ -81,11 +81,12 @@ test('verifier JSONL bundle and chain export', () => {
     network: b.network, exportedAtMs: b.exportedAtMs,
     receiptCount: b.receiptCount, headDigest: b.headDigest };
   const jsonl = [header, ...b.receipts].map(o => JSON.stringify(o)).join('\n');
-  assert.equal(verifyEvidence(jsonl, { nowMs: NOW + 1000 }).status, 'VERIFIED');
+  assert.equal(verifyEvidence(jsonl, { nowMs: NOW + 1000 }).status, 'UNANCHORED');
+  assert.equal(verifyEvidence(jsonl, { nowMs: NOW + 1000, expectedHead: b.headDigest }).status, 'VERIFIED');
   let chain = appendEntry([], { type: 'audit', payload: { n: 1 }, atMs: NOW });
   chain = appendEntry(chain, { type: 'audit', payload: { n: 2 }, atMs: NOW + 1 });
   const r = verifyEvidence(exportChain(chain), { nowMs: NOW + 2 });
-  assert.equal(r.status, 'VERIFIED'); assert.equal(r.count, 2);
+  assert.equal(r.status, 'UNANCHORED'); assert.equal(r.count, 2); assert.equal(r.ok, false);
   const tampered = JSON.parse(exportChain(chain));
   tampered.chain[0].payload.n = 99;
   assert.equal(verifyEvidence(tampered, { nowMs: NOW + 2 }).status, 'INVALID');
@@ -97,7 +98,7 @@ test('verifier sample downloads verify (receipt + bundle)', () => {
   assert.ok(sample.reservationId);
   const issued = sample.receipt.issuedAtMs;
   assert.equal(verifyEvidence(sample, { nowMs: issued + 1000,
-    network: 'testnet' }).status, 'VERIFIED');
+    network: 'testnet' }).status, 'UNANCHORED');
   const b = JSON.parse(readFileSync(
     new URL('../docs/sample-evidence-bundle.json', import.meta.url), 'utf8'));
   const r = verifyEvidence(b, { nowMs: issued + 1000,
@@ -109,7 +110,7 @@ test('verifier testnet evidence doc: legacy unbound settlements warned', () => {
   const doc = JSON.parse(readFileSync(
     new URL('../docs/TESTNET-EVIDENCE.json', import.meta.url), 'utf8'));
   const r = verifyEvidence(doc, { network: 'testnet' });
-  assert.equal(r.status, 'VERIFIED');
+  assert.equal(r.status, 'UNANCHORED');
   assert.ok(r.warnings.some(w => /without reservationId/.test(w)));
   assert.ok(r.ledgerEvidence.length >= 4);
 });

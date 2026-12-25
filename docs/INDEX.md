@@ -158,3 +158,5 @@ current claims live in the sync set (`README.md`, `CLAIMS.md`,
 - [JUDGE-60-SECOND-DEMO.md](JUDGE-60-SECOND-DEMO.md)
 
 - [FINAL-REPRODUCIBILITY-REPORT.md](FINAL-REPRODUCIBILITY-REPORT.md)
+
+- [Judge reproduction](JUDGE-REPRODUCTION.md) · [End-to-end validation](END-TO-END-VALIDATION.md) · [Differentiation and innovation](DIFFERENTIATION-AND-INNOVATION.md) · [Engineering audit](../PRAESIDIUM-ENGINEERING-AUDIT.md)

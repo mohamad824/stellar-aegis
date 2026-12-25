@@ -426,7 +426,7 @@ export async function runBenchmarks({ quick = false } = {}) {
     const { samples, last } = await timeIterations(reps.critical, () => {
       let verified = 0;
       for (let i = 0; i < 10; i++)
-        if (verifyEvidence(bundle, { network: 'testnet', nowMs: NOW })
+        if (verifyEvidence(bundle, { network: 'testnet', nowMs: NOW, expectedHead: bundle.headDigest })
           .status === 'VERIFIED') verified += 100;
       return verified;
     });
