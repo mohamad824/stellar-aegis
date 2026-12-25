@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 077a08e
+commit: 666511d
 timestamp: 2026-12-25T06:12:28Z
 reproduction: npm run validate (reviewer fills this template)
-result: synchronized to anchor 077a08e; JS 362 pass / 0 fail / 18 skipped expected; template only — no independent reviewer result published yet (25 Dec 2026)
+result: synchronized to anchor 666511d; JS 365 pass / 0 fail / 18 skipped expected; template only — no independent reviewer result published yet (25 Dec 2026)
 validation: operator-run
 -->
 
@@ -42,7 +42,7 @@ and report lines:
 | Step | Expected |
 |---|---|
 | Judge path | `PASS Judge path (expect 4/4 PASS: success, duplicate rejected, UNKNOWN investigated, recovery repaired)` |
-| JS suite | `PASS JS suite (expect 362 pass / 0 fail / 18 skipped without AEGIS_PG_URL; PostgreSQL suites run in CI)` — JS suite: 362 pass / 0 fail / 18 skipped locally; the 18 PostgreSQL suites skip without a server and run in CI, a local skip is not a pass |
+| JS suite | `PASS JS suite (expect 365 pass / 0 fail / 18 skipped without AEGIS_PG_URL; PostgreSQL suites run in CI)` — JS suite: 365 pass / 0 fail / 18 skipped locally; the 18 PostgreSQL suites skip without a server and run in CI, a local skip is not a pass |
 | Rust kernel | `PASS Rust kernel (expect 62 pass / 0 fail)` |
 | Evidence verifier | `PASS Evidence verifier on sample bundle` |
 | Demo | `PASS Demo (simulated, nothing signed/submitted)` |
@@ -103,3 +103,17 @@ silently fix things and report a pass.
 Name/handle: <> · Date: <> · Commit: <> · Environment: <>
 Result: PASS / FAIL · Deviations or failures (exact output): <>
 Link to published report + validation-report.json: <>
+
+## RIVF reviewer path (primary, Python-only)
+
+`./verify.sh` is the primary external-reviewer path: python3 stdlib only,
+no npm/network/secret. Expected: adversarial 10/10 suites, blind 80/80
+(seed of your choice via `RIVF_SEED=<your-seed> ./verify.sh`), SUMMARY
+[PASS] lines, `RESULT: PASS`, exit 0. Publish: your seed, exact commit
+(`git rev-parse HEAD`), SUMMARY block, issuer shown (stable pinned vs
+ephemeral — ephemeral proves integrity only, not identity), and link to
+your `reports/rivf-report.json`. Failures: publish them too — a FAIL with
+the exact error is valid reviewer evidence. Note: the run rewrites
+`reports/environment.json` + `reports/rivf-report.json` in your clone;
+that diff is your result. Three commits may be visible (HEAD, docs anchor,
+committed RIVF report anchor) — state HEAD as your reference.

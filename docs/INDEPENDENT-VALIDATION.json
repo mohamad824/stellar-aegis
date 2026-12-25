@@ -106,7 +106,7 @@
   "dual-Horizon: two distinct-origin sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED, no single-source fallback, corroborates the indexer view not consensus, mock sources in tests, live dual-source run recorded operator-run"
  ],
  "product": {
-  "currentCommit": "077a08e",
+  "currentCommit": "666511d",
   "modules": [
    "Praesidium Validate (GateCheck engine)",
    "Praesidium Execute (unsigned handoff; never signs/submits, no custody, no keys)",
@@ -213,7 +213,7 @@
  },
  "testResults": {
   "ciMainRun": "https://github.com/mohamad824/stellar-praesidium/actions/runs/51727036204",
-  "finalCommit": "077a08e",
+  "finalCommit": "666511d",
   "historicalStages": "JS123/Rust57 at f6191f9; JS251 at independent adversarial; JS308 pre-P0; JS318 P0; JS333 P1; JS336 P2 f051500; JS344 at anchor 4fbcdfa",
   "independentValidation": false,
   "operatorRun": true,
@@ -224,7 +224,7 @@
     "failed": 0,
     "name": "js-all",
     "note": "18 PostgreSQL tests skip without a server locally; run in CI",
-    "passed": 362,
+    "passed": 365,
     "skipped": 18
    },
    {

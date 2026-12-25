@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 2480274
+commit: 666511d
 timestamp: 2026-12-25T01:40:23Z
 reproduction: n/a — living reference document; currency checked by node scripts/docs-consistency.mjs
 result: n/a — living reference document, no measured result claimed here
@@ -26,7 +26,12 @@ WILL_FAIL, look-alike RISKY, stale evidence UNVERIFIED (never GO),
 uncertain UNKNOWN with reissue refused. "Deterministic, tested,
 labelled simulation."
 
-## 1:30–2:45 Real testnet (5 scenarios)
+## 1:30–2:45 Real testnet + live demo + operator 100
+Open live.html (Freighter testnet or one-click disposable): validate ->
+reserve -> submit testnet -> ledger proof -> duplicate rejected ->
+UNKNOWN investigated. Then operator-100 evidence: 100/100 settled
+exactly once, 1 failed recovered, 1 UNKNOWN resolved, 1 duplicate
+rejected (docs/OPERATOR-100-TESTNET-20261225.md).
 Dashboard → testnet evidence. S1 GO payment proven from Horizon
 (hash 01352c…), S2 issued-asset trustline+payment (39032f…), S3
 WILL_FAIL predicted then real failed tx op_no_trust (b216a8…) into
@@ -46,6 +51,6 @@ chain in CI, adversarial results doc. Benchmarks honest: SHA dominates.
 
 ## 4:30–5:00 Limitations + close
 "Pilot zero, no independent reviewer or audit, traction 0/0, not
-production-ready, single-server PG simulation. What exists is a
+production-ready; two-VM chaos proven, not production HA. What exists is a
 closed loop you can verify end-to-end today. Secure Every Payment.
 Recover Every Failure."
