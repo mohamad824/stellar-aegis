@@ -5,16 +5,17 @@ status: current
 commit: 11ccf18
 timestamp: 2026-12-25
 reproduction: gh workflow run physical-multihost-chaos.yml --repo mohamad824/stellar-praesidium --ref main
-result: bore transport FAILED in real dispatch run 51718280289 (bore.pub:7835 timeout, 11 restarts, standby 600s timeout); cloudflared quick-tunnel transport + cache rendezvous implemented 25 Dec 2026, not yet dispatched; no pass claimed until a verdict artifact shows PHYSICAL-MULTIHOST-CHAOS VERDICT PASS
+result: bore transport FAILED in dispatch run 51718280289 (bore.pub:7835 timeout, 11 restarts, standby 600s timeout); cloudflared quick tunnels PROVEN working on the runner in dispatch run 51721358419 (trycloudflare hostname issued, tunnel registered) but cache rendezvous FAILED there (ACTIONS_RESULTS_URL/ACTIONS_CACHE_URL/ACTIONS_RUNTIME_TOKEN missing from run-step env, primary exited); GitHub API issue rendezvous implemented 25 Dec 2026, not yet dispatched; no pass claimed until a verdict artifact shows PHYSICAL-MULTIHOST-CHAOS VERDICT PASS
 validation: operator-run
 -->
 
 Operator-run harness, implemented 25 Dec 2026 on base `badabf6`.
 Pilot 0, no independent reviewer, not production-ready — unchanged.
 This document describes the harness and how to dispatch it; it is
-**not** a result report. The one real dispatch so far (run
-`51718280289`, bore.pub transport) **failed** before any scenario
-ran — see the failure record below — so no pass, failover time,
+**not** a result report. Both real dispatches so far (run
+`51718280289`, bore.pub transport; run `51721358419`, cloudflared
+tunnels + cache rendezvous) **failed** before any scenario
+ran — see the failure records below — so no pass, failover time,
 or duplicate/lost number is claimed here. The local one-host
 harness (`scripts/multihost-chaos.mjs`,
 `docs/MULTIHOST-CHAOS-20261225.md`) remains the fast regression;
@@ -31,16 +32,42 @@ The same run's evidence also disproved two distinct-VM criteria:
 both runner VMs reported hostname `runnervmdxvd2` and the same
 machine-id hash (image-baked values), while `boot_id` differed
 and public egress IPs differed (`172.182.209.51` primary vs
-`20.171.16.145` standby). Fixes applied 25 Dec 2026, not yet
-re-dispatched:
+`20.171.16.145` standby). Fixes applied 25 Dec 2026:
 
 - Transport is now cloudflared quick tunnels (account-less
-  `*.trycloudflare.com` hostnames, TCP origins) with the random
-  hostnames rendezvoused through the GitHub Actions cache
-  service between the parallel jobs.
+  `*.trycloudflare.com` hostnames, TCP origins).
 - Distinct-VM criterion is distinct `boot_id` **plus** distinct
   egress IP. Hostname and machine-id hash are recorded as
   evidence only and may match.
+
+## Failure record: cache-rendezvous dispatch run 51721358419
+
+Second real dispatch, 25 Dec 2026, run `51721358419`: the
+cloudflared quick tunnels **worked** on the primary runner — a
+`*.trycloudflare.com` hostname was issued and the tunnel
+registered — but publishing the rendezvous through the GitHub
+Actions cache service failed and the primary exited before any
+scenario ran. Root cause, proven by the workflow's env-presence
+check in that run: `ACTIONS_RESULTS_URL`, `ACTIONS_CACHE_URL`,
+and `ACTIONS_RUNTIME_TOKEN` are **missing from `run:` step
+env**; GitHub injects them only for actions (e.g.
+`actions/cache`), not for plain run steps, so no cache backend
+could ever be selected from the script. Fix applied 25 Dec
+2026, not yet re-dispatched: rendezvous moves to the GitHub
+API — the workflow passes the job token explicitly as
+`PRAESIDIUM_GITHUB_TOKEN` (plus repository/API URL), the
+primary job (`permissions: issues: write`, narrower than
+`contents: write`) creates an issue titled deterministically
+`praesidium-physical-chaos-rendezvous-<run_id>-<run_attempt>`
+whose body carries `{seq, pgHostname, controlHostname}`,
+PATCHes the body at seq+1 on tunnel-hostname rotation (plus a
+hostname-free comment), and closes + redacts the issue at the
+end of the run; the standby job (`issues: read` only) polls
+the API until the rendezvous appears and its watcher re-points
+the `cloudflared access tcp` listeners on seq+1. The token is
+never logged and is stripped from API error text. The local
+file rendezvous (`PRAESIDIUM_CHAOS_RENDEZVOUS_FILE`, direct
+local-smoke transport label) is unchanged.
 
 ## Honest topology label
 
@@ -69,29 +96,32 @@ runner VM A (primary job)                runner VM B (standby job)
 │  control endpoint (HMAC)      │        │  control client (HMAC)       │
 │        ▲ <ctl>.trycloudflare  ◄┼────────┤  127.0.0.1:<ctlAccessPort>   │
 └───────────────────────────────┘        └──────────────────────────────┘
-   rendezvous: Actions cache entry praesidium-physical-chaos-
-   rendezvous-<run_id>-<run_attempt>-<seq> (JSON hostnames)
+   rendezvous: GitHub issue praesidium-physical-chaos-
+   rendezvous-<run_id>-<run_attempt> (JSON hostnames in body)
         verdict job: needs [primary, standby], compares artifacts
 ```
 
 - The primary runs two account-less quick tunnels,
   `cloudflared tunnel --url tcp://127.0.0.1:<port>` (PG proxy +
   control), and publishes the random `*.trycloudflare.com`
-  hostnames to the Actions cache service under a key scoped to
-  `github.run_id` + `github.run_attempt` + sequence number. The
-  standby polls that key, then runs
+  hostnames in the body of a GitHub issue titled
+  `praesidium-physical-chaos-rendezvous-<run_id>-<run_attempt>`
+  (JSON `{seq, pgHostname, controlHostname}` behind a marker
+  comment; parsing is strict). The standby polls the GitHub
+  API for that issue, then runs
   `cloudflared access tcp --hostname <h> --url 127.0.0.1:<port>`
   for both tunnels; PostgreSQL conninfo, app, and control all
-  point at the local access listeners. Cache entries are
-  immutable, so if a cloudflared process restarts and gets a new
-  hostname the primary republishes at sequence + 1 and the
-  standby watcher re-points its access listeners in place
-  (replication reconnects to the same local port). Rendezvous
-  backend mirrors `@actions/cache`: cache service v2 twirp JSON
-  on `ACTIONS_RESULTS_URL` with the job `ACTIONS_RUNTIME_TOKEN`
-  bearer (v1 REST on `ACTIONS_CACHE_URL` was deprecated
-  2025-02-01 and is only a fallback). Tokens and signed URLs are
-  never logged; the workflow prints only env presence.
+  point at the local access listeners. If a cloudflared process
+  restarts and gets a new hostname, the primary PATCHes the
+  issue body at sequence + 1 (plus a hostname-free comment as
+  an audit trail) and the standby watcher — polling for
+  seq + 1 — re-points its access listeners in place
+  (replication reconnects to the same local port). At the end
+  of the run the primary closes the issue and redacts the body
+  in the same PATCH (cleanup; the closed issue itself remains
+  in the repo). The job token reaches the script only as the
+  explicit `PRAESIDIUM_GITHUB_TOKEN` env var, is never logged,
+  and the workflow prints only env presence.
 - The primary's PostgreSQL is reachable from the standby runner
   only through the local `TcpProxy` (reused from
   `scripts/multihost-chaos.mjs`) behind the PG quick tunnel.
@@ -127,13 +157,28 @@ runner VM A (primary job)                runner VM B (standby job)
   trycloudflare hostname could in principle relay/MITM the
   session. Accepted residual risk, bounded by: synthetic
   reservation data only, a dedicated chaos secret, a
-  minutes-long exposure window, hostnames shared only through
-  the repo-scoped cache rendezvous, and HMAC-signed control
+  minutes-long exposure window, and HMAC-signed control
   requests/responses (timestamp window 120 s) so the control
   plane cannot be driven without the secret. Evidence artifacts
   contain the tunnel hostnames, but the tunnels die with the
   primary job. Rotate the secret after any suspicious run:
   `openssl rand -hex 32 | tr -d '\n' | gh secret set PRAESIDIUM_CHAOS_PG_PASSWORD --repo mohamad824/stellar-praesidium`
+- Rendezvous hostnames sit in a GitHub issue body during the
+  run: on a public repo that body is world-readable while the
+  issue is open (broader than the repo-scoped cache rendezvous
+  it replaces — the price of a rendezvous that works from a
+  `run:` step at all). Bounded by the same controls as above
+  (hostssl + SCRAM, HMAC control, synthetic data, dedicated
+  secret, minutes-long window); the primary closes the issue
+  and redacts the body at the end of the run, and rotation
+  comments never carry hostnames. Redaction is not erasure:
+  the closed issue remains, so treat any hostname that was
+  published as disclosed. The rendezvous token is the
+  job-scoped `github.token`, passed explicitly as
+  `PRAESIDIUM_GITHUB_TOKEN`, never logged, stripped from API
+  error text, and scoped per job: `issues: write` on the
+  primary only, `issues: read` on the standby, no
+  `contents: write` anywhere.
 - cloudflared is pinned (`2026.12.2`, linux-amd64) and
   sha256-verified in both jobs before install. Quick tunnels
   are account-less with no uptime guarantee (Cloudflare's own
@@ -141,8 +186,10 @@ runner VM A (primary job)                runner VM B (standby job)
   and a tunnel/rendezvous outage fails the run honestly
   (evidence artifacts still upload; the verdict fails) — exactly
   how the bore failure in run 51718280289 presented.
-- Workflow is `workflow_dispatch` only, `permissions: contents:
-  read`, concurrency group prevents overlapping runs, each job
+- Workflow is `workflow_dispatch` only, workflow-level
+  `permissions: contents: read` with per-job
+  `issues: write` (primary) / `issues: read` (standby),
+  concurrency group prevents overlapping runs, each job
   `timeout-minutes: 25`, script deadline 20 minutes.
 
 ## Scenarios (standby job drives, primary job serves control)
@@ -205,10 +252,10 @@ gh run download <run-id> --repo mohamad824/stellar-praesidium \
 Expected duration is a few minutes of setup per runner
 (apt + npm) plus the scenario; hard caps are the 20-minute
 script deadline and 25-minute job timeout. If a quick tunnel or
-the cache rendezvous is unreachable, the primary fails its
+the GitHub API rendezvous is unreachable, the primary fails its
 tunnel/rendezvous check and the standby times out waiting for
 the rendezvous — re-run the whole workflow (attempt + 1 gets a
-fresh rendezvous key and fresh tunnel hostnames) rather than
+fresh rendezvous issue title and fresh tunnel hostnames) rather than
 retrying a single job, since the two jobs must start together.
 Local smoke without GitHub: `PRAESIDIUM_CHAOS_TRANSPORT=direct`
 plus `PRAESIDIUM_CHAOS_RENDEZVOUS_FILE=<path>` runs both roles as

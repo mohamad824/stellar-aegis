@@ -4,10 +4,17 @@ name: Physical Multihost Chaos (Two Runners)
 # switch, exposed via two cloudflared quick tunnels) and standby
 # (cloudflared access tcp listeners, pg_basebackup -R over the
 # tunnel, synchronous replication, scenario driver). The random
-# trycloudflare hostnames reach the standby through the Actions
-# cache service rendezvous (ACTIONS_RESULTS_URL /
-# ACTIONS_RUNTIME_TOKEN from the job env; cache v2 twirp, v1 REST
-# fallback). A third verdict job needs both and compares
+# trycloudflare hostnames reach the standby through a GitHub API
+# issue rendezvous (deterministic title run_id+attempt; primary
+# issues:write creates/updates/closes+redacts it, standby
+# issues:read polls it; job token passed explicitly as
+# PRAESIDIUM_GITHUB_TOKEN — never logged). The Actions cache
+# service cannot serve this: run 51721358419 proved the quick
+# tunnels work on the runner (hostname issued, tunnel
+# registered) but ACTIONS_RESULTS_URL / ACTIONS_CACHE_URL /
+# ACTIONS_RUNTIME_TOKEN are MISSING from run-step env (injected
+# only for actions), so cache rendezvous publish failed and the
+# primary exited. A third verdict job needs both and compares
 # boot_id/egress-IP (distinct-VM criterion; hostname/machine-id
 # are image-baked and recorded only — run 51718280289), PG
 # version, timeline/LSN evidence artifacts. Honest label: two
@@ -35,6 +42,9 @@ jobs:
     name: Primary (runner VM A)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    # issues:write only here: create/update/close the rendezvous
+    # issue. Narrower than contents:write; no other write scope.
+    permissions: { contents: read, issues: write }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with: { persist-credentials: false }
@@ -59,11 +69,17 @@ jobs:
           PRAESIDIUM_CHAOS_PG_PASSWORD: ${{ secrets.PRAESIDIUM_CHAOS_PG_PASSWORD }}
           PRAESIDIUM_CHAOS_RUN_ID: ${{ github.run_id }}
           PRAESIDIUM_CHAOS_RUN_ATTEMPT: ${{ github.run_attempt }}
+          # Job token for the GitHub API issue rendezvous only;
+          # value is never printed (presence check below).
+          PRAESIDIUM_GITHUB_TOKEN: ${{ github.token }}
+          PRAESIDIUM_GITHUB_REPOSITORY: ${{ github.repository }}
+          PRAESIDIUM_GITHUB_API_URL: ${{ github.api_url }}
           PRAESIDIUM_PG_BIN: /usr/lib/postgresql/16/bin
         run: |
           set -o pipefail
-          for v in ACTIONS_RESULTS_URL ACTIONS_CACHE_URL \
-              ACTIONS_RUNTIME_TOKEN ACTIONS_CACHE_SERVICE_V2; do
+          for v in PRAESIDIUM_GITHUB_TOKEN \
+              PRAESIDIUM_GITHUB_REPOSITORY \
+              PRAESIDIUM_GITHUB_API_URL; do
             if [ -n "${!v}" ]; then echo "$v present";
             else echo "$v MISSING"; fi
           done
@@ -83,6 +99,8 @@ jobs:
     name: Standby + scenario driver (runner VM B)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    # Read-only rendezvous polling; standby never writes issues.
+    permissions: { contents: read, issues: read }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with: { persist-credentials: false }
@@ -107,11 +125,17 @@ jobs:
           PRAESIDIUM_CHAOS_PG_PASSWORD: ${{ secrets.PRAESIDIUM_CHAOS_PG_PASSWORD }}
           PRAESIDIUM_CHAOS_RUN_ID: ${{ github.run_id }}
           PRAESIDIUM_CHAOS_RUN_ATTEMPT: ${{ github.run_attempt }}
+          # Job token for the GitHub API issue rendezvous only;
+          # value is never printed (presence check below).
+          PRAESIDIUM_GITHUB_TOKEN: ${{ github.token }}
+          PRAESIDIUM_GITHUB_REPOSITORY: ${{ github.repository }}
+          PRAESIDIUM_GITHUB_API_URL: ${{ github.api_url }}
           PRAESIDIUM_PG_BIN: /usr/lib/postgresql/16/bin
         run: |
           set -o pipefail
-          for v in ACTIONS_RESULTS_URL ACTIONS_CACHE_URL \
-              ACTIONS_RUNTIME_TOKEN ACTIONS_CACHE_SERVICE_V2; do
+          for v in PRAESIDIUM_GITHUB_TOKEN \
+              PRAESIDIUM_GITHUB_REPOSITORY \
+              PRAESIDIUM_GITHUB_API_URL; do
             if [ -n "${!v}" ]; then echo "$v present";
             else echo "$v MISSING"; fi
           done

@@ -15,8 +15,12 @@
 // fence-hba, stop, status, probe-write, done) that stays
 // reachable while the replication/app path is partitioned. The
 // random trycloudflare hostnames are communicated to the standby
-// job through the GitHub Actions cache service (rendezvous keys
+// job through a GitHub API issue rendezvous (deterministic title
 // scoped to run_id + run_attempt; see publishRendezvous below).
+// The Actions cache service cannot serve this: run 51721358419
+// proved the tunnels work but ACTIONS_RESULTS_URL /
+// ACTIONS_CACHE_URL / ACTIONS_RUNTIME_TOKEN are missing from
+// `run:` step env (injected only for actions).
 // Cloudflare is an untrusted third-party transport: PostgreSQL
 // traffic is hostssl + SCRAM (sslmode=require, no CA pinning —
 // see docs), control requests and responses are HMAC-SHA256
@@ -83,174 +87,269 @@ export function isDistinctVm(a, b) {
     !!a?.egressIp && !!b?.egressIp && a.egressIp !== b.egressIp;
 }
 
-// ---------- rendezvous via the GitHub Actions cache service
+// ---------- rendezvous via the GitHub API (issue)
 // Quick-tunnel hostnames are random, so the primary publishes
-// them where the parallel standby job can read them: a cache
-// entry keyed by run_id + run_attempt. Cache entries are
-// immutable, so every (re)publish uses the next sequence number
-// and the standby watcher polls seq+1 (a restarted cloudflared
-// gets a fresh hostname). Payload is plain JSON bytes; the cache
-// archive format is opaque to the service.
+// them where the parallel standby job can read them: a GitHub
+// issue with a deterministic title scoped to run_id +
+// run_attempt, whose body carries the JSON payload
+// {seq, pgHostname, controlHostname}. A restarted cloudflared
+// gets a fresh hostname, so the primary PATCHes the issue body
+// at seq+1 (plus a hostname-free comment as an audit trail) and
+// the standby watcher polls for seq+1 and re-points its
+// `cloudflared access tcp` listeners. At the end of the run the
+// primary closes the issue and redacts the body in the same
+// PATCH (cleanup; the closed issue itself remains in the repo).
 //
-// Backend selection mirrors @actions/cache: cache service v2 is
-// a twirp JSON API on ACTIONS_RESULTS_URL (selected when
-// ACTIONS_CACHE_SERVICE_V2 is set; the v1 REST API on
-// ACTIONS_CACHE_URL was deprecated 2025-02-01), authenticated
-// with the job's ACTIONS_RUNTIME_TOKEN bearer token. The v1
-// REST path is kept only as a fallback for runners without v2.
+// Why not the Actions cache service: real dispatch run
+// 51721358419 proved the quick tunnels work on the runner
+// (trycloudflare hostname issued, tunnel registered) but
+// ACTIONS_RESULTS_URL / ACTIONS_CACHE_URL /
+// ACTIONS_RUNTIME_TOKEN are MISSING from `run:` step env — they
+// are injected only for actions, not for plain run steps — so
+// cache rendezvous publish failed and the primary exited. The
+// workflow therefore passes the job token explicitly as
+// PRAESIDIUM_GITHUB_TOKEN (plus PRAESIDIUM_GITHUB_REPOSITORY /
+// PRAESIDIUM_GITHUB_API_URL) with per-job permissions
+// issues:write (primary) / issues:read (standby) — narrower
+// than contents:write, and closable/redactable for cleanup.
+// The token is never logged and is stripped from error text.
 // PRAESIDIUM_CHAOS_RENDEZVOUS_FILE selects a local file backend
-// for smoke tests. Tokens and signed URLs are never logged.
-export function rendezvousKey(runId, runAttempt, seq) {
+// for smoke tests.
+export function rendezvousIssueTitle(runId, runAttempt) {
   return `praesidium-physical-chaos-rendezvous-${runId}-` +
-    `${runAttempt}-${seq}`;
+    `${runAttempt}`;
 }
-export const RENDEZVOUS_CACHE_VERSION =
-  sha256('praesidium-physical-chaos-rendezvous-v1');
-export function rendezvousBackend() {
-  if (process.env.PRAESIDIUM_CHAOS_RENDEZVOUS_FILE) return 'file';
-  if (process.env.ACTIONS_RUNTIME_TOKEN &&
-      process.env.ACTIONS_CACHE_SERVICE_V2 &&
-      process.env.ACTIONS_RESULTS_URL) return 'cache-v2-twirp';
-  if (process.env.ACTIONS_RUNTIME_TOKEN &&
-      process.env.ACTIONS_CACHE_URL) return 'cache-v1-rest';
-  if (process.env.ACTIONS_RUNTIME_TOKEN &&
-      process.env.ACTIONS_RESULTS_URL) return 'cache-v2-twirp';
+const RENDEZVOUS_MARKER =
+  '<!-- praesidium-physical-chaos-rendezvous v1 -->';
+export function rendezvousBackend(env = process.env) {
+  if (env.PRAESIDIUM_CHAOS_RENDEZVOUS_FILE) return 'file';
+  if (env.PRAESIDIUM_GITHUB_TOKEN &&
+      /^[\w.-]+\/[\w.-]+$/
+        .test(env.PRAESIDIUM_GITHUB_REPOSITORY || ''))
+    return 'github-issue';
   return null;
 }
-async function cacheTwirp(method, bodyObj) {
-  const base = process.env.ACTIONS_RESULTS_URL.replace(/\/+$/, '');
-  const r = await fetch(
-    `${base}/twirp/github.actions.results.api.v1.CacheService/` +
-    method, { method: 'POST',
-      headers: { 'content-type': 'application/json',
-        authorization:
-          `Bearer ${process.env.ACTIONS_RUNTIME_TOKEN}` },
-      body: JSON.stringify(bodyObj),
-      signal: AbortSignal.timeout(30000) });
+export function formatRendezvousBody(payload) {
+  return [RENDEZVOUS_MARKER, '',
+    'Ephemeral rendezvous for the two-runner chaos workflow ' +
+    '(cloudflared quick-tunnel hostnames only; no secrets). ' +
+    'Closed and redacted by the primary job at the end of ' +
+    'the run.',
+    '', '```json', JSON.stringify(payload, null, 2), '```', '']
+    .join('\n');
+}
+// Strict parse: marker + fenced JSON + integer seq + either
+// trycloudflare hostnames (CI) or host:port endpoints (direct
+// local smoke). Anything else (incl. the redacted tombstone
+// body) parses to null, so a closed rendezvous can never be
+// mistaken for a live one.
+export function parseRendezvousBody(text) {
+  if (typeof text !== 'string' ||
+      !text.includes(RENDEZVOUS_MARKER)) return null;
+  const m = text.match(/```json\s*\n([\s\S]*?)\n```/);
+  if (!m) return null;
+  let payload;
+  try { payload = JSON.parse(m[1]); } catch { return null; }
+  if (!payload || !Number.isInteger(payload.seq) ||
+      payload.seq < 0) return null;
+  const hostOk = h => typeof h === 'string' &&
+    /^[a-z0-9][a-z0-9-]*\.trycloudflare\.com$/i.test(h);
+  const epOk = e => typeof e === 'string' &&
+    /^[\w.-]+:\d{1,5}$/.test(e);
+  if (!((hostOk(payload.pgHostname) &&
+         hostOk(payload.controlHostname)) ||
+        (epOk(payload.pgEndpoint) &&
+         epOk(payload.controlEndpoint)))) return null;
+  return payload;
+}
+function githubRendezvousConfig(env) {
+  const token = env.PRAESIDIUM_GITHUB_TOKEN || '';
+  const repo = env.PRAESIDIUM_GITHUB_REPOSITORY || '';
+  if (!token || !/^[\w.-]+\/[\w.-]+$/.test(repo))
+    throw new Error('no rendezvous backend: ' +
+      'PRAESIDIUM_GITHUB_TOKEN + PRAESIDIUM_GITHUB_REPOSITORY ' +
+      '(owner/repo) missing from job env (and no ' +
+      'PRAESIDIUM_CHAOS_RENDEZVOUS_FILE for local smoke)');
+  const api = (env.PRAESIDIUM_GITHUB_API_URL ||
+    'https://api.github.com').replace(/\/+$/, '');
+  const [owner, name] = repo.split('/');
+  return { token, api, owner, name,
+    title: rendezvousIssueTitle(
+      env.PRAESIDIUM_CHAOS_RUN_ID || '0',
+      env.PRAESIDIUM_CHAOS_RUN_ATTEMPT || '1') };
+}
+async function githubApi(cfg, fetchImpl, method, path, bodyObj) {
+  const r = await fetchImpl(`${cfg.api}${path}`, { method,
+    headers: { authorization: `Bearer ${cfg.token}`,
+      accept: 'application/vnd.github+json',
+      'x-github-api-version': '2022-11-28',
+      ...(bodyObj === undefined ? {}
+        : { 'content-type': 'application/json' }) },
+    body: bodyObj === undefined ? undefined
+      : JSON.stringify(bodyObj),
+    signal: AbortSignal.timeout(30000) });
   const text = await r.text();
   let obj = null;
   try { obj = JSON.parse(text); } catch {}
-  if (!r.ok) throw new Error(`cache twirp ${method}: HTTP ` +
-    `${r.status} ${String(obj?.msg || obj?.message || '')
-      .slice(0, 200)}`);
+  if (!r.ok) {
+    // Defensive: the token must never reach logs/evidence, even
+    // if an API error message were to echo it back.
+    const msg = String(obj?.message || '')
+      .split(cfg.token).join('[redacted]').slice(0, 200);
+    throw new Error(`github api ${method} ${path}: ` +
+      `HTTP ${r.status} ${msg}`);
+  }
   return obj;
 }
-export async function publishRendezvous(seq, payload) {
-  const backend = rendezvousBackend();
-  const body = Buffer.from(JSON.stringify(payload), 'utf8');
-  const key = rendezvousKey(
-    process.env.PRAESIDIUM_CHAOS_RUN_ID || '0',
-    process.env.PRAESIDIUM_CHAOS_RUN_ATTEMPT || '1', seq);
+// Issue number learned by this process (primary: on create;
+// standby: on first discovery), keyed so a different
+// run/attempt/repo never reuses it.
+let rendezvousIssueCache = null;
+const rendezvousCacheKey = cfg =>
+  `${cfg.api}/${cfg.owner}/${cfg.name}/${cfg.title}`;
+async function findRendezvousIssue(cfg, fetchImpl) {
+  const cached = rendezvousIssueCache;
+  if (cached && cached.key === rendezvousCacheKey(cfg)) {
+    const issue = await githubApi(cfg, fetchImpl, 'GET',
+      `/repos/${cfg.owner}/${cfg.name}/issues/${cached.number}`);
+    return issue && !issue.pull_request ? issue : null;
+  }
+  // Newest first: the rendezvous issue is created during this
+  // run, so it sits on the first page unless >300 newer issues
+  // appeared mid-run. Exact-title match, PRs excluded.
+  for (let page = 1; page <= 3; page++) {
+    const issues = await githubApi(cfg, fetchImpl, 'GET',
+      `/repos/${cfg.owner}/${cfg.name}/issues?state=open` +
+      `&sort=created&direction=desc&per_page=100&page=${page}`);
+    if (!Array.isArray(issues) || issues.length === 0)
+      return null;
+    const hit = issues.find(i => i && !i.pull_request &&
+      i.title === cfg.title);
+    if (hit) {
+      rendezvousIssueCache = { key: rendezvousCacheKey(cfg),
+        number: hit.number };
+      return hit;
+    }
+    if (issues.length < 100) return null;
+  }
+  return null;
+}
+export async function publishRendezvous(seq, payload,
+    { env = process.env, fetchImpl = fetch } = {}) {
+  const backend = rendezvousBackend(env);
   if (backend === 'file') {
-    const path = `${process.env.PRAESIDIUM_CHAOS_RENDEZVOUS_FILE}` +
-      `.${seq}`;
-    writeFileSync(`${path}.tmp`, body);
+    const path = `${env.PRAESIDIUM_CHAOS_RENDEZVOUS_FILE}.${seq}`;
+    writeFileSync(`${path}.tmp`,
+      Buffer.from(JSON.stringify(payload), 'utf8'));
     renameSync(`${path}.tmp`, path);
     return backend;
   }
-  if (backend === 'cache-v2-twirp') {
-    const created = await cacheTwirp('CreateCacheEntry',
-      { key, version: RENDEZVOUS_CACHE_VERSION });
-    if (!created?.ok || !created.signed_upload_url)
-      throw new Error('cache CreateCacheEntry not ok: ' +
-        String(created?.message || '').slice(0, 200));
-    const put = await fetch(created.signed_upload_url,
-      { method: 'PUT', body,
-        headers: { 'x-ms-blob-type': 'BlockBlob',
-          'content-type': 'application/octet-stream' },
-        signal: AbortSignal.timeout(60000) });
-    if (!put.ok) throw new Error(
-      `cache blob upload: HTTP ${put.status}`);
-    const fin = await cacheTwirp('FinalizeCacheEntryUpload',
-      { key, version: RENDEZVOUS_CACHE_VERSION,
-        size_bytes: String(body.length) });
-    if (!fin?.ok) throw new Error(
-      'cache FinalizeCacheEntryUpload not ok: ' +
-      String(fin?.message || '').slice(0, 200));
+  if (backend === 'github-issue') {
+    const cfg = githubRendezvousConfig(env);
+    const body = formatRendezvousBody(payload);
+    const existing = await findRendezvousIssue(cfg, fetchImpl)
+      .catch(() => null);
+    let number;
+    if (existing?.number) {
+      number = existing.number;
+      await githubApi(cfg, fetchImpl, 'PATCH',
+        `/repos/${cfg.owner}/${cfg.name}/issues/${number}`,
+        { body });
+    } else {
+      const created = await githubApi(cfg, fetchImpl, 'POST',
+        `/repos/${cfg.owner}/${cfg.name}/issues`,
+        { title: cfg.title, body });
+      number = created?.number;
+      if (!number) throw new Error(
+        'github api create rendezvous issue: no issue number ' +
+        'in response');
+      rendezvousIssueCache = { key: rendezvousCacheKey(cfg),
+        number };
+    }
+    if (seq > 0) {
+      // Audit-trail comment for a hostname rotation; carries no
+      // hostnames. Best-effort: the PATCHed body above is the
+      // authoritative rendezvous the standby polls.
+      await githubApi(cfg, fetchImpl, 'POST',
+        `/repos/${cfg.owner}/${cfg.name}/issues/${number}` +
+        '/comments',
+        { body: `Rendezvous seq ${seq} published ` +
+          '(tunnel hostname rotation).' }).catch(() => {});
+    }
     return backend;
   }
-  if (backend === 'cache-v1-rest') {
-    const base = process.env.ACTIONS_CACHE_URL.replace(/\/+$/, '');
-    const headers = { authorization:
-        `Bearer ${process.env.ACTIONS_RUNTIME_TOKEN}`,
-      accept: 'application/json;api-version=6.0-preview.1' };
-    const reserve = await fetch(
-      `${base}/_apis/artifactcache/caches`,
-      { method: 'POST',
-        headers: { ...headers, 'content-type': 'application/json' },
-        body: JSON.stringify(
-          { key, version: RENDEZVOUS_CACHE_VERSION }),
-        signal: AbortSignal.timeout(30000) });
-    if (!reserve.ok) throw new Error(
-      `cache v1 reserve: HTTP ${reserve.status}`);
-    const { cacheId } = await reserve.json();
-    const patch = await fetch(
-      `${base}/_apis/artifactcache/caches/${cacheId}`,
-      { method: 'PATCH', body,
-        headers: { ...headers,
-          'content-type': 'application/octet-stream',
-          'content-range': `bytes 0-${body.length - 1}/*` },
-        signal: AbortSignal.timeout(60000) });
-    if (!patch.ok) throw new Error(
-      `cache v1 upload: HTTP ${patch.status}`);
-    const commit = await fetch(
-      `${base}/_apis/artifactcache/caches/${cacheId}`,
-      { method: 'POST',
-        headers: { ...headers, 'content-type': 'application/json' },
-        body: JSON.stringify({ size: body.length }),
-        signal: AbortSignal.timeout(30000) });
-    if (!commit.ok) throw new Error(
-      `cache v1 commit: HTTP ${commit.status}`);
-    return backend;
-  }
-  throw new Error('no rendezvous backend: ACTIONS_RESULTS_URL/' +
-    'ACTIONS_CACHE_URL + ACTIONS_RUNTIME_TOKEN missing from job ' +
-    'env (and no PRAESIDIUM_CHAOS_RENDEZVOUS_FILE for local smoke)');
+  throw new Error('no rendezvous backend: ' +
+    'PRAESIDIUM_GITHUB_TOKEN + PRAESIDIUM_GITHUB_REPOSITORY ' +
+    'missing from job env (and no ' +
+    'PRAESIDIUM_CHAOS_RENDEZVOUS_FILE for local smoke)');
 }
-// Returns the parsed payload for seq, or null if not published yet.
-export async function fetchRendezvous(seq) {
-  const backend = rendezvousBackend();
-  const key = rendezvousKey(
-    process.env.PRAESIDIUM_CHAOS_RUN_ID || '0',
-    process.env.PRAESIDIUM_CHAOS_RUN_ATTEMPT || '1', seq);
+// Returns the published payload once its seq is >= the
+// requested seq (the issue body always holds the latest
+// publish, so a watcher that missed an intermediate rotation
+// jumps straight to the newest hostnames), or null if the
+// rendezvous has not reached that seq yet.
+export async function fetchRendezvous(seq,
+    { env = process.env, fetchImpl = fetch } = {}) {
+  const backend = rendezvousBackend(env);
   if (backend === 'file') {
-    const path = `${process.env.PRAESIDIUM_CHAOS_RENDEZVOUS_FILE}` +
-      `.${seq}`;
+    const path = `${env.PRAESIDIUM_CHAOS_RENDEZVOUS_FILE}.${seq}`;
     try { return JSON.parse(readFileSync(path, 'utf8')); }
     catch { return null; }
   }
-  if (backend === 'cache-v2-twirp') {
-    const r = await cacheTwirp('GetCacheEntryDownloadURL',
-      { key, restore_keys: [], version: RENDEZVOUS_CACHE_VERSION });
-    if (!r?.ok || !r.signed_download_url) return null;
-    const dl = await fetch(r.signed_download_url,
-      { signal: AbortSignal.timeout(30000) });
-    if (!dl.ok) throw new Error(
-      `cache blob download: HTTP ${dl.status}`);
-    return JSON.parse(await dl.text());
+  if (backend === 'github-issue') {
+    const cfg = githubRendezvousConfig(env);
+    const issue = await findRendezvousIssue(cfg, fetchImpl);
+    if (!issue) return null;
+    const payload = parseRendezvousBody(issue.body);
+    return payload && payload.seq >= seq ? payload : null;
   }
-  if (backend === 'cache-v1-rest') {
-    const base = process.env.ACTIONS_CACHE_URL.replace(/\/+$/, '');
-    const r = await fetch(`${base}/_apis/artifactcache/cache` +
-      `?keys=${encodeURIComponent(key)}` +
-      `&version=${RENDEZVOUS_CACHE_VERSION}`,
-      { headers: { authorization:
-          `Bearer ${process.env.ACTIONS_RUNTIME_TOKEN}`,
-        accept: 'application/json;api-version=6.0-preview.1' },
-        signal: AbortSignal.timeout(30000) });
-    if (r.status === 204) return null;
-    if (!r.ok) throw new Error(`cache v1 lookup: HTTP ${r.status}`);
-    const entry = await r.json();
-    if (!entry?.archiveLocation) return null;
-    const dl = await fetch(entry.archiveLocation,
-      { signal: AbortSignal.timeout(30000) });
-    if (!dl.ok) throw new Error(
-      `cache v1 download: HTTP ${dl.status}`);
-    return JSON.parse(await dl.text());
+  throw new Error('no rendezvous backend: ' +
+    'PRAESIDIUM_GITHUB_TOKEN + PRAESIDIUM_GITHUB_REPOSITORY ' +
+    'missing from job env (and no ' +
+    'PRAESIDIUM_CHAOS_RENDEZVOUS_FILE for local smoke)');
+}
+// Poll until the rendezvous reaches seq (standby start).
+// Transient API errors are reported via onError and retried;
+// only the timeout is fatal.
+export async function pollRendezvous(seq,
+    { env = process.env, fetchImpl = fetch, timeoutMs = 600000,
+      intervalMs = 5000, sleepImpl = sleep, onError = null } = {}) {
+  const t0 = Date.now();
+  let lastErr = null;
+  for (;;) {
+    try {
+      const payload = await fetchRendezvous(seq,
+        { env, fetchImpl });
+      if (payload) return payload;
+    } catch (e) {
+      lastErr = e;
+      if (onError) onError(e);
+    }
+    if (Date.now() - t0 >= timeoutMs)
+      throw new Error(`timeout waiting for rendezvous seq ` +
+        `${seq} (${timeoutMs}ms)` +
+        (lastErr ? `; last error: ${lastErr.message}` : ''));
+    await sleepImpl(intervalMs);
   }
-  throw new Error('no rendezvous backend: ACTIONS_RESULTS_URL/' +
-    'ACTIONS_CACHE_URL + ACTIONS_RUNTIME_TOKEN missing from job ' +
-    'env (and no PRAESIDIUM_CHAOS_RENDEZVOUS_FILE for local smoke)');
+}
+// Cleanup (primary, end of run): close the rendezvous issue
+// and redact its body in the same PATCH so the tunnel
+// hostnames do not linger in the open issue. No-op for the
+// file backend or when no issue was ever created.
+export async function closeRendezvous(
+    { env = process.env, fetchImpl = fetch } = {}) {
+  const backend = rendezvousBackend(env);
+  if (backend !== 'github-issue') return backend;
+  const cfg = githubRendezvousConfig(env);
+  const issue = await findRendezvousIssue(cfg, fetchImpl);
+  if (!issue?.number) return backend;
+  await githubApi(cfg, fetchImpl, 'PATCH',
+    `/repos/${cfg.owner}/${cfg.name}/issues/${issue.number}`,
+    { state: 'closed', state_reason: 'completed',
+      body: `${RENDEZVOUS_MARKER}\n\nRendezvous closed and ` +
+        'redacted at the end of the two-runner chaos run.' });
+  rendezvousIssueCache = null;
+  return backend;
 }
 
 export function signControl(secret, ts, method, path, body) {
@@ -761,7 +860,7 @@ password_encryption = 'scram-sha-256'
     control.listen(controlPort, '127.0.0.1', res);
   });
 
-  // --- cloudflared quick tunnels (supervised) + cache rendezvous.
+  // --- cloudflared quick tunnels (supervised) + issue rendezvous.
   // cloudflared reconnects internally on edge drops and keeps its
   // hostname; if the process itself exits, the restart gets a NEW
   // trycloudflare hostname, so every hostname change republishes
@@ -889,6 +988,7 @@ password_encryption = 'scram-sha-256'
       false, `${e.message}; backend=${state.rendezvousBackend} ` +
       `pg=${state.pgTunnelHostname} ` +
       `control=${state.controlTunnelHostname}`);
+    await closeRendezvous().catch(() => {});
     throw e;
   }
   ev.check('tunnels up + rendezvous published',
@@ -938,6 +1038,13 @@ password_encryption = 'scram-sha-256'
         .then(() => null)]);
   } finally {
     clearInterval(heartbeat);
+  }
+  try {
+    const b = await closeRendezvous();
+    if (b === 'github-issue')
+      ev.event('rendezvous issue closed + body redacted');
+  } catch (e) {
+    ev.event('rendezvous issue close failed', e.message);
   }
   ev.check('standby completed scenario and reported done', !!done,
     done ? JSON.stringify(done).slice(0, 300) :
@@ -1099,15 +1206,12 @@ async function runStandby(args) {
     ['-D', data, ...ctlArgs], opts);
 
   try {
-    // S0: rendezvous (cache) -> access listeners -> control status.
-    const payload0 = await waitFor('rendezvous seq 0 from primary',
-      async () => {
-        try { return await fetchRendezvous(0); }
-        catch (e) {
-          console.log(`[standby] rendezvous fetch: ${e.message}`);
-          return null;
-        }
-      }, Math.min(600000, remaining()), 5000);
+    // S0: rendezvous (GitHub issue) -> access -> control status.
+    const payload0 = await pollRendezvous(0,
+      { timeoutMs: Math.min(600000, remaining()),
+        intervalMs: 5000,
+        onError: e => console.log(
+          `[standby] rendezvous fetch: ${e.message}`) });
     rendezvousSeq = payload0.seq ?? 0;
     ev.doc.tunnels = { ...payload0, backend: rendezvousBackend() };
     ev.flush();

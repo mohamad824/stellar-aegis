@@ -43,7 +43,7 @@ no independent reviewer yet). JS suite 123 pass / 16 skipped locally at `f6191f9
 
 ## V2 claims (operator-run, 25 Dec 2026)
 
-JS suite: 301 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+JS suite: 308 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 Pilot 0, no independent reviewer, not production-ready — unchanged.
 
 | Claim | Evidence | Limit |
