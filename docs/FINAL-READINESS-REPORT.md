@@ -2,15 +2,15 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: a07e01d
-timestamp: 2026-12-25T20:44:27.964Z
-reproduction: node scripts/final-readiness.mjs --full
-result: final readiness PASS (19/19 checks, mode full); pilot 0, independent reviewer 0, not production-ready
+commit: ddde501
+timestamp: 2026-12-25T20:44:49.847Z
+reproduction: node scripts/final-readiness.mjs --clean-room
+result: final readiness PASS (22/22 checks, mode clean-room); pilot 0, independent reviewer 0, not production-ready
 validation: operator-run
 -->
 
-Mode: **full**. HEAD at run: `a07e01d849b5bb072667ad585c15a59e2daa93d3`.
-Working tree dirty files at run: LAIMS.md, DEMO.md, README.md, SECURITY.md, TEST-RESULTS.md, docs/EVIDENCE-MANIFEST.json, docs/EVIDENCE-METRICS.json, docs/FINAL-READINESS-AUDIT.md, docs/INDEPENDENT-VALIDATION.json, docs/INDEPENDENT-VALIDATION.md, docs/JUDGE-BRIEFING.md, docs/MARKET-FIT-VALIDATION.md, docs/MARKET_FIT_REPORT.md, docs/OPERATOR-PILOT-REPORT.md, docs/REVIEWER-RESULT-TEMPLATE.md, docs/TOP5_TECHNICAL_REPORT.md.
+Mode: **clean-room**. HEAD at run: `ddde501a3987b4162a10f30b09336fb876b4ae45`.
+Working tree dirty files at run: none.
 Classification: OPERATOR-RUN. Pilot 0, independent reviewer 0,
 no security audit, not production-ready, video held, BUIDL not
 submitted by this script. A pass here is operator-run evidence,
@@ -35,8 +35,11 @@ never independent validation.
 | deliverable exists: docs/PILOT-EVALUATION-PLAN.md | PASS | docs/PILOT-EVALUATION-PLAN.md |
 | deliverable exists: docs/MARKET-FIT.md | PASS | docs/MARKET-FIT.md |
 | market-fit ROI labelled as assumptions, pilot 0 | PASS | ROI figures are labelled assumptions, not measured demand |
-| docs-consistency gate (incl. sync set + manifest) | PASS | exit 0: PASS   independent-validation/ (sync) / PASS   docs/EVIDENCE-MANIFEST.json (sync) / docs-consistency: checked=165 passed=116 exempt=49 failed=0 (max-age-days=30) |
-| judge:path 4/4 | PASS | exit 0: Repo: https://github.com/mohamad824/stellar-praesidium · Demo: https://mohamad824.github.io/stellar-praesidium/ / Testnet evidence (real, not contacted by this run): docs/TESTNET-EVIDENCE-10.json (real testnet, hash-chained, Soroban-anchored; referenced, not contacted by this run — see docs/TESTNET- |
+| clean-room clone of HEAD | PASS | exit 0:  |
+| clean-room npm ci (lockfile-exact) | PASS | exit 0: added 58 packages in 5s |
+| clean-room judge:path 4/4 | PASS | exit 0: Repo: https://github.com/mohamad824/stellar-praesidium · Demo: https://mohamad824.github.io/stellar-praesidium/ / Testnet evidence (real, not contacted by this run): docs/TESTNET-EVIDENCE-10.json (real testnet, hash-chained, Soroban-anchored; referenced, not contacted by this run — see docs/TESTNET- |
+| clean-room docs-consistency gate | PASS | exit 0: PASS   independent-validation/ (sync) / PASS   docs/EVIDENCE-MANIFEST.json (sync) / docs-consistency: checked=165 passed=116 exempt=49 failed=0 (max-age-days=30) |
+| clean-room evidence manifest verify | PASS | exit 0: evidence-manifest: PASS 23 artifacts, hashes current, no INDEPENDENT label |
 
 ## Remaining gaps (stated, not hidden)
 

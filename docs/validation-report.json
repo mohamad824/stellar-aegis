@@ -1,8 +1,8 @@
 {
   "kind": "stellar-praesidium/final-readiness-validation",
-  "generatedAt": "2026-12-25T20:44:27.964Z",
-  "commit": "a07e01d849b5bb072667ad585c15a59e2daa93d3",
-  "mode": "full",
+  "generatedAt": "2026-12-25T20:44:49.847Z",
+  "commit": "ddde501a3987b4162a10f30b09336fb876b4ae45",
+  "mode": "clean-room",
   "validation": "operator-run",
   "independent": false,
   "pilot": 0,
@@ -96,14 +96,29 @@
       "detail": "ROI figures are labelled assumptions, not measured demand"
     },
     {
-      "name": "docs-consistency gate (incl. sync set + manifest)",
+      "name": "clean-room clone of HEAD",
+      "status": "PASS",
+      "detail": "exit 0: "
+    },
+    {
+      "name": "clean-room npm ci (lockfile-exact)",
+      "status": "PASS",
+      "detail": "exit 0: added 58 packages in 5s"
+    },
+    {
+      "name": "clean-room judge:path 4/4",
+      "status": "PASS",
+      "detail": "exit 0: Repo: https://github.com/mohamad824/stellar-praesidium · Demo: https://mohamad824.github.io/stellar-praesidium/ | Testnet evidence (real, not contacted by this run): docs/TESTNET-EVIDENCE-10.json (real testnet, hash-chained, Soroban-anchored; referenced, not contacted by this run — see docs/TESTNET-"
+    },
+    {
+      "name": "clean-room docs-consistency gate",
       "status": "PASS",
       "detail": "exit 0: PASS   independent-validation/ (sync) | PASS   docs/EVIDENCE-MANIFEST.json (sync) | docs-consistency: checked=165 passed=116 exempt=49 failed=0 (max-age-days=30)"
     },
     {
-      "name": "judge:path 4/4",
+      "name": "clean-room evidence manifest verify",
       "status": "PASS",
-      "detail": "exit 0: Repo: https://github.com/mohamad824/stellar-praesidium · Demo: https://mohamad824.github.io/stellar-praesidium/ | Testnet evidence (real, not contacted by this run): docs/TESTNET-EVIDENCE-10.json (real testnet, hash-chained, Soroban-anchored; referenced, not contacted by this run — see docs/TESTNET-"
+      "detail": "exit 0: evidence-manifest: PASS 23 artifacts, hashes current, no INDEPENDENT label"
     }
   ],
   "verdict": "PASS"
