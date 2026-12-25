@@ -33,7 +33,8 @@
     "demo:e2e-testnet": "node scripts/judge-testnet-e2e.mjs",
     "verify:e2e": "node scripts/verify-judge-e2e.mjs",
     "ceremony:key": "node scripts/key-rotation-ceremony.mjs",
-    "ceremony:verify": "node scripts/key-rotation-ceremony.mjs --verify docs/key-ceremony-evidence-20261225.json"
+    "ceremony:verify": "node scripts/key-rotation-ceremony.mjs --verify docs/key-ceremony-evidence-20261225.json",
+    "operator:100": "node scripts/operator-100-testnet.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

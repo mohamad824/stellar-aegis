@@ -86,6 +86,20 @@ present a forked bundle against the anchored head, or run
 
 <h2>Demo verification</h2>
 <ul>
+<li><b>Live end-to-end testnet demo:</b>
+<a href="https://mohamad824.github.io/stellar-praesidium/live.html">live.html</a>
+— connect Freighter (testnet) or one-click disposable path: validate →
+reserve exactly-once → sign in wallet → submit → ledger proof →
+duplicate rejected → UNKNOWN investigated → missing-trustline recovery.
+Testnet only, pilot 0.</li>
+<li>Operator workflow evidence: 100 actual testnet payments (1 failed
+recovered, 1 UNKNOWN resolved, 1 duplicate rejected, reconciliation
+100/100) in
+<a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/OPERATOR-100-TESTNET-20261225.md">docs/OPERATOR-100-TESTNET-20261225.md</a>;
+pain evidence from public mainnet daily-scan data (pilot 0, no users
+claimed) in
+<a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/PAIN-EVIDENCE.md">docs/PAIN-EVIDENCE.md</a>;
+pilot kit one command: <code>npm ci &amp;&amp; npm run pilot</code>.</li>
 <li>Live demo: <a href="https://mohamad824.github.io/stellar-praesidium/">mohamad824.github.io/stellar-praesidium</a>
 — 60-second Validate → Execute (duplicate rejected) → Recover
 UNKNOWN → Verify flow.</li>

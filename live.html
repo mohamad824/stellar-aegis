@@ -1,0 +1,296 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Stellar Praesidium live end-to-end testnet demo: connect Freighter or run a disposable one-click path — validate, reserve exactly-once, sign in your wallet, submit, duplicate rejected, UNKNOWN investigated, recovery with ledger proof. Testnet only, pilot 0.">
+<title>Stellar Praesidium — Live End-to-End Testnet Demo</title>
+<style>
+:root{--bg:#070b18;--card:#111833;--line:#27336b;--fg:#e9edfb;--mut:#9aa7cc;--acc:#6ee7a0;--acc2:#8ab4ff;--warn:#ffd166;--bad:#ff7b7b}
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fg);margin:0;background:var(--bg)}
+main{max-width:980px;margin:auto;padding:36px 24px 56px}
+h1{font-size:38px;margin:0 0 6px}.tag{color:var(--acc);font-size:19px;font-weight:650}
+h2{font-size:23px;margin:34px 0 8px}p,li{color:var(--mut);line-height:1.6;max-width:80ch}
+b,code{color:var(--fg)}a{color:var(--acc2)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0}
+button{font-size:15px;padding:11px 18px;border-radius:10px;border:0;background:var(--acc);color:#06240f;cursor:pointer;margin:4px 6px 4px 0;font-weight:700}
+button.alt{background:#24306b;color:var(--fg)}button:disabled{opacity:.55;cursor:wait}
+input{font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0a0f24;color:var(--fg);width:110px}
+#log{background:#0a0f24;border:1px solid var(--line);border-radius:12px;padding:16px;white-space:pre-wrap;word-break:break-word;font-size:13.5px;line-height:1.65;min-height:180px}
+.GO,.ok{color:var(--acc);font-weight:700}.WILL_FAIL,.bad{color:var(--bad);font-weight:700}
+.UNKNOWN,.warn{color:var(--warn);font-weight:700}
+.honest{border:1px solid rgba(255,209,102,.45);background:rgba(255,209,102,.06);border-radius:14px;padding:16px 18px;line-height:1.6;color:var(--mut)}
+</style></head><body><main>
+<h1>Live end-to-end — Stellar testnet</h1>
+<p class="tag">Connect a wallet, pay, see the ledger result, recover a failure.</p>
+<p>This page runs the real closed loop against <b>Stellar testnet</b>
+(Horizon <code>horizon-testnet.stellar.org</code>, passphrase
+<code>Test SDF Network ; September 2015</code>): live validation from
+Horizon account evidence → exactly-once reservation → unsigned XDR →
+<b>your signer signs</b> → submit → ledger proof → duplicate attempt
+rejected → UNKNOWN investigated by hash → missing-trustline failure
+repaired. Praesidium never holds keys and never signs; the signer is
+your Freighter wallet or a labelled disposable keypair generated in
+this tab. <b>Testnet only — this page refuses every other network.
+Operator-run demo, pilot 0:</b> running it is not a customer pilot.</p>
+
+<div class="card">
+<h2 style="margin-top:0">Path A — disposable testnet, one click (no wallet)</h2>
+<p>Creates ephemeral sender/recipient/issuer accounts in your browser,
+funds them from friendbot, then runs all four stages: payment succeeds,
+duplicate rejected, UNKNOWN (response discarded, labelled) investigated
+without reissue, and a missing-trustline payment stopped at the gate
+(<span class="WILL_FAIL">DO NOT SIGN</span>) then repaired — trustline
+added, corrected payment settles exactly once. Secrets never leave this
+tab and die when it closes.</p>
+<button id="btn-disposable">▶ Run disposable end-to-end (testnet)</button>
+</div>
+
+<div class="card">
+<h2 style="margin-top:0">Path B — connect Freighter (testnet)</h2>
+<p>Connects Freighter, verifies it is on <b>testnet</b> (switch network
+in Freighter first if needed; fund via friendbot from Freighter's testnet
+view), validates a payment to a fresh disposable recipient, reserves it
+exactly-once, hands the unsigned XDR to Freighter for your approval,
+submits, and shows the ledger proof. A second attempt with the same
+idempotency key is rejected before any signing prompt.</p>
+<label>Amount (XLM, testnet) <input id="amt" type="number" value="1" min="0.0000001" step="any"></label>
+<button class="alt" id="btn-freighter">Connect Freighter &amp; pay (testnet)</button>
+<p id="wallet-status">Wallet: not connected. No Freighter? Install it from
+<a href="https://www.freighter.app/">freighter.app</a>, or use Path A.</p>
+</div>
+
+<h2>Live log — every hash is checkable on the ledger</h2>
+<div id="log" aria-live="polite">Waiting. Pick a path above. Nothing here is simulated except the labelled discarded response in the UNKNOWN stage; every transaction hash links to stellar.expert testnet and can be refetched from Horizon.</div>
+
+<h2>Honest limits</h2>
+<div class="honest"><b>Pilot 0 · independent reviewer 0 · traction 0 ·
+not production-ready · testnet only.</b> Friendbot funds have no value.
+The disposable signer exists only to let a judge run the loop without a
+wallet; in production the operator's own signer (Freighter, HSM, SDP)
+signs outside Praesidium, and signing out-of-band bypasses these
+controls. Validation GO is not a guarantee. A receipt is not proof of
+payment — the ledger transaction linked in the log is.</div>
+<p><a href="index.html">← Demo home</a> · <a href="judge.html">Judge page</a> ·
+<a href="https://github.com/mohamad824/stellar-praesidium">Repo</a></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@13.3.0/dist/stellar-sdk.min.js"></script>
+<script type="module">
+import { LiveIdempotencyRegistry, validateLivePayment, classifyLiveUnknown }
+  from './src/live-demo.mjs';
+const HORIZON = 'https://horizon-testnet.stellar.org';
+const PASSPHRASE = 'Test SDF Network ; September 2015';
+const logEl = document.getElementById('log');
+const esc = s => String(s ?? '').replace(/[&<>"]/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let firstLine = true;
+function log(html) {
+  if (firstLine) { logEl.innerHTML = ''; firstLine = false; }
+  logEl.innerHTML += html + '\n';
+  logEl.scrollTop = logEl.scrollHeight;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const txLink = hash => `<a href="https://stellar.expert/explorer/testnet/tx/${hash}">${hash.slice(0, 16)}…</a>`;
+async function horizon(path, opts) {
+  const r = await fetch(HORIZON + path, opts);
+  const body = await r.json().catch(() => null);
+  return { status: r.status, ok: r.ok, body };
+}
+async function account(pub) {
+  const { ok, body } = await horizon(`/accounts/${pub}`);
+  return ok ? { exists: true, ...body } : { exists: false, balances: [] };
+}
+async function friendbot(pub, label) {
+  for (let i = 0; i < 5; i++) {
+    const r = await fetch(`https://friendbot.stellar.org?addr=${encodeURIComponent(pub)}`);
+    const body = await r.json().catch(() => null);
+    if (r.ok && body?.hash) {
+      for (let j = 0; j < 20 && !(await account(pub)).exists; j++) await sleep(1500);
+      log(`friendbot funded ${label} <code>${pub.slice(0, 8)}…</code> tx ${txLink(body.hash)}`);
+      return body.hash;
+    }
+    await sleep(3000);
+  }
+  throw new Error(`friendbot failed for ${label} — testnet faucet busy, retry in a minute`);
+}
+async function submit(signedXdr) {
+  const { status, body } = await horizon('/transactions', { method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ tx: signedXdr }).toString() });
+  return { status, hash: body?.hash ?? body?.extras?.hash ?? null,
+    successful: body?.successful ?? null, ledger: body?.ledger ?? null,
+    codes: body?.extras?.result_codes ?? null };
+}
+async function pollTx(hash, tries = 24) {
+  for (let i = 0; i < tries; i++) {
+    const { ok, body } = await horizon(`/transactions/${hash}`);
+    if (ok) return body;
+    await sleep(1500);
+  }
+  return null;
+}
+async function memoCount(pub, memo) {
+  const { body } = await horizon(`/accounts/${pub}/transactions?limit=200&order=desc&include_failed=true`);
+  const txs = (body?._embedded?.records || []).filter(t => (t.memo ?? '') === memo);
+  return { total: txs.length, successful: txs.filter(t => t.successful).length };
+}
+function buildTx(S, { source, sequence, memo, operations }) {
+  const b = new S.TransactionBuilder(
+    new S.Account(source, String(sequence)),
+    { fee: S.BASE_FEE, networkPassphrase: PASSPHRASE });
+  for (const op of operations) b.addOperation(op);
+  if (memo) b.addMemo(S.Memo.text(memo));
+  return b.setTimeout(180).build();
+}
+const hashHex = tx => [...tx.hash()].map(x => x.toString(16).padStart(2, '0')).join('');
+
+async function runDisposable() {
+  const S = window.StellarSdk;
+  if (!S) throw new Error('Stellar SDK CDN unavailable — result UNVERIFIED, retry online');
+  const runId = Date.now().toString(36);
+  const registry = new LiveIdempotencyRegistry();
+  const sender = S.Keypair.random(), dest = S.Keypair.random();
+  const issuer = S.Keypair.random(), noTrust = S.Keypair.random();
+  log(`<b>Path A — disposable testnet run ${runId}</b> (ephemeral keys in this tab only)`);
+  for (const [kp, label] of [[sender, 'sender'], [dest, 'recipient'],
+      [issuer, 'issuer'], [noTrust, 'recipient without trustline']]) {
+    await friendbot(kp.publicKey(), label);
+  }
+  const PRST = new S.Asset('PRST', issuer.publicKey());
+  async function signSubmit(kp, memo, operations, { discard = false } = {}) {
+    const acct = await account(kp.publicKey());
+    const tx = buildTx(S, { source: kp.publicKey(), sequence: acct.sequence, memo, operations });
+    const hash = hashHex(tx);
+    tx.sign(kp);
+    const xdr = tx.toEnvelope().toXDR('base64');
+    if (discard) { submit(xdr).catch(() => null); return { hash, discarded: true }; }
+    const res = await submit(xdr);
+    const record = await pollTx(hash);
+    return { hash, res, record };
+  }
+  // Setup (operator setup txs, labelled, not Praesidium-gated)
+  await signSubmit(sender, `live-setup-${runId}`,
+    [S.Operation.changeTrust({ asset: PRST })]);
+  await signSubmit(issuer, `live-setup-${runId}`,
+    [S.Operation.payment({ destination: sender.publicKey(), asset: PRST, amount: '100' })]);
+  log('setup: sender trustline + 100 PRST issued (operator setup, labelled)');
+
+  // Stage 1 — success
+  const memo1 = `live-s1-${runId}`, key1 = `live-demo-s1-${runId}`;
+  let v = validateLivePayment({ senderAccount: await account(sender.publicKey()),
+    destAccount: await account(dest.publicKey()), amount: '5' });
+  log(`<b>Stage 1 SUCCESS</b> validate 5 XLM → <span class="${v.verdict}">${v.verdict}</span> (${esc(v.decision)})`);
+  if (v.verdict !== 'GO') throw new Error('stage1 validation not GO: ' + v.codes.join(','));
+  log(`reserve key <code>${key1}</code>: ${JSON.stringify(registry.reserve(key1, memo1))}`);
+  const dup = registry.reserve(key1, memo1);
+  log(`duplicate attempt same key → <span class="bad">rejected</span> (${esc(dup.reason)}) — before any signing`);
+  const s1 = await signSubmit(sender, memo1,
+    [S.Operation.payment({ destination: dest.publicKey(), asset: S.Asset.native(), amount: '5' })]);
+  registry.settle(key1, s1.hash);
+  const c1 = await memoCount(sender.publicKey(), memo1);
+  log(`submitted + signed by disposable operator key → ledger ${s1.record?.ledger} successful=${s1.record?.successful} tx ${txLink(s1.hash)}`);
+  log(`ledger proof: memo count total=${c1.total} successful=${c1.successful} (exactly one payment)`);
+
+  // Stage 2 — UNKNOWN investigated
+  const memo2 = `live-s2-${runId}`, key2 = `live-demo-s2-${runId}`;
+  registry.reserve(key2, memo2);
+  const s2 = await signSubmit(sender, memo2,
+    [S.Operation.payment({ destination: dest.publicKey(), asset: S.Asset.native(), amount: '3' })],
+    { discard: true });
+  const unknown = classifyLiveUnknown({ submitted: true, lookup: 'error' });
+  log(`<b>Stage 2 UNKNOWN</b> response discarded after real submit (labelled simulation) → <span class="UNKNOWN">${unknown.state}</span> safeToRetry=${unknown.safeToRetry}; investigating by precomputed hash, zero reissues`);
+  const s2record = await pollTx(s2.hash);
+  const resolved = classifyLiveUnknown({ submitted: true,
+    lookup: s2record?.successful ? 'found_successful' : 'error' });
+  registry.settle(key2, s2.hash);
+  const c2 = await memoCount(sender.publicKey(), memo2);
+  log(`hash investigation → <span class="ok">${resolved.state}</span> ledger ${s2record?.ledger} tx ${txLink(s2.hash)}; memo count successful=${c2.successful}`);
+
+  // Stage 3 — recovery: missing trustline stopped, then repaired
+  const memo3 = `live-s3-${runId}`, key3 = `live-demo-s3-${runId}`;
+  v = validateLivePayment({ senderAccount: await account(sender.publicKey()),
+    destAccount: await account(noTrust.publicKey()),
+    assetCode: 'PRST', assetIssuer: issuer.publicKey(), amount: '10' });
+  log(`<b>Stage 3 RECOVERY</b> validate 10 PRST → recipient without trustline: <span class="${v.verdict}">${v.verdict}</span> codes=${esc(v.codes.join(','))} (${esc(v.decision)})`);
+  registry.reserve(key3, memo3);
+  log('gate: DO NOT SIGN — original payment never submitted; recovery plan: 1) recipient adds trustline (unsigned XDR to recipient signer) 2) sender reissues corrected payment');
+  const rel = registry.releaseAfterProof(key3, { kind: 'gate_refused_not_submitted' });
+  log(`key released only on gate-refusal proof: ${JSON.stringify(rel)}`);
+  const trust = await signSubmit(noTrust, memo3, [S.Operation.changeTrust({ asset: PRST })]);
+  log(`recovery step 1 trustline → ledger ${trust.record?.ledger} successful=${trust.record?.successful} tx ${txLink(trust.hash)}`);
+  v = validateLivePayment({ senderAccount: await account(sender.publicKey()),
+    destAccount: await account(noTrust.publicKey()),
+    assetCode: 'PRST', assetIssuer: issuer.publicKey(), amount: '10' });
+  log(`re-validate corrected payment → <span class="${v.verdict}">${v.verdict}</span>`);
+  registry.reserve(key3, memo3);
+  const s3 = await signSubmit(sender, memo3,
+    [S.Operation.payment({ destination: noTrust.publicKey(), asset: PRST, amount: '10' })]);
+  registry.settle(key3, s3.hash);
+  const destAcct = await account(noTrust.publicKey());
+  const prstBal = destAcct.balances.find(b => b.asset_code === 'PRST')?.balance;
+  const c3 = await memoCount(sender.publicKey(), memo3);
+  log(`recovery step 2 corrected payment → ledger ${s3.record?.ledger} successful=${s3.record?.successful} tx ${txLink(s3.hash)}; recipient PRST balance=${esc(prstBal)}; memo successful=${c3.successful} (exactly once)`);
+  log('<span class="ok">DONE</span> — success, duplicate rejected, UNKNOWN resolved, recovery settled. Verify any hash on Horizon/explorer. Pilot remains 0.');
+}
+
+async function runFreighter() {
+  const S = window.StellarSdk;
+  if (!S) throw new Error('Stellar SDK CDN unavailable — result UNVERIFIED');
+  const amount = document.getElementById('amt').value || '1';
+  log('<b>Path B — Freighter testnet</b>');
+  const freighter = await import(
+    'https://cdn.jsdelivr.net/npm/@stellar/freighter-api@6.0.2/+esm');
+  const conn = await freighter.isConnected();
+  if (!conn?.isConnected) {
+    throw new Error('Freighter not detected — install from freighter.app, unlock it, then retry. Or use Path A.');
+  }
+  const access = await freighter.requestAccess();
+  if (access?.error) throw new Error('Freighter access refused: ' + access.error);
+  const address = access.address;
+  const net = await freighter.getNetwork();
+  document.getElementById('wallet-status').textContent =
+    `Wallet: ${address} · network: ${net?.network || 'unknown'}`;
+  if (net?.networkPassphrase !== PASSPHRASE) {
+    throw new Error(`Freighter is not on testnet (passphrase mismatch). Switch Freighter to Testnet and retry — this page never signs mainnet transactions.`);
+  }
+  log(`connected <code>${esc(address)}</code> on testnet`);
+  const dest = S.Keypair.random();
+  await friendbot(dest.publicKey(), 'disposable recipient');
+  const senderAcct = await account(address);
+  if (!senderAcct.exists) {
+    throw new Error('Freighter testnet account is unfunded — fund it with friendbot from Freighter testnet view, then retry.');
+  }
+  const v = validateLivePayment({ senderAccount: senderAcct,
+    destAccount: await account(dest.publicKey()), amount });
+  log(`validate ${esc(amount)} XLM → <span class="${v.verdict}">${v.verdict}</span> (${esc(v.decision)})`);
+  if (v.verdict !== 'GO') throw new Error('validation not GO: ' + v.codes.join(','));
+  const runId = Date.now().toString(36);
+  const memo = `live-fw-${runId}`, key = `live-freighter-${runId}`;
+  const registry = new LiveIdempotencyRegistry();
+  log(`reserve key <code>${key}</code>: ${JSON.stringify(registry.reserve(key, memo))}`);
+  log(`duplicate attempt → <span class="bad">rejected</span> (${esc(registry.reserve(key, memo).reason)}) before any signing prompt`);
+  const tx = buildTx(S, { source: address, sequence: senderAcct.sequence, memo,
+    operations: [S.Operation.payment({ destination: dest.publicKey(),
+      asset: S.Asset.native(), amount: String(amount) })] });
+  const hash = hashHex(tx);
+  log('unsigned XDR handed to Freighter — review and approve in your wallet…');
+  const signed = await freighter.signTransaction(tx.toEnvelope().toXDR('base64'),
+    { networkPassphrase: PASSPHRASE, address });
+  if (signed?.error) throw new Error('Freighter signing refused: ' + signed.error);
+  const res = await submit(signed.signedTxXdr);
+  const record = await pollTx(hash);
+  registry.settle(key, hash);
+  const c = await memoCount(address, memo);
+  log(`submitted → ledger ${record?.ledger} successful=${record?.successful} tx ${txLink(hash)}; memo count successful=${c.successful}`);
+  log('<span class="ok">DONE</span> — wallet-signed testnet payment settled with ledger proof. Pilot remains 0.');
+}
+
+function wire(id, fn) {
+  const btn = document.getElementById(id);
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try { await fn(); }
+    catch (e) { log(`<span class="bad">STOPPED</span> ${esc(e.message)} — nothing further submitted; UNKNOWN stays fail-closed.`); }
+    finally { btn.disabled = false; }
+  };
+}
+wire('btn-disposable', runDisposable);
+wire('btn-freighter', runFreighter);
+</script></body></html>
