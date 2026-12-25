@@ -35,6 +35,35 @@ import { fetchLedgerEvidence, HORIZON_URLS } from './engines/settlement.mjs';
 import { HORIZON_UNAVAILABLE_LABEL } from './horizon.mjs';
 import { canonicalJson } from './chain.mjs';
 
+// Live public Horizon sources used by scripts/dual-horizon-live.mjs
+// (25 Dec 2026, read-only, no API key). Independence basis: distinct
+// origins AND distinct operators (SDF vs LOBSTR vs Tatum), verified
+// live by differing history_elder_ledger / horizon_version / ingest
+// ledger in each root document — separate ingestion databases, not
+// one mirror behind two hostnames. Operator attribution is by
+// domain/provider documentation, not an audit of their infra; two
+// Horizons still read the same ledger (indexer corroboration, not a
+// second consensus). Availability/retention are the providers':
+// SDF public mainnet history is truncated (~1 year), so an old hash
+// may legitimately be absent there while present elsewhere — that
+// surfaces as source_disagreement UNKNOWN, never a picked winner.
+export const LIVE_HORIZON_SOURCES = Object.freeze({
+  public: Object.freeze([
+    Object.freeze({ name: 'sdf-mainnet', operator: 'Stellar Development Foundation',
+      baseUrl: 'https://horizon.stellar.org' }),
+    Object.freeze({ name: 'lobstr-mainnet', operator: 'LOBSTR',
+      baseUrl: 'https://horizon.stellar.lobstr.co' }),
+    Object.freeze({ name: 'tatum-mainnet', operator: 'Tatum',
+      baseUrl: 'https://stellar-mainnet.gateway.tatum.io' }),
+  ]),
+  testnet: Object.freeze([
+    Object.freeze({ name: 'sdf-testnet', operator: 'Stellar Development Foundation',
+      baseUrl: 'https://horizon-testnet.stellar.org' }),
+    Object.freeze({ name: 'tatum-testnet', operator: 'Tatum',
+      baseUrl: 'https://stellar-testnet.gateway.tatum.io' }),
+  ]),
+});
+
 export const DUAL_HORIZON_LABELS = Object.freeze({
   AGREE: 'DUAL_SOURCE_AGREE',
   DISAGREE: 'DUAL_SOURCE_DISAGREEMENT_UNVERIFIED',

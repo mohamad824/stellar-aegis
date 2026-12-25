@@ -71,7 +71,7 @@ export { checkClaimConsistency, CLAIM_DOCS } from './claim-consistency.mjs';
 export { validateApiKey, assertRestExposure, validateTenants } from './rest.mjs';
 // P1 dual-Horizon corroboration (two independent ledger sources,
 // disagreement = UNKNOWN/UNVERIFIED, never pick the favourable one).
-export { fetchDualLedgerEvidence, settleWithDualLedgerProof, validateDualSources, DUAL_HORIZON_LABELS } from './dual-horizon.mjs';
+export { fetchDualLedgerEvidence, settleWithDualLedgerProof, validateDualSources, DUAL_HORIZON_LABELS, LIVE_HORIZON_SOURCES } from './dual-horizon.mjs';
 // P1 shared signing-burn registry lives outside this browser-safe
 // entry (Node fs + cross-process lock): src/shared-registry.mjs
 //   (FileSigningBurnRegistry, MemorySigningBurnRegistry).

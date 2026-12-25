@@ -1,0 +1,374 @@
+{
+  "title": "Stellar Praesidium — dual-Horizon corroboration, REAL independent endpoints, read-only",
+  "validation": "operator-run",
+  "pilot": 0,
+  "independentReviewer": 0,
+  "baseCommit": "de04045",
+  "startedAt": "2026-12-25T06:12:52.081Z",
+  "finishedAt": "2026-12-25T06:13:17.947Z",
+  "verdict": "PASS",
+  "sources": {
+    "testnet": [
+      {
+        "name": "sdf-testnet",
+        "operator": "Stellar Development Foundation",
+        "baseUrl": "https://horizon-testnet.stellar.org"
+      },
+      {
+        "name": "tatum-testnet",
+        "operator": "Tatum",
+        "baseUrl": "https://stellar-testnet.gateway.tatum.io"
+      }
+    ],
+    "public": [
+      {
+        "name": "sdf-mainnet",
+        "operator": "Stellar Development Foundation",
+        "baseUrl": "https://horizon.stellar.org"
+      },
+      {
+        "name": "lobstr-mainnet",
+        "operator": "LOBSTR",
+        "baseUrl": "https://horizon.stellar.lobstr.co"
+      },
+      {
+        "name": "tatum-mainnet",
+        "operator": "Tatum",
+        "baseUrl": "https://stellar-mainnet.gateway.tatum.io"
+      }
+    ]
+  },
+  "independence": "Distinct origins and distinct operators (SDF / LOBSTR / Tatum). Recorded root documents differ in history_elder_ledger, horizon_version and ingest ledger, i.e. separate ingestion databases, not one mirror behind two hostnames. Operator attribution is by domain/provider documentation, not an audit of provider infrastructure. Two Horizons read the same ledger: this corroborates the indexer view, not consensus (no SCP/ledger-header proof).",
+  "cases": [
+    {
+      "id": "R",
+      "name": "root documents: distinct origins/operators, network passphrases pinned",
+      "expected": "all roots 200, testnet passphrase on testnet sources, public passphrase on mainnet sources",
+      "pass": true,
+      "result": {
+        "roots": {
+          "testnet": [
+            {
+              "name": "sdf-testnet",
+              "operator": "Stellar Development Foundation",
+              "baseUrl": "https://horizon-testnet.stellar.org",
+              "origin": "https://horizon-testnet.stellar.org",
+              "httpStatus": 200,
+              "latencyMs": 1096,
+              "horizonVersion": "30.0.0-b3ff4119cc99ebcc8048334f5ec64e78c16d1666",
+              "coreVersion": "stellar-core 30.0.0 (0e49751aa9ddf892302cca02cea7f3f5d97df9f1)",
+              "networkPassphrase": "Test SDF Network ; September 2015",
+              "ingestLatestLedger": 6431102,
+              "historyElderLedger": 128,
+              "historyLatestLedger": 6431102
+            },
+            {
+              "name": "tatum-testnet",
+              "operator": "Tatum",
+              "baseUrl": "https://stellar-testnet.gateway.tatum.io",
+              "origin": "https://stellar-testnet.gateway.tatum.io",
+              "httpStatus": 200,
+              "latencyMs": 3195,
+              "horizonVersion": "30.0.1-6f7cff3903be1df4fb980a12910a1313c5d7d8dd",
+              "coreVersion": "stellar-core 30.0.0 (0e49751aa9ddf892302cca02cea7f3f5d97df9f1)",
+              "networkPassphrase": "Test SDF Network ; September 2015",
+              "ingestLatestLedger": 6431103,
+              "historyElderLedger": 192,
+              "historyLatestLedger": 6431103
+            }
+          ],
+          "public": [
+            {
+              "name": "sdf-mainnet",
+              "operator": "Stellar Development Foundation",
+              "baseUrl": "https://horizon.stellar.org",
+              "origin": "https://horizon.stellar.org",
+              "httpStatus": 200,
+              "latencyMs": 985,
+              "horizonVersion": "30.0.1-6f7cff3903be1df4fb980a12910a1313c5d7d8dd",
+              "coreVersion": "stellar-core 30.0.0 (0e49751aa9ddf892302cca02cea7f3f5d97df9f1)",
+              "networkPassphrase": "Public Global Stellar Network ; September 2015",
+              "ingestLatestLedger": 66177547,
+              "historyElderLedger": 59870161,
+              "historyLatestLedger": 66177547
+            },
+            {
+              "name": "lobstr-mainnet",
+              "operator": "LOBSTR",
+              "baseUrl": "https://horizon.stellar.lobstr.co",
+              "origin": "https://horizon.stellar.lobstr.co",
+              "httpStatus": 200,
+              "latencyMs": 1305,
+              "horizonVersion": "30.0.1-6f7cff3903be1df4fb980a12910a1313c5d7d8dd",
+              "coreVersion": "stellar-core 30.0.0 (0e49751aa9ddf892302cca02cea7f3f5d97df9f1)",
+              "networkPassphrase": "Public Global Stellar Network ; September 2015",
+              "ingestLatestLedger": 66177548,
+              "historyElderLedger": 65624401,
+              "historyLatestLedger": 66177548
+            },
+            {
+              "name": "tatum-mainnet",
+              "operator": "Tatum",
+              "baseUrl": "https://stellar-mainnet.gateway.tatum.io",
+              "origin": "https://stellar-mainnet.gateway.tatum.io",
+              "httpStatus": 200,
+              "latencyMs": 1359,
+              "horizonVersion": "30.0.1-6f7cff3903be1df4fb980a12910a1313c5d7d8dd",
+              "coreVersion": "stellar-core 30.0.0 (0e49751aa9ddf892302cca02cea7f3f5d97df9f1)",
+              "networkPassphrase": "Public Global Stellar Network ; September 2015",
+              "ingestLatestLedger": 66177548,
+              "historyElderLedger": 65317361,
+              "historyLatestLedger": 66177548
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "A",
+      "name": "testnet dual-source agree (SDF + Tatum)",
+      "expected": "DUAL_SOURCE_AGREE, VERIFIED",
+      "pass": true,
+      "hash": "b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec",
+      "judgeRefetch": [
+        "curl -sf https://horizon-testnet.stellar.org/transactions/b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec",
+        "curl -sf https://stellar-testnet.gateway.tatum.io/transactions/b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec"
+      ],
+      "result": {
+        "ok": true,
+        "state": "VERIFIED",
+        "verified": true,
+        "outcome": "agree",
+        "label": "DUAL_SOURCE_AGREE",
+        "sources": [
+          {
+            "name": "sdf-testnet",
+            "origin": "https://horizon-testnet.stellar.org",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 6428809,
+            "successful": true
+          },
+          {
+            "name": "tatum-testnet",
+            "origin": "https://stellar-testnet.gateway.tatum.io",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 6428809,
+            "successful": true
+          }
+        ],
+        "evidence": {
+          "network": "testnet",
+          "hash": "b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec",
+          "ledger": 6428809,
+          "successful": true,
+          "sourceAccount": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+          "memo": "pr-s1-my2elm55",
+          "memoType": "text",
+          "operations": [
+            {
+              "type": "payment",
+              "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+              "to": "GCCIIGWE7YYQUSVGVQLV4GVKVSK6PWG5BQX5TNA3A4GMKMKJEWDYYFLB",
+              "asset_type": "native",
+              "amount": "5.0000000"
+            }
+          ]
+        },
+        "detail": null
+      }
+    },
+    {
+      "id": "B",
+      "name": "mainnet triple-source agree (SDF + LOBSTR + Tatum)",
+      "expected": "DUAL_SOURCE_AGREE, VERIFIED",
+      "pass": true,
+      "hash": "e9fac449cc62857305e9ebb0cec0f98076c96fa3187a011f404fc2eeb3283612",
+      "judgeRefetch": [
+        "curl -sf https://horizon.stellar.org/transactions/e9fac449cc62857305e9ebb0cec0f98076c96fa3187a011f404fc2eeb3283612",
+        "curl -sf https://horizon.stellar.lobstr.co/transactions/e9fac449cc62857305e9ebb0cec0f98076c96fa3187a011f404fc2eeb3283612",
+        "curl -sf https://stellar-mainnet.gateway.tatum.io/transactions/e9fac449cc62857305e9ebb0cec0f98076c96fa3187a011f404fc2eeb3283612"
+      ],
+      "result": {
+        "ok": true,
+        "state": "VERIFIED",
+        "verified": true,
+        "outcome": "agree",
+        "label": "DUAL_SOURCE_AGREE",
+        "sources": [
+          {
+            "name": "sdf-mainnet",
+            "origin": "https://horizon.stellar.org",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 66177522,
+            "successful": true
+          },
+          {
+            "name": "lobstr-mainnet",
+            "origin": "https://horizon.stellar.lobstr.co",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 66177522,
+            "successful": true
+          },
+          {
+            "name": "tatum-mainnet",
+            "origin": "https://stellar-mainnet.gateway.tatum.io",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 66177522,
+            "successful": true
+          }
+        ],
+        "evidence": {
+          "network": "public",
+          "hash": "e9fac449cc62857305e9ebb0cec0f98076c96fa3187a011f404fc2eeb3283612",
+          "ledger": 66177522,
+          "successful": true,
+          "sourceAccount": "GASNOA72CECDUZ5GEUK6WFINSASEG6R3WYZB2DE2CGDU7YI7GC2QPSFX",
+          "memo": "",
+          "memoType": "none",
+          "operations": [
+            {
+              "type": "invoke_host_function",
+              "source": "GASNOA72CECDUZ5GEUK6WFINSASEG6R3WYZB2DE2CGDU7YI7GC2QPSFX",
+              "to": null
+            }
+          ]
+        },
+        "detail": null
+      }
+    },
+    {
+      "id": "F",
+      "name": "agreeing dual evidence settles the reservation (in-memory guard, no payment sent)",
+      "expected": "settled=true, reservation status settled",
+      "pass": true,
+      "result": {
+        "settled": true,
+        "label": "DUAL_SOURCE_AGREE",
+        "sources": [
+          {
+            "name": "sdf-testnet",
+            "origin": "https://horizon-testnet.stellar.org",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 6428809,
+            "successful": true
+          },
+          {
+            "name": "tatum-testnet",
+            "origin": "https://stellar-testnet.gateway.tatum.io",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 6428809,
+            "successful": true
+          }
+        ],
+        "reservationStatus": "settled"
+      }
+    },
+    {
+      "id": "C",
+      "name": "FAULT INJECTION disagreement: testnet hash vs mainnet second source fails closed",
+      "expected": "settled=false, state UNKNOWN, DUAL_SOURCE_DISAGREEMENT_UNVERIFIED, reservation still reserved",
+      "pass": true,
+      "hash": "b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec",
+      "faultInjection": "second source deliberately pointed at the mainnet Tatum origin while verifying a testnet hash (operator misconfiguration); both endpoints are real and read-only",
+      "result": {
+        "settled": false,
+        "state": "UNKNOWN",
+        "verified": false,
+        "outcome": "source_disagreement",
+        "label": "DUAL_SOURCE_DISAGREEMENT_UNVERIFIED",
+        "sources": [
+          {
+            "name": "sdf-testnet",
+            "origin": "https://horizon-testnet.stellar.org",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 6428809,
+            "successful": true
+          },
+          {
+            "name": "tatum-mainnet-misconfigured-as-testnet",
+            "origin": "https://stellar-mainnet.gateway.tatum.io",
+            "ok": false,
+            "outcome": "not_found"
+          }
+        ],
+        "detail": "Independent sources disagree on existence: sdf-testnet found the transaction, tatum-mainnet-misconfigured-as-testnet returned not_found. Outcome UNKNOWN/UNVERIFIED — the favourable source is never picked. Never settle or reissue on this.",
+        "reservationStatus": "reserved"
+      }
+    },
+    {
+      "id": "D",
+      "name": "FAULT INJECTION unavailable: wrong-port second source, no single-source fallback",
+      "expected": "settled=false, state UNKNOWN, DUAL_SOURCE_UNAVAILABLE_UNKNOWN, reservation still reserved",
+      "pass": true,
+      "hash": "b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec",
+      "faultInjection": "second source deliberately pointed at port 8443 on the real SDF testnet Horizon host, where nothing serves Horizon (unreachable within the 6s deadline)",
+      "result": {
+        "settled": false,
+        "state": "UNKNOWN",
+        "verified": false,
+        "outcome": "source_unavailable",
+        "label": "DUAL_SOURCE_UNAVAILABLE_UNKNOWN",
+        "sources": [
+          {
+            "name": "tatum-testnet",
+            "origin": "https://stellar-testnet.gateway.tatum.io",
+            "ok": false,
+            "outcome": "horizon_error"
+          },
+          {
+            "name": "sdf-testnet-wrong-port",
+            "origin": "https://horizon-testnet.stellar.org:8443",
+            "ok": false,
+            "outcome": "horizon_timeout"
+          }
+        ],
+        "detail": "HORIZON_UNAVAILABLE_STALE: tatum-testnet (horizon_error), sdf-testnet-wrong-port (horizon_timeout) did not corroborate; outcome UNKNOWN/UNVERIFIED, single-source evidence is not substituted. Never settle or reissue on this.",
+        "reservationStatus": "reserved"
+      }
+    },
+    {
+      "id": "E",
+      "name": "both sources agree transaction absent (not settlement proof)",
+      "expected": "ok=false, outcome not_found, label DUAL_SOURCE_AGREE",
+      "pass": true,
+      "hash": "0000000000000000000000000000000000000000000000000000000000000001",
+      "result": {
+        "ok": false,
+        "state": "UNKNOWN",
+        "verified": false,
+        "outcome": "not_found",
+        "label": "DUAL_SOURCE_AGREE",
+        "sources": [
+          {
+            "name": "sdf-testnet",
+            "origin": "https://horizon-testnet.stellar.org",
+            "ok": false,
+            "outcome": "not_found"
+          },
+          {
+            "name": "tatum-testnet",
+            "origin": "https://stellar-testnet.gateway.tatum.io",
+            "ok": false,
+            "outcome": "not_found"
+          }
+        ],
+        "detail": "All independent sources agree: transaction not found. Agreement on absence is not settlement proof."
+      }
+    }
+  ],
+  "limits": [
+    "Operator-run, read-only: nothing signed, submitted, or settled on-chain; guard demonstrations are in-memory. Pilot 0, independent reviewer 0, not production-ready.",
+    "Disagreement/unavailable cases are labelled fault injections against real endpoints (misconfigured network / wrong port); no real provider disagreement was observed, and none is claimed.",
+    "Provider retention differs (SDF public mainnet ~1 year): an aged hash can be present on one source and absent on another, which correctly fails closed UNKNOWN instead of picking the favourable source.",
+    "Public endpoints are unauthenticated and rate-limited by providers; production use needs provider agreements or self-hosted Horizon/RPC."
+  ],
+  "reproduction": "node scripts/dual-horizon-live.mjs"
+}

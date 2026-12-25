@@ -298,6 +298,7 @@ declare module 'stellar-aegis' {
   export function settleWithDualLedgerProof(guard: DuplicateGuard, reservationId: string, hash: string, opts: AnyRecord): Promise<AnyRecord>;
   export function validateDualSources(sources: unknown, network?: string): AnyRecord;
   export const DUAL_HORIZON_LABELS: Readonly<Record<string, string>>;
+  export const LIVE_HORIZON_SOURCES: Readonly<Record<string, ReadonlyArray<{ name: string; operator: string; baseUrl: string }>>>;
   export function validateTenants(tenants: unknown): Map<string, AnyRecord>;
   export const HORIZON_URLS: Record<string, string>;
   export function explorerTxUrl(hash: string, network?: string): string;

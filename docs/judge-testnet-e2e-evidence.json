@@ -1,0 +1,727 @@
+{
+  "title": "Stellar Praesidium — judge end-to-end testnet path: success -> duplicate rejected -> UNKNOWN investigated -> recovery",
+  "validation": "operator-run",
+  "pilot": 0,
+  "independentReviewer": 0,
+  "baseCommit": "c69619a",
+  "runId": "my2liqi1",
+  "startedAt": "2026-12-25T06:14:47.977Z",
+  "finishedAt": "2026-12-25T06:16:17.661Z",
+  "network": "testnet",
+  "horizon": "https://horizon-testnet.stellar.org",
+  "dualSources": [
+    {
+      "name": "sdf-testnet",
+      "operator": "Stellar Development Foundation",
+      "baseUrl": "https://horizon-testnet.stellar.org"
+    },
+    {
+      "name": "tatum-testnet",
+      "operator": "Tatum",
+      "baseUrl": "https://stellar-testnet.gateway.tatum.io"
+    }
+  ],
+  "operator": "project operator (this script). NO external operator/customer exists; external pilot count remains 0. Proves the flow on a real ledger, not adoption.",
+  "secrets": "disposable keypairs generated in memory, never printed or stored, dead at process exit",
+  "judgeVerifyOneLine": "node scripts/verify-judge-e2e.mjs",
+  "accounts": {
+    "sender": {
+      "publicKey": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+      "friendbotHash": "363f639df5c76f0a0cde2ba04671c0eb59b06a01d3b14a4b86931561453ed676",
+      "friendbotLedger": null,
+      "xlmAfterFunding": 10000
+    },
+    "destination": {
+      "publicKey": "GBULZK5P4XREBMRAJ3EI2D2BQUIMAJUWFOJ3QSWI3D2PNZOAKUOZNLAP",
+      "friendbotHash": "f7f3b38d359168e15eea184bbdb7d5b317983a8ed28d523557aad829aee0255f",
+      "friendbotLedger": null,
+      "xlmAfterFunding": 10000
+    },
+    "issuer (PRST test asset)": {
+      "publicKey": "GBU57HHRSEOA3OTAVHLP6XCEACY2F23ESYGHB5CZT5NFUYSQSN4R4RW3",
+      "friendbotHash": "4c4ed84486b8aa4bbcbac54ada6ef81391bc2c0c4743297d48c4c8e125cab2cd",
+      "friendbotLedger": null,
+      "xlmAfterFunding": 10000
+    },
+    "destination without trustline": {
+      "publicKey": "GC7E4NAYH2OSR26IZ6GXQJ4J7IOZKKJKCXY5WCRQZGROLCESSPMBRVVQ",
+      "friendbotHash": "978166f0635b1eb698b89b9966f4950036b84d4e9604c1c7e8772c6f8bac55fb",
+      "friendbotLedger": null,
+      "xlmAfterFunding": 10000
+    }
+  },
+  "setup": [
+    {
+      "name": "sender adds PRST trustline (operator setup)",
+      "tx": {
+        "hash": "799bb20f3316075f234838271ee3cad924a61b36ccb28c46d9cfb11945bd7e03",
+        "found": true,
+        "httpStatus": 200,
+        "successful": true,
+        "ledger": 6431132,
+        "createdAt": "2026-12-25T06:15:19Z",
+        "source": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+        "memo": "je-setup-my2liqi1",
+        "memoType": "text",
+        "operationCount": 1,
+        "operations": [
+          {
+            "type": "change_trust",
+            "source": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+            "asset": "PRST:GBU57HHRSEOA3OTAVHLP6XCEACY2F23ESYGHB5CZT5NFUYSQSN4R4RW3",
+            "limit": "922337203685.4775807"
+          }
+        ],
+        "horizon": "https://horizon-testnet.stellar.org/transactions/799bb20f3316075f234838271ee3cad924a61b36ccb28c46d9cfb11945bd7e03",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/799bb20f3316075f234838271ee3cad924a61b36ccb28c46d9cfb11945bd7e03",
+        "judgeRefetch": [
+          "curl -sf https://horizon-testnet.stellar.org/transactions/799bb20f3316075f234838271ee3cad924a61b36ccb28c46d9cfb11945bd7e03",
+          "curl -sf https://stellar-testnet.gateway.tatum.io/transactions/799bb20f3316075f234838271ee3cad924a61b36ccb28c46d9cfb11945bd7e03"
+        ]
+      }
+    },
+    {
+      "name": "issuer pays sender 100 PRST (operator setup)",
+      "tx": {
+        "hash": "27ff6e7a52536a37be6f1a790da99ad1ab7915462deed0e4dc505a974855c901",
+        "found": true,
+        "httpStatus": 200,
+        "successful": true,
+        "ledger": 6431133,
+        "createdAt": "2026-12-25T06:15:24Z",
+        "source": "GBU57HHRSEOA3OTAVHLP6XCEACY2F23ESYGHB5CZT5NFUYSQSN4R4RW3",
+        "memo": "je-setup-my2liqi1",
+        "memoType": "text",
+        "operationCount": 1,
+        "operations": [
+          {
+            "type": "payment",
+            "source": "GBU57HHRSEOA3OTAVHLP6XCEACY2F23ESYGHB5CZT5NFUYSQSN4R4RW3",
+            "to": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+            "amount": "100.0000000",
+            "asset": "PRST:GBU57HHRSEOA3OTAVHLP6XCEACY2F23ESYGHB5CZT5NFUYSQSN4R4RW3"
+          }
+        ],
+        "horizon": "https://horizon-testnet.stellar.org/transactions/27ff6e7a52536a37be6f1a790da99ad1ab7915462deed0e4dc505a974855c901",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/27ff6e7a52536a37be6f1a790da99ad1ab7915462deed0e4dc505a974855c901",
+        "judgeRefetch": [
+          "curl -sf https://horizon-testnet.stellar.org/transactions/27ff6e7a52536a37be6f1a790da99ad1ab7915462deed0e4dc505a974855c901",
+          "curl -sf https://stellar-testnet.gateway.tatum.io/transactions/27ff6e7a52536a37be6f1a790da99ad1ab7915462deed0e4dc505a974855c901"
+        ]
+      }
+    }
+  ],
+  "stages": [
+    {
+      "stage": 1,
+      "name": "SUCCESS: validate->reserve->gate->sign->submit->dual-source settle",
+      "payout": {
+        "sender": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+        "destination": "GBULZK5P4XREBMRAJ3EI2D2BQUIMAJUWFOJ3QSWI3D2PNZOAKUOZNLAP",
+        "asset": "XLM",
+        "amount": "5",
+        "memo": "je-s1-my2liqi1",
+        "idempotencyKey": "judge-e2e-s1-my2liqi1"
+      },
+      "validation": {
+        "shape": {
+          "ok": true,
+          "errors": []
+        },
+        "preflight": {
+          "verdict": "GO",
+          "findingCodes": [
+            "native_payment",
+            "signer_threshold_met",
+            "sender_funded"
+          ],
+          "goIsNotGuarantee": true
+        }
+      },
+      "reservation": {
+        "reserved": true,
+        "reservationIds": [
+          "e6c6a675-38b7-4fb7-94c5-5ace78d0c862"
+        ],
+        "detail": "Reserved 1 payout(s). Verify with these reservationIds, sign, then markSettledVerified(reservationId, ledgerEvidence) per payout."
+      },
+      "gate": {
+        "ok": true,
+        "warning": "Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, hash, {network}).",
+        "simulation": [
+          {
+            "step": 1,
+            "action": "sender_reissues_payments",
+            "predicted": "success"
+          }
+        ],
+        "authorizationIssued": true
+      },
+      "walletSigning": {
+        "signed": true,
+        "reason": null
+      },
+      "submission": {
+        "httpStatus": 200,
+        "hash": "064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a",
+        "ledger": 6431135,
+        "successful": true,
+        "resultCodes": null
+      },
+      "tx": {
+        "hash": "064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a",
+        "found": true,
+        "httpStatus": 200,
+        "successful": true,
+        "ledger": 6431135,
+        "createdAt": "2026-12-25T06:15:34Z",
+        "source": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+        "memo": "je-s1-my2liqi1",
+        "memoType": "text",
+        "operationCount": 1,
+        "operations": [
+          {
+            "type": "payment",
+            "source": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+            "to": "GBULZK5P4XREBMRAJ3EI2D2BQUIMAJUWFOJ3QSWI3D2PNZOAKUOZNLAP",
+            "amount": "5.0000000",
+            "asset": "XLM"
+          }
+        ],
+        "horizon": "https://horizon-testnet.stellar.org/transactions/064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a",
+        "judgeRefetch": [
+          "curl -sf https://horizon-testnet.stellar.org/transactions/064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a",
+          "curl -sf https://stellar-testnet.gateway.tatum.io/transactions/064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a"
+        ]
+      },
+      "tracker": {
+        "finalState": "CONFIRMED"
+      },
+      "dualSettlement": {
+        "settled": true,
+        "state": null,
+        "label": "DUAL_SOURCE_AGREE",
+        "outcome": "settled",
+        "sources": [
+          {
+            "name": "sdf-testnet",
+            "origin": "https://horizon-testnet.stellar.org",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 6431135,
+            "successful": true
+          },
+          {
+            "name": "tatum-testnet",
+            "origin": "https://stellar-testnet.gateway.tatum.io",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 6431135,
+            "successful": true
+          }
+        ],
+        "detail": null
+      },
+      "ledgerMemoCount": {
+        "memo": "je-s1-my2liqi1",
+        "totalTransactionsWithMemo": 1,
+        "successfulTransactionsWithMemo": 1,
+        "failedTransactionsWithMemo": 0,
+        "hashes": [
+          "064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a"
+        ]
+      }
+    },
+    {
+      "stage": 2,
+      "name": "DUPLICATE rejected: same idempotency key, exactly one payment on ledger",
+      "idempotencyKey": "judge-e2e-s1-my2liqi1",
+      "memo": "je-s1-my2liqi1",
+      "duplicateReserveAttempt": {
+        "reserved": false,
+        "detail": "Reservation refused for GBULZK5P4XREBMRAJ3EI2D2BQUIMAJUWFOJ3QSWI3D2PNZOAKUOZNLAP (Already settled (tx 064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a) under this idempotency key; sending again would double-pay.); rolled back 0 reservation(s) from this call."
+      },
+      "duplicateSubmissionAttempt": {
+        "ok": false,
+        "state": "CONFIRMED",
+        "reason": "duplicate submission refused: already CONFIRMED; one payout, one submission"
+      },
+      "ledgerMemoCount": {
+        "memo": "je-s1-my2liqi1",
+        "totalTransactionsWithMemo": 1,
+        "successfulTransactionsWithMemo": 1,
+        "failedTransactionsWithMemo": 0,
+        "hashes": [
+          "064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a"
+        ]
+      },
+      "originalTx": {
+        "hash": "064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a",
+        "ledger": 6431135
+      }
+    },
+    {
+      "stage": 3,
+      "name": "UNKNOWN investigated: lost response, held UNKNOWN, resolved by dual-source hash proof, zero reissues",
+      "simulationLabel": "response discarded after a real submit; not a real network timeout",
+      "payout": {
+        "sender": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+        "destination": "GBULZK5P4XREBMRAJ3EI2D2BQUIMAJUWFOJ3QSWI3D2PNZOAKUOZNLAP",
+        "asset": "XLM",
+        "amount": "3",
+        "memo": "je-s3-my2liqi1",
+        "idempotencyKey": "judge-e2e-s3-my2liqi1"
+      },
+      "validation": {
+        "shape": {
+          "ok": true,
+          "errors": []
+        },
+        "preflight": {
+          "verdict": "GO",
+          "findingCodes": [
+            "native_payment",
+            "signer_threshold_met",
+            "sender_funded"
+          ],
+          "goIsNotGuarantee": true
+        }
+      },
+      "reservation": {
+        "reserved": true,
+        "reservationIds": [
+          "621f5d11-f2f3-4649-ad0d-dc5038a53208"
+        ],
+        "detail": "Reserved 1 payout(s). Verify with these reservationIds, sign, then markSettledVerified(reservationId, ledgerEvidence) per payout."
+      },
+      "gate": {
+        "ok": true,
+        "warning": "Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, hash, {network}).",
+        "simulation": [
+          {
+            "step": 1,
+            "action": "sender_reissues_payments",
+            "predicted": "success"
+          }
+        ],
+        "authorizationIssued": true
+      },
+      "walletSigning": {
+        "signed": true,
+        "reason": null
+      },
+      "submission": {
+        "responseDiscarded": true
+      },
+      "unknownClassification": {
+        "state": "UNKNOWN",
+        "safeToRetry": false,
+        "reason": "ledger lookup errored/timed out after submission; the transaction may have landed"
+      },
+      "reissueAttempted": false,
+      "dualInvestigation": {
+        "ok": true,
+        "label": "DUAL_SOURCE_AGREE",
+        "sources": [
+          {
+            "name": "sdf-testnet",
+            "origin": "https://horizon-testnet.stellar.org",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 6431138,
+            "successful": true
+          },
+          {
+            "name": "tatum-testnet",
+            "origin": "https://stellar-testnet.gateway.tatum.io",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 6431138,
+            "successful": true
+          }
+        ]
+      },
+      "tracker": {
+        "finalState": "CONFIRMED"
+      },
+      "tx": {
+        "hash": "19afc7f494e4c65fc58a47ac1b27ade957a644f520d3265cafaf2f85dcf0e043",
+        "found": true,
+        "httpStatus": 200,
+        "successful": true,
+        "ledger": 6431138,
+        "createdAt": "2026-12-25T06:15:49Z",
+        "source": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+        "memo": "je-s3-my2liqi1",
+        "memoType": "text",
+        "operationCount": 1,
+        "operations": [
+          {
+            "type": "payment",
+            "source": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+            "to": "GBULZK5P4XREBMRAJ3EI2D2BQUIMAJUWFOJ3QSWI3D2PNZOAKUOZNLAP",
+            "amount": "3.0000000",
+            "asset": "XLM"
+          }
+        ],
+        "horizon": "https://horizon-testnet.stellar.org/transactions/19afc7f494e4c65fc58a47ac1b27ade957a644f520d3265cafaf2f85dcf0e043",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/19afc7f494e4c65fc58a47ac1b27ade957a644f520d3265cafaf2f85dcf0e043",
+        "judgeRefetch": [
+          "curl -sf https://horizon-testnet.stellar.org/transactions/19afc7f494e4c65fc58a47ac1b27ade957a644f520d3265cafaf2f85dcf0e043",
+          "curl -sf https://stellar-testnet.gateway.tatum.io/transactions/19afc7f494e4c65fc58a47ac1b27ade957a644f520d3265cafaf2f85dcf0e043"
+        ]
+      },
+      "dualSettlement": {
+        "settled": true,
+        "state": null,
+        "label": "DUAL_SOURCE_AGREE",
+        "outcome": "settled",
+        "sources": [
+          {
+            "name": "sdf-testnet",
+            "origin": "https://horizon-testnet.stellar.org",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 6431138,
+            "successful": true
+          },
+          {
+            "name": "tatum-testnet",
+            "origin": "https://stellar-testnet.gateway.tatum.io",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 6431138,
+            "successful": true
+          }
+        ],
+        "detail": null
+      },
+      "ledgerMemoCount": {
+        "memo": "je-s3-my2liqi1",
+        "totalTransactionsWithMemo": 1,
+        "successfulTransactionsWithMemo": 1,
+        "failedTransactionsWithMemo": 0,
+        "hashes": [
+          "19afc7f494e4c65fc58a47ac1b27ade957a644f520d3265cafaf2f85dcf0e043"
+        ]
+      }
+    },
+    {
+      "stage": 4,
+      "name": "RECOVERY: missing-trustline failure -> diagnosis -> recovery plan -> corrected payment settles once",
+      "payout": {
+        "sender": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+        "destination": "GC7E4NAYH2OSR26IZ6GXQJ4J7IOZKKJKCXY5WCRQZGROLCESSPMBRVVQ",
+        "asset": "PRST:GBU57HHRSEOA3OTAVHLP6XCEACY2F23ESYGHB5CZT5NFUYSQSN4R4RW3",
+        "amount": "10",
+        "memo": "je-s4-my2liqi1",
+        "idempotencyKey": "judge-e2e-s4-my2liqi1"
+      },
+      "validation": {
+        "shape": {
+          "ok": true,
+          "errors": []
+        },
+        "preflight": {
+          "verdict": "WILL FAIL",
+          "findingCodes": [
+            "op_no_trust",
+            "signer_threshold_met",
+            "sender_funded"
+          ],
+          "goIsNotGuarantee": true
+        }
+      },
+      "originalGate": {
+        "ok": false,
+        "warning": "DO NOT SIGN: simulation unsafe.",
+        "simulation": [
+          {
+            "step": 1,
+            "action": "sender_reissues_payments",
+            "predicted": "would_fail_atomically"
+          }
+        ],
+        "authorizationIssued": false
+      },
+      "walletRefusal": {
+        "signed": false,
+        "label": "DRAFT — DO NOT SIGN",
+        "reason": "no live signing authorization: a plain {ok:true} verdict, a serialized copy, or a gate run in another process does not authorize signing; run verifyBeforeSigning in this process"
+      },
+      "faultInjection": "operator deliberately bypassed the DO NOT SIGN gate with the disposable testnet key to create a real on-chain failure; labelled bypass, not a product path",
+      "failedTx": {
+        "hash": "8e17731350e2924e974d243015454ec1b416455b58a807ee6e6c27c14be129e1",
+        "found": true,
+        "httpStatus": 200,
+        "successful": false,
+        "ledger": 6431141,
+        "createdAt": "2026-12-25T06:16:04Z",
+        "source": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+        "memo": "je-s4-my2liqi1",
+        "memoType": "text",
+        "operationCount": 1,
+        "operations": [
+          {
+            "type": "payment",
+            "source": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+            "to": "GC7E4NAYH2OSR26IZ6GXQJ4J7IOZKKJKCXY5WCRQZGROLCESSPMBRVVQ",
+            "amount": "10.0000000",
+            "asset": "PRST:GBU57HHRSEOA3OTAVHLP6XCEACY2F23ESYGHB5CZT5NFUYSQSN4R4RW3"
+          }
+        ],
+        "horizon": "https://horizon-testnet.stellar.org/transactions/8e17731350e2924e974d243015454ec1b416455b58a807ee6e6c27c14be129e1",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/8e17731350e2924e974d243015454ec1b416455b58a807ee6e6c27c14be129e1",
+        "judgeRefetch": [
+          "curl -sf https://horizon-testnet.stellar.org/transactions/8e17731350e2924e974d243015454ec1b416455b58a807ee6e6c27c14be129e1",
+          "curl -sf https://stellar-testnet.gateway.tatum.io/transactions/8e17731350e2924e974d243015454ec1b416455b58a807ee6e6c27c14be129e1"
+        ]
+      },
+      "tracker": {
+        "finalState": "FAILED"
+      },
+      "diagnosis": {
+        "verdict": "failed",
+        "failureClasses": {
+          "op_no_trust": 1
+        }
+      },
+      "recoveryPlanSteps": [
+        {
+          "step": 1,
+          "action": "recipient_adds_trustline",
+          "signer": "GC7E4NAYH2OSR26IZ6GXQJ4J7IOZKKJKCXY5WCRQZGROLCESSPMBRVVQ",
+          "hasUnsignedXdr": true
+        },
+        {
+          "step": 2,
+          "action": "sender_reissues_payments",
+          "signer": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+          "hasUnsignedXdr": true
+        }
+      ],
+      "correctedGate": {
+        "ok": true,
+        "warning": "Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, hash, {network}).",
+        "simulation": [
+          {
+            "step": 1,
+            "action": "recipient_adds_trustline",
+            "predicted": "success"
+          },
+          {
+            "step": 2,
+            "action": "sender_reissues_payments",
+            "predicted": "success"
+          }
+        ],
+        "authorizationIssued": true
+      },
+      "trustlineTx": {
+        "hash": "8130c464112bc81fb41038739bb46d936b835405b928fa0edfd6c8d26a35059a",
+        "found": true,
+        "httpStatus": 200,
+        "successful": true,
+        "ledger": 6431142,
+        "createdAt": "2026-12-25T06:16:09Z",
+        "source": "GC7E4NAYH2OSR26IZ6GXQJ4J7IOZKKJKCXY5WCRQZGROLCESSPMBRVVQ",
+        "memo": null,
+        "memoType": "none",
+        "operationCount": 1,
+        "operations": [
+          {
+            "type": "change_trust",
+            "source": "GC7E4NAYH2OSR26IZ6GXQJ4J7IOZKKJKCXY5WCRQZGROLCESSPMBRVVQ",
+            "asset": "PRST:GBU57HHRSEOA3OTAVHLP6XCEACY2F23ESYGHB5CZT5NFUYSQSN4R4RW3",
+            "limit": "922337203685.4775807"
+          }
+        ],
+        "horizon": "https://horizon-testnet.stellar.org/transactions/8130c464112bc81fb41038739bb46d936b835405b928fa0edfd6c8d26a35059a",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/8130c464112bc81fb41038739bb46d936b835405b928fa0edfd6c8d26a35059a",
+        "judgeRefetch": [
+          "curl -sf https://horizon-testnet.stellar.org/transactions/8130c464112bc81fb41038739bb46d936b835405b928fa0edfd6c8d26a35059a",
+          "curl -sf https://stellar-testnet.gateway.tatum.io/transactions/8130c464112bc81fb41038739bb46d936b835405b928fa0edfd6c8d26a35059a"
+        ]
+      },
+      "correctedTx": {
+        "hash": "46fe33e71b9956fdca8c9889c47d277fb61868ffa0a7be5aed25fb6cf07d964a",
+        "found": true,
+        "httpStatus": 200,
+        "successful": true,
+        "ledger": 6431143,
+        "createdAt": "2026-12-25T06:16:14Z",
+        "source": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+        "memo": "je-s4-my2liqi1",
+        "memoType": "text",
+        "operationCount": 1,
+        "operations": [
+          {
+            "type": "payment",
+            "source": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A",
+            "to": "GC7E4NAYH2OSR26IZ6GXQJ4J7IOZKKJKCXY5WCRQZGROLCESSPMBRVVQ",
+            "amount": "10.0000000",
+            "asset": "PRST:GBU57HHRSEOA3OTAVHLP6XCEACY2F23ESYGHB5CZT5NFUYSQSN4R4RW3"
+          }
+        ],
+        "horizon": "https://horizon-testnet.stellar.org/transactions/46fe33e71b9956fdca8c9889c47d277fb61868ffa0a7be5aed25fb6cf07d964a",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/46fe33e71b9956fdca8c9889c47d277fb61868ffa0a7be5aed25fb6cf07d964a",
+        "judgeRefetch": [
+          "curl -sf https://horizon-testnet.stellar.org/transactions/46fe33e71b9956fdca8c9889c47d277fb61868ffa0a7be5aed25fb6cf07d964a",
+          "curl -sf https://stellar-testnet.gateway.tatum.io/transactions/46fe33e71b9956fdca8c9889c47d277fb61868ffa0a7be5aed25fb6cf07d964a"
+        ]
+      },
+      "dualSettlement": {
+        "settled": true,
+        "state": null,
+        "label": "DUAL_SOURCE_AGREE",
+        "outcome": "settled",
+        "sources": [
+          {
+            "name": "sdf-testnet",
+            "origin": "https://horizon-testnet.stellar.org",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 6431143,
+            "successful": true
+          },
+          {
+            "name": "tatum-testnet",
+            "origin": "https://stellar-testnet.gateway.tatum.io",
+            "ok": true,
+            "outcome": "evidence",
+            "ledger": 6431143,
+            "successful": true
+          }
+        ],
+        "detail": null
+      },
+      "destinationPrstBalanceAfter": 10,
+      "ledgerMemoCount": {
+        "memo": "je-s4-my2liqi1",
+        "totalTransactionsWithMemo": 2,
+        "successfulTransactionsWithMemo": 1,
+        "failedTransactionsWithMemo": 1,
+        "hashes": [
+          "46fe33e71b9956fdca8c9889c47d277fb61868ffa0a7be5aed25fb6cf07d964a",
+          "8e17731350e2924e974d243015454ec1b416455b58a807ee6e6c27c14be129e1"
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "name": "friendbot funded sender",
+      "ok": true,
+      "detail": "GBCHFRBT27YI73OPLCNHWVBBVK7JCDR6OWDX33QE6QP7TKN2FIRXBT2A xlm=10000"
+    },
+    {
+      "name": "friendbot funded destination",
+      "ok": true,
+      "detail": "GBULZK5P4XREBMRAJ3EI2D2BQUIMAJUWFOJ3QSWI3D2PNZOAKUOZNLAP xlm=10000"
+    },
+    {
+      "name": "friendbot funded issuer (PRST test asset)",
+      "ok": true,
+      "detail": "GBU57HHRSEOA3OTAVHLP6XCEACY2F23ESYGHB5CZT5NFUYSQSN4R4RW3 xlm=10000"
+    },
+    {
+      "name": "friendbot funded destination without trustline",
+      "ok": true,
+      "detail": "GC7E4NAYH2OSR26IZ6GXQJ4J7IOZKKJKCXY5WCRQZGROLCESSPMBRVVQ xlm=10000"
+    },
+    {
+      "name": "setup trustline settled",
+      "ok": true,
+      "detail": "hash=799bb20f3316075f234838271ee3cad924a61b36ccb28c46d9cfb11945bd7e03 ledger=6431132"
+    },
+    {
+      "name": "setup PRST funding settled",
+      "ok": true,
+      "detail": "hash=27ff6e7a52536a37be6f1a790da99ad1ab7915462deed0e4dc505a974855c901 ledger=6431133"
+    },
+    {
+      "name": "stage1 preflight GO + reserved + gate READY + signed",
+      "ok": true,
+      "detail": "hash=064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a"
+    },
+    {
+      "name": "stage1 settled on ledger + dual-source (SDF+Tatum) settlement proof",
+      "ok": true,
+      "detail": "hash=064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a ledger=6431135 label=DUAL_SOURCE_AGREE"
+    },
+    {
+      "name": "stage2 duplicate reserve (same idempotency key) rejected",
+      "ok": true,
+      "detail": "Reservation refused for GBULZK5P4XREBMRAJ3EI2D2BQUIMAJUWFOJ3QSWI3D2PNZOAKUOZNLAP (Already settled (tx 064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a) under this idempotency key; sending again would double-pay.); rolled back 0 reservation(s) from this call."
+    },
+    {
+      "name": "stage2 duplicate submission refused by tracker",
+      "ok": true,
+      "detail": "duplicate submission refused: already CONFIRMED; one payout, one submission"
+    },
+    {
+      "name": "stage2 exactly one payment on ledger for stage1 memo/key",
+      "ok": true,
+      "detail": "{\"memo\":\"je-s1-my2liqi1\",\"totalTransactionsWithMemo\":1,\"successfulTransactionsWithMemo\":1,\"failedTransactionsWithMemo\":0,\"hashes\":[\"064a80e597de1fa6882f0b7ab33f10ba7681e77314f1f99e92f88c665919fa4a\"]}"
+    },
+    {
+      "name": "stage3 preflight GO + gate READY + signed",
+      "ok": true,
+      "detail": "hash=19afc7f494e4c65fc58a47ac1b27ade957a644f520d3265cafaf2f85dcf0e043"
+    },
+    {
+      "name": "stage3 UNKNOWN after lost response, never safe to reissue",
+      "ok": true,
+      "detail": "ledger lookup errored/timed out after submission; the transaction may have landed"
+    },
+    {
+      "name": "stage3 UNKNOWN->CONFIRMED by dual-source hash investigation, settled, no duplicate",
+      "ok": true,
+      "detail": "hash=19afc7f494e4c65fc58a47ac1b27ade957a644f520d3265cafaf2f85dcf0e043 ledger=6431138 memoCount={\"memo\":\"je-s3-my2liqi1\",\"totalTransactionsWithMemo\":1,\"successfulTransactionsWithMemo\":1,\"failedTransactionsWithMemo\":0,\"hashes\":[\"19afc7f494e4c65fc58a47ac1b27ade957a644f520d3265cafaf2f85dcf0e043\"]}"
+    },
+    {
+      "name": "stage4 preflight predicts WILL FAIL (missing trustline)",
+      "ok": true,
+      "detail": "[\"op_no_trust\",\"signer_threshold_met\",\"sender_funded\"]"
+    },
+    {
+      "name": "stage4 final gate DO NOT SIGN + wallet adapter refuses",
+      "ok": true,
+      "detail": "simulation=[{\"step\":1,\"action\":\"sender_reissues_payments\",\"predicted\":\"would_fail_atomically\"}]"
+    },
+    {
+      "name": "stage4 payment failed on-chain op_no_trust, tracker FAILED",
+      "ok": true,
+      "detail": "hash=8e17731350e2924e974d243015454ec1b416455b58a807ee6e6c27c14be129e1 ledger=6431141"
+    },
+    {
+      "name": "stage4 recovery plan: trustline step + reissue step, both unsigned XDR",
+      "ok": true,
+      "detail": "recipient_adds_trustline,sender_reissues_payments"
+    },
+    {
+      "name": "stage4 corrected plan reserved (same key after FAILED proof) + gate READY",
+      "ok": true,
+      "detail": "gate=Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, hash, {network})."
+    },
+    {
+      "name": "stage4 recovery settles exactly once (1 failed + 1 successful, dual-source proof)",
+      "ok": true,
+      "detail": "hash=46fe33e71b9956fdca8c9889c47d277fb61868ffa0a7be5aed25fb6cf07d964a ledger=6431143 destPRST=10"
+    }
+  ],
+  "verdict": "PASS",
+  "checksSummary": {
+    "total": 20,
+    "passed": 20,
+    "failed": []
+  },
+  "limits": [
+    "Operator-run only: no external operator, customer, or adoption proven; external pilot count remains 0. Not production-ready, not mainnet.",
+    "Testnet only: friendbot XLM/PRST have no value; mainnet fees/congestion not represented.",
+    "Lost-response stage is a labelled simulation: the submit really lands, only the response is discarded. Recovery failure is a labelled operator gate-bypass fault injection.",
+    "Settlement in every stage required dual-source agreement (SDF + Tatum testnet); disagreement would have left the reservation UNKNOWN/unsettled (see docs/DUAL-HORIZON-LIVE-20261225.md).",
+    "One run, four stages, small amounts, single-host file guard. Judge refetch proves the recorded transactions exist with the recorded fields; duplicate/UNKNOWN/gate refusals are recorded operator evidence, not independently witnessed."
+  ]
+}
