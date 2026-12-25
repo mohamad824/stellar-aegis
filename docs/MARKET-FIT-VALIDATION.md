@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: bf3587d
+commit: 2bc9c34
 timestamp: 2026-12-25T19:43:35Z
 reproduction: npm run demo:a-g && npm run validate:independent -- --check
 result: market fit NOT_VERIFIED: pain evidenced from public data, pilot 0, willingness-to-pay not measured, no customer validation claimed

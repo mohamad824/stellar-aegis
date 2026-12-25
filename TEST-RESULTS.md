@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: bf3587d
-timestamp: 2026-12-25T09:35:00Z
+commit: 2bc9c34
+timestamp: 2026-12-25T20:40:00Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
-result: synchronized to anchor bf3587d (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 473 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
+result: synchronized to anchor 2bc9c34 (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 489 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -15,16 +15,31 @@ Machine-readable companion:
 [docs/INDEPENDENT-VALIDATION.json](docs/INDEPENDENT-VALIDATION.json).
 Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.md).
 One-command reproduction: `npm run validate` (expected judge:path
-4/4 PASS, JS suite: 473 pass / 0 fail / 18 skipped, Rust 62 pass /
+4/4 PASS, JS suite: 489 pass / 0 fail / 18 skipped, Rust 62 pass /
 0 fail, exit 0, `validation-report.json` written; see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)
 and its publication checklist).
 
+## Eliminate Top5 gaps at `2bc9c34` — 26 Dec 2026 (current)
+Evidence provenance manifest (23 artifacts, sha256/commit/timestamp/
+environment/classification, INDEPENDENT label forbidden, stale hashes
+fail the docs gate + CI), per-request CPU/PostgreSQL/network
+benchmarks with raw samples and repeated runs (PostgreSQL section
+SKIPPED_NO_POSTGRES locally, MEASURED in CI; network MEASURED
+read-only Horizon testnet; mapping-only baseline is a simulation,
+not SDP), multi-host security boundary + distributed failure tests
+(exactly-one-winner across instances/processes, replay after
+restart, fencing failover), Stellar end-to-end report compiled only
+from committed testnet evidence, buyer-problem mapping + pilot
+evaluation plan + market-fit ROI over labelled assumptions, judge
+30-second clarity, final readiness gate with clean-room mode.
+Operator-run; pilot 0, independent reviewer 0, not production-ready.
+
 ## Final competition hardening at `5529e69` — 25 Dec 2026 (current)
 ## Market-fit final refinement at `0224292` — 25 Dec 2026 (current)
 Current headline, operator-run, pilot 0, independent reviewer 0:
-JS suite: 473 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail
-(re-run during this docs sync: `npm test` 474 tests, 473 pass / 0
+JS suite: 489 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail
+(re-run during this docs sync: `npm test` 507 tests, 489 pass / 0
 fail / 18 skipped; `cargo test --manifest-path rust/Cargo.toml`
 62 pass / 0 fail). Anchor `5529e69` ("Final competition hardening:
 durable signing authorization registry, pilot feedback/timing,

@@ -2,15 +2,15 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 269fdfd
-timestamp: 2026-12-25T20:37:58.572Z
-reproduction: node scripts/final-readiness.mjs
-result: final readiness PASS (17/17 checks, mode standard); pilot 0, independent reviewer 0, not production-ready
+commit: 2bc9c34
+timestamp: 2026-12-25T20:40:50.664Z
+reproduction: node scripts/final-readiness.mjs --full
+result: final readiness PASS (19/19 checks, mode full); pilot 0, independent reviewer 0, not production-ready
 validation: operator-run
 -->
 
-Mode: **standard**. HEAD at run: `269fdfd382ae85985396e3022838367ba3517663`.
-Working tree dirty files at run: github/workflows/ci.yml, .github/workflows/docs-consistency.yml, .github/workflows/performance.yml, README.md, docs/DEMO-SCRIPT.md, docs/INDEX.md, docs/JUDGE-60-SECOND-DEMO.md, docs/MARKET-FIT.md, judge.html, package.json, scripts/docs-consistency.mjs, docs/BUYER-PROBLEM-MAPPING.md, docs/DISTRIBUTED-FAILURE-TESTS.md, docs/EVIDENCE-MANIFEST.json, docs/EVIDENCE-PROVENANCE.md, docs/FINAL-READINESS-REPORT.md, docs/MULTI-HOST-SECURITY-BOUNDARY.md, docs/PERFORMANCE-METHODOLOGY.md, docs/PERFORMANCE-RESULTS.json, docs/PILOT-EVALUATION-PLAN.md, docs/STELLAR-END-TO-END-REPORT.md, docs/validation-report.json, scripts/benchmark-cpu.mjs, scripts/benchmark-lib.mjs, scripts/benchmark-network.mjs, scripts/benchmark-postgres.mjs, scripts/evidence-manifest.mjs, scripts/final-readiness.mjs, scripts/stellar-e2e-report.mjs, test/multi-instance-failure.test.mjs, test/top5-gaps-eliminate.test.mjs.
+Mode: **full**. HEAD at run: `2bc9c34b5f24d0dddd10913c9d33cf9f94c4a951`.
+Working tree dirty files at run: LAIMS.md, DEMO.md, README.md, SECURITY.md, TEST-RESULTS.md, docs/EVIDENCE-MANIFEST.json, docs/EVIDENCE-METRICS.json, docs/FINAL-READINESS-AUDIT.md, docs/FINAL-READINESS-REPORT.md, docs/INDEPENDENT-VALIDATION.json, docs/INDEPENDENT-VALIDATION.md, docs/JUDGE-BRIEFING.md, docs/MARKET-FIT-VALIDATION.md, docs/MARKET_FIT_REPORT.md, docs/OPERATOR-PILOT-REPORT.md, docs/REVIEWER-RESULT-TEMPLATE.md, docs/TOP5_TECHNICAL_REPORT.md, docs/validation-report.json.
 Classification: OPERATOR-RUN. Pilot 0, independent reviewer 0,
 no security audit, not production-ready, video held, BUIDL not
 submitted by this script. A pass here is operator-run evidence,
@@ -35,6 +35,8 @@ never independent validation.
 | deliverable exists: docs/PILOT-EVALUATION-PLAN.md | PASS | docs/PILOT-EVALUATION-PLAN.md |
 | deliverable exists: docs/MARKET-FIT.md | PASS | docs/MARKET-FIT.md |
 | market-fit ROI labelled as assumptions, pilot 0 | PASS | ROI figures are labelled assumptions, not measured demand |
+| docs-consistency gate (incl. sync set + manifest) | PASS | exit 0: PASS   independent-validation/ (sync) / PASS   docs/EVIDENCE-MANIFEST.json (sync) / docs-consistency: checked=165 passed=116 exempt=49 failed=0 (max-age-days=30) |
+| judge:path 4/4 | PASS | exit 0: Repo: https://github.com/mohamad824/stellar-praesidium · Demo: https://mohamad824.github.io/stellar-praesidium/ / Testnet evidence (real, not contacted by this run): docs/TESTNET-EVIDENCE-10.json (real testnet, hash-chained, Soroban-anchored; referenced, not contacted by this run — see docs/TESTNET- |
 
 ## Remaining gaps (stated, not hidden)
 

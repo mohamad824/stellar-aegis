@@ -1,8 +1,8 @@
 {
   "kind": "stellar-praesidium/final-readiness-validation",
-  "generatedAt": "2026-12-25T20:37:58.572Z",
-  "commit": "269fdfd382ae85985396e3022838367ba3517663",
-  "mode": "standard",
+  "generatedAt": "2026-12-25T20:40:50.665Z",
+  "commit": "2bc9c34b5f24d0dddd10913c9d33cf9f94c4a951",
+  "mode": "full",
   "validation": "operator-run",
   "independent": false,
   "pilot": 0,
@@ -94,6 +94,16 @@
       "name": "market-fit ROI labelled as assumptions, pilot 0",
       "status": "PASS",
       "detail": "ROI figures are labelled assumptions, not measured demand"
+    },
+    {
+      "name": "docs-consistency gate (incl. sync set + manifest)",
+      "status": "PASS",
+      "detail": "exit 0: PASS   independent-validation/ (sync) | PASS   docs/EVIDENCE-MANIFEST.json (sync) | docs-consistency: checked=165 passed=116 exempt=49 failed=0 (max-age-days=30)"
+    },
+    {
+      "name": "judge:path 4/4",
+      "status": "PASS",
+      "detail": "exit 0: Repo: https://github.com/mohamad824/stellar-praesidium · Demo: https://mohamad824.github.io/stellar-praesidium/ | Testnet evidence (real, not contacted by this run): docs/TESTNET-EVIDENCE-10.json (real testnet, hash-chained, Soroban-anchored; referenced, not contacted by this run — see docs/TESTNET-"
     }
   ],
   "verdict": "PASS"
