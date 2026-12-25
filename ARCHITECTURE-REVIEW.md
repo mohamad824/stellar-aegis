@@ -1,4 +1,4 @@
-# Architecture Review — Stellar Aegis (25 Dec 2026, base `f63df66`)
+# Architecture Review — Stellar Praesidium (25 Dec 2026, base `f63df66`)
 
 Review of the architecture as built. Design description lives in
 ARCHITECTURE.md; this document judges it. Status throughout: pilot 0,
@@ -11,7 +11,7 @@ operator / SDP / wallet / x402 facilitator
   -> Validate   GateCheck preflight GO/RISKY/WILL FAIL + unsigned repair
   -> Execute    Duplicate Guard reservation + final gate
                 (verifyBeforeSigning) -> one-time signing authorization
-                -> human signer OUTSIDE Aegis signs + submits
+                -> human signer OUTSIDE Praesidium signs + submits
   -> Recover    monitor states (UNKNOWN held), diagnose, staged repair
                 verification, unsigned recovery plan, reconcile
   -> Verify     receipt + hash chain + bundle verifier + certificate
@@ -102,7 +102,7 @@ transactional (`UNIQUE(sender, idempotency_key)` arbiter).
 3. Move firewall/autopilot/certificate decisions into the Rust kernel
    or explicitly scope them as JS-layer policy; extend parity vectors
    either way.
-4. Sign certificates and policies (issuer key outside Aegis, verify
+4. Sign certificates and policies (issuer key outside Praesidium, verify
    inside) or rename to decision certificate until then.
 5. Optional dual-Horizon evidence mode with disagreement = UNKNOWN.
 6. Deprecate file/SQLite stores for anything beyond local dev, in

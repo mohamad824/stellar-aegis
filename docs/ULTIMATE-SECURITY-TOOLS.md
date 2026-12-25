@@ -261,7 +261,7 @@ osv-scanner scan source --lockfile package-lock.json \
   --lockfile contracts/aegis-anchor/Cargo.lock
 trivy fs --scanners vuln,secret,misconfig \
   --skip-dirs node_modules,rust/target .
-syft scan dir:. --source-name stellar-aegis --source-version 0.2.0 \
+syft scan dir:. --source-name stellar-praesidium --source-version 0.2.0 \
   --exclude './node_modules/**' --exclude './rust/target/**' \
   --exclude './rust/fuzz/**' -o cyclonedx-json=docs/sbom.cdx.json
 grype sbom:docs/sbom.cdx.json

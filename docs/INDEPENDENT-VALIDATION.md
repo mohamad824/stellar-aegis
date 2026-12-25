@@ -1,24 +1,24 @@
-# Independent validation — Stellar Aegis
+# Independent validation — Stellar Praesidium
 
 **Payment Assurance Infrastructure — Secure Every Payment. Recover Every Failure.**
 
 This document is the package an outside reviewer needs to reproduce,
-attack, and judge Stellar Aegis without help from its author. It is
+attack, and judge Stellar Praesidium without help from its author. It is
 written *for* independent validation; it is not itself independent
 validation.
 
 Status, stated plainly (25 Dec 2026):
 
-- **Customer pilot: 0.** No operator has run Aegis on a real payout.
+- **Customer pilot: 0.** No operator has run Praesidium on a real payout.
 - **No independent reviewer, no independent validation, no security
   audit.** Everything reproduced so far is operator-run.
 - **Traction: 0** (0 stars / 0 forks at time of writing).
 - PostgreSQL evidence is a **multi-client simulation against one real
   server** — not a production multi-server deployment, not physical
   partition/failover, not a database-server restart test.
-- Aegis never signs, never submits, holds no keys and no custody.
-  "Aegis Execute" is an unsigned handoff to the operator's human
-  signer outside Aegis.
+- Praesidium never signs, never submits, holds no keys and no custody.
+  "Praesidium Execute" is an unsigned handoff to the operator's human
+  signer outside Praesidium.
 
 If you run this package, please publish the result — pass or fail —
 with the exact commit, commands, and outputs. That publication is the
@@ -52,15 +52,15 @@ uncertain is never confirmed (`src/engines/submission-state.mjs`,
 
 ## 1. What is being validated
 
-Stellar Aegis is a closed loop around a Stellar payment, in four
-modules. GateCheck + SettleBack = Stellar Aegis.
+Stellar Praesidium is a closed loop around a Stellar payment, in four
+modules. GateCheck + SettleBack = Stellar Praesidium.
 
 | Module | Decision it makes | Where |
 |---|---|---|
-| Aegis Validate (GateCheck engine) | Preflight verdict GO / RISKY / WILL FAIL with reasons, unsigned repair plan per signer. GO is **not** a guarantee. | `stellar-gatecheck@2.1.7` dependency; verdict aggregation `rust/src/verdict.rs` |
-| Aegis Execute (unsigned handoff) | Anti-duplicate reservation (Duplicate Guard, idempotency-key bound) + final gate `verifyBeforeSigning` (sequence freshness + reservation binding). Failure = DRAFT — DO NOT SIGN, reservations released. | `rust/src/guard.rs`, `rust/src/gate.rs`, `rust/src/pg_store.rs`; JS `reservePlan` + `verifyBeforeSigning` |
-| Aegis Recover (SettleBack engine) | Per-operation diagnosis, staged repair verification, unsigned recovery plan, one-to-one reconciliation of expected vs on-chain. | `rust/src/diagnosis.rs`, `rust/src/recovery.rs`; JS mirror `src/engines/recovery-verification.mjs` |
-| Aegis Verify | Receipt binding verdict, gate, recovery, reconciliation; SHA-256 integrity, replay registry. Settlement proven from the ledger, never from a bare hash. | `rust/src/receipt.rs`, `rust/src/settlement.rs`; JS `src/evidence-receipt.mjs`, `src/engines/settlement.mjs` |
+| Praesidium Validate (GateCheck engine) | Preflight verdict GO / RISKY / WILL FAIL with reasons, unsigned repair plan per signer. GO is **not** a guarantee. | `stellar-gatecheck@2.1.7` dependency; verdict aggregation `rust/src/verdict.rs` |
+| Praesidium Execute (unsigned handoff) | Anti-duplicate reservation (Duplicate Guard, idempotency-key bound) + final gate `verifyBeforeSigning` (sequence freshness + reservation binding). Failure = DRAFT — DO NOT SIGN, reservations released. | `rust/src/guard.rs`, `rust/src/gate.rs`, `rust/src/pg_store.rs`; JS `reservePlan` + `verifyBeforeSigning` |
+| Praesidium Recover (SettleBack engine) | Per-operation diagnosis, staged repair verification, unsigned recovery plan, one-to-one reconciliation of expected vs on-chain. | `rust/src/diagnosis.rs`, `rust/src/recovery.rs`; JS mirror `src/engines/recovery-verification.mjs` |
+| Praesidium Verify | Receipt binding verdict, gate, recovery, reconciliation; SHA-256 integrity, replay registry. Settlement proven from the ledger, never from a bare hash. | `rust/src/receipt.rs`, `rust/src/settlement.rs`; JS `src/evidence-receipt.mjs`, `src/engines/settlement.mjs` |
 
 Architecture rule a reviewer should test, not trust: the Rust kernel
 (`rust/`, crate `aegis-kernel`) is the authoritative decision engine;
@@ -82,17 +82,17 @@ additional dependencies.
    recovery state, receipt. If evidence can be tampered with or
    replayed, an operator (or auditor) can be made to believe a
    payment settled, or is safe to reissue, when it is not.
-4. **The signer's attention** — the human signer outside Aegis is the
-   last control. Aegis must never present a stale, unverified, or
+4. **The signer's attention** — the human signer outside Praesidium is the
+   last control. Praesidium must never present a stale, unverified, or
    ambiguous payment as ready to sign.
 
-Aegis holds **no keys and no custody**, so key theft from Aegis is
+Praesidium holds **no keys and no custody**, so key theft from Praesidium is
 out of scope by construction — a reviewer should verify that claim
 by code inspection (see §7), not accept it.
 
 ### 2.2 Adversaries and failure sources
 
-| # | Threat / failure | Example | Aegis control under test |
+| # | Threat / failure | Example | Praesidium control under test |
 |---|---|---|---|
 | T1 | Duplicate submission by retry, double-click, queue redelivery, or two workers racing | Same payout submitted twice; recipient paid twice | Reservation bound to `(sender, idempotency_key)`; PostgreSQL `UNIQUE(sender, idempotency_key)`; concurrent races must yield exactly one winner |
 | T2 | Stale state between preflight and signing | Trustline removed, balance drained, sequence consumed after a GO verdict | Final gate re-checks sequence freshness + reservation binding immediately before signing; missing sequence metadata fails closed (UNVERIFIED → DRAFT — DO NOT SIGN) |
@@ -102,11 +102,11 @@ by code inspection (see §7), not accept it.
 | T6 | Infrastructure failure mid-flight | PostgreSQL unreachable, connection killed, partition, rollback, reservation expiry | Fail-closed behaviour: no reservation, no signing handoff; partition heal must be blocked by the existing winner; expiration/rollback/reconnect semantics tested against real PostgreSQL |
 | T7 | Malicious or buggy caller | Missing idempotency key, key reuse with different payout details, unknown failure class, malformed evidence | Missing-key similarity collapses to one winner; conflicting settlement evidence rejected; unknown classes = manual review; malformed/stale/unknown evidence fails closed |
 | T8 | Transport lying or lagging | Horizon returns stale, partial, or error responses; evidence older than the caller's max-age | Evidence collector distinguishes exists / missing (404) / unknown (timeout/error); unknown is never treated as missing or as OK; freshness bounded by caller max-age |
-| T9 | Compromised or careless operator | Operator signs despite DRAFT, reissues manually, supplies a wrong hash | Out of Aegis's control by design (no custody); Aegis's duty is to make the unsafe state unmissable (DRAFT — DO NOT SIGN) and the evidence tamper-evident. See §8. |
+| T9 | Compromised or careless operator | Operator signs despite DRAFT, reissues manually, supplies a wrong hash | Out of Praesidium's control by design (no custody); Praesidium's duty is to make the unsafe state unmissable (DRAFT — DO NOT SIGN) and the evidence tamper-evident. See §8. |
 
 ### 2.3 Out of scope
 
-- Compromise of the operator's signing keys, wallet, or host. Aegis
+- Compromise of the operator's signing keys, wallet, or host. Praesidium
   has no keys to steal; it cannot protect keys it never sees.
 - Stellar network consensus safety, Horizon correctness beyond
   freshness/unknown handling (T8), and Stellar SDK correctness.
@@ -120,13 +120,13 @@ by code inspection (see §7), not accept it.
 A reviewer should challenge each of these; the design depends on
 them.
 
-1. **The human signer actually gates.** Aegis's final gate only
+1. **The human signer actually gates.** Praesidium's final gate only
    protects a signer who refuses to sign a DRAFT. If operators sign
    anyway, T2/T3 protections are void.
 2. **Idempotency keys are stable per intended payout.** Exactly-once
    is per `(sender, idempotency_key)`. A caller that mints a fresh
    key on every retry defeats duplicate prevention — that is a
-   caller bug Aegis cannot detect. (Missing keys are collapsed by
+   caller bug Praesidium cannot detect. (Missing keys are collapsed by
    similarity as a partial mitigation, tested in CI.)
 3. **One logical reservation store.** All workers that can submit a
    given payout must share the same PostgreSQL reservation store.
@@ -171,8 +171,8 @@ Run from a clean clone. Do not reuse an existing `node_modules/` or
 `rust/target/` — a clean tree is part of the claim.
 
 ```bash
-git clone https://github.com/mohamad824/stellar-aegis
-cd stellar-aegis
+git clone https://github.com/mohamad824/stellar-praesidium
+cd stellar-praesidium
 git rev-parse HEAD            # record this; results are per-commit
 
 # --- JavaScript suite (45 tests: unit, critical-fixes, security
@@ -322,14 +322,14 @@ command, and full output — including deviations you consider minor.
 - **Dependency audit is point-in-time.** `npm audit` / `cargo audit`
   in CI report known advisories at run time; a clean audit is not a
   supply-chain guarantee.
-- **Horizon freshness bound.** Aegis cannot prove evidence the
+- **Horizon freshness bound.** Praesidium cannot prove evidence the
   transport did not fetch; freshness is bounded by the caller's
   max-age and Horizon's own lag.
 - **Ambiguous identical rows** in reconciliation need a memo or
-  idempotency key to disambiguate; without one, Aegis escalates
+  idempotency key to disambiguate; without one, Praesidium escalates
   rather than guesses — correct, but operationally manual.
 - **Not production-ready** until independently reviewed and piloted.
-  Do not put real payout volume through Aegis on the strength of
+  Do not put real payout volume through Praesidium on the strength of
   this document.
 
 ### 8.2 Failed / skipped (what is *not* in the evidence)
@@ -340,8 +340,8 @@ command, and full output — including deviations you consider minor.
   **not run** (simulated connection interruption/partition only).
 - Load/throughput testing: **not run.** No latency or TPS claim is
   made anywhere; reject any reading of this project that implies one.
-- Mainnet value transfer end-to-end: **not run.** Aegis never signs
-  or submits, so there is no Aegis-executed mainnet payment to cite.
+- Mainnet value transfer end-to-end: **not run.** Praesidium never signs
+  or submits, so there is no Praesidium-executed mainnet payment to cite.
 - If you reproduce and any suite is skipped (especially PostgreSQL
   without `AEGIS_PG_URL`), record it as **skipped**, not passed.
 
@@ -361,7 +361,7 @@ command, and full output — including deviations you consider minor.
 ## 9. Async replication data-loss window
 
 This deserves its own section because it is the easiest way to
-deploy Aegis "correctly" and still double-pay.
+deploy Praesidium "correctly" and still double-pay.
 
 The exactly-once property rests on the reservation row: once
 `(sender, idempotency_key)` is committed, every duplicate attempt is
@@ -384,7 +384,7 @@ trouble. Inside that window:
    redelivery of P now finds no reservation, reserves cleanly,
    passes the gate, and the signer — seeing a legitimate-looking
    ready payment — signs again. **Recipient paid twice**, and every
-   individual Aegis check behaved as designed.
+   individual Praesidium check behaved as designed.
 
 The same window applies in reverse to settlement records: a lost
 "settled" record makes a settled payout look unsettled, inviting a
@@ -425,7 +425,7 @@ Publish, anywhere public and linkable:
    stated limits" and "could not reproduce X" are both successful
    validations of this package's purpose.
 
-Until such a report exists, the correct summary of Stellar Aegis
+Until such a report exists, the correct summary of Stellar Praesidium
 remains: **operator-verified, pilot 0, no independent reviewer, no
 audit, single-server simulation — promising, unproven.**
 

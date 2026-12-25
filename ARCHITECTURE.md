@@ -1,11 +1,11 @@
-# Architecture — Stellar Aegis
+# Architecture — Stellar Praesidium
 
 **Payment Assurance Infrastructure — Secure Every Payment. Recover Every Failure.**
 
-GateCheck + SettleBack = Stellar Aegis. One closed loop, one receipt:
-Validate → Execute (unsigned handoff) → Recover → Verify. Aegis sits
+GateCheck + SettleBack = Stellar Praesidium. One closed loop, one receipt:
+Validate → Execute (unsigned handoff) → Recover → Verify. Praesidium sits
 beside SDP, wallets and x402 facilitators; it does not replace them.
-No custody, no keys, no signing, no submission anywhere in Aegis.
+No custody, no keys, no signing, no submission anywhere in Praesidium.
 
 Status: customer pilot 0, no independent reviewer/audit, traction 0
 (see [CLAIMS.md](CLAIMS.md)). This document describes the design as
@@ -16,22 +16,22 @@ built and tested, including its honest boundaries.
 ```mermaid
 flowchart TD
     OP[Operator / PSP / SDP / x402 facilitator] -->|payout + stable idempotency key| VAL
-    subgraph AEGIS[Stellar Aegis — no custody, no keys]
-        VAL[Aegis Validate<br/>GateCheck engine<br/>GO / RISKY / WILL FAIL + unsigned repair]
+    subgraph AEGIS[Stellar Praesidium — no custody, no keys]
+        VAL[Praesidium Validate<br/>GateCheck engine<br/>GO / RISKY / WILL FAIL + unsigned repair]
         RES[Duplicate Guard reservation<br/>sender + idempotency_key<br/>PostgreSQL UNIQUE arbiter]
         GATE[Final gate verifyBeforeSigning<br/>sequence freshness + simulation<br/>+ reservation binding + XDR binding]
         AUTH[One-time signing authorization<br/>in-process, envelope burned on consume]
         DET[Monitor / detector<br/>NOT_SUBMITTED SUBMITTED PENDING<br/>CONFIRMED FAILED UNKNOWN]
-        REC[Aegis Recover<br/>SettleBack engine: diagnose per op<br/>staged repair verification<br/>unsigned recovery plan]
+        REC[Praesidium Recover<br/>SettleBack engine: diagnose per op<br/>staged repair verification<br/>unsigned recovery plan]
         RECON[Reconciliation<br/>expected vs on-chain one-to-one]
-        VER[Aegis Verify<br/>receipt: SHA-256 integrity<br/>+ replay registry]
+        VER[Praesidium Verify<br/>receipt: SHA-256 integrity<br/>+ replay registry]
         VAL --> RES --> GATE --> AUTH
         DET -->|FAILED only| REC
         REC -->|reissue-eligible, fresh evidence| RES
         DET --> RECON --> VER
         GATE --> VER
     end
-    AUTH -->|unsigned XDR, exactly once| SIGNER[Human signer / wallet<br/>outside Aegis]
+    AUTH -->|unsigned XDR, exactly once| SIGNER[Human signer / wallet<br/>outside Praesidium]
     SIGNER -->|sign + submit| STELLAR[Stellar network]
     STELLAR -->|Horizon read-only evidence| DET
     VAL -.->|read-only| HORIZON[Horizon]
@@ -42,15 +42,15 @@ ASCII fallback (same flow):
 
 ```
 operator payout (+ idempotency key)
-  -> Aegis Validate (GateCheck): GO/RISKY/WILL FAIL + unsigned repair
+  -> Praesidium Validate (GateCheck): GO/RISKY/WILL FAIL + unsigned repair
   -> Duplicate Guard reservation (sender+key; PostgreSQL UNIQUE)
   -> Final gate: sequence freshness + simulation + reservation binding
                  + XDR-to-plan binding under pinned network
   -> one-time signing authorization (envelope burned on consume)
-  -> human signer / wallet OUTSIDE Aegis signs + submits
+  -> human signer / wallet OUTSIDE Praesidium signs + submits
   -> Monitor: NOT_SUBMITTED/SUBMITTED/PENDING/CONFIRMED/FAILED/UNKNOWN
-       CONFIRMED -> reconcile -> Aegis Verify receipt
-       FAILED    -> Aegis Recover (diagnose, staged repair verification,
+       CONFIRMED -> reconcile -> Praesidium Verify receipt
+       FAILED    -> Praesidium Recover (diagnose, staged repair verification,
                     unsigned plan) -> reserve -> final gate -> signer
        UNKNOWN/PENDING -> hold, investigate; NEVER reissue
 ```
@@ -59,10 +59,10 @@ operator payout (+ idempotency key)
 
 | Module | Decision | Rust kernel (authoritative) | JS transport |
 |---|---|---|---|
-| Aegis Validate | preflight verdict + unsigned repair | `rust/src/verdict.rs` aggregation | `stellar-gatecheck@2.1.7`, `src/aegis.mjs` |
-| Aegis Execute (unsigned handoff) | reservation + final gate | `rust/src/guard.rs`, `gate.rs`, `pg_store.rs` | `src/engines/guard.mjs`, `planner.mjs`, `src/signing-gate.mjs` (XDR byte binding), `src/integrations.mjs` wallet adapter |
-| Aegis Recover | diagnosis, staged repair verification, recovery plan, reconciliation | `rust/src/diagnosis.rs`, `recovery.rs`, `settlement.rs`, `submission.rs` | `src/engines/root-cause.mjs`, `recovery-verification.mjs`, `submission-state.mjs`, `reconciler.mjs`, `detector.mjs` |
-| Aegis Verify | receipt integrity + replay | `rust/src/receipt.rs`, `evidence.rs` | `src/evidence-receipt.mjs` |
+| Praesidium Validate | preflight verdict + unsigned repair | `rust/src/verdict.rs` aggregation | `stellar-gatecheck@2.1.7`, `src/aegis.mjs` |
+| Praesidium Execute (unsigned handoff) | reservation + final gate | `rust/src/guard.rs`, `gate.rs`, `pg_store.rs` | `src/engines/guard.mjs`, `planner.mjs`, `src/signing-gate.mjs` (XDR byte binding), `src/integrations.mjs` wallet adapter |
+| Praesidium Recover | diagnosis, staged repair verification, recovery plan, reconciliation | `rust/src/diagnosis.rs`, `recovery.rs`, `settlement.rs`, `submission.rs` | `src/engines/root-cause.mjs`, `recovery-verification.mjs`, `submission-state.mjs`, `reconciler.mjs`, `detector.mjs` |
+| Praesidium Verify | receipt integrity + replay | `rust/src/receipt.rs`, `evidence.rs` | `src/evidence-receipt.mjs` |
 
 Surfaces: SDK `src/index.mjs`, CLI `bin/aegis.mjs`, MCP stdio
 `bin/aegis-mcp.mjs` (read/decision tools only), REST `src/rest.mjs`
@@ -126,8 +126,8 @@ ledger evidence, revalidated immediately before reissue.
 - **Trusted only after verification:** envelope bytes (bound to
   plan), ledger evidence (exact operation proof), reservation store
   (unique constraint), receipt digests (recomputed).
-- **Outside Aegis by design:** signing keys, wallet, submission,
-  the operator's decision to sign. Aegis makes the unsafe state
+- **Outside Praesidium by design:** signing keys, wallet, submission,
+  the operator's decision to sign. Praesidium makes the unsafe state
   unmissable (DRAFT — DO NOT SIGN); it cannot stop out-of-band
   signing. See [THREAT-MODEL.md](THREAT-MODEL.md).
 

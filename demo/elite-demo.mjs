@@ -42,7 +42,7 @@ export async function runEliteDemo({ log = () => {} } = {}) {
     log(`[${steps.length}] ${name}: ${detail}`);
   };
   const check = (cond, msg) => { if (!cond) throw new Error(`elite demo assertion failed: ${msg}`); };
-  log('Stellar Aegis elite demo — SIMULATION (offline, testnet passphrase,');
+  log('Stellar Praesidium elite demo — SIMULATION (offline, testnet passphrase,');
   log('nothing signed/submitted/settled, no network). Three signatures, one flow.');
 
   const intent = { source: f.source, destination: f.destination,

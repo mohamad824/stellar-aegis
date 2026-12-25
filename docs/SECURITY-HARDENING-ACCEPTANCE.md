@@ -1,4 +1,4 @@
-# Stellar Aegis — Security Hardening Acceptance (24 Dec 2026)
+# Stellar Praesidium — Security Hardening Acceptance (24 Dec 2026)
 
 Operator-run verification; not independent validation, not a customer
 pilot, not production multi-host proof.

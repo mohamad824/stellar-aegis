@@ -2,7 +2,7 @@
 name = "aegis-anchor"
 version = "0.1.0"
 edition = "2021"
-description = "Stellar Aegis evidence-hash anchor (Soroban, testnet)"
+description = "Stellar Praesidium evidence-hash anchor (Soroban, testnet)"
 license = "MIT"
 
 [lib]

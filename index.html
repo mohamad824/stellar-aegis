@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230b1020%27/%3E%3Cpath d=%27M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4z%27 fill=%27%236ee7a0%27/%3E%3C/svg%3E">
-<title>Stellar Aegis — Secure Every Payment. Recover Every Failure.</title>
+<title>Stellar Praesidium — Secure Every Payment. Recover Every Failure.</title>
 <style>
 :root{--bg:#0b1020;--card:#141a33;--line:#2a3468;--fg:#e8ecf8;--mut:#9aa7cc;--acc:#6ee7a0;--warn:#ffd166;--bad:#ff7b7b}
 *{box-sizing:border-box}body{font-family:system-ui;background:var(--bg);color:var(--fg);margin:0;padding:32px;max-width:1100px;margin:auto}
@@ -17,9 +17,9 @@ a{color:#8ab4ff}.GO{color:var(--acc)}.WILL_FAIL{color:var(--bad)}.RISKY,.UNVERIF
 @media(max-width:640px){body{padding:16px}h1{font-size:32px}}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
 </style></head><body><main>
-<h1>Stellar Aegis</h1>
+<h1>Stellar Praesidium</h1>
 <p class="tag">Secure Every Payment. Recover Every Failure.</p>
-<p><b>Payment Assurance Infrastructure</b> — GateCheck + SettleBack = Stellar Aegis.
+<p><b>Payment Assurance Infrastructure</b> — GateCheck + SettleBack = Stellar Praesidium.
 Validate → Execute (unsigned handoff, no custody, no keys, never signs/submits) →
 Monitor → Recover → Verify. One closed loop, one receipt chain.</p>
 <p><b>This page runs the production engine in your browser</b>
@@ -30,7 +30,7 @@ live from scenario inputs, never hardcoded. Testnet rows are fetched from
 the committed evidence file; hashes link to Horizon/explorer.</p>
 <div class="grid">
 <div class="card"><h3>Validate</h3><p>Deterministic GO / RISKY / WILL_FAIL / UNVERIFIED with reason codes, evidence expiry, remediation. GO is not a guarantee.</p></div>
-<div class="card"><h3>Execute</h3><p>Anti-duplicate reservation + final gate + one-time signing authorization. Operator signs outside Aegis.</p></div>
+<div class="card"><h3>Execute</h3><p>Anti-duplicate reservation + final gate + one-time signing authorization. Operator signs outside Praesidium.</p></div>
 <div class="card"><h3>Monitor</h3><p>Polling (not real-time): submitted / pending / expired / sequence change / uncertain / duplicate alerts, bounded backoff.</p></div>
 <div class="card"><h3>Recover</h3><p>Restart-resumable state machine. UNKNOWN never reissues; success only from ledger proof.</p></div>
 <div class="card"><h3>Verify</h3><p>SHA-256 hash chain, standalone CLI + browser portal. Internal receipt ≠ proof of payment.</p></div>

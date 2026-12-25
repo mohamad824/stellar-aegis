@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Stellar Aegis MCP server (stdio JSON-RPC, newline-delimited).
+// Stellar Praesidium MCP server (stdio JSON-RPC, newline-delimited).
 // Decision/read tools only: no signing, no submission, no keys.
 import { createInterface } from 'node:readline';
 import { handleMcpRequest } from '../src/integrations.mjs';

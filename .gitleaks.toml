@@ -3,7 +3,7 @@
 # gates. The one historical hit was a test fixture in
 # test/negative-auth.test.mjs, annotated inline with gitleaks:allow
 # at the exact line — no path-wide secret allowlist exists here.
-title = 'stellar-aegis gitleaks'
+title = 'stellar-praesidium gitleaks'
 
 [extend]
 useDefault = true

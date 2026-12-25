@@ -1,4 +1,4 @@
-# Stellar Aegis — Final Security & Production Hardening
+# Stellar Praesidium — Final Security & Production Hardening
 
 **Payment Assurance Infrastructure — Secure Every Payment. Recover Every Failure.**
 
@@ -83,7 +83,7 @@ persistence, connection interruption via backend termination
 `PG ... EXECUTED` prove execution, never silent skip (missing
 `AEGIS_PG_URL` in CI is a hard failure).
 
-GitHub Actions: https://github.com/mohamad824/stellar-aegis/actions/runs/51584143703
+GitHub Actions: https://github.com/mohamad824/stellar-praesidium/actions/runs/51584143703
 (all jobs success: JS Node 22.13.0 + 24, rust-kernel fmt/clippy/tests/
 doc, rust-postgres against real PostgreSQL 17).
 
@@ -104,7 +104,7 @@ doc, rust-postgres against real PostgreSQL 17).
   of a real cluster, or database-server restart (reconnect persistence
   and backend termination are tested; server restart is not claimed).
 - Horizon evidence freshness is bounded by the caller's max-age;
-  Aegis cannot prove evidence the transport did not fetch.
+  Praesidium cannot prove evidence the transport did not fetch.
 - Not production-ready until independently reviewed and piloted.
 
 ## Independent validation checklist

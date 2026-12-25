@@ -4,7 +4,7 @@ version = "0.2.0"
 edition = "2021"
 default-run = "aegis-kernel"
 license = "MIT"
-description = "Stellar Aegis decision kernel in Rust — Secure Every Payment. Recover Every Failure. Verdict, anti-duplicate reservation, final gate, diagnosis and recovery decision. No custody, no keys, no signing, no execution."
+description = "Stellar Praesidium decision kernel in Rust — Secure Every Payment. Recover Every Failure. Verdict, anti-duplicate reservation, final gate, diagnosis and recovery decision. No custody, no keys, no signing, no execution."
 
 [dependencies]
 

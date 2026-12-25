@@ -1,4 +1,4 @@
-# Independent validation package — Stellar Aegis
+# Independent validation package — Stellar Praesidium
 
 **Secure Every Payment. Recover Every Failure.**
 
@@ -10,8 +10,8 @@ reproduction is not independent validation.
 ## Reproduce (clean clone)
 
 ```
-git clone https://github.com/mohamad824/stellar-aegis
-cd stellar-aegis
+git clone https://github.com/mohamad824/stellar-praesidium
+cd stellar-praesidium
 npm install && npm test          # JS suite incl. P2 property/fault/replay tests
 cargo test --manifest-path rust/Cargo.toml   # Rust kernel
 printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | node bin/aegis-mcp.mjs

@@ -1,4 +1,4 @@
-# Demo — Stellar Aegis
+# Demo — Stellar Praesidium
 
 Judge one-pager: [`docs/JUDGE-BRIEFING.md`](docs/JUDGE-BRIEFING.md).
 Video held by Zul; everything below is runnable without it.
@@ -12,7 +12,7 @@ node demo/judge-demo.mjs --offline  # no network; scenario 9 = UNVERIFIED
 node demo/judge-demo.mjs --json     # machine-readable result
 ```
 
-Scenarios run the production engines in `src/` (no Aegis mocks) and
+Scenarios run the production engines in `src/` (no Praesidium mocks) and
 print PASS / UNVERIFIED / FAIL with per-scenario timing; exit 1 on any
 FAIL. Scenarios 1–8 are offline with deterministic fixture evidence
 (labelled simulated where account/ledger evidence is fixture data):

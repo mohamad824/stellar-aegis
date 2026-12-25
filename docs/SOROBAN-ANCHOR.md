@@ -1,6 +1,6 @@
-# Soroban evidence anchor — Stellar Aegis (testnet)
+# Soroban evidence anchor — Stellar Praesidium (testnet)
 
-A small Soroban contract that anchors an Aegis evidence hash on-chain:
+A small Soroban contract that anchors an Praesidium evidence hash on-chain:
 first-write-wins, one authorized submitter, duplicate hashes rejected.
 Source: [`contracts/aegis-anchor/`](../contracts/aegis-anchor/) (Rust,
 soroban-sdk 30.1.0). Deploy/anchor script:

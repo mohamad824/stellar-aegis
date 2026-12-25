@@ -1,6 +1,6 @@
 # Testnet deployment — Soroban evidence anchor
 
-Stellar Aegis anchors one evidence hash in a small Soroban contract on
+Stellar Praesidium anchors one evidence hash in a small Soroban contract on
 **Stellar testnet only** (not mainnet): first-write-wins, one authorized
 submitter, duplicate hashes rejected. Source:
 [`contracts/aegis-anchor/`](../contracts/aegis-anchor/) (Rust,

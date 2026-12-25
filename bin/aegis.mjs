@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Stellar Aegis — Secure Every Payment. Recover Every Failure.
+// Stellar Praesidium — Secure Every Payment. Recover Every Failure.
 import { preflight, closedLoop, TAGLINE } from '../src/aegis.mjs';
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === '--version') console.log('stellar-aegis 0.2.0');
@@ -19,7 +19,7 @@ else if (cmd === 'rest') {
   const port = Number(args[0] || process.env.PORT || 8787);
   const host = process.env.HOST || '127.0.0.1';
   try { assertRestExposure(host, process.env.AEGIS_API_KEY || null); }
-  catch (e) { console.error(`Stellar Aegis REST refused: ${e.message}`); process.exit(2); }
+  catch (e) { console.error(`Stellar Praesidium REST refused: ${e.message}`); process.exit(2); }
   // Multi-instance duplicate protection needs a SHARED guard store:
   // AEGIS_GUARD_DB=/path/guard.db points every instance at one SQLite
   // file (WAL + UNIQUE arbitrates). Without it each process has its
@@ -33,7 +33,7 @@ else if (cmd === 'rest') {
   }
   const server = createAegisServer({ apiKey: process.env.AEGIS_API_KEY || null, guard });
   server.listen(port, host, () => console.log(
-    `Stellar Aegis REST on http://${host}:${port} (GET /health; no sign/submit endpoint; AEGIS_API_KEY ${process.env.AEGIS_API_KEY ? 'required' : 'not set — local use only'}; guard ${guard ? `shared SQLite ${process.env.AEGIS_GUARD_DB}` : 'IN-MEMORY single-instance only — duplicates across instances are NOT prevented; set AEGIS_GUARD_DB for multi-instance'})`));
+    `Stellar Praesidium REST on http://${host}:${port} (GET /health; no sign/submit endpoint; AEGIS_API_KEY ${process.env.AEGIS_API_KEY ? 'required' : 'not set — local use only'}; guard ${guard ? `shared SQLite ${process.env.AEGIS_GUARD_DB}` : 'IN-MEMORY single-instance only — duplicates across instances are NOT prevented; set AEGIS_GUARD_DB for multi-instance'})`));
 }
 else if (cmd === 'benchmark') {
   const { runBenchmarks, formatBenchmarkMarkdown } = await import('../src/benchmark.mjs');
@@ -52,4 +52,4 @@ else if (cmd === 'verify') { // aegis verify <evidence-bundle> — structured re
   const r = spawnSync(process.execPath, [new URL('./aegis-verify.mjs', import.meta.url).pathname, ...args], { stdio: 'inherit' });
   process.exit(r.status ?? 3);
 }
-else console.log(`Stellar Aegis — ${TAGLINE}\nUsage: aegis check <destination> <amount> [CODE:ISSUER] | aegis recover <txHash> | aegis demo [--json] | aegis rest [port] | aegis benchmark [--quick] | aegis verify <evidence-bundle>`);
+else console.log(`Stellar Praesidium — ${TAGLINE}\nUsage: aegis check <destination> <amount> [CODE:ISSUER] | aegis recover <txHash> | aegis demo [--json] | aegis rest [port] | aegis benchmark [--quick] | aegis verify <evidence-bundle>`);

@@ -7,7 +7,7 @@ and test/top5-parity.test.mjs — identical constants):
 - Lifecycle transitions DRAFT..RELEASED identical tables both sides;
   UNKNOWN never returns to DRAFT/reissue.
 - Hash chain: canonical JSON (sorted keys, no whitespace), entry hash =
-  SHA256("stellar-aegis/chain/v1\n" + canonical(entry-without-hash)),
+  SHA256("stellar-praesidium/chain/v1\n" + canonical(entry-without-hash)),
   genesis prev = 64 zeros. Same vector hashes both languages.
 - Amounts: stroops i128/BigInt, >7 decimals rejected, never float.
 - Receipt canonical bytes/digest: pre-existing cross-language vector.

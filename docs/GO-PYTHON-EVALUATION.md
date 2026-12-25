@@ -1,6 +1,6 @@
-# Go / Python Evaluation — Stellar Aegis (25 Dec 2026, base `f63df66`)
+# Go / Python Evaluation — Stellar Praesidium (25 Dec 2026, base `f63df66`)
 
-Question: should Aegis add Go and/or Python implementations?
+Question: should Praesidium add Go and/or Python implementations?
 Decision: **Python yes, as read-only verification tooling only
 (`tools/verify_evidence.py`). Go no — not without a measured reason.**
 Pilot 0 and reviewer 0 frame everything below: language sprawl is a
@@ -26,7 +26,7 @@ cost paid by a team that has not yet bought its first user.
   certificates) wait.
 - **What Go genuinely offers** — single-binary distribution, strong
   concurrency ergonomics, a large infra-operator audience — is real
-  but generic. None of it addresses a measured Aegis limitation
+  but generic. None of it addresses a measured Praesidium limitation
   today: distribution is npm + cargo, concurrency correctness is
   already anchored in PostgreSQL, and operators integrate via
   SDK/REST/MCP, not by recompiling the kernel.
@@ -58,7 +58,7 @@ evidence bundles and chain exports, tested against
 - **Limits, stated:** canonical-JSON float formatting can differ
   from JS for non-integer chain payloads (payloads here are
   int/string/bool); freshness classification mirrors the JS verifier
-  (EXPIRED is distinct from INVALID); like every Aegis verifier it
+  (EXPIRED is distinct from INVALID); like every Praesidium verifier it
   proves integrity, not payment — ledger hashes must be checked on
   Horizon/explorer, and a rewritten bundle needs an anchored head.
 

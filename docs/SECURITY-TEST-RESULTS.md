@@ -1,4 +1,4 @@
-# Security test results — Stellar Aegis (24 Dec 2026)
+# Security test results — Stellar Praesidium (24 Dec 2026)
 Operator-run, not an independent audit. Pilot 0, no independent reviewer.
 
 ## Confirmed & fixed in this upgrade

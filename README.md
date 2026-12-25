@@ -1,40 +1,44 @@
-# STELLAR AEGIS
+# STELLAR PRAESIDIUM
 
 **Payment Assurance Infrastructure**
 
 **Secure Every Payment. Recover Every Failure.**
 
-GateCheck + SettleBack = Stellar Aegis
+GateCheck + SettleBack = Stellar Praesidium
 
-- **Aegis Validate** — GateCheck engine. Preflight recipient check, verdict
+> Renamed from Stellar Aegis on 25 Dec 2026 to avoid a name collision with an
+> unrelated Stellar project. Historical dated reports and hash-chained testnet
+> evidence keep the original name; protocol format identifiers are unchanged.
+
+- **Praesidium Validate** — GateCheck engine. Preflight recipient check, verdict
   GO / RISKY / WILL FAIL with reasons (GO is not a guarantee), unsigned
   repair plan per signer.
-- **Aegis Execute** — payment execution as unsigned handoff: anti-duplicate
+- **Praesidium Execute** — payment execution as unsigned handoff: anti-duplicate
   reservation (Duplicate Guard, idempotency-key bound) and the final gate
   `verifyBeforeSigning` (sequence freshness + reservation binding + XDR
   bytes bound to the validated plan under a pinned network passphrase;
   failure = DRAFT — DO NOT SIGN, reservations released). A passed gate
   issues a one-time, in-process signing authorization: tampered or
   substituted envelopes, forged/serialized verdicts and duplicate
-  signing are refused by the wallet adapter. Aegis never signs and never
-  submits: execution is the operator's human signer outside Aegis.
+  signing are refused by the wallet adapter. Praesidium never signs and never
+  submits: execution is the operator's human signer outside Praesidium.
   No custody, no keys. See [SECURITY.md](SECURITY.md).
-- **Aegis Recover** — SettleBack engine. Monitor outcome in explicit
+- **Praesidium Recover** — SettleBack engine. Monitor outcome in explicit
   states (NOT_SUBMITTED / SUBMITTED / PENDING / CONFIRMED / FAILED /
   UNKNOWN — uncertain is never confirmed and never reissued), diagnose
   root cause per operation, recovery plan as unsigned XDR per signer,
   reconcile expected vs on-chain one-to-one.
-- **Aegis Sentinel / Recovery Intelligence / Proof Network** — deterministic anomaly monitoring (HOLD/UNKNOWN), failover safety with fencing (never promote an unsafe standby), Merkle batch proofs with offline verification. See [docs/ELITE-ENGINEERING-REPORT.md](docs/ELITE-ENGINEERING-REPORT.md) and [docs/INTERFACES.md](docs/INTERFACES.md).
-- **Aegis Verify** — cryptographic evidence. Receipt binding verdict, gate,
+- **Praesidium Sentinel / Recovery Intelligence / Proof Network** — deterministic anomaly monitoring (HOLD/UNKNOWN), failover safety with fencing (never promote an unsafe standby), Merkle batch proofs with offline verification. See [docs/ELITE-ENGINEERING-REPORT.md](docs/ELITE-ENGINEERING-REPORT.md) and [docs/INTERFACES.md](docs/INTERFACES.md).
+- **Praesidium Verify** — cryptographic evidence. Receipt binding verdict, gate,
   recovery and reconciliation; every claim mapped to reproducible evidence
   in CLAIMS.md.
 
-One closed loop, one receipt. Aegis sits beside SDP, wallets and x402
+One closed loop, one receipt. Praesidium sits beside SDP, wallets and x402
 facilitators; it does not replace them.
 
-Demo60: https://mohamad824.github.io/stellar-aegis/ · Evidence: https://mohamad824.github.io/stellar-aegis/evidence.html
+Demo60: https://mohamad824.github.io/stellar-praesidium/ · Evidence: https://mohamad824.github.io/stellar-praesidium/evidence.html
 
-## Why Aegis exists (competition positioning)
+## Why Praesidium exists (competition positioning)
 
 **The problem.** Sending a Stellar payment is easy; knowing it landed
 exactly once is not. A payout can fail before submission (missing
@@ -50,7 +54,7 @@ Horizon by hand, and every manual retry is a chance to pay twice.
 work *right now*?" State moves between the check and the signature:
 trustlines are removed, balances drain, sequence numbers are
 consumed by other transactions. A GO verdict is a snapshot, not a
-guarantee — so Aegis re-checks at the final gate immediately before
+guarantee — so Praesidium re-checks at the final gate immediately before
 signing (`verifyBeforeSigning`: sequence freshness + reservation
 binding), and fails closed (DRAFT — DO NOT SIGN) when sequence
 metadata is missing. Validation without a final gate and without
@@ -59,7 +63,7 @@ recovery is a warning label, not payment assurance.
 **The uncertain-outcome danger.** The worst payout state is not
 FAILED, it is UNKNOWN. Reissue an UNKNOWN payout that actually
 settled and the recipient is paid twice; abandon one that did not
-settle and the recipient is never paid. Aegis treats UNKNOWN as a
+settle and the recipient is never paid. Praesidium treats UNKNOWN as a
 first-class state: settlement is proven from the ledger (successful
 transaction + exactly matching payment operation + bound operation
 index + exact memo), never from a bare hash or an operator's say-so,
@@ -78,7 +82,7 @@ not production multi-server deployment — and an async-replication
 failover can lose a committed reservation; see
 docs/INDEPENDENT-VALIDATION.md §9.)
 
-**Recovery, staged and verified.** When a payout does fail, Aegis
+**Recovery, staged and verified.** When a payout does fail, Praesidium
 Recover diagnoses the root cause per operation and walks a staged
 state machine (diagnosed → repair required → repair proposed →
 repair executed by operator → repair verified → reissue eligible →
@@ -100,11 +104,11 @@ recompute, not a dashboard they must trust. Stated plainly: **no
 independent reviewer has done this yet, customer pilot is 0, and
 there is no security audit.** The package exists so that can change.
 
-**Aegis vs GateCheck vs SettleBack.** GateCheck (BUIDL 55075)
+**Praesidium vs GateCheck vs SettleBack.** GateCheck (BUIDL 55075)
 *prevents*: preflight verdict and unsigned repair before you sign.
 SettleBack (BUIDL 56196) *recovers*: diagnosis, staged repair
 verification and reconciliation after a payout fails or goes
-uncertain. Stellar Aegis is the combined closed loop above both —
+uncertain. Stellar Praesidium is the combined closed loop above both —
 Validate (GateCheck engine) → Execute as unsigned handoff with
 anti-duplicate reservation and final gate → Recover (SettleBack
 engine) → Verify (cryptographic receipt) — one loop, one receipt,
@@ -112,12 +116,12 @@ sitting beside SDP, wallets and x402 facilitators rather than
 replacing them. Neither predecessor alone covers the uncertain
 middle: GateCheck cannot tell you whether a submitted payout
 settled; SettleBack alone does not stop the duplicate before
-signing. Aegis exists to close that gap.
+signing. Praesidium exists to close that gap.
 
 **Concrete use case.** A remittance or payroll operator sends 500
 USDC payouts on Stellar every Friday. One recipient removed their
 USDC trustline on Thursday; another payout times out after
-submission; a worker restarts and redelivers a batch. With Aegis:
+submission; a worker restarts and redelivers a batch. With Praesidium:
 preflight flags the missing trustline with an unsigned repair plan
 for the recipient; the final gate blocks any payout whose sequence
 went stale while the batch was prepared; the redelivered batch hits
@@ -125,18 +129,18 @@ existing reservations and is rejected instead of paying twice; the
 timed-out payout stays UNKNOWN until ledger evidence proves whether
 it settled, and only then is it marked settled or made
 reissue-eligible after verified repair; the operator signs each
-surviving unsigned XDR with their own keys (Aegis never signs,
+surviving unsigned XDR with their own keys (Praesidium never signs,
 never submits, holds no custody) and files one receipt per payout
 binding verdict, gate, recovery and reconciliation. This scenario is
 exercised in simulation (including a 100-payment recovery
 simulation) — it is **not** a customer pilot, and no operator runs
-Aegis in production today.
+Praesidium in production today.
 
 ## Rust decision kernel (main engine)
 
-Rust is the main engine of Aegis (`rust/`, crate `aegis-kernel`): verdict
+Rust is the main engine of Praesidium (`rust/`, crate `aegis-kernel`): verdict
 aggregation, anti-duplicate reservation, final gate, diagnosis
-classification, staged recovery repair verification, Aegis Verify
+classification, staged recovery repair verification, Praesidium Verify
 receipts, fee-bump replace-by-fee pricing and explicit submission
 states. The kernel does not parse XDR: envelope bytes are bound to the
 plan in the JS transport layer (`src/signing-gate.mjs`) before a READY
@@ -202,12 +206,12 @@ node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
 - **P3 ecosystem:** adapters in `src/integrations.mjs` — Stellar wallets
   (Freighter-style sign handoff), Soroban invocation descriptor, x402
   facilitator mapping, PSP batch/webhook mapping, MCP server
-  (`bin/aegis-mcp.mjs`). All unsigned handoffs; Aegis never signs/submits.
+  (`bin/aegis-mcp.mjs`). All unsigned handoffs; Praesidium never signs/submits.
 
 ## Relation to the two submitted entries
 
 Gatecheck (BUIDL 55075) prevents; SettleBack (BUIDL 56196) recovers.
-GateCheck + SettleBack = Stellar Aegis, the combined Payment Assurance
+GateCheck + SettleBack = Stellar Praesidium, the combined Payment Assurance
 Infrastructure above both.
 
 ## Honest limits
@@ -219,9 +223,9 @@ settlement is proven from the ledger, not by a bare hash alone;
 the Rust Duplicate Guard has a PostgreSQL transactional store
 (feature `postgres`) integration-tested in CI — multi-client
 simulation on one server, not production multi-server deployment.
-Aegis Execute is unsigned handoff only — Aegis does not execute payments
+Praesidium Execute is unsigned handoff only — Praesidium does not execute payments
 itself. Signing authorization and the duplicate-signing burn are
-in-process only; out-of-band signing bypassing Aegis cannot be prevented
+in-process only; out-of-band signing bypassing Praesidium cannot be prevented
 (no custody). See CLAIMS.md, SECURITY.md and THREAT-MODEL.md.
 
 ## TOP5 upgrade (24 Dec 2026)
@@ -319,7 +323,7 @@ in-process only; out-of-band signing bypassing Aegis cannot be prevented
 3. **How does it work?** Validate (GO/RISKY/WILL_FAIL/UNVERIFIED from
    fresh evidence) → reserve against `(sender, idempotency_key)` →
    final gate binds reservations + XDR bytes + sequences → operator
-   signs outside Aegis → Monitor/Recover with explicit UNKNOWN
+   signs outside Praesidium → Monitor/Recover with explicit UNKNOWN
    (never reissue) → settlement proven only from ledger evidence
    bound to the reservation → hash-chained receipt anyone can verify.
 4. **Why Stellar?** Cheap, fast, final payments with issued assets and

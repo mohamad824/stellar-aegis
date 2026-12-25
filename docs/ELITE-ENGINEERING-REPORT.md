@@ -1,7 +1,7 @@
-# Elite Engineering Report — Stellar Aegis
+# Elite Engineering Report — Stellar Praesidium
 
 **Payment Assurance Infrastructure. Secure Every Payment. Recover Every
-Failure.** GateCheck + SettleBack = Stellar Aegis.
+Failure.** GateCheck + SettleBack = Stellar Praesidium.
 
 - **Date / base:** 25 Dec 2026, HEAD `b3be64f` (working tree as read).
 - **Type:** operator-run engineering audit. **Not** an independent security
@@ -18,7 +18,7 @@ Failure.** GateCheck + SettleBack = Stellar Aegis.
 
 ## 1. Verdict in one paragraph
 
-Aegis is an unusually evidence-dense, fail-closed payment-assurance loop
+Praesidium is an unusually evidence-dense, fail-closed payment-assurance loop
 (Validate → Execute as unsigned handoff → Recover → Verify) whose core
 invariants — no custody/keys/signing/submission, duplicate reservation
 before signing, XDR-to-plan binding at a final gate, UNKNOWN never
@@ -60,7 +60,7 @@ grep/read pass; known gaps cross-reference SECURITY-GAP-ANALYSIS.md.
 |---|---|---|---|
 | P0-1 | **REST server binds all interfaces with optional auth.** `server.listen(port)` has no host argument, so Node binds `::`/all interfaces while the log line says `http://localhost:<port>`. `AEGIS_API_KEY` unset ⇒ `apiKey: null` ⇒ every route except `/health` is unauthenticated, including state-changing `POST /v1/reserve` against the server's in-memory guard. No TLS, no rate limiting (documented), bearer compared with `!==` (not constant-time). | `bin/aegis.mjs` (`rest` command), `src/rest.mjs` `createRestHandler`/`createAegisServer` | Default bind `127.0.0.1`; require explicit `--host`/env to expose; refuse to start exposed without an API key; constant-time compare (`crypto.timingSafeEqual` on digests); rate limit + gateway guidance enforced in code, not only prose. |
 | P0-2 | **Unauthenticated control values presented as controls.** Firewall approvals are bare strings counted via `new Set(approvals).size`; policy objects have no signature/version/provenance; recovery `operatorAuthorized`/`explicitAuthorization`/`authorizationId` and guard `reservedBy`/`confirmedBy` are caller-asserted strings/booleans. Inside one trusted process this is policy input; between distrusting parties it is forgeable. (Known G2.) | `src/top5.mjs` `evaluateFirewall`; `src/engines/recovery-verification.mjs`; `rust/src/recovery.rs`; `src/engines/guard.mjs` | Signed, versioned policy documents; approval records bound to authenticated identities and to the envelope/plan digest; label current form "caller-asserted" everywhere it is surfaced. |
-| P0-3 | **Certificate/receipt are digest seals, not signatures.** Anyone can mint a well-formed Proof-of-Payment Certificate (`v:1`, SHA-256 over canonical JSON) or reseal a fabricated `VERIFIED` receipt; verification proves internal consistency, not authorship or settlement. Naming runs ahead of cryptography. (Known G1/G10.) | `src/top5.mjs` `issueCertificate`/`verifyCertificate`; `src/evidence-receipt.mjs`; `src/verifier.mjs` disclaimer | Issuer signature with key outside Aegis (verify inside) + externally anchored head (Soroban anchor exists on testnet); until then rename/label "decision certificate — unsigned" on every surface. |
+| P0-3 | **Certificate/receipt are digest seals, not signatures.** Anyone can mint a well-formed Proof-of-Payment Certificate (`v:1`, SHA-256 over canonical JSON) or reseal a fabricated `VERIFIED` receipt; verification proves internal consistency, not authorship or settlement. Naming runs ahead of cryptography. (Known G1/G10.) | `src/top5.mjs` `issueCertificate`/`verifyCertificate`; `src/evidence-receipt.mjs`; `src/verifier.mjs` disclaimer | Issuer signature with key outside Praesidium (verify inside) + externally anchored head (Soroban anchor exists on testnet); until then rename/label "decision certificate — unsigned" on every surface. |
 | P0-4 | **Zero external validation.** Pilot 0, reviewer 0, audit none. All green numbers are operator-run. This outranks every code item for credibility. (Known G13.) | CLAIMS.md, TEST-RESULTS.md, docs/INDEPENDENT-VALIDATION.md | One independent reproduction published pass-or-fail; one real pilot on live payouts. No new surface area before this. |
 
 ### P1 — fix before multi-process / multi-operator use
@@ -83,7 +83,7 @@ grep/read pass; known gaps cross-reference SECURITY-GAP-ANALYSIS.md.
 | P2-3 | Store sprawl: memory/file/SQLite/PostgreSQL backends multiply the proof burden; only PostgreSQL carries the cross-host transactional guarantee. SQLite-over-shared-file and file store must never be mistaken for shared-state deployments. | `src/engines/guard.mjs`, `src/stores/*` | Deprecate file/SQLite beyond local dev in docs **and** runtime warnings. |
 | P2-4 | MCP handler echoes exception messages (`String(e?.message || e)`) where REST deliberately returns generic errors; MCP has no auth (acceptable for local stdio, must stay that way). Secret screening differs by surface: MCP regex catches embedded `S…` seeds, REST/SDK `assertNoSecret` only exact trimmed strings, so a seed embedded in a longer string passes REST screening (it still cannot be used — no signing path — but the refusal claim is surface-dependent). | `src/integrations.mjs`; `src/rest.mjs`; `src/validate.mjs` | Generic MCP errors; one shared secret-screening rule (embedded match) on all surfaces. |
 | P2-5 | Dashboard/portal `innerHTML` rendering relies on a local `esc()` helper; served pages can be modified by their host. No XSS sink found with unescaped user data in this pass, but the pattern is fragile. | `index.html`, `verify.html`, `evidence.html` | Prefer `textContent`/DOM construction; keep "verify from clean clone" guidance. |
-| P2-6 | Package surface incomplete: `package.json` has no `exports`/`main`/`types`, and `bin` exposes only `aegis` (not `aegis-mcp`/`aegis-verify`). `stellar-aegis/top5` resolves only via the repo-local `tsconfig.json` paths mapping, so the typed subpath is not consumable as packaged. | `package.json`, `tsconfig.json`, `types/aegis.d.ts` | Add `exports` map (`.` + `./top5` + types) and full `bin` entries; test from a packed tarball in a clean directory. |
+| P2-6 | Package surface incomplete: `package.json` has no `exports`/`main`/`types`, and `bin` exposes only `aegis` (not `aegis-mcp`/`aegis-verify`). `stellar-praesidium/top5` resolves only via the repo-local `tsconfig.json` paths mapping, so the typed subpath is not consumable as packaged. | `package.json`, `tsconfig.json`, `types/aegis.d.ts` | Add `exports` map (`.` + `./top5` + types) and full `bin` entries; test from a packed tarball in a clean directory. |
 | P2-7 | Count drift in gate documentation: this audit re-ran JS **144 pass / 0 fail / 16 skipped** and Rust **58 passed** (sum of suites) at `b3be64f`, while TEST-RESULTS.md elite table says 142/57 and `scripts/validate.mjs` still labels expectations "124 pass / 57 pass". Labels lag reality in the safe direction, but a reviewer reproducing against stale expectations loses trust. | TEST-RESULTS.md; `scripts/validate.mjs` | Derive expected counts or drop counts from labels; update TEST-RESULTS.md per release. |
 
 ### P3 — hygiene
@@ -108,7 +108,7 @@ grep/read pass; known gaps cross-reference SECURITY-GAP-ANALYSIS.md.
 ## 4. "Exactly-once", defined effectively
 
 Exactly-once *delivery* over an unreliable network with a human signer
-outside the system is not attainable and Aegis must never claim it. The
+outside the system is not attainable and Praesidium must never claim it. The
 defensible claim is **effectively-once settlement under stated
 preconditions**, decomposed into three separately testable guarantees:
 
@@ -157,10 +157,10 @@ obligation and belongs in integration docs next to the claim.
 
 ## 5. STRIDE analysis
 
-Trust boundaries: (a) caller/operator process ↔ Aegis library/REST/MCP;
-(b) Aegis ↔ reservation/evidence store (PostgreSQL/SQLite/file/memory);
-(c) Aegis ↔ Horizon (read-only, untrusted for correctness, trusted for
-availability only with fail-closed handling); (d) Aegis → human signer /
+Trust boundaries: (a) caller/operator process ↔ Praesidium library/REST/MCP;
+(b) Praesidium ↔ reservation/evidence store (PostgreSQL/SQLite/file/memory);
+(c) Praesidium ↔ Horizon (read-only, untrusted for correctness, trusted for
+availability only with fail-closed handling); (d) Praesidium → human signer /
 wallet (unsigned handoff; signer and keys outside); (e) evidence exporter
 ↔ independent verifier (no trust; anchored head/count required);
 (f) operator ↔ Soroban anchor contract (single authorized submitter).
@@ -231,9 +231,9 @@ Full inventory, versioning rules, and compatibility policy:
 [INTERFACES.md](INTERFACES.md). Headlines: Rust kernel
 (`aegis-kernel` 0.2.0, zero mandatory deps) is the decision authority;
 JS is Horizon/XDR transport plus mirrors that must not re-decide;
-2,000-case parity vectors (`stellar-aegis/parity-vectors/v1`) gate
+2,000-case parity vectors (`stellar-praesidium/parity-vectors/v1`) gate
 disagreement in CI. Wire/file formats are domain-separated and versioned
-(`stellar-aegis/evidence-bundle/v1`, `…/evidence-jsonl/v1`,
+(`stellar-praesidium/evidence-bundle/v1`, `…/evidence-jsonl/v1`,
 `…/payment-receipt/v1`, `…/chain/v1`, `…/settlement-evidence/v1`,
 `…/recovery-receipt/v1`, `…/plan/v2`, certificate `v:1`); REST is
 `/v1/*` decision/read only with no sign/submit route; MCP exposes 7

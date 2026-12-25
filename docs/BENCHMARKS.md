@@ -1,4 +1,4 @@
-# Benchmarks — Stellar Aegis (JS layer)
+# Benchmarks — Stellar Praesidium (JS layer)
 
 Generated: 2026-12-24T12:33:45.210Z · `node bin/aegis.mjs benchmark`
 

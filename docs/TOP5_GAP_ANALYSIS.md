@@ -1,9 +1,9 @@
-# TOP5 Gap Analysis — Stellar Aegis (24 Dec 2026, baseline 8707b8b)
+# TOP5 Gap Analysis — Stellar Praesidium (24 Dec 2026, baseline 8707b8b)
 
 Baseline verified before changes: JS 67/67 (`npm test`), Rust 43/43
 (`cargo test`), CI green at HEAD. Pitch: **Secure Every Payment. Recover
 Every Failure.** Payment Assurance Infrastructure. GateCheck + SettleBack
-= Stellar Aegis. Honest state: pilot 0, no independent reviewer/audit,
+= Stellar Praesidium. Honest state: pilot 0, no independent reviewer/audit,
 traction 0/0, not production-ready.
 
 ## Existing capabilities
@@ -45,7 +45,7 @@ traction 0/0, not production-ready.
 ## Differentiation vs GateCheck / SettleBack / generic tooling
 GateCheck prevents (preflight), SettleBack recovers (post-failure);
 neither alone covers the uncertain middle + duplicate-before-signing +
-independent verification. Aegis = closed loop Validate→Execute(unsigned)
+independent verification. Praesidium = closed loop Validate→Execute(unsigned)
 →Monitor→Recover→Verify, one receipt chain, beside SDP/wallets/x402 —
 not a replacement. Differentiators to prove: deterministic simulator
 (12 scenarios), browser verification portal (no trust in app),

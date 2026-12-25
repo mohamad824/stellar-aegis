@@ -13,7 +13,7 @@ Zul asked to use Rush as the main engine. Verified findings:
   Source: https://www.gate.com/learn/articles/all-you-need-to-know-about-sonic/5875
 - In Full Orbit, "Rush69" is a participant (IntentLock entry), not a tool.
 
-Conclusion: Aegis is built on the real Stellar stack — @stellar/stellar-sdk
+Conclusion: Praesidium is built on the real Stellar stack — @stellar/stellar-sdk
 17.4.0, Horizon, Gatecheck, and SettleBack engines. If Zul meant Rust, that
 is a possible future port; the current engine is JavaScript on the official
 Stellar JS SDK. No Rush claim is made anywhere in this repo.
@@ -21,7 +21,7 @@ Stellar JS SDK. No Rush claim is made anywhere in this repo.
 ## Rush as a programming language (checked 24 Dec 2026)
 
 Zul clarified: Rush the programming language. Real languages named Rush exist,
-none can be Aegis's main engine:
+none can be Praesidium's main engine:
 
 1. **rush (rush-rs/rush)** — a real research language (CFG Wuppertal school
    project, Mik Müller & Silas Groh): lexer/parser, tree-walking + VM
@@ -32,7 +32,7 @@ none can be Aegis's main engine:
    (samples/main.rush): types are only int (i64), float (f64), bool, and
    ASCII char (u8); strings and arrays exist only in a commented-out
    "PART TWO" future sketch. No string type, no arrays/structs, no file or
-   network I/O, no JSON, no HTTP client. Aegis's engine must call Horizon
+   network I/O, no JSON, no HTTP client. Praesidium's engine must call Horizon
    over HTTPS, parse JSON, build/parse Stellar XDR, and handle account IDs,
    asset codes, and memos as strings — none of that is expressible in rush
    today. Porting the main engine to rush is therefore not possible without
@@ -47,7 +47,7 @@ none can be Aegis's main engine:
 
 Conclusion: no Rush claim is made. Zul confirmed he meant **Rust**
 (24 Dec 2026) — Stellar's own Soroban contracts and several official SDKs
-are Rust. Rust is now the main engine of Aegis: the decision kernel in
+are Rust. Rust is now the main engine of Praesidium: the decision kernel in
 `rust/` (crate `aegis-kernel`) owns verdict, anti-duplicate reservation,
 final gate, diagnosis/recovery decision and fee-bump pricing, with the
 JavaScript layer as Horizon/XDR transport on @stellar/stellar-sdk 17.4.0.

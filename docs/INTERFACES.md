@@ -1,9 +1,9 @@
-# Interfaces — Stellar Aegis
+# Interfaces — Stellar Praesidium
 
 **Payment Assurance Infrastructure. Secure Every Payment. Recover Every
-Failure.** GateCheck + SettleBack = Stellar Aegis.
+Failure.** GateCheck + SettleBack = Stellar Praesidium.
 
-Versioned inventory of every interface Aegis exposes or depends on, with
+Versioned inventory of every interface Praesidium exposes or depends on, with
 the Rust kernel as decision authority. Companion:
 [ELITE-ENGINEERING-REPORT.md](ELITE-ENGINEERING-REPORT.md) (audit,
 exactly-once definition, STRIDE), [RUST-JS-CONTRACT.md](RUST-JS-CONTRACT.md)
@@ -28,13 +28,13 @@ recommends; they are not yet enforced by code or CI.
 2. **No custody interface exists.** There is no sign, submit, key-import,
    or secret-accepting interface on any surface. Secret-shaped input
    (`S` + 55 base32 chars) is refused. Execution is an unsigned handoff
-   to the operator's human signer outside Aegis.
+   to the operator's human signer outside Praesidium.
 3. **Fail-closed vocabularies.** Unknown/missing/stale evidence yields
    `UNVERIFIED`, `UNKNOWN`, `HOLD`, or `DRAFT — DO NOT SIGN` — never a
    permissive default. Only `GO` / gate-pass may proceed to signing, and
    `GO` is not a guarantee.
 4. **Domain-separated, versioned formats.** Every digest and file format
-   carries a `stellar-aegis/<name>/v<n>` domain string (§6). A format
+   carries a `stellar-praesidium/<name>/v<n>` domain string (§6). A format
    change that alters canonical bytes is a new version, never a silent
    edit.
 5. **Stroop-exact money.** Amounts are decimal strings (≤7 places) parsed
@@ -104,7 +104,7 @@ Notes: account IDs are shape-checked fail-closed in the kernel (G-shape);
 full StrKey checksum validation is JS-side. Fingerprints (FNV-1a) are
 similarity keys only — hard identity is the exact `(sender, key)` pair.
 
-## 4. JavaScript SDK interface (`src/index.mjs`, package `stellar-aegis` 0.2.0)
+## 4. JavaScript SDK interface (`src/index.mjs`, package `stellar-praesidium` 0.2.0)
 
 ES modules, Node ≥ 22.13.0. The entry re-exports 149 names grouped as:
 core loop (`preflight`, `gatePlan`, `recover`, `receipt`, `closedLoop`,
@@ -151,11 +151,11 @@ driver and credentials.
 **Packaging gap (audit P2-6):** `package.json` declares no
 `exports`/`main`/`types`; `bin` exposes only `aegis`. Until fixed, the
 supported consumption is from a repo checkout / git dependency, and
-`stellar-aegis/top5` resolves only via this repo's `tsconfig.json` paths.
+`stellar-praesidium/top5` resolves only via this repo's `tsconfig.json` paths.
 
 ### TypeScript declarations (`types/aegis.d.ts`, `ts/example.ts`)
 
-Hand-written declarations for `stellar-aegis` and `stellar-aegis/top5`
+Hand-written declarations for `stellar-praesidium` and `stellar-praesidium/top5`
 (164 declared exports at last count), checked by `npm run typecheck`
 (`tsc --noEmit`, strict). Declarations type the JS transport surface
 only and must never override Rust verdicts. Open record shapes use index
@@ -205,7 +205,7 @@ echo exception text (audit P2-4).
 - `aegis` — `check <destination> <amount> [CODE:ISSUER]`,
   `recover <txHash>`, `demo [--json]` (offline simulated, labelled),
   `rest [port]`, `benchmark [--quick] [--out file]`,
-  `verify <evidence-bundle>`, `--version` (`stellar-aegis 0.2.0`).
+  `verify <evidence-bundle>`, `--version` (`stellar-praesidium 0.2.0`).
 - `aegis-verify` — standalone evidence verifier, no network:
   `<file.json|file.jsonl> [--expected-head h] [--expected-count n]
   [--network testnet|public] [--max-age-ms ms] [--now-ms ms]`.
@@ -246,21 +246,21 @@ length + UTF-8 bytes per field. All digests SHA-256, lowercase hex.
 
 | Format / domain | Producer → consumer | Shape / rules |
 |---|---|---|
-| `stellar-aegis/evidence-bundle/v1` | `buildEvidenceBundle` (JS) / `build_evidence_bundle` (Rust) → JS/Rust/Python/browser verifiers, `aegis-verify` | `{format, network: <passphrase>, exportedAtMs, receiptCount, headDigest, receipts: [{seq, prevDigest, chainDigest, receipt}]}`; empty bundle = INCOMPLETE, never VERIFIED; exact anchored count; monotonic issue times; future-dated (>60s skew) rejected; 100k receipt cap |
-| `stellar-aegis/evidence-jsonl/v1` | `build_evidence_jsonl` (Rust) → verifiers | Header line with format + same fields, then one entry per line |
-| `stellar-aegis/evidence-chain/v1/genesis`, `…/entry` | bundle builders/verifiers | `digestParts([domain, network])`; `digestParts([domain, network, seq, prev, receiptDigest])` |
-| `stellar-aegis/payment-receipt/v1` | `sealReceipt` / Rust `PaymentReceipt` → `verifyReceipt`, replay registry | Length-prefixed fixed field order: paymentId, sender, destination, asset, amount, memo, idempotencyKey, preflightVerdict, finalGateResult, status, transactionHash, operationIndex, ledger, ledgerVerificationResult, recoveryActions (count + items), reconciliationResult, issuedAtMs, evidenceFetchedAtMs, evidenceFreshnessMs. Closed vocabularies; status-specific proof rules (VERIFIED requires hash+index+ledger+proven+passed gate; PROPOSED must not claim tx/settlement) |
-| `stellar-aegis/chain/v1` | `exportChain` → `importAndVerifyChain`, chain stores, Python tool | `{format, exportedAtMs, length, head, chain: [{index, prevHash, hash, type, payload, atMs, expiresAtMs}]}`; entry hash = SHA256(`stellar-aegis/chain/v1\n` + canonical(entry without hash)); genesis prev = 64 zeros |
-| `stellar-aegis/settlement-evidence/v1` | guard settle path | SHA256(domain + `\n` + canonical({binding, core})); evidence identity `(network, hash, operationIndex)` unique per reservation |
-| `stellar-aegis/recovery-receipt/v1` | PostgreSQL recovery repository | SHA256(domain + `\n` + canonical({caseId, seq, from, to, version, evidenceDigest, atMs})); version compare-and-swap transitions, action-key replay returns original receipt |
-| `stellar-aegis/recovery-audit/v1/genesis`, `…/event` | Rust recovery case | Audit-event hash chain over transitions (accepted and rejected) |
-| `stellar-aegis/plan/v2` | `planDigest` (JS guard) | SHA256(domain + `\n` + canonical(plan binding incl. network when plan carries passphrase)); reservation binding fields: network, planDigest, envelopeDigest, operationIndex, receiptDigest |
+| `stellar-praesidium/evidence-bundle/v1` | `buildEvidenceBundle` (JS) / `build_evidence_bundle` (Rust) → JS/Rust/Python/browser verifiers, `aegis-verify` | `{format, network: <passphrase>, exportedAtMs, receiptCount, headDigest, receipts: [{seq, prevDigest, chainDigest, receipt}]}`; empty bundle = INCOMPLETE, never VERIFIED; exact anchored count; monotonic issue times; future-dated (>60s skew) rejected; 100k receipt cap |
+| `stellar-praesidium/evidence-jsonl/v1` | `build_evidence_jsonl` (Rust) → verifiers | Header line with format + same fields, then one entry per line |
+| `stellar-praesidium/evidence-chain/v1/genesis`, `…/entry` | bundle builders/verifiers | `digestParts([domain, network])`; `digestParts([domain, network, seq, prev, receiptDigest])` |
+| `stellar-praesidium/payment-receipt/v1` | `sealReceipt` / Rust `PaymentReceipt` → `verifyReceipt`, replay registry | Length-prefixed fixed field order: paymentId, sender, destination, asset, amount, memo, idempotencyKey, preflightVerdict, finalGateResult, status, transactionHash, operationIndex, ledger, ledgerVerificationResult, recoveryActions (count + items), reconciliationResult, issuedAtMs, evidenceFetchedAtMs, evidenceFreshnessMs. Closed vocabularies; status-specific proof rules (VERIFIED requires hash+index+ledger+proven+passed gate; PROPOSED must not claim tx/settlement) |
+| `stellar-praesidium/chain/v1` | `exportChain` → `importAndVerifyChain`, chain stores, Python tool | `{format, exportedAtMs, length, head, chain: [{index, prevHash, hash, type, payload, atMs, expiresAtMs}]}`; entry hash = SHA256(`stellar-praesidium/chain/v1\n` + canonical(entry without hash)); genesis prev = 64 zeros |
+| `stellar-praesidium/settlement-evidence/v1` | guard settle path | SHA256(domain + `\n` + canonical({binding, core})); evidence identity `(network, hash, operationIndex)` unique per reservation |
+| `stellar-praesidium/recovery-receipt/v1` | PostgreSQL recovery repository | SHA256(domain + `\n` + canonical({caseId, seq, from, to, version, evidenceDigest, atMs})); version compare-and-swap transitions, action-key replay returns original receipt |
+| `stellar-praesidium/recovery-audit/v1/genesis`, `…/event` | Rust recovery case | Audit-event hash chain over transitions (accepted and rejected) |
+| `stellar-praesidium/plan/v2` | `planDigest` (JS guard) | SHA256(domain + `\n` + canonical(plan binding incl. network when plan carries passphrase)); reservation binding fields: network, planDigest, envelopeDigest, operationIndex, receiptDigest |
 | Certificate body `v:1` | `issueCertificate` → `verifyCertificate` | `{v, certificateId, txHash, network, ledger, reservationId, asset, amount, destinationHash, status, evidenceHash, verifiedAtMs, digest}`; digest = SHA256(canonical(body)); **unsigned** — consistency only (audit P0-3) |
 | Signing authorization (in-process only) | `verifyBeforeSigning` → `walletAdapter` | Live frozen object `{kind: 'aegis-signing-authorization', id, digest, networkPassphrase, reservationIds, steps, consumableInProcessOnly: true}` registered by identity (WeakMap); serialized copies never authorize; digest over `{v:1, networkPassphrase, sorted reservationIds, steps:[step, signer, sequenceUsed, txHash, xdrHash]}` |
-| `stellar-aegis/parity-vectors/v1` | `scripts/generate-parity-vectors.mjs` → JS + Rust harnesses | `{format, seed, generator, count: 2000, categories, cases}`; generator `--check` drift gate in CI |
-| `stellar-aegis/sample-receipt/v1` | docs sample | Wrapper `{format, note, network, reservationId, horizon, explorer, receipt}` around a sealed receipt |
+| `stellar-praesidium/parity-vectors/v1` | `scripts/generate-parity-vectors.mjs` → JS + Rust harnesses | `{format, seed, generator, count: 2000, categories, cases}`; generator `--check` drift gate in CI |
+| `stellar-praesidium/sample-receipt/v1` | docs sample | Wrapper `{format, note, network, reservationId, horizon, explorer, receipt}` around a sealed receipt |
 | Testnet evidence docs | `demo/testnet-demo*.mjs` → docs/TESTNET-EVIDENCE*.json | Scenarios with real testnet hashes where a tx was involved; local/simulated parts labelled per scenario; hash-chain head anchored on Soroban testnet (below) |
-| Validation run report | `scripts/validate.mjs` → `validation-report.json` | `{kind: 'stellar-aegis/validation-run', commit, at, reviewer, independent: false, results}`; operator-run until published by someone else |
+| Validation run report | `scripts/validate.mjs` → `validation-report.json` | `{kind: 'stellar-praesidium/validation-run', commit, at, reviewer, independent: false, results}`; operator-run until published by someone else |
 
 Shared state vocabularies (identical JS/Rust, parity-tested): risk
 `GO/RISKY/WILL_FAIL/UNVERIFIED` with precedence FAIL > UNVERIFIED >
@@ -306,7 +306,7 @@ schema creation is idempotent and advisory-lock serialized.
   (audit P1-5).
 - **GateCheck** (`stellar-gatecheck` 2.1.7): `gatecheckOne`,
   `HorizonProvider`, `buildRepairPlan` — preflight verdict + unsigned
-  repair. Aegis normalizes `WILL_FAIL` → `WILL FAIL` for receipts.
+  repair. Praesidium normalizes `WILL_FAIL` → `WILL FAIL` for receipts.
 - **Stellar SDK** (`@stellar/stellar-sdk` 17.4.0): XDR parse/build,
   StrKey, network passphrases, Soroban RPC in deploy script only.
   `axios` pinned via npm override — review on SDK upgrades.

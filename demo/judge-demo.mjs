@@ -513,7 +513,7 @@ export async function runJudgeDemo({
     ['testnet anchor verified read-only',
       () => scenario9({ checkAnchor, rpcUrl, horizonUrl, timeoutMs })],
   ];
-  log('Stellar Aegis judge demo — 9 scenarios, production engines.');
+  log('Stellar Praesidium judge demo — 9 scenarios, production engines.');
   log('Offline fixture scenarios sign/submit/settle nothing; scenario 9 '
     + 'is read-only testnet verification of an existing anchor.');
   const scenarios = [];

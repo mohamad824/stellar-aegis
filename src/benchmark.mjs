@@ -174,7 +174,7 @@ export async function runBenchmarks({ quick = false } = {}) {
 export function formatBenchmarkMarkdown(result) {
   const e = result.environment;
   const lines = [
-    '# Benchmarks — Stellar Aegis (JS layer)',
+    '# Benchmarks — Stellar Praesidium (JS layer)',
     '',
     `Generated: ${result.generatedAt} · \`node bin/aegis.mjs benchmark\``,
     '',

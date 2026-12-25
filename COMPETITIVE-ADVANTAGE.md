@@ -1,4 +1,4 @@
-# Competitive Advantage — Stellar Aegis (25 Dec 2026, base `f63df66`)
+# Competitive Advantage — Stellar Praesidium (25 Dec 2026, base `f63df66`)
 
 Honest positioning, no invented competitor scores. Field context from
 COMPETITIVE-ANALYSIS.md (sampled 23 Dec: ~95 unique builds of 791,
@@ -8,7 +8,7 @@ capability, not market proof.
 
 ## The wedge
 
-Most payment tooling stops at "submit and check the hash." Aegis owns
+Most payment tooling stops at "submit and check the hash." Praesidium owns
 the uncertain middle: the space between deciding to pay and proving
 exactly-once settlement. One closed loop — Validate → Execute
 (unsigned handoff) → Recover → Verify — beside SDP/wallets/x402
@@ -36,18 +36,18 @@ facilitators rather than replacing them.
 5. **Verifiability as a feature** — claims mapped to tests
    (CLAIMS.md), hash-chained evidence, standalone verifiers in
    JS/Rust/Python/browser, 1,200 Rust↔JS parity vectors, reviewer
-   package with reproduce commands. A third party can check Aegis
-   without trusting Aegis.
+   package with reproduce commands. A third party can check Praesidium
+   without trusting Praesidium.
 6. **Rust decision kernel** with zero mandatory dependencies under a
    JS transport layer — decision logic auditable in isolation.
 7. **No custody, no keys, no execution** — adoptable beside existing
-   signers; the blast radius of adopting Aegis is bounded by design.
+   signers; the blast radius of adopting Praesidium is bounded by design.
 
 ## Where competitors are stronger (from field sampling)
 
 On-chain enforcement (Soroban-anchored controls), mainnet value
 moved, consumer-facing surfaces, ZK privacy features, live-fund
-demos, and — decisively — traction: pilots, users, reviewers. Aegis
+demos, and — decisively — traction: pilots, users, reviewers. Praesidium
 has none of those yet. Its certificate is unsigned, its approvals
 unauthenticated, its multi-host story simulated
 (SECURITY-GAP-ANALYSIS.md).

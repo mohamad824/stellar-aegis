@@ -111,7 +111,7 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
     const reply = (status, payload) => ({ status, body: payload });
     try {
       if (route === 'GET /health') {
-        return reply(200, { ok: true, product: 'Stellar Aegis', tagline: TAGLINE,
+        return reply(200, { ok: true, product: 'Stellar Praesidium', tagline: TAGLINE,
           modules: MODULES, routes: REST_ROUTES,
           custody: 'none', keys: 'never enter Aegis',
           execution: 'none — unsigned XDR, human signer outside Aegis; no sign/submit endpoint exists' });

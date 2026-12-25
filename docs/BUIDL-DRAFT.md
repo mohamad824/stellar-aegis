@@ -1,28 +1,28 @@
-# BUIDL draft — STELLAR AEGIS (NOT submitted)
+# BUIDL draft — STELLAR PRAESIDIUM (NOT submitted)
 
-Name: Stellar Aegis
+Name: Stellar Praesidium
 Tagline: Secure Every Payment. Recover Every Failure.
 Positioning: Payment Assurance Infrastructure
-Repo: https://github.com/mohamad824/stellar-aegis
-Demo: https://mohamad824.github.io/stellar-aegis/
+Repo: https://github.com/mohamad824/stellar-praesidium
+Demo: https://mohamad824.github.io/stellar-praesidium/
 Video: (pending upload by Zul)
 
-GateCheck + SettleBack = Stellar Aegis
+GateCheck + SettleBack = Stellar Praesidium
 
-- Aegis Validate — GateCheck engine: preflight verdict GO/RISKY/WILL FAIL
+- Praesidium Validate — GateCheck engine: preflight verdict GO/RISKY/WILL FAIL
   with reasons, unsigned repair before sending.
-- Aegis Execute — payment execution as unsigned handoff: anti-duplicate
-  reservation and final gate verifyBeforeSigning; Aegis never signs or
+- Praesidium Execute — payment execution as unsigned handoff: anti-duplicate
+  reservation and final gate verifyBeforeSigning; Praesidium never signs or
   submits, execution is the operator's human signer. No custody, no keys.
-- Aegis Recover — SettleBack engine: monitor, diagnose per operation,
+- Praesidium Recover — SettleBack engine: monitor, diagnose per operation,
   unsigned recovery plan, one-to-one reconciliation after failure.
-- Aegis Verify — cryptographic evidence: receipt binding verdict, gate,
+- Praesidium Verify — cryptographic evidence: receipt binding verdict, gate,
   recovery and reconciliation, claims mapped to reproducible evidence.
 
 Rust is the main engine (decision kernel: verdict, reservation, final
 gate, diagnosis/recovery decision, fee-bump pricing; 29 Rust tests + 6 PostgreSQL integration tests (verified settlement, 8/20-client races, resilience), JS 29 tests incl. staged recovery/receipt integrity/property/fault/replay, P3 wallet/Soroban/x402/PSP/MCP adapters, CI).
 Distinct from the two submitted entries: Gatecheck prevents, SettleBack
-recovers, Aegis is the combined Payment Assurance Infrastructure.
+recovers, Praesidium is the combined Payment Assurance Infrastructure.
 Honest limits: pilot zero, no independent reviewer/validation/audit, traction 0/0,
 production multi-host deployment not proven (PostgreSQL multi-client simulation only),
 Execute is unsigned handoff only, not self-execution.

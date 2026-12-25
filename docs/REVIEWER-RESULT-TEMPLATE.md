@@ -7,8 +7,8 @@ results in TEST-RESULTS.md are not independent validation.
 ## One command
 
 ```
-git clone https://github.com/mohamad824/stellar-aegis
-cd stellar-aegis && npm ci
+git clone https://github.com/mohamad824/stellar-praesidium
+cd stellar-praesidium && npm ci
 AEGIS_REVIEWER="<your name/handle>" npm run validate
 ```
 

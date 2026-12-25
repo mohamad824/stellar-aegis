@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Read-only verification of the EXISTING Stellar Aegis Soroban evidence
+# Read-only verification of the EXISTING Stellar Praesidium Soroban evidence
 # anchor on Stellar TESTNET. This script never deploys, never anchors,
 # never signs, and never submits: it reads Horizon + Soroban RPC
 # (simulation only) and compares against the pinned reference below.
@@ -108,7 +108,7 @@ function report(status, extra = {}) {
   if (json) {
     console.log(JSON.stringify(out, null, 2));
   } else {
-    console.log(`Stellar Aegis testnet anchor verification: ${status}`);
+    console.log(`Stellar Praesidium testnet anchor verification: ${status}`);
     console.log(`  contract   ${REF.contractId}`);
     console.log(`  anchor tx  ${REF.anchorTx} (ledger ${REF.anchorLedger})`);
     console.log(`  hash       ${REF.anchoredHash}`);

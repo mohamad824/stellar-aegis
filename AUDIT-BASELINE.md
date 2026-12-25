@@ -1,4 +1,4 @@
-# Audit Baseline — Stellar Aegis (25 Dec 2026, base `f63df66`)
+# Audit Baseline — Stellar Praesidium (25 Dec 2026, base `f63df66`)
 
 Operator-run baseline for an outside auditor. This is **not an audit
 result**: customer pilot is 0, independent reviewer is 0, there is no

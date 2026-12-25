@@ -1,4 +1,4 @@
-# Test results — Stellar Aegis
+# Test results — Stellar Praesidium
 
 Operator-run results, **not independent validation**: no independent
 reviewer, no security audit, customer pilot 0 (25 Dec 2026).
@@ -168,7 +168,7 @@ above. Operator-run — still not independent validation.
 - Commit validated: `fec9863` (CodeQL `js/stack-trace-exposure`
   fix on top of Task C `39e09f4`; Task C started at `feea156`,
   base before it `345bd66`)
-- Method: fresh `git clone https://github.com/mohamad824/stellar-aegis`
+- Method: fresh `git clone https://github.com/mohamad824/stellar-praesidium`
   into an empty directory, then `npm ci` (42 packages, lockfile-exact),
   `npm test`, `cargo test --manifest-path rust/Cargo.toml` — no
   pre-existing `node_modules` or build cache carried over.
@@ -250,8 +250,8 @@ partition simulation: CI-only in this verification (see table).
 ## Reproduce
 
 ```
-git clone https://github.com/mohamad824/stellar-aegis
-cd stellar-aegis
+git clone https://github.com/mohamad824/stellar-praesidium
+cd stellar-praesidium
 npm ci && npm test
 cargo test --manifest-path rust/Cargo.toml
 cargo fmt --manifest-path rust/Cargo.toml -- --check

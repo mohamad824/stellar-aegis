@@ -1,10 +1,10 @@
-# Security — Stellar Aegis
+# Security — Stellar Praesidium
 
 **Payment Assurance Infrastructure — Secure Every Payment. Recover Every Failure.**
 
-GateCheck + SettleBack = Stellar Aegis. Aegis Validate (GateCheck
-engine) → Aegis Execute (unsigned handoff) → Aegis Recover
-(SettleBack engine) → Aegis Verify (cryptographic evidence).
+GateCheck + SettleBack = Stellar Praesidium. Praesidium Validate (GateCheck
+engine) → Praesidium Execute (unsigned handoff) → Praesidium Recover
+(SettleBack engine) → Praesidium Verify (cryptographic evidence).
 
 Status, stated plainly (24 Dec 2026): **no security audit, no
 independent reviewer, no independent validation, customer pilot 0,
@@ -18,9 +18,9 @@ to reproduce everything without our help.
 
 ## Core invariants
 
-1. **No custody, no keys, no signing, no submission.** Aegis emits
+1. **No custody, no keys, no signing, no submission.** Praesidium emits
    unsigned XDR and verdicts. The operator's human signer / wallet,
-   outside Aegis, signs and submits. Secret-shaped values (`S...`)
+   outside Praesidium, signs and submits. Secret-shaped values (`S...`)
    are refused at every input surface (SDK, REST, MCP).
 2. **Fail closed.** Missing, stale, ambiguous or contradictory
    evidence produces DRAFT — DO NOT SIGN, manual review, or UNKNOWN —
@@ -99,8 +99,8 @@ wallet's pinned network:
 
 Honest limits: the burn registry is in-process — it cannot stop an
 operator who signs the same envelope in a second process or directly
-in a wallet, bypassing Aegis entirely. Stellar sequence numbers make
-the second submission fail on-chain once the first lands, but Aegis
+in a wallet, bypassing Praesidium entirely. Stellar sequence numbers make
+the second submission fail on-chain once the first lands, but Praesidium
 cannot prevent out-of-band signing; no custody means no such power.
 The Rust kernel does not parse XDR (zero-dependency decision core):
 it decides reservation/sequence/structure, and the JS transport
@@ -156,7 +156,7 @@ not be permanently blocked, and similarity cannot prove duplication.
 
 ## Evidence integrity
 
-Aegis Verify receipts bind verdict, gate, recovery and reconciliation
+Praesidium Verify receipts bind verdict, gate, recovery and reconciliation
 with canonical serialization + SHA-256 integrity and a replay
 registry (including a cross-language Rust/JS digest vector).
 Settlement is proven from the ledger (successful tx + exactly
@@ -179,7 +179,7 @@ decided and bound, not that a payment settled.
 
 There is no bug bounty and no security contact SLA — stated plainly
 rather than implied. Report via a GitHub issue on
-`mohamad824/stellar-aegis` (or privately to the maintainer if the
+`mohamad824/stellar-praesidium` (or privately to the maintainer if the
 issue would expose live funds). Include the exact commit, a
 reproduction, and the invariant you believe is broken. A failed
 reproduction of our own claims is as valuable as a vulnerability:

@@ -1,6 +1,6 @@
 // STELLAR AEGIS — Payment Assurance Infrastructure
 // Secure Every Payment. Recover Every Failure.
-// GateCheck + SettleBack = Stellar Aegis
+// GateCheck + SettleBack = Stellar Praesidium
 //   Aegis Validate — GateCheck engine (preflight verdict + unsigned repair)
 //   Aegis Execute — payment execution as UNSIGNED HANDOFF to the operator
 //     signer: reservation + final gate. Aegis never signs, never submits,
@@ -64,7 +64,7 @@ export async function recover(hash, { fetchRecord, sequences } = {}) {
 // Stage 9-10: reconcile expected vs on-chain, emit receipt.
 export function receipt({ preflight: pf = null, gate = null, recovery = null, expected = [], onchain = [], claimables = [], evidence = [] } = {}) {
   const reconciliation = reconcile(expected, onchain, claimables);
-  return { product:'Stellar Aegis', positioning: POSITIONING, modules: MODULES, tagline: TAGLINE, stages: STAGES, preflight: pf && { verdict: pf.verdict },
+  return { product:'Stellar Praesidium', positioning: POSITIONING, modules: MODULES, tagline: TAGLINE, stages: STAGES, preflight: pf && { verdict: pf.verdict },
     gate: gate && { ok: gate.gate.ok, label: gate.label }, recovery: recovery && { status: recovery.status },
     reconciliation,
     // Unified evidence (Critical Fix 4): tx hash + operation-level proof.

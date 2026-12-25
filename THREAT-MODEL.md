@@ -1,7 +1,7 @@
-# Threat model — Stellar Aegis
+# Threat model — Stellar Praesidium
 
 **Secure Every Payment. Recover Every Failure.** GateCheck +
-SettleBack = Stellar Aegis.
+SettleBack = Stellar Praesidium.
 
 This is the threat model an outside reviewer should attack. It is
 not a security audit: **no independent reviewer, no audit, customer
@@ -19,11 +19,11 @@ risk is stated, not minimized. Companion: [SECURITY.md](SECURITY.md),
 3. **Decision evidence** — verdict, gate result, diagnosis, recovery
    state, receipt; tampered/replayed evidence can make an operator
    believe a payment settled or is safe to reissue when it is not.
-4. **The signer's attention** — the human signer outside Aegis is
-   the last control; Aegis must never present a stale, tampered or
+4. **The signer's attention** — the human signer outside Praesidium is
+   the last control; Praesidium must never present a stale, tampered or
    ambiguous payment as ready to sign.
 
-Aegis holds **no keys and no custody**, so key theft from Aegis is
+Praesidium holds **no keys and no custody**, so key theft from Praesidium is
 out of scope by construction — verify by code inspection, don't
 accept it.
 
@@ -32,10 +32,10 @@ accept it.
 | # | Threat / failure | Control (tested) | Residual risk |
 |---|---|---|---|
 | T1 | Duplicate submission: retry, double-click, queue redelivery, racing workers | Reservation `(sender, idempotency_key)`; PostgreSQL `UNIQUE` arbiter, 8/32/100-client and multi-process races exactly one winner (CI, real server); intra-plan duplicates blocked; settled never released | Caller minting a fresh key per retry defeats identity (caller bug; missing-key similarity warning is a partial mitigation). Two independent stores = two winners. Async-replication failover can lose a committed reservation. |
-| T2 | XDR tamper after validation: swapped destination/amount/asset/memo, extra operation (accountMerge/setOptions), inflated fee | Final gate parses and binds envelope bytes to plan metadata field-for-field; unclaimed operation types refused; fee cap default 100/op (`test/signing-and-recovery-states.test.mjs`) | A signer who signs outside Aegis, or a compromised wallet displaying different bytes than it signs, is beyond Aegis. |
+| T2 | XDR tamper after validation: swapped destination/amount/asset/memo, extra operation (accountMerge/setOptions), inflated fee | Final gate parses and binds envelope bytes to plan metadata field-for-field; unclaimed operation types refused; fee cap default 100/op (`test/signing-and-recovery-states.test.mjs`) | A signer who signs outside Praesidium, or a compromised wallet displaying different bytes than it signs, is beyond Praesidium. |
 | T3 | Gate bypass: forged `{ok:true}`, serialized/replayed verdict, signing without gate | One-time in-process authorization registered by identity; wallet adapter consumes it for the exact envelope; serialized/forged verdicts refused | In-process only: a second process must re-run the gate; out-of-band signing cannot be prevented (no custody). |
 | T4 | Duplicate signing of the same envelope | Consumption burns network+XDR hash before the wallet call; re-issued authorization still refused; concurrent attempts: exactly one wins; wallet failure keeps the burn | Burn registry is per-process (see T3). On-chain sequence consumption is the backstop once the first submission lands. |
-| T5 | Wrong network: testnet envelope signed as mainnet or vice versa | Gate pins expected passphrase (default PUBLIC), plan label must match pin, wallet pins its network, authorization carries the network; tx hash is network-bound | Operator explicitly pinning the wrong network everywhere is an operator error Aegis cannot distinguish from intent. |
+| T5 | Wrong network: testnet envelope signed as mainnet or vice versa | Gate pins expected passphrase (default PUBLIC), plan label must match pin, wallet pins its network, authorization carries the network; tx hash is network-bound | Operator explicitly pinning the wrong network everywhere is an operator error Praesidium cannot distinguish from intent. |
 | T6 | Wrong account / sequence: envelope source ≠ signer, stale sequence, missing sequence metadata | Source/sender/operation-source binding; envelope sequence == `sequenceUsed+1`; freshness vs live sequence, consecutive per signer; missing metadata = UNVERIFIED fail-closed | Live sequence evidence is only as fresh as the caller's Horizon read; a race between gate and signing can stale the envelope (it then fails on-chain, safely, rather than paying wrongly). |
 | T7 | Reservation forgery/reuse: unknown, settled, expired, duplicated or other-plan reservation ID; sender/key wildcard | Exact sender+key matching both directions; exactly one supplied ID per payout; settled/expired/unknown refused | Reservation IDs are bearer references inside the operator's system; anyone with store access can read them. Protect the store like payment state. |
 | T8 | Uncertain outcome: submitted, response lost; reissue double-pays, abandonment never pays | Explicit states NOT_SUBMITTED/SUBMITTED/PENDING/CONFIRMED/FAILED/UNKNOWN; uncertain never CONFIRMED/FAILED, never reissued; CONFIRMED requires ledger operation proof (bound index when ambiguous) | Horizon lag/error keeps payouts UNKNOWN longer (availability cost, chosen over double-pay). A payout can sit UNKNOWN until evidence or expiry resolves it. |
@@ -44,7 +44,7 @@ accept it.
 | T11 | Infrastructure failure: PostgreSQL/Horizon unreachable, partition, rollback, expiry | Fail closed: no reservation/evidence, no signing handoff; partition heal blocked by existing winner; expiration/rollback/reconnect tested vs real PostgreSQL | Single-server simulation only — production multi-server, physical partition and failover are **not proven**. Availability during outages is sacrificed for safety. |
 | T12 | Malicious/buggy caller: missing key, key reuse with different details, malformed XDR/evidence, secret-shaped input | Fail-closed validation (destination/issuer/asset/passphrase shape); XDR fuzz corpus never passes gate; secrets refused on SDK/REST/MCP surfaces | REST bearer check is a minimal shared secret, not production auth; deploy behind a real gateway. No rate limiting in the reference server. |
 | T13 | Transport lying/lagging: stale or partial Horizon data | Evidence distinguishes exists / missing (404) / unknown (error); unknown never treated as missing or OK; freshness bounded by max-age | A fully compromised Horizon view can mislead diagnosis; cross-checking independent Horizon instances is operator policy, not built in. |
-| T14 | Compromised/careless operator signs DRAFT, reissues manually, supplies wrong hash | Unsafe state is unmissable (DRAFT — DO NOT SIGN, UNKNOWN holds); evidence tamper-evident | Out of Aegis's control by design (no custody). Aegis's duty is clarity, not coercion. |
+| T14 | Compromised/careless operator signs DRAFT, reissues manually, supplies wrong hash | Unsafe state is unmissable (DRAFT — DO NOT SIGN, UNKNOWN holds); evidence tamper-evident | Out of Praesidium's control by design (no custody). Praesidium's duty is clarity, not coercion. |
 
 ## Out of scope
 

@@ -1,4 +1,4 @@
-# Security Gap Analysis — Stellar Aegis (25 Dec 2026, base `f63df66`)
+# Security Gap Analysis — Stellar Praesidium (25 Dec 2026, base `f63df66`)
 
 Gaps between the security design (SECURITY.md, THREAT-MODEL.md) and a
 production-grade posture. **No security audit and no independent
@@ -11,7 +11,7 @@ invariants; these are the known residual risks, ranked.
 
 | # | Gap | Severity | Evidence / where | Remediation |
 |---|---|---|---|---|
-| G1 | Certificate is digest-only, not signed: anyone can mint a well-formed "Proof-of-Payment Certificate"; verification proves consistency, not authorship or settlement | High (trust) | `src/top5.mjs` issue/verifyCertificate; LIMITATIONS.md | Issuer signature (key outside Aegis) + anchored head; until then label as decision certificate everywhere |
+| G1 | Certificate is digest-only, not signed: anyone can mint a well-formed "Proof-of-Payment Certificate"; verification proves consistency, not authorship or settlement | High (trust) | `src/top5.mjs` issue/verifyCertificate; LIMITATIONS.md | Issuer signature (key outside Praesidium) + anchored head; until then label as decision certificate everywhere |
 | G2 | Firewall policy + approvals unauthenticated: approvals are bare strings, policy has no signature/version/provenance; whoever controls the calling process controls the policy | High (multi-party) | `evaluateFirewall` approvals `Set`; ARCHITECTURE-REVIEW.md | Signed, versioned policy documents; approval records bound to authenticated identities |
 | G3 | Signing authorization + duplicate-signing burn are in-process only; second process or out-of-band signer bypasses by construction | Medium | `src/signing-gate.mjs`; THREAT-MODEL T3/T4 | Document as library-scope guarantee; shared burn registry (PostgreSQL) for multi-process operators |
 | G4 | Single Horizon view trusted for sequence freshness, diagnosis, settlement proof | Medium | `src/horizon.mjs`, `src/ledger-settlement.mjs`; T13 | Dual-source evidence mode; disagreement → UNKNOWN |
@@ -48,5 +48,5 @@ unauthenticated approvals must not be presented as controls between
 distrusting parties, and no claim should ship without external
 reproduction. The architecture's strength — no custody, fail-closed
 gates, verifiable evidence — means the worst realistic failure is an
-operator being misled, not funds being taken by Aegis itself; the
+operator being misled, not funds being taken by Praesidium itself; the
 gaps above are ranked by how easily they mislead.

@@ -1,4 +1,4 @@
-# Stellar Aegis — Top 5 Elite Transformation V2 Report
+# Stellar Praesidium — Top 5 Elite Transformation V2 Report
 
 Baseline verified: commit `ad7178c`, CI run 51679297689 green. Video held by owner decision; BUIDL not submitted. Pilot 0, independent reviewer 0, traction 0 — stated, not fabricated.
 

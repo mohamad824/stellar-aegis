@@ -1,9 +1,9 @@
-# Judge briefing — Stellar Aegis (one page)
+# Judge briefing — Stellar Praesidium (one page)
 
 **Secure Every Payment. Recover Every Failure.** Payment assurance
 beside the signer: validate before signing, reserve exactly-once, hand
 off unsigned XDR only, recover uncertain outcomes from ledger proof —
-never blind-retry — and seal verifiable evidence. **Aegis never holds
+never blind-retry — and seal verifiable evidence. **Praesidium never holds
 keys, never signs, never submits, never custodies.**
 
 ## Run this first (< 3 minutes)
@@ -20,14 +20,14 @@ Expected: scenarios 1–8 PASS offline in well under a second of engine
 time; scenario 9 PASS when testnet RPC/Horizon are reachable, otherwise
 honestly **UNVERIFIED** (never a fabricated pass). Exit 1 on any FAIL.
 
-## The 9 scenarios (production engines in `src/`, no Aegis mocks)
+## The 9 scenarios (production engines in `src/`, no Praesidium mocks)
 
 | # | Scenario | What it proves | Evidence label |
 |---|---|---|---|
 | 1 | **GO** | Valid payment validated, sentinel-clean, reserved once; GO ≠ guarantee | Simulated account evidence; unsigned, not settled |
 | 2 | **WILL FAIL trustline** | Destination without trustline caught pre-signing (`DESTINATION_NO_TRUSTLINE`) + repair named | Simulated; real testnet twin: evidence S3 |
 | 3 | **Duplicate blocked** | Exact replay blocked on guard/validate/sentinel; 120 concurrent attempts (20 mutated) → 1 winner | Single-process store; PG race is CI-proven |
-| 4 | **XDR modified** | Envelope swapped after validation (attacker + 100× amount) → final gate **DO NOT SIGN**, no authorization; untouched XDR passes | Unsigned handoff; Aegis never signs |
+| 4 | **XDR modified** | Envelope swapped after validation (attacker + 100× amount) → final gate **DO NOT SIGN**, no authorization; untouched XDR passes | Unsigned handoff; Praesidium never signs |
 | 5 | **UNKNOWN** | Uncertain outcome held `WAIT_NO_RETRY`; expired-unknown not reclaimable; 0 reissue-eligible | Offline decision logic |
 | 6 | **Recovery ledger** | UNKNOWN cannot reissue or self-confirm; forged ledger evidence rejected; only reservation-bound ledger proof → `SETTLEMENT_VERIFIED` | Simulated Horizon evidence; real twin: S6/S7 |
 | 7 | **Receipt** | Sealed receipt + evidence bundle verify; status `UNKNOWN/not_proven` claims no settlement | Binds the decision, not a payment |

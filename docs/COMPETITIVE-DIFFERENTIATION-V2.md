@@ -1,4 +1,4 @@
-# Competitive Differentiation V2 — Stellar Aegis (Full Orbit)
+# Competitive Differentiation V2 — Stellar Praesidium (Full Orbit)
 
 Honest comparison against competitor **categories** from the field
 sampling already in this repo. No competitor capability is invented:
@@ -13,7 +13,7 @@ so instead of filling the gap.
   sampling recorded category-level strengths only; it did **not**
   audit any named competitor's internals, so no per-name capability
   or score is claimed here.
-- Aegis position: `COMPETITIVE-ADVANTAGE.md`, `CLAIMS.md`,
+- Praesidium position: `COMPETITIVE-ADVANTAGE.md`, `CLAIMS.md`,
   `SECURITY-GAP-ANALYSIS.md`, `TOP-5-READINESS-REPORT.md`, plus the
   V2 surfaces (Sentinel, Proof Network, Recovery Intelligence,
   Soroban testnet anchor, judge demo, V2 benchmarks).
@@ -24,19 +24,19 @@ so instead of filling the gap.
 
 ## Where competitor categories are stronger
 
-| Category (from field sampling) | Field position | Aegis V2 position | Evidence in repo | Gap / missing proof |
+| Category (from field sampling) | Field position | Praesidium V2 position | Evidence in repo | Gap / missing proof |
 |---|---|---|---|---|
 | On-chain enforcement (Soroban-anchored controls) | Competitors stronger | Partially closed since V1: a Soroban anchor contract is deployed on **testnet** and one evidence hash is anchored (first-write-wins, duplicate rejected, single authorized submitter). It anchors evidence; it does not enforce payment policy on-chain, and the instance is frozen at one anchor (ephemeral deployer discarded). | `docs/SOROBAN-ANCHOR.md`; `contracts/aegis-anchor/` (8 unit tests); judge demo scenario 9 re-reads `get`/`count`/`has`/`submitter` + Horizon live; `docs/TESTNET-DEPLOYMENT.md`; `scripts/verify-testnet-anchor.sh` | Testnet only, not mainnet; no on-chain policy enforcement; single-submitter centralization; not audited; anchor proves commitment, not correctness |
-| Mainnet value moved | Competitors stronger | None. Aegis has moved no mainnet value and holds no custody by design. | `LIMITATIONS.md`; testnet evidence `docs/TESTNET-EVIDENCE-10.json` | No mainnet deployment, no live funds, no production operator |
+| Mainnet value moved | Competitors stronger | None. Praesidium has moved no mainnet value and holds no custody by design. | `LIMITATIONS.md`; testnet evidence `docs/TESTNET-EVIDENCE-10.json` | No mainnet deployment, no live funds, no production operator |
 | Consumer-facing surface | Competitors stronger | Operator/developer surfaces only (CLI, REST reference, dashboard/simulator, SDK/MCP). No consumer product. | `docs/INTERFACES.md`; `TOP-5-READINESS-REPORT.md` (UX 6/10, self-assessed) | No consumer UX, no onboarding funnel, no users to measure |
-| ZK privacy features | Competitors stronger | None. Aegis hashes destinations in certificates and redacts secret-shaped input, but offers no zero-knowledge proofs or privacy protocol. | `src/top5.mjs` certificate; `src/sentinel.mjs` redaction | No ZK; privacy story is minimization/redaction only |
+| ZK privacy features | Competitors stronger | None. Praesidium hashes destinations in certificates and redacts secret-shaped input, but offers no zero-knowledge proofs or privacy protocol. | `src/top5.mjs` certificate; `src/sentinel.mjs` redaction | No ZK; privacy story is minimization/redaction only |
 | Live-fund demos | Competitors stronger | Demos are offline simulations with labelled fixture evidence plus read-only testnet verification. Nothing in the judge demo signs, submits, or settles. | `demo/judge-demo.mjs` (9 scenarios, per-scenario labels); `docs/JUDGE-BRIEFING.md`; `demo/elite-demo.mjs` | No live-fund demonstration; a judge who weights "real money moved" will score this below live demos |
 | Traction: pilots, users, reviewers | Decisively stronger elsewhere | Zero across all three. This is the single largest competitive deficit and no V2 engineering changes it. | `CLAIMS.md`; `TOP-5-READINESS-REPORT.md` (Applicability 6, Demo 6, Submission 5, self-assessed) | One pilot and one independent reproduction would outweigh further features; neither exists |
 
-## Where Aegis differentiates (composition claim, not absence claim)
+## Where Praesidium differentiates (composition claim, not absence claim)
 
 The sampling did not establish that competitors lack these pieces
-individually. The claim is narrower: Aegis composes them into one
+individually. The claim is narrower: Praesidium composes them into one
 closed loop with verifiable evidence, beside SDP/wallets/x402
 facilitators rather than replacing them.
 
@@ -84,10 +84,10 @@ facilitators rather than replacing them.
    counter is the closed loop neither predecessor had — stated, not
    proven to persuade.
 9. **No consumer surface, no ZK.** Categories the field rewards that
-   Aegis deliberately does not contest; listed so the trade-off is
+   Praesidium deliberately does not contest; listed so the trade-off is
    explicit, not hidden.
 
-## Claims Aegis must not make
+## Claims Praesidium must not make
 
 - Not production-ready; not audited; no pilot, reviewer, or traction.
 - Anchor is testnet, one hash, frozen instance — not a mainnet
@@ -129,4 +129,4 @@ upgraded trust) is gated at zero in re-runnable benchmarks, while the
 friction side (false HOLDs, held scenarios, unanchored packages) is
 counted in the same table instead of hidden. Competitor categories
 stronger on mainnet value, consumer surface, ZK and traction remain
-stronger; Aegis does not contest those and says so above.
+stronger; Praesidium does not contest those and says so above.

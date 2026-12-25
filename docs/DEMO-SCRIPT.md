@@ -1,4 +1,4 @@
-# Demo script 3–5 min — Stellar Aegis (video held by Zul; script only)
+# Demo script 3–5 min — Stellar Praesidium (video held by Zul; script only)
 **Secure Every Payment. Recover Every Failure.**
 
 ## 0:00–0:30 Problem / vulnerability / difference
@@ -6,8 +6,8 @@
 not. A payout fails on a missing trustline, or worse — it times out
 after submission and nobody knows if the recipient was paid. Retry
 blindly and you pay twice. GateCheck prevents, SettleBack recovers;
-Aegis closes the loop: Validate, Execute as unsigned handoff, Monitor,
-Recover, Verify — one receipt chain, no custody, no keys, Aegis never
+Praesidium closes the loop: Validate, Execute as unsigned handoff, Monitor,
+Recover, Verify — one receipt chain, no custody, no keys, Praesidium never
 signs or submits."
 
 ## 0:30–1:30 Simulator (dashboard, one click)

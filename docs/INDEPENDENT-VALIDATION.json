@@ -93,7 +93,7 @@
    "Aegis Recover (SettleBack engine)",
    "Aegis Verify (cryptographic evidence)"
   ],
-  "name": "Stellar Aegis",
+  "name": "Stellar Praesidium",
   "positioning": "Payment Assurance Infrastructure",
   "repository": "https://github.com/mohamad824/stellar-aegis",
   "tagline": "Secure Every Payment. Recover Every Failure.",

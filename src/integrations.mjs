@@ -1,4 +1,4 @@
-// P3 ecosystem adapters — Stellar Aegis
+// P3 ecosystem adapters — Stellar Praesidium
 // Secure Every Payment. Recover Every Failure.
 // Every adapter is an UNSIGNED handoff: Aegis never holds keys, never
 // signs, never submits. Signing/submission stay in the wallet/PSP/

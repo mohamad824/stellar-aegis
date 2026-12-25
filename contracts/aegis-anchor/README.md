@@ -1,6 +1,6 @@
 # aegis-anchor
 
-Soroban evidence-hash anchor for Stellar Aegis: first-write-wins
+Soroban evidence-hash anchor for Stellar Praesidium: first-write-wins
 registry of 32-byte evidence hashes with a network-context label, one
 authorized submitter (`require_auth`), duplicates rejected, `anchor`
 event emission, `get`/`has`/`count` reads, submitter rotation.

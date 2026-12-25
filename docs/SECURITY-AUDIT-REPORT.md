@@ -1,4 +1,4 @@
-# Security audit — Stellar Aegis real independent validation (25 Dec 2026)
+# Security audit — Stellar Praesidium real independent validation (25 Dec 2026)
 
 Baseline commit `d1e2371c87805589075c0bbd09c30c0c7ccad641`, clean clones in /tmp,
 Node v24.22.1, npm 10.9.4, cargo/rustc 1.100.1, Linux x86_64, no Docker.

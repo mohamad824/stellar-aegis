@@ -80,7 +80,7 @@ export async function runDemo({ log = () => {} } = {}) {
     steps.push({ name, detail, ...data });
     log(`[${steps.length}] ${name}: ${detail}`);
   };
-  log('Stellar Aegis demo — SIMULATED offline fixture. No network, no keys,');
+  log('Stellar Praesidium demo — SIMULATED offline fixture. No network, no keys,');
   log('nothing signed, nothing submitted, no settlement claimed.');
 
   // 1. Validate (shape first, then GateCheck preflight on the fixture).

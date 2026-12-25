@@ -1,4 +1,4 @@
-# Demo instructions — Stellar Aegis (no video; held by Zul)
+# Demo instructions — Stellar Praesidium (no video; held by Zul)
 
 **Secure Every Payment. Recover Every Failure.**
 
@@ -33,8 +33,8 @@ on Horizon/explorer independently.
 npm ci
 node demo/testnet-demo-10.mjs   # writes docs/TESTNET-EVIDENCE-10.json
 ```
-Aegis product never holds keys/signs/submits; the script plays the
-operator with throwaway testnet accounts and signs outside Aegis.
+Praesidium product never holds keys/signs/submits; the script plays the
+operator with throwaway testnet accounts and signs outside Praesidium.
 Real vs simulation vs fault-injection is labelled per scenario.
 
 ## Full test reproduction
