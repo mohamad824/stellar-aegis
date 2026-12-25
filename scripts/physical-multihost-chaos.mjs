@@ -9,15 +9,23 @@
 // domains guaranteed". The primary's PostgreSQL sits behind the
 // local TcpProxy from scripts/multihost-chaos.mjs (sever = hard
 // partition) and is exposed to the standby runner through a
-// bore.pub TCP tunnel on ports derived from run_id + run_attempt.
-// A second bore tunnel carries an HMAC-signed control endpoint
-// (partition on/off, kill-pg, restart fenced, fence-hba, stop,
-// status, probe-write, done) that stays reachable while the
-// replication/app path is partitioned. bore.pub is an untrusted
-// third-party transport: PostgreSQL traffic is hostssl + SCRAM
-// (sslmode=require, no CA pinning — see docs), control requests
-// and responses are HMAC-SHA256 signed with the repo secret, and
-// the database only ever holds synthetic chaos reservations.
+// cloudflared quick tunnel (account-less trycloudflare hostname,
+// TCP origin). A second quick tunnel carries an HMAC-signed
+// control endpoint (partition on/off, kill-pg, restart fenced,
+// fence-hba, stop, status, probe-write, done) that stays
+// reachable while the replication/app path is partitioned. The
+// random trycloudflare hostnames are communicated to the standby
+// job through the GitHub Actions cache service (rendezvous keys
+// scoped to run_id + run_attempt; see publishRendezvous below).
+// Cloudflare is an untrusted third-party transport: PostgreSQL
+// traffic is hostssl + SCRAM (sslmode=require, no CA pinning —
+// see docs), control requests and responses are HMAC-SHA256
+// signed with the repo secret, and the database only ever holds
+// synthetic chaos reservations. (The previous bore.pub transport
+// failed in real dispatch run 51718280289: bore.pub:7835 timed
+// out from the runner, 11 restarts, tunnel never listening,
+// standby timed out after 600s — see
+// docs/TWO-RUNNER-CHAOS-20261225.md.)
 // Promotion is manual (pg_ctl promote); no Patroni/etcd/STONITH,
 // no quorum, no production failover automation is claimed.
 //
@@ -27,11 +35,12 @@
 // The secret value is never logged or written to evidence.
 // See docs/TWO-RUNNER-CHAOS-20261225.md.
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { createServer } from 'node:net';
+import { createServer, connect as netConnect } from 'node:net';
 import { createServer as createHttpServer } from 'node:http';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync,
-  existsSync, readFileSync, chmodSync, rmSync } from 'node:fs';
+  existsSync, readFileSync, chmodSync, rmSync, renameSync }
+  from 'node:fs';
 import { tmpdir, hostname } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,16 +48,209 @@ import { fileURLToPath } from 'node:url';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const nowIso = () => new Date().toISOString();
 const sha256 = s => createHash('sha256').update(s).digest('hex');
-// Tunnel endpoint host; override only for local smoke/mirror.
-const BORE_HOST = process.env.PRAESIDIUM_CHAOS_BORE_HOST || 'bore.pub';
+// Transport: cloudflared quick tunnels in CI. The
+// 'direct' mode (PRAESIDIUM_CHAOS_TRANSPORT=direct plus a
+// rendezvous file) exists only for local two-process smoke on one
+// host; evidence records the transport and the verdict requires
+// 'cloudflared-quick-tunnel' on both sides, so a local smoke can
+// never be presented as a two-runner pass.
+export const TRANSPORT_CLOUDFLARED = 'cloudflared-quick-tunnel';
+export const TRANSPORT_DIRECT = 'direct-local-smoke';
+function transportMode() {
+  return process.env.PRAESIDIUM_CHAOS_TRANSPORT === 'direct'
+    ? TRANSPORT_DIRECT : TRANSPORT_CLOUDFLARED;
+}
+const cloudflaredBin = () =>
+  process.env.PRAESIDIUM_CHAOS_CLOUDFLARED_BIN || 'cloudflared';
 
-// Deterministic bore.pub remote ports: both jobs derive the same
-// pair from run_id + run_attempt, so a re-run (attempt+1) gets
-// fresh ports if a previous attempt's port is still taken.
-export function derivePorts(runId, runAttempt) {
-  const base = 20000 + Number(
-    (BigInt(runId) * 31n + BigInt(runAttempt) * 7919n) % 35000n);
-  return { pgRemotePort: base, controlRemotePort: base + 1 };
+// Quick-tunnel hostname as printed by `cloudflared tunnel --url
+// tcp://127.0.0.1:<port>` ("https://<words>.trycloudflare.com").
+export function parseQuickTunnelHostname(text) {
+  const m = String(text).match(
+    /https:\/\/([a-z0-9][a-z0-9-]*\.trycloudflare\.com)/i);
+  return m ? m[1].toLowerCase() : null;
+}
+
+// Distinct-VM criterion. Real dispatch run 51718280289 proved
+// GitHub runner hostname (runnervmdxvd2 on BOTH jobs) and
+// /etc/machine-id are image-baked and identical across runner
+// VMs, so they are recorded as evidence only, never required to
+// differ. Two separate VM boots are proven by distinct boot_id
+// (per-boot kernel UUID) plus distinct public egress IPs
+// (172.182.209.51 vs 20.171.16.145 in that run).
+export function isDistinctVm(a, b) {
+  return !!a?.bootId && !!b?.bootId && a.bootId !== b.bootId &&
+    !!a?.egressIp && !!b?.egressIp && a.egressIp !== b.egressIp;
+}
+
+// ---------- rendezvous via the GitHub Actions cache service
+// Quick-tunnel hostnames are random, so the primary publishes
+// them where the parallel standby job can read them: a cache
+// entry keyed by run_id + run_attempt. Cache entries are
+// immutable, so every (re)publish uses the next sequence number
+// and the standby watcher polls seq+1 (a restarted cloudflared
+// gets a fresh hostname). Payload is plain JSON bytes; the cache
+// archive format is opaque to the service.
+//
+// Backend selection mirrors @actions/cache: cache service v2 is
+// a twirp JSON API on ACTIONS_RESULTS_URL (selected when
+// ACTIONS_CACHE_SERVICE_V2 is set; the v1 REST API on
+// ACTIONS_CACHE_URL was deprecated 2025-02-01), authenticated
+// with the job's ACTIONS_RUNTIME_TOKEN bearer token. The v1
+// REST path is kept only as a fallback for runners without v2.
+// PRAESIDIUM_CHAOS_RENDEZVOUS_FILE selects a local file backend
+// for smoke tests. Tokens and signed URLs are never logged.
+export function rendezvousKey(runId, runAttempt, seq) {
+  return `praesidium-physical-chaos-rendezvous-${runId}-` +
+    `${runAttempt}-${seq}`;
+}
+export const RENDEZVOUS_CACHE_VERSION =
+  sha256('praesidium-physical-chaos-rendezvous-v1');
+export function rendezvousBackend() {
+  if (process.env.PRAESIDIUM_CHAOS_RENDEZVOUS_FILE) return 'file';
+  if (process.env.ACTIONS_RUNTIME_TOKEN &&
+      process.env.ACTIONS_CACHE_SERVICE_V2 &&
+      process.env.ACTIONS_RESULTS_URL) return 'cache-v2-twirp';
+  if (process.env.ACTIONS_RUNTIME_TOKEN &&
+      process.env.ACTIONS_CACHE_URL) return 'cache-v1-rest';
+  if (process.env.ACTIONS_RUNTIME_TOKEN &&
+      process.env.ACTIONS_RESULTS_URL) return 'cache-v2-twirp';
+  return null;
+}
+async function cacheTwirp(method, bodyObj) {
+  const base = process.env.ACTIONS_RESULTS_URL.replace(/\/+$/, '');
+  const r = await fetch(
+    `${base}/twirp/github.actions.results.api.v1.CacheService/` +
+    method, { method: 'POST',
+      headers: { 'content-type': 'application/json',
+        authorization:
+          `Bearer ${process.env.ACTIONS_RUNTIME_TOKEN}` },
+      body: JSON.stringify(bodyObj),
+      signal: AbortSignal.timeout(30000) });
+  const text = await r.text();
+  let obj = null;
+  try { obj = JSON.parse(text); } catch {}
+  if (!r.ok) throw new Error(`cache twirp ${method}: HTTP ` +
+    `${r.status} ${String(obj?.msg || obj?.message || '')
+      .slice(0, 200)}`);
+  return obj;
+}
+export async function publishRendezvous(seq, payload) {
+  const backend = rendezvousBackend();
+  const body = Buffer.from(JSON.stringify(payload), 'utf8');
+  const key = rendezvousKey(
+    process.env.PRAESIDIUM_CHAOS_RUN_ID || '0',
+    process.env.PRAESIDIUM_CHAOS_RUN_ATTEMPT || '1', seq);
+  if (backend === 'file') {
+    const path = `${process.env.PRAESIDIUM_CHAOS_RENDEZVOUS_FILE}` +
+      `.${seq}`;
+    writeFileSync(`${path}.tmp`, body);
+    renameSync(`${path}.tmp`, path);
+    return backend;
+  }
+  if (backend === 'cache-v2-twirp') {
+    const created = await cacheTwirp('CreateCacheEntry',
+      { key, version: RENDEZVOUS_CACHE_VERSION });
+    if (!created?.ok || !created.signed_upload_url)
+      throw new Error('cache CreateCacheEntry not ok: ' +
+        String(created?.message || '').slice(0, 200));
+    const put = await fetch(created.signed_upload_url,
+      { method: 'PUT', body,
+        headers: { 'x-ms-blob-type': 'BlockBlob',
+          'content-type': 'application/octet-stream' },
+        signal: AbortSignal.timeout(60000) });
+    if (!put.ok) throw new Error(
+      `cache blob upload: HTTP ${put.status}`);
+    const fin = await cacheTwirp('FinalizeCacheEntryUpload',
+      { key, version: RENDEZVOUS_CACHE_VERSION,
+        size_bytes: String(body.length) });
+    if (!fin?.ok) throw new Error(
+      'cache FinalizeCacheEntryUpload not ok: ' +
+      String(fin?.message || '').slice(0, 200));
+    return backend;
+  }
+  if (backend === 'cache-v1-rest') {
+    const base = process.env.ACTIONS_CACHE_URL.replace(/\/+$/, '');
+    const headers = { authorization:
+        `Bearer ${process.env.ACTIONS_RUNTIME_TOKEN}`,
+      accept: 'application/json;api-version=6.0-preview.1' };
+    const reserve = await fetch(
+      `${base}/_apis/artifactcache/caches`,
+      { method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json' },
+        body: JSON.stringify(
+          { key, version: RENDEZVOUS_CACHE_VERSION }),
+        signal: AbortSignal.timeout(30000) });
+    if (!reserve.ok) throw new Error(
+      `cache v1 reserve: HTTP ${reserve.status}`);
+    const { cacheId } = await reserve.json();
+    const patch = await fetch(
+      `${base}/_apis/artifactcache/caches/${cacheId}`,
+      { method: 'PATCH', body,
+        headers: { ...headers,
+          'content-type': 'application/octet-stream',
+          'content-range': `bytes 0-${body.length - 1}/*` },
+        signal: AbortSignal.timeout(60000) });
+    if (!patch.ok) throw new Error(
+      `cache v1 upload: HTTP ${patch.status}`);
+    const commit = await fetch(
+      `${base}/_apis/artifactcache/caches/${cacheId}`,
+      { method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json' },
+        body: JSON.stringify({ size: body.length }),
+        signal: AbortSignal.timeout(30000) });
+    if (!commit.ok) throw new Error(
+      `cache v1 commit: HTTP ${commit.status}`);
+    return backend;
+  }
+  throw new Error('no rendezvous backend: ACTIONS_RESULTS_URL/' +
+    'ACTIONS_CACHE_URL + ACTIONS_RUNTIME_TOKEN missing from job ' +
+    'env (and no PRAESIDIUM_CHAOS_RENDEZVOUS_FILE for local smoke)');
+}
+// Returns the parsed payload for seq, or null if not published yet.
+export async function fetchRendezvous(seq) {
+  const backend = rendezvousBackend();
+  const key = rendezvousKey(
+    process.env.PRAESIDIUM_CHAOS_RUN_ID || '0',
+    process.env.PRAESIDIUM_CHAOS_RUN_ATTEMPT || '1', seq);
+  if (backend === 'file') {
+    const path = `${process.env.PRAESIDIUM_CHAOS_RENDEZVOUS_FILE}` +
+      `.${seq}`;
+    try { return JSON.parse(readFileSync(path, 'utf8')); }
+    catch { return null; }
+  }
+  if (backend === 'cache-v2-twirp') {
+    const r = await cacheTwirp('GetCacheEntryDownloadURL',
+      { key, restore_keys: [], version: RENDEZVOUS_CACHE_VERSION });
+    if (!r?.ok || !r.signed_download_url) return null;
+    const dl = await fetch(r.signed_download_url,
+      { signal: AbortSignal.timeout(30000) });
+    if (!dl.ok) throw new Error(
+      `cache blob download: HTTP ${dl.status}`);
+    return JSON.parse(await dl.text());
+  }
+  if (backend === 'cache-v1-rest') {
+    const base = process.env.ACTIONS_CACHE_URL.replace(/\/+$/, '');
+    const r = await fetch(`${base}/_apis/artifactcache/cache` +
+      `?keys=${encodeURIComponent(key)}` +
+      `&version=${RENDEZVOUS_CACHE_VERSION}`,
+      { headers: { authorization:
+          `Bearer ${process.env.ACTIONS_RUNTIME_TOKEN}`,
+        accept: 'application/json;api-version=6.0-preview.1' },
+        signal: AbortSignal.timeout(30000) });
+    if (r.status === 204) return null;
+    if (!r.ok) throw new Error(`cache v1 lookup: HTTP ${r.status}`);
+    const entry = await r.json();
+    if (!entry?.archiveLocation) return null;
+    const dl = await fetch(entry.archiveLocation,
+      { signal: AbortSignal.timeout(30000) });
+    if (!dl.ok) throw new Error(
+      `cache v1 download: HTTP ${dl.status}`);
+    return JSON.parse(await dl.text());
+  }
+  throw new Error('no rendezvous backend: ACTIONS_RESULTS_URL/' +
+    'ACTIONS_CACHE_URL + ACTIONS_RUNTIME_TOKEN missing from job ' +
+    'env (and no PRAESIDIUM_CHAOS_RENDEZVOUS_FILE for local smoke)');
 }
 
 export function signControl(secret, ts, method, path, body) {
@@ -86,14 +288,26 @@ export function verdictFromEvidence(primary, standby) {
     check('standby checks all pass', standby.summary?.ok === true,
       JSON.stringify(standby.summary?.failed ?? []));
     const ph = primary.host ?? {}, sh = standby.host ?? {};
-    check('distinct hostnames (two runner VMs)',
-      !!ph.hostname && !!sh.hostname && ph.hostname !== sh.hostname,
-      `${ph.hostname} vs ${sh.hostname}`);
-    check('distinct machine-id hashes',
-      !!ph.machineIdSha256 && !!sh.machineIdSha256 &&
-      ph.machineIdSha256 !== sh.machineIdSha256);
-    check('distinct boot_ids',
-      !!ph.bootId && !!sh.bootId && ph.bootId !== sh.bootId);
+    // Run 51718280289: hostname + machine-id are image-baked and
+    // identical across GitHub runner VMs (recorded only, below);
+    // distinct boot_id + distinct egress IP prove separate VMs.
+    check('distinct boot_ids (separate VM boots)',
+      !!ph.bootId && !!sh.bootId && ph.bootId !== sh.bootId,
+      `primary=${ph.bootId} standby=${sh.bootId}`);
+    check('distinct egress IPs (separate runner VMs)',
+      !!ph.egressIp && !!sh.egressIp && ph.egressIp !== sh.egressIp,
+      `primary=${ph.egressIp} standby=${sh.egressIp}`);
+    check('hostname + machine-id hash recorded both sides ' +
+      '(image-baked, may match; not a distinctness criterion)',
+      !!ph.hostname && !!sh.hostname &&
+      !!ph.machineIdSha256 && !!sh.machineIdSha256,
+      `primary=${ph.hostname}/${String(ph.machineIdSha256)
+        .slice(0, 12)} standby=${sh.hostname}/` +
+      `${String(sh.machineIdSha256).slice(0, 12)}`);
+    check('transport = cloudflared quick tunnels both sides',
+      primary.transport === TRANSPORT_CLOUDFLARED &&
+      standby.transport === TRANSPORT_CLOUDFLARED,
+      `primary=${primary.transport} standby=${standby.transport}`);
     check('PostgreSQL 16 on both runners',
       /^16\./.test(primary.pgVersion ?? '') &&
       /^16\./.test(standby.pgVersion ?? ''),
@@ -112,10 +326,6 @@ export function verdictFromEvidence(primary, standby) {
     check('primary received standby done(ok)',
       primary.summary?.doneReceived === true &&
       primary.summary?.standbyOk === true);
-    check('egress IPs recorded both sides (may share NAT; ' +
-      'distinctness not required)',
-      !!ph.egressIp && !!sh.egressIp,
-      `primary=${ph.egressIp} standby=${sh.egressIp}`);
   }
   return { ...summarizeChecks(checks), checks,
     topology: 'two separate GitHub-hosted runner VMs; chassis/AZ ' +
@@ -142,15 +352,20 @@ async function hostEvidence() {
     catch { return null; } };
   const machineId = read('/etc/machine-id');
   let egressIp = null;
-  for (const url of ['https://api.ipify.org?format=json',
-                     'https://checkip.amazonaws.com']) {
-    try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
-      const t = (await r.text()).trim();
-      egressIp = url.includes('ipify') ? JSON.parse(t).ip : t;
-      if (egressIp) break;
-    } catch {}
-  }
+  for (let round = 0; round < 2 && !egressIp; round++)
+    for (const url of ['https://api.ipify.org?format=json',
+                       'https://checkip.amazonaws.com',
+                       'https://icanhazip.com']) {
+      try {
+        const r = await fetch(url,
+          { signal: AbortSignal.timeout(5000) });
+        const t = (await r.text()).trim();
+        const ip = url.includes('ipify') ? JSON.parse(t).ip : t;
+        if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip ?? '')) {
+          egressIp = ip; break;
+        }
+      } catch {}
+    }
   return { hostname: hostname(),
     machineIdSha256: machineId ? sha256(machineId) : null,
     bootId: read('/proc/sys/kernel/random/boot_id'),
@@ -158,15 +373,15 @@ async function hostEvidence() {
     node: process.version };
 }
 class Evidence {
-  constructor(role, outPath, ports) {
+  constructor(role, outPath, transport) {
     this.outPath = outPath;
-    this.doc = { schemaVersion: 1, role, startedAt: nowIso(),
+    this.doc = { schemaVersion: 2, role, startedAt: nowIso(),
       runId: process.env.PRAESIDIUM_CHAOS_RUN_ID ?? null,
       runAttempt: process.env.PRAESIDIUM_CHAOS_RUN_ATTEMPT ?? null,
       topology: 'two separate GitHub-hosted runner VMs; chassis/AZ ' +
         'anti-affinity NOT guaranteed',
-      ports, host: null, pgVersion: null, snapshots: [], events: [],
-      checks: [], summary: null };
+      transport, tunnels: null, host: null, pgVersion: null,
+      snapshots: [], events: [], checks: [], summary: null };
   }
   event(name, detail = '') {
     this.doc.events.push({ at: nowIso(), name,
@@ -249,6 +464,15 @@ async function loadPg() {
   }
   return { pg: pgMod, ...storeMod };
 }
+// A checked-out pg client whose socket dies (tunnel drop, proxy
+// sever, server crash) emits 'error' on the Client, not the
+// Pool; without a listener Node crashes the whole role instead
+// of the in-flight query rejecting as ambiguous/fail-closed.
+function guardPool(pool) {
+  pool.on('error', () => {});
+  pool.on('connect', client => client.on('error', () => {}));
+  return pool;
+}
 function poolConfig({ host, port, user, password, database = 'praesidium',
     ssl, sync = 'local', timeoutMs = 20000 }) {
   return { host, port, user, password, database, max: 2,
@@ -264,7 +488,7 @@ async function reserveOnce(conn, key, { sync = 'remote_apply',
     timeoutMs = 20000, label = 'app' } = {}) {
   const { pg, PostgresGuardStore, AsyncDuplicateGuard } = await loadPg();
   const pool = new pg.Pool(poolConfig({ ...conn, sync, timeoutMs }));
-  pool.on('error', () => {});
+  guardPool(pool);
   const attempt = (async () => {
     const guard = new AsyncDuplicateGuard(new PostgresGuardStore(pool));
     const r = await guard.reserve(
@@ -290,7 +514,7 @@ async function reserveOnce(conn, key, { sync = 'remote_apply',
 async function queryOnce(conn, text, params = [], timeoutMs = 10000) {
   const { pg } = await loadPg();
   const pool = new pg.Pool(poolConfig({ ...conn, timeoutMs }));
-  pool.on('error', () => {});
+  guardPool(pool);
   try { return (await pool.query(text, params)).rows; }
   finally { pool.end().catch(() => {}); }
 }
@@ -302,17 +526,11 @@ const rowCountSql =
 async function runPrimary(args) {
   const secret = requireSecret();
   const bin = pgBinDir();
-  const ports = derivePorts(process.env.PRAESIDIUM_CHAOS_RUN_ID || '0',
-    process.env.PRAESIDIUM_CHAOS_RUN_ATTEMPT || '1');
-  if (process.env.PRAESIDIUM_CHAOS_PG_REMOTE_PORT)
-    ports.pgRemotePort = Number(process.env.PRAESIDIUM_CHAOS_PG_REMOTE_PORT);
-  if (process.env.PRAESIDIUM_CHAOS_CONTROL_REMOTE_PORT)
-    ports.controlRemotePort =
-      Number(process.env.PRAESIDIUM_CHAOS_CONTROL_REMOTE_PORT);
+  const transport = transportMode();
   const deadlineMs = Number(process.env.PRAESIDIUM_CHAOS_DEADLINE_MIN || 20)
     * 60000;
   const t0 = Date.now();
-  const ev = new Evidence('primary', args.out, ports);
+  const ev = new Evidence('primary', args.out, transport);
   ev.doc.host = await hostEvidence();
   ev.flush();
   const work = process.env.PRAESIDIUM_CHAOS_WORKDIR ||
@@ -326,8 +544,11 @@ async function runPrimary(args) {
   const { pg, PostgresGuardStore } = await loadPg();
 
   const state = { phase: 'setup', pgUp: false, fenced: false,
-    partitionSevered: false, syncEnabled: false, borePgUp: false,
-    boreControlUp: false, authFailures: 0, donePayload: null };
+    partitionSevered: false, syncEnabled: false, tunnelPgUp: false,
+    tunnelControlUp: false, pgTunnelHostname: null,
+    controlTunnelHostname: null, rendezvousSeq: -1,
+    rendezvousBackend: rendezvousBackend(),
+    authFailures: 0, donePayload: null };
   let resolveDone;
   const donePromise = new Promise(r => { resolveDone = r; });
   const adminPool = () => {
@@ -335,7 +556,7 @@ async function runPrimary(args) {
       user: 'postgres', database: 'postgres', max: 2,
       connectionTimeoutMillis: 3000, query_timeout: 5000,
       options: '-c synchronous_commit=local' });
-    p.on('error', () => {});
+    guardPool(p);
     return p;
   };
   const adminSql = async (text, params) => {
@@ -346,9 +567,12 @@ async function runPrimary(args) {
   async function snapshot() {
     const base = { phase: state.phase, pgUp: state.pgUp,
       fenced: state.fenced, partitionSevered: state.partitionSevered,
-      syncEnabled: state.syncEnabled, borePgUp: state.borePgUp,
-      boreControlUp: state.boreControlUp, host: ev.doc.host,
-      pgVersion: ev.doc.pgVersion, ports };
+      syncEnabled: state.syncEnabled, tunnelPgUp: state.tunnelPgUp,
+      tunnelControlUp: state.tunnelControlUp,
+      pgTunnelHostname: state.pgTunnelHostname,
+      controlTunnelHostname: state.controlTunnelHostname,
+      rendezvousSeq: state.rendezvousSeq, host: ev.doc.host,
+      pgVersion: ev.doc.pgVersion };
     if (!state.pgUp) return base;
     try {
       const [row] = await adminSql(`
@@ -388,8 +612,8 @@ async function runPrimary(args) {
   const certFile = join(work, 'server.crt'), keyFile = join(work, 'server.key');
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048',
     '-keyout', keyFile, '-out', certFile, '-days', '2', '-nodes',
-    '-subj', '/CN=bore.pub', '-addext',
-    'subjectAltName=DNS:bore.pub,DNS:localhost,IP:127.0.0.1'],
+    '-subj', '/CN=localhost', '-addext',
+    'subjectAltName=DNS:localhost,IP:127.0.0.1'],
     { stdio: 'pipe' });
   chmodSync(keyFile, 0o600);
   appendFileSync(join(data, 'postgresql.conf'), `
@@ -424,7 +648,7 @@ password_encryption = 'scram-sha-256'
   { const pool = new pg.Pool(poolConfig({ host: '127.0.0.1', port: pgPort,
       user: 'praesidium_app', password: secret, ssl: true,
       timeoutMs: 15000 }));
-    pool.on('error', () => {});
+    guardPool(pool);
     await new PostgresGuardStore(pool).init();
     await pool.end().catch(() => {}); }
   await adminSql('CHECKPOINT');
@@ -537,61 +761,143 @@ password_encryption = 'scram-sha-256'
     control.listen(controlPort, '127.0.0.1', res);
   });
 
-  // --- bore.pub tunnels (supervised; restart on drop, same ports).
-  const boreBin = process.env.PRAESIDIUM_CHAOS_BORE_BIN || 'bore';
+  // --- cloudflared quick tunnels (supervised) + cache rendezvous.
+  // cloudflared reconnects internally on edge drops and keeps its
+  // hostname; if the process itself exits, the restart gets a NEW
+  // trycloudflare hostname, so every hostname change republishes
+  // the rendezvous at the next sequence number and the standby
+  // watcher re-points its `cloudflared access tcp` listeners.
   const tunnels = [];
-  function startTunnel(label, localPort, remotePort, flag) {
+  let publishChain = Promise.resolve();
+  let publishedPair = '';
+  function maybePublishRendezvous() {
+    const pair = transport === TRANSPORT_DIRECT
+      ? `direct:${proxy.port}:${controlPort}`
+      : `${state.pgTunnelHostname}|${state.controlTunnelHostname}`;
+    if (transport !== TRANSPORT_DIRECT &&
+        (!state.pgTunnelHostname || !state.controlTunnelHostname))
+      return publishChain;
+    if (pair === publishedPair) return publishChain;
+    publishedPair = pair;
+    publishChain = publishChain.catch(() => {}).then(async () => {
+      const seq = state.rendezvousSeq + 1;
+      const payload = transport === TRANSPORT_DIRECT
+        ? { seq, transport,
+            pgEndpoint: `127.0.0.1:${proxy.port}`,
+            controlEndpoint: `127.0.0.1:${controlPort}`,
+            publishedAt: nowIso() }
+        : { seq, transport,
+            pgHostname: state.pgTunnelHostname,
+            controlHostname: state.controlTunnelHostname,
+            publishedAt: nowIso() };
+      let lastErr = null;
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        try {
+          const backend = await publishRendezvous(seq, payload);
+          state.rendezvousSeq = seq;
+          state.rendezvousBackend = backend;
+          ev.doc.tunnels = { ...payload, backend };
+          ev.event('rendezvous published',
+            `seq=${seq} backend=${backend} ` +
+            (transport === TRANSPORT_DIRECT
+              ? `pg=${payload.pgEndpoint} ` +
+                `control=${payload.controlEndpoint}`
+              : `pg=${payload.pgHostname} ` +
+                `control=${payload.controlHostname}`));
+          ev.flush();
+          return;
+        } catch (e) {
+          lastErr = e;
+          ev.event('rendezvous publish attempt failed',
+            `seq=${seq} attempt=${attempt} ${e.message}`);
+          await sleep(5000 * attempt);
+        }
+      }
+      publishedPair = '';
+      throw lastErr;
+    });
+    return publishChain;
+  }
+  function startTunnel(label, localPort, flag, hostnameField) {
     const tunnel = { label, restarts: 0, child: null, stopping: false };
     const launch = () => {
-      const child = spawn(boreBin,
-        ['local', String(localPort), '--to', BORE_HOST,
-         '--port', String(remotePort)],
+      const child = spawn(cloudflaredBin(),
+        ['tunnel', '--url', `tcp://127.0.0.1:${localPort}`,
+         '--no-autoupdate', '--protocol', 'http2'],
         { stdio: ['ignore', 'pipe', 'pipe'] });
       tunnel.child = child;
+      let buf = '';
       const onData = d => {
-        const text = String(d);
-        for (const line of text.split('\n').filter(Boolean))
-          console.log(`[bore:${label}] ${line.slice(0, 300)}`);
-        const m = text.match(/bore\.pub:(\d+)/);
-        if (m && Number(m[1]) === remotePort) {
+        buf += String(d);
+        const lines = buf.split('\n');
+        buf = lines.pop();
+        for (const line of lines.filter(Boolean))
+          console.log(`[cloudflared:${label}] ${line.slice(0, 300)}`);
+        const host = parseQuickTunnelHostname(buf) ||
+          parseQuickTunnelHostname(lines.join('\n'));
+        if (host && state[hostnameField] !== host) {
+          state[hostnameField] = host;
           state[flag] = true;
-          ev.event(`bore tunnel ${label} listening`,
-            `${BORE_HOST}:${remotePort} -> 127.0.0.1:${localPort}`);
+          ev.event(`cloudflared quick tunnel ${label} up`,
+            `${host} -> tcp://127.0.0.1:${localPort}`);
+          maybePublishRendezvous().catch(e =>
+            ev.event('rendezvous republish failed', e.message));
         }
       };
       child.stdout.on('data', onData);
       child.stderr.on('data', onData);
+      child.on('error', e => {
+        state[flag] = false;
+        ev.event(`cloudflared tunnel ${label} spawn error`, e.message);
+      });
       child.on('exit', (code, signal) => {
         state[flag] = false;
         if (tunnel.stopping) return;
         tunnel.restarts++;
-        ev.event(`bore tunnel ${label} exited`,
-          `code=${code} signal=${signal} restart=${tunnel.restarts}`);
-        if (tunnel.restarts <= 10 && Date.now() - t0 < deadlineMs)
-          setTimeout(launch, Math.min(2000 * tunnel.restarts, 15000));
+        ev.event(`cloudflared tunnel ${label} exited`,
+          `code=${code} signal=${signal} restart=${tunnel.restarts} ` +
+          '(restart gets a new hostname; rendezvous seq+1)');
+        if (Date.now() - t0 < deadlineMs)
+          setTimeout(launch,
+            Math.min(2000 * tunnel.restarts, 15000));
       });
     };
     launch();
     tunnels.push(tunnel);
     return tunnel;
   }
-  startTunnel('pg', proxy.port, ports.pgRemotePort, 'borePgUp');
-  startTunnel('control', controlPort, ports.controlRemotePort,
-    'boreControlUp');
+  if (transport === TRANSPORT_DIRECT) {
+    state.tunnelPgUp = true;
+    state.tunnelControlUp = true;
+    ev.event('direct local-smoke transport (no cloudflared)',
+      `pg=127.0.0.1:${proxy.port} control=127.0.0.1:${controlPort}`);
+  } else {
+    startTunnel('pg', proxy.port, 'tunnelPgUp', 'pgTunnelHostname');
+    startTunnel('control', controlPort, 'tunnelControlUp',
+      'controlTunnelHostname');
+  }
   state.phase = 'waiting-standby';
   try {
-    await waitFor('both bore tunnels listening',
-      async () => state.borePgUp && state.boreControlUp, 180000, 1000);
+    await waitFor('both tunnels up + rendezvous published',
+      async () => {
+        await maybePublishRendezvous();
+        return state.tunnelPgUp && state.tunnelControlUp &&
+          state.rendezvousSeq >= 0;
+      }, 180000, 1000);
   } catch (e) {
-    ev.check('bore.pub tunnels established on derived ports', false,
-      `${e.message}; ports pg=${ports.pgRemotePort} ` +
-      `control=${ports.controlRemotePort} (taken port => re-run, ` +
-      'attempt+1 derives fresh ports)');
+    ev.check('tunnels up + rendezvous published',
+      false, `${e.message}; backend=${state.rendezvousBackend} ` +
+      `pg=${state.pgTunnelHostname} ` +
+      `control=${state.controlTunnelHostname}`);
     throw e;
   }
-  ev.check('bore.pub tunnels established on derived ports', true,
-    `pg=${BORE_HOST}:${ports.pgRemotePort} ` +
-    `control=${BORE_HOST}:${ports.controlRemotePort}`);
+  ev.check('tunnels up + rendezvous published',
+    true, transport === TRANSPORT_DIRECT
+      ? 'direct local-smoke endpoints via rendezvous file'
+      : `pg=${state.pgTunnelHostname} ` +
+        `control=${state.controlTunnelHostname} ` +
+        `backend=${state.rendezvousBackend} ` +
+        `seq=${state.rendezvousSeq}`);
 
   // Enable synchronous standby only once it is actually streaming,
   // otherwise every sync commit waits forever (local-harness rule).
@@ -656,18 +962,12 @@ password_encryption = 'scram-sha-256'
 async function runStandby(args) {
   const secret = requireSecret();
   const bin = pgBinDir();
-  const ports = derivePorts(process.env.PRAESIDIUM_CHAOS_RUN_ID || '0',
-    process.env.PRAESIDIUM_CHAOS_RUN_ATTEMPT || '1');
-  if (process.env.PRAESIDIUM_CHAOS_PG_REMOTE_PORT)
-    ports.pgRemotePort = Number(process.env.PRAESIDIUM_CHAOS_PG_REMOTE_PORT);
-  if (process.env.PRAESIDIUM_CHAOS_CONTROL_REMOTE_PORT)
-    ports.controlRemotePort =
-      Number(process.env.PRAESIDIUM_CHAOS_CONTROL_REMOTE_PORT);
+  const transport = transportMode();
   const deadlineMs = Number(process.env.PRAESIDIUM_CHAOS_DEADLINE_MIN || 20)
     * 60000;
   const t0 = Date.now();
   const remaining = () => deadlineMs - (Date.now() - t0);
-  const ev = new Evidence('standby', args.out, ports);
+  const ev = new Evidence('standby', args.out, transport);
   ev.doc.host = await hostEvidence();
   ev.doc.pgVersion = runCmd(join(bin, 'postgres'), ['--version'])
     .stdout.trim().replace(/^postgres \(PostgreSQL\) /, '');
@@ -679,12 +979,65 @@ async function runStandby(args) {
   const data = join(work, 'data'), socketDir = join(work, 'socket');
   mkdirSync(socketDir, { recursive: true });
   const localPort = await freePort();
+  // Local ends of the two `cloudflared access tcp` listeners;
+  // PostgreSQL conninfo/app/control all point at these, so a
+  // rendezvous hostname rotation only restarts the access
+  // processes and replication reconnects to the same local port.
+  const pgAccessPort = await freePort();
+  const controlAccessPort = await freePort();
+  let tunnelAppConn = null, controlEndpoint = null;
+  let rendezvousSeq = -1, rendezvousWatcher = null;
+  const accessProcs = {};
+  function startAccess(label, hostname, listenPort) {
+    const proc = { label, hostname, listenPort, child: null,
+      restarts: 0, stopping: false };
+    accessProcs[label] = proc;
+    const launch = () => {
+      const child = spawn(cloudflaredBin(),
+        ['access', 'tcp', '--hostname', hostname,
+         '--url', `127.0.0.1:${listenPort}`],
+        { stdio: ['ignore', 'pipe', 'pipe'] });
+      proc.child = child;
+      const onData = d => {
+        for (const line of String(d).split('\n').filter(Boolean))
+          console.log(`[access:${label}] ${line.slice(0, 300)}`);
+      };
+      child.stdout.on('data', onData);
+      child.stderr.on('data', onData);
+      child.on('error', e => ev.event(
+        `cloudflared access ${label} spawn error`, e.message));
+      child.on('exit', (code, signal) => {
+        if (proc.stopping) return;
+        proc.restarts++;
+        ev.event(`cloudflared access ${label} exited`,
+          `code=${code} signal=${signal} restart=${proc.restarts}`);
+        if (Date.now() - t0 < deadlineMs)
+          setTimeout(launch, Math.min(2000 * proc.restarts, 15000));
+      });
+    };
+    launch();
+    return proc;
+  }
+  function repointAccess(label, hostname, listenPort) {
+    const old = accessProcs[label];
+    if (old?.hostname === hostname) return;
+    if (old) { old.stopping = true; old.child?.kill('SIGTERM'); }
+    startAccess(label, hostname, listenPort);
+  }
+  const waitListener = (port, label) => waitFor(
+    `${label} access listener 127.0.0.1:${port}`, () =>
+      new Promise(res => {
+        const sock = netConnect(port, '127.0.0.1');
+        sock.once('connect', () => { sock.destroy(); res(true); });
+        sock.once('error', () => res(false));
+      }), 60000, 500);
   const { pg } = await loadPg();
 
   async function control(method, path, bodyObj = null, timeoutMs = 30000) {
     const body = bodyObj === null ? '' : JSON.stringify(bodyObj);
     const ts = String(Date.now());
-    const r = await fetch(`http://${BORE_HOST}:${ports.controlRemotePort}${path}`,
+    const r = await fetch(`http://${controlEndpoint.host}:` +
+      `${controlEndpoint.port}${path}`,
       { method, body: body || undefined,
         headers: { 'content-type': 'application/json',
           'x-chaos-ts': ts,
@@ -702,8 +1055,6 @@ async function runStandby(args) {
       `${r.status} ${obj.error || text.slice(0, 200)}`);
     return obj;
   }
-  const boreAppConn = { host: BORE_HOST, port: ports.pgRemotePort,
-    user: 'praesidium_app', password: secret, ssl: true };
   const localAppConn = { host: socketDir, port: localPort,
     user: 'praesidium_app', password: secret, ssl: false };
   const localAdmin = async (text, params) => {
@@ -711,7 +1062,7 @@ async function runStandby(args) {
       user: 'postgres', database: 'praesidium', max: 2,
       connectionTimeoutMillis: 3000, query_timeout: 10000,
       options: '-c synchronous_commit=local' });
-    p.on('error', () => {});
+    guardPool(p);
     try { return (await p.query(text, params)).rows; }
     finally { p.end().catch(() => {}); }
   };
@@ -737,8 +1088,8 @@ async function runStandby(args) {
   };
   const localRowCount = async key =>
     Number((await localAdmin(rowCountSql, [key]))[0].n);
-  const boreRowCount = async key =>
-    Number((await queryOnce(boreAppConn, rowCountSql, [key]))[0].n);
+  const tunnelRowCount = async key =>
+    Number((await queryOnce(tunnelAppConn, rowCountSql, [key]))[0].n);
 
   const ackedKeys = new Set();    // acked + verified caught up pre-kill
   const expectedKeys = new Set(); // exactly one row must survive
@@ -748,32 +1099,103 @@ async function runStandby(args) {
     ['-D', data, ...ctlArgs], opts);
 
   try {
-    // S0: wait for primary runner + bore tunnels, prove two VMs.
-    const status0 = await waitFor('primary control + PG via bore',
+    // S0: rendezvous (cache) -> access listeners -> control status.
+    const payload0 = await waitFor('rendezvous seq 0 from primary',
+      async () => {
+        try { return await fetchRendezvous(0); }
+        catch (e) {
+          console.log(`[standby] rendezvous fetch: ${e.message}`);
+          return null;
+        }
+      }, Math.min(600000, remaining()), 5000);
+    rendezvousSeq = payload0.seq ?? 0;
+    ev.doc.tunnels = { ...payload0, backend: rendezvousBackend() };
+    ev.flush();
+    if (transport === TRANSPORT_DIRECT) {
+      const parseEp = ep => {
+        const [host, port] = String(ep).split(':');
+        return { host, port: Number(port) };
+      };
+      const pgEp = parseEp(payload0.pgEndpoint);
+      controlEndpoint = parseEp(payload0.controlEndpoint);
+      tunnelAppConn = { host: pgEp.host, port: pgEp.port,
+        user: 'praesidium_app', password: secret, ssl: true };
+    } else {
+      if (!payload0.pgHostname || !payload0.controlHostname)
+        throw new Error('rendezvous payload missing tunnel ' +
+          `hostnames: ${JSON.stringify(payload0).slice(0, 200)}`);
+      startAccess('pg', payload0.pgHostname, pgAccessPort);
+      startAccess('control', payload0.controlHostname,
+        controlAccessPort);
+      await waitListener(pgAccessPort, 'pg');
+      await waitListener(controlAccessPort, 'control');
+      tunnelAppConn = { host: '127.0.0.1', port: pgAccessPort,
+        user: 'praesidium_app', password: secret, ssl: true };
+      controlEndpoint = { host: '127.0.0.1',
+        port: controlAccessPort };
+      // Watch for hostname rotation (primary cloudflared restart
+      // republishes at seq+1); re-point access listeners in place.
+      rendezvousWatcher = setInterval(async () => {
+        try {
+          const next = await fetchRendezvous(rendezvousSeq + 1);
+          if (!next?.pgHostname || !next?.controlHostname) return;
+          rendezvousSeq = next.seq ?? rendezvousSeq + 1;
+          ev.doc.tunnels = { ...next, backend: rendezvousBackend() };
+          ev.event('rendezvous rotation received',
+            `seq=${rendezvousSeq} pg=${next.pgHostname} ` +
+            `control=${next.controlHostname}`);
+          repointAccess('pg', next.pgHostname, pgAccessPort);
+          repointAccess('control', next.controlHostname,
+            controlAccessPort);
+          ev.flush();
+        } catch (e) {
+          console.log(`[standby] rendezvous watcher: ${e.message}`);
+        }
+      }, 10000);
+    }
+    ev.check('S0 rendezvous resolved + tunnel endpoints up', true,
+      transport === TRANSPORT_DIRECT
+        ? `direct pg=${payload0.pgEndpoint} ` +
+          `control=${payload0.controlEndpoint}`
+        : `pg=${payload0.pgHostname} ` +
+          `control=${payload0.controlHostname} ` +
+          `backend=${rendezvousBackend()} seq=${rendezvousSeq}`);
+    const status0 = await waitFor(
+      'primary control + PG via cloudflared tunnels',
       async () => {
         const s = await control('GET', '/status', null, 10000);
-        return s.pgUp && s.borePgUp && s.boreControlUp ? s : null;
+        return s.pgUp && s.tunnelPgUp && s.tunnelControlUp ? s : null;
       }, Math.min(600000, remaining()), 5000);
     ev.snapshot('primary-status-initial', status0);
-    ev.check('S0 two separate runner VMs (hostname/machine-id/boot_id ' +
-      'all distinct)',
-      status0.host.hostname !== ev.doc.host.hostname &&
-      status0.host.machineIdSha256 !== ev.doc.host.machineIdSha256 &&
-      status0.host.bootId !== ev.doc.host.bootId,
-      `primary=${status0.host.hostname}/${status0.host.egressIp} ` +
-      `standby=${ev.doc.host.hostname}/${ev.doc.host.egressIp} ` +
-      '(chassis/AZ anti-affinity NOT guaranteed)');
+    // Hostname/machine-id are image-baked on GitHub runners (run
+    // 51718280289: identical on both VMs) — recorded, not a
+    // criterion. Distinct boot_id + distinct egress = separate VMs.
+    ev.check('S0 two separate runner VMs (distinct boot_id + ' +
+      'distinct egress IP; hostname/machine-id recorded only)',
+      isDistinctVm(status0.host, ev.doc.host),
+      `primary boot=${status0.host.bootId} ` +
+      `egress=${status0.host.egressIp} ` +
+      `host=${status0.host.hostname} ` +
+      `machineIdSha=${String(status0.host.machineIdSha256)
+        .slice(0, 12)}; standby boot=${ev.doc.host.bootId} ` +
+      `egress=${ev.doc.host.egressIp} ` +
+      `host=${ev.doc.host.hostname} ` +
+      `machineIdSha=${String(ev.doc.host.machineIdSha256)
+        .slice(0, 12)} (chassis/AZ anti-affinity NOT guaranteed)`);
     ev.check('S0 PostgreSQL 16 both runners',
       /^16\./.test(status0.pgVersion) && /^16\./.test(ev.doc.pgVersion),
       `primary=${status0.pgVersion} standby=${ev.doc.pgVersion}`);
 
-    // pg_basebackup -R over bore (hostssl+SCRAM, replication slot).
+    // pg_basebackup -R over the tunnel (hostssl+SCRAM, slot).
     const pgpass = join(work, '.pgpass');
     writeFileSync(pgpass,
-      `${BORE_HOST}:${ports.pgRemotePort}:replication:replicator:${secret}\n` +
-      `${BORE_HOST}:${ports.pgRemotePort}:postgres:replicator:${secret}\n`);
+      `${tunnelAppConn.host}:${tunnelAppConn.port}:replication:` +
+      `replicator:${secret}\n` +
+      `${tunnelAppConn.host}:${tunnelAppConn.port}:postgres:` +
+      `replicator:${secret}\n`);
     chmodSync(pgpass, 0o600);
-    const conninfo = `host=${BORE_HOST} port=${ports.pgRemotePort} ` +
+    const conninfo = `host=${tunnelAppConn.host} ` +
+      `port=${tunnelAppConn.port} ` +
       `user=replicator dbname=postgres sslmode=require ` +
       `passfile=${pgpass} application_name=standby1 connect_timeout=15`;
     let backupOk = false, slotName = null;
@@ -791,7 +1213,7 @@ async function runStandby(args) {
         backupOk ? 'ok' : (r.stderr || '').slice(-400));
       if (!backupOk) await sleep(10000);
     }
-    if (!backupOk) throw new Error('pg_basebackup via bore failed 3x');
+    if (!backupOk) throw new Error('pg_basebackup via tunnel failed 3x');
     // Base backup copies primary config (cert paths, port, socket):
     // override for this runner. Last setting in file wins.
     appendFileSync(join(data, 'postgresql.conf'), `
@@ -818,13 +1240,13 @@ hot_standby = on
           r.sync_state === 'sync') ? s : null;
       }, Math.min(180000, remaining()), 2000);
     ev.snapshot('sync-replication', syncStatus);
-    ev.check('S0 standby streaming synchronous replication over bore',
+    ev.check('S0 standby streaming synchronous replication over tunnel',
       true, `replication=${JSON.stringify(syncStatus.replication)}`);
     await localSnapshot('standby-streaming');
 
     // S1: synchronous writes acked only after standby apply.
     for (const key of ['phys-sync-1', 'phys-sync-2', 'phys-sync-3']) {
-      const r = await reserveOnce(boreAppConn, key,
+      const r = await reserveOnce(tunnelAppConn, key,
         { sync: 'remote_apply', timeoutMs: 30000, label: 'standby-app' });
       ev.check(`S1 sync reserve ${key} acked (remote_apply)`,
         r.reserved, JSON.stringify(r));
@@ -832,14 +1254,14 @@ hot_standby = on
       ev.check(`S1 ${key} already applied on standby at ack`,
         (await localRowCount(key)) === 1);
     }
-    let r = await reserveOnce(boreAppConn, 'phys-sync-1',
+    let r = await reserveOnce(tunnelAppConn, 'phys-sync-1',
       { sync: 'remote_apply', timeoutMs: 30000, label: 'standby-app-B' });
     ev.check('S1 duplicate sync key blocked', !r.reserved && r.blocked,
       JSON.stringify(r));
 
     // S2: replica lag (replay paused on standby VM).
     await localAdmin('SELECT pg_wal_replay_pause()');
-    r = await reserveOnce(boreAppConn, 'phys-lag-async',
+    r = await reserveOnce(tunnelAppConn, 'phys-lag-async',
       { sync: 'local', timeoutMs: 30000 });
     ev.check('S2 async reserve acked on primary during lag', r.reserved,
       JSON.stringify(r));
@@ -847,7 +1269,7 @@ hot_standby = on
     ev.check('S2 lag observable: async row absent on standby ' +
       '(replica reads unsafe for guard)',
       (await localRowCount('phys-lag-async')) === 0);
-    r = await reserveOnce(boreAppConn, 'phys-lag-sync',
+    r = await reserveOnce(tunnelAppConn, 'phys-lag-sync',
       { sync: 'remote_apply', timeoutMs: 5000 });
     ev.check('S2 sync reserve during lag fail-closed (no ack)',
       !r.reserved, JSON.stringify(r));
@@ -858,7 +1280,7 @@ hot_standby = on
     ackedKeys.add('phys-lag-async');
     expectedKeys.add('phys-lag-async'); expectedKeys.add('phys-lag-sync');
     ev.check('S2 after resume both lag keys applied exactly once', true);
-    r = await reserveOnce(boreAppConn, 'phys-lag-sync',
+    r = await reserveOnce(tunnelAppConn, 'phys-lag-sync',
       { sync: 'remote_apply', timeoutMs: 30000 });
     ev.check('S2 ambiguous sync attempt resolves exactly once ' +
       '(same-key retry blocked)', !r.reserved && r.blocked &&
@@ -867,7 +1289,7 @@ hot_standby = on
 
     // S3: replication+app partition (sever primary TcpProxy).
     await control('POST', '/partition', { severed: true });
-    r = await reserveOnce(boreAppConn, 'phys-part-app',
+    r = await reserveOnce(tunnelAppConn, 'phys-part-app',
       { sync: 'remote_apply', timeoutMs: 5000 });
     ev.check('S3 app reserve during partition fail-closed (no ack)',
       !r.reserved, JSON.stringify(r));
@@ -905,8 +1327,8 @@ hot_standby = on
     expectedKeys.add('phys-part-async'); expectedKeys.add('phys-part-sync');
     ev.check('S3 after heal partition keys applied exactly once', true);
     ev.check('S3 partition app attempt created no row',
-      (await boreRowCount('phys-part-app')) === 0);
-    r = await reserveOnce(boreAppConn, 'phys-part-app',
+      (await tunnelRowCount('phys-part-app')) === 0);
+    r = await reserveOnce(tunnelAppConn, 'phys-part-app',
       { sync: 'remote_apply', timeoutMs: 30000 });
     ev.check('S3 after heal same app key reserves exactly once',
       r.reserved && (await localRowCount('phys-part-app')) === 1,
@@ -918,7 +1340,7 @@ hot_standby = on
 
     // S4: pre-crash sync writes, then SIGKILL primary + promote.
     for (const key of ['phys-crash-1', 'phys-crash-2', 'phys-crash-3']) {
-      r = await reserveOnce(boreAppConn, key,
+      r = await reserveOnce(tunnelAppConn, key,
         { sync: 'remote_apply', timeoutMs: 30000 });
       if (!r.reserved) throw new Error(`pre-crash sync ${key} failed`);
       ackedKeys.add(key); expectedKeys.add(key);
@@ -930,9 +1352,9 @@ hot_standby = on
     oldTimeline = preKillPrimary.timeline;
     const killT0 = Date.now();
     await control('POST', '/kill-pg', {}, 60000);
-    r = await reserveOnce(boreAppConn, 'phys-after-kill-probe',
+    r = await reserveOnce(tunnelAppConn, 'phys-after-kill-probe',
       { sync: 'local', timeoutMs: 5000 });
-    ev.check('S4 primary unreachable via bore after SIGKILL',
+    ev.check('S4 primary unreachable via tunnel after SIGKILL',
       !r.reserved, JSON.stringify(r));
     pgCtl(['-w', '-t', '60', 'promote']);
     await waitFor('standby promoted out of recovery', async () =>
@@ -977,16 +1399,16 @@ hot_standby = on
       Number(restarted.timeline) < Number(newTimeline),
       `old timeline=${restarted.timeline} new=${newTimeline} ` +
       `oldLsn=${restarted.walLsn}`);
-    r = await reserveOnce(boreAppConn, 'phys-after-failover',
+    r = await reserveOnce(tunnelAppConn, 'phys-after-failover',
       { sync: 'local', timeoutMs: 15000, label: 'stale-app' });
     ev.check('S5 split-brain duplicate on fenced old primary rejected ' +
       '(read-only server, not just partition)', !r.reserved,
       JSON.stringify(r));
     ev.check('S5 post-failover key absent on old primary',
-      (await boreRowCount('phys-after-failover')) === 0);
+      (await tunnelRowCount('phys-after-failover')) === 0);
     await control('POST', '/fence-hba', {}, 60000);
     let hbaError = null;
-    try { await queryOnce(boreAppConn, 'SELECT 1', [], 10000); }
+    try { await queryOnce(tunnelAppConn, 'SELECT 1', [], 10000); }
     catch (e) { hbaError = e; }
     ev.check('S5 fence-hba: old primary rejects TCP connections',
       !!hbaError && (hbaError.code === '28000' ||
@@ -994,7 +1416,7 @@ hot_standby = on
       hbaError ? `${hbaError.code} ${hbaError.message}`.slice(0, 200)
         : 'connection unexpectedly succeeded');
     await control('POST', '/stop-pg', {}, 60000);
-    r = await reserveOnce(boreAppConn, 'phys-after-failover',
+    r = await reserveOnce(tunnelAppConn, 'phys-after-failover',
       { sync: 'local', timeoutMs: 5000, label: 'stale-app' });
     ev.check('S5 after stop+sever old primary fail-closed',
       !r.reserved, JSON.stringify(r));
@@ -1021,6 +1443,11 @@ hot_standby = on
     { ok: summary.ok, duplicate, lostAcked,
       passed: summary.passed, total: summary.total }, 30000)
     .catch(e => console.log(`done notify failed: ${e.message}`));
+  if (rendezvousWatcher) clearInterval(rendezvousWatcher);
+  for (const proc of Object.values(accessProcs)) {
+    proc.stopping = true;
+    proc.child?.kill('SIGTERM');
+  }
   if (pgStarted)
     pgCtl(['-m', 'immediate', '-w', '-t', '30', 'stop'],
       { allowFail: true });

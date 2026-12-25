@@ -16,7 +16,7 @@ Version: 0.2.0
 Repo: https://github.com/mohamad824/stellar-praesidium
 Demo: https://mohamad824.github.io/stellar-praesidium/
 Judge path: `npm run judge:path` — 4 stages, one offline run (payment succeeds, duplicate rejected, UNKNOWN resolved without reissue, failure repaired); local simulation labelled, real testnet evidence referenced not contacted; exit 0 only on 4/4 PASS.
-JS suite: 295 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI)
+JS suite: 301 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI)
 Video: held by Zul (not attached, not submitted)
 
 GateCheck + SettleBack = Stellar Praesidium
@@ -32,7 +32,7 @@ GateCheck + SettleBack = Stellar Praesidium
   recovery and reconciliation, claims mapped to reproducible evidence.
 
 Rust is the main engine (decision kernel: verdict, reservation, final
-gate, diagnosis/recovery decision, fee-bump pricing; Rust kernel 58/58, PostgreSQL suites JS 16/16 + Rust 15/15 in CI (verified settlement, concurrent races, resilience), JS suite: 295 pass / 0 fail / 18 skipped locally incl. staged recovery/receipt integrity/property/fault/replay, P3 wallet/Soroban/x402/PSP/MCP adapters, CI).
+gate, diagnosis/recovery decision, fee-bump pricing; Rust kernel 58/58, PostgreSQL suites JS 16/16 + Rust 15/15 in CI (verified settlement, concurrent races, resilience), JS suite: 301 pass / 0 fail / 18 skipped locally incl. staged recovery/receipt integrity/property/fault/replay, P3 wallet/Soroban/x402/PSP/MCP adapters, CI).
 Distinct from the two submitted entries: Gatecheck prevents, SettleBack
 recovers, Praesidium is the combined Payment Assurance Infrastructure.
 Honest limits: pilot zero, no independent reviewer/validation/audit, traction 0/0,

@@ -17,7 +17,7 @@ keys, never signs, never submits, never custodies.**
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
-JS suite: 295 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+JS suite: 301 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 
 ## Run this first (< 3 minutes)
 

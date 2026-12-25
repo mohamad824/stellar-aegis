@@ -1,13 +1,20 @@
 name: Physical Multihost Chaos (Two Runners)
 # Two parallel jobs on two separate GitHub-hosted runner VMs, each
 # with PostgreSQL 16: primary (behind a local TcpProxy partition
-# switch, exposed via bore.pub on run_id+run_attempt-derived ports)
-# and standby (pg_basebackup -R over bore, synchronous replication,
-# scenario driver). A third verdict job needs both and compares
-# hostname/machine-id-hash/boot_id/egress-IP/PG-version/timeline/LSN
-# evidence artifacts. Honest label: two separate VMs; GitHub does
-# NOT guarantee chassis/rack/AZ anti-affinity. Manual dispatch
-# only; see docs/TWO-RUNNER-CHAOS-20261225.md.
+# switch, exposed via two cloudflared quick tunnels) and standby
+# (cloudflared access tcp listeners, pg_basebackup -R over the
+# tunnel, synchronous replication, scenario driver). The random
+# trycloudflare hostnames reach the standby through the Actions
+# cache service rendezvous (ACTIONS_RESULTS_URL /
+# ACTIONS_RUNTIME_TOKEN from the job env; cache v2 twirp, v1 REST
+# fallback). A third verdict job needs both and compares
+# boot_id/egress-IP (distinct-VM criterion; hostname/machine-id
+# are image-baked and recorded only — run 51718280289), PG
+# version, timeline/LSN evidence artifacts. Honest label: two
+# separate VMs; GitHub does NOT guarantee chassis/rack/AZ
+# anti-affinity. Manual dispatch only; see
+# docs/TWO-RUNNER-CHAOS-20261225.md. (bore.pub transport removed
+# after run 51718280289: bore.pub:7835 timeout, 11 restarts.)
 # Requires repo secret PRAESIDIUM_CHAOS_PG_PASSWORD (DB password +
 # control HMAC key; never printed).
 on:
@@ -17,8 +24,12 @@ concurrency:
   cancel-in-progress: false
 permissions: { contents: read }
 env:
-  BORE_VERSION: v0.6.0
-  BORE_SHA256: e484d1e3acba77169b773f31a5bfb34192d4b660f44a094a658a2522cd2270f7
+  CLOUDFLARED_VERSION: 2026.12.2
+  # sha256 of the official cloudflare/cloudflared release asset
+  # cloudflared-linux-amd64 for CLOUDFLARED_VERSION (computed from
+  # the downloaded asset 25 Dec 2026; cloudflared publishes no
+  # checksum file for the bare binary).
+  CLOUDFLARED_SHA256: 758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2
 jobs:
   primary:
     name: Primary (runner VM A)
@@ -35,16 +46,15 @@ jobs:
           sudo apt-get install -y -qq postgresql-16
           /usr/lib/postgresql/16/bin/postgres --version
           /usr/lib/postgresql/16/bin/pg_basebackup --version
-      - name: Install bore (pinned + sha256 verified)
+      - name: Install cloudflared (pinned + sha256 verified)
         run: |
-          curl -fsSL -o /tmp/bore.tar.gz \
-            "https://github.com/ekzhang/bore/releases/download/${BORE_VERSION}/bore-${BORE_VERSION}-x86_64-unknown-linux-musl.tar.gz"
-          echo "${BORE_SHA256}  /tmp/bore.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/bore.tar.gz -C /tmp
-          sudo install -m 0755 /tmp/bore /usr/local/bin/bore
-          bore --version
+          curl -fsSL -o /tmp/cloudflared \
+            "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64"
+          echo "${CLOUDFLARED_SHA256}  /tmp/cloudflared" | sha256sum -c -
+          sudo install -m 0755 /tmp/cloudflared /usr/local/bin/cloudflared
+          cloudflared --version
       - run: npm ci
-      - name: Primary role (PG16 + partition proxy + bore + control)
+      - name: Primary role (PG16 + partition proxy + cloudflared + control)
         env:
           PRAESIDIUM_CHAOS_PG_PASSWORD: ${{ secrets.PRAESIDIUM_CHAOS_PG_PASSWORD }}
           PRAESIDIUM_CHAOS_RUN_ID: ${{ github.run_id }}
@@ -52,6 +62,11 @@ jobs:
           PRAESIDIUM_PG_BIN: /usr/lib/postgresql/16/bin
         run: |
           set -o pipefail
+          for v in ACTIONS_RESULTS_URL ACTIONS_CACHE_URL \
+              ACTIONS_RUNTIME_TOKEN ACTIONS_CACHE_SERVICE_V2; do
+            if [ -n "${!v}" ]; then echo "$v present";
+            else echo "$v MISSING"; fi
+          done
           mkdir -p physical-chaos-evidence
           node scripts/physical-multihost-chaos.mjs --role primary \
             --out physical-chaos-evidence/primary.json \
@@ -79,6 +94,13 @@ jobs:
           sudo apt-get install -y -qq postgresql-16
           /usr/lib/postgresql/16/bin/postgres --version
           /usr/lib/postgresql/16/bin/pg_basebackup --version
+      - name: Install cloudflared (pinned + sha256 verified)
+        run: |
+          curl -fsSL -o /tmp/cloudflared \
+            "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64"
+          echo "${CLOUDFLARED_SHA256}  /tmp/cloudflared" | sha256sum -c -
+          sudo install -m 0755 /tmp/cloudflared /usr/local/bin/cloudflared
+          cloudflared --version
       - run: npm ci
       - name: Standby role (basebackup, sync, partition, kill, promote, fencing)
         env:
@@ -88,6 +110,11 @@ jobs:
           PRAESIDIUM_PG_BIN: /usr/lib/postgresql/16/bin
         run: |
           set -o pipefail
+          for v in ACTIONS_RESULTS_URL ACTIONS_CACHE_URL \
+              ACTIONS_RUNTIME_TOKEN ACTIONS_CACHE_SERVICE_V2; do
+            if [ -n "${!v}" ]; then echo "$v present";
+            else echo "$v MISSING"; fi
+          done
           mkdir -p physical-chaos-evidence
           node scripts/physical-multihost-chaos.mjs --role standby \
             --out physical-chaos-evidence/standby.json \

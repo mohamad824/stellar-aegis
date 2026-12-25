@@ -2,22 +2,45 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: badabf6
+commit: 11ccf18
 timestamp: 2026-12-25
 reproduction: gh workflow run physical-multihost-chaos.yml --repo mohamad824/stellar-praesidium --ref main
-result: harness implemented 25 Dec 2026, not yet dispatched; no pass claimed until a verdict artifact shows PHYSICAL-MULTIHOST-CHAOS VERDICT PASS
+result: bore transport FAILED in real dispatch run 51718280289 (bore.pub:7835 timeout, 11 restarts, standby 600s timeout); cloudflared quick-tunnel transport + cache rendezvous implemented 25 Dec 2026, not yet dispatched; no pass claimed until a verdict artifact shows PHYSICAL-MULTIHOST-CHAOS VERDICT PASS
 validation: operator-run
 -->
 
 Operator-run harness, implemented 25 Dec 2026 on base `badabf6`.
 Pilot 0, no independent reviewer, not production-ready — unchanged.
 This document describes the harness and how to dispatch it; it is
-**not** a result report. No run had been dispatched when it was
-written, so no pass, failover time, or duplicate/lost number is
-claimed here. The local one-host harness
-(`scripts/multihost-chaos.mjs`, `docs/MULTIHOST-CHAOS-20261225.md`)
-remains the fast regression; this workflow is the physical
-two-machine counterpart.
+**not** a result report. The one real dispatch so far (run
+`51718280289`, bore.pub transport) **failed** before any scenario
+ran — see the failure record below — so no pass, failover time,
+or duplicate/lost number is claimed here. The local one-host
+harness (`scripts/multihost-chaos.mjs`,
+`docs/MULTIHOST-CHAOS-20261225.md`) remains the fast regression;
+this workflow is the physical two-machine counterpart.
+
+## Failure record: bore.pub dispatch run 51718280289
+
+First real dispatch, 25 Dec 2026, run `51718280289`: the primary
+job's bore tunnel to `bore.pub:7835` timed out from the runner —
+11 supervised restarts, the tunnel never reached listening, and
+the standby job timed out after 600 s waiting for the control
+endpoint. No scenario check ran; the verdict failed honestly.
+The same run's evidence also disproved two distinct-VM criteria:
+both runner VMs reported hostname `runnervmdxvd2` and the same
+machine-id hash (image-baked values), while `boot_id` differed
+and public egress IPs differed (`172.182.209.51` primary vs
+`20.171.16.145` standby). Fixes applied 25 Dec 2026, not yet
+re-dispatched:
+
+- Transport is now cloudflared quick tunnels (account-less
+  `*.trycloudflare.com` hostnames, TCP origins) with the random
+  hostnames rendezvoused through the GitHub Actions cache
+  service between the parallel jobs.
+- Distinct-VM criterion is distinct `boot_id` **plus** distinct
+  egress IP. Hostname and machine-id hash are recorded as
+  evidence only and may match.
 
 ## Honest topology label
 
@@ -28,37 +51,55 @@ chassis, rack, or availability-zone anti-affinity between the two
 VMs, so the correct label is "two separate VMs", never "two
 guaranteed failure domains". A third verdict job (`needs` both,
 `if: always()`) compares the evidence artifacts and fails unless
-hostname, machine-id hash, and boot_id all differ, both sides ran
-PostgreSQL 16, `duplicate = 0`, `lostAcked = 0`, and the promoted
-timeline exceeds the old primary timeline.
+`boot_id` and egress IP both differ (hostname/machine-id hash
+recorded only — image-baked, identical in run 51718280289), both
+sides ran PostgreSQL 16 over cloudflared quick tunnels,
+`duplicate = 0`, `lostAcked = 0`, and the promoted timeline
+exceeds the old primary timeline.
 
 ```
 runner VM A (primary job)                runner VM B (standby job)
 ┌───────────────────────────────┐        ┌──────────────────────────────┐
 │ PostgreSQL 16 primary         │        │ PostgreSQL 16 standby        │
-│  hostssl + SCRAM only on TCP  │        │  pg_basebackup -R via bore   │
+│  hostssl + SCRAM only on TCP  │        │  pg_basebackup -R via tunnel │
 │        ▲                      │        │  synchronous replication     │
 │  TcpProxy (sever = partition) │        │  scenario driver (app host)  │
-│        ▲ bore.pub:<pgPort> ◄──┼────────┤  reserve via real guard store│
+│        ▲ cloudflared tunnel   │        │  cloudflared access tcp      │
+│        ▲ <pg>.trycloudflare   ◄┼────────┤  127.0.0.1:<pgAccessPort>    │
 │  control endpoint (HMAC)      │        │  control client (HMAC)       │
-│        ▲ bore.pub:<ctlPort> ◄─┼────────┤                              │
+│        ▲ <ctl>.trycloudflare  ◄┼────────┤  127.0.0.1:<ctlAccessPort>   │
 └───────────────────────────────┘        └──────────────────────────────┘
+   rendezvous: Actions cache entry praesidium-physical-chaos-
+   rendezvous-<run_id>-<run_attempt>-<seq> (JSON hostnames)
         verdict job: needs [primary, standby], compares artifacts
 ```
 
-- Ports are derived deterministically from `github.run_id` +
-  `github.run_attempt` (`derivePorts` in
-  `scripts/physical-multihost-chaos.mjs`), so both jobs compute
-  the same bore.pub ports with no coordination channel, and a
-  re-run (attempt + 1) derives fresh ports if a previous port is
-  still taken on bore.pub.
+- The primary runs two account-less quick tunnels,
+  `cloudflared tunnel --url tcp://127.0.0.1:<port>` (PG proxy +
+  control), and publishes the random `*.trycloudflare.com`
+  hostnames to the Actions cache service under a key scoped to
+  `github.run_id` + `github.run_attempt` + sequence number. The
+  standby polls that key, then runs
+  `cloudflared access tcp --hostname <h> --url 127.0.0.1:<port>`
+  for both tunnels; PostgreSQL conninfo, app, and control all
+  point at the local access listeners. Cache entries are
+  immutable, so if a cloudflared process restarts and gets a new
+  hostname the primary republishes at sequence + 1 and the
+  standby watcher re-points its access listeners in place
+  (replication reconnects to the same local port). Rendezvous
+  backend mirrors `@actions/cache`: cache service v2 twirp JSON
+  on `ACTIONS_RESULTS_URL` with the job `ACTIONS_RUNTIME_TOKEN`
+  bearer (v1 REST on `ACTIONS_CACHE_URL` was deprecated
+  2025-02-01 and is only a fallback). Tokens and signed URLs are
+  never logged; the workflow prints only env presence.
 - The primary's PostgreSQL is reachable from the standby runner
   only through the local `TcpProxy` (reused from
-  `scripts/multihost-chaos.mjs`) behind the bore tunnel. Severing
-  the proxy destroys live sockets and resets new connections:
-  replication and app traffic partition in both directions at
-  once. The control tunnel bypasses the proxy, so the standby can
-  still heal, kill, restart, and fence the primary mid-partition.
+  `scripts/multihost-chaos.mjs`) behind the PG quick tunnel.
+  Severing the proxy destroys live sockets and resets new
+  connections: replication and app traffic partition in both
+  directions at once. The control tunnel bypasses the proxy, so
+  the standby can still heal, kill, restart, and fence the
+  primary mid-partition.
 - `synchronous_standby_names = 'FIRST 1 (standby1)'` is enabled
   by the primary only after the standby is actually streaming;
   enabling it earlier blocks every sync commit (rule carried over
@@ -82,19 +123,24 @@ runner VM A (primary job)                runner VM B (standby job)
   TLS certificate is self-signed per run and **not** CA-pinned by
   the standby (`rejectUnauthorized: false`): traffic is
   encrypted and SCRAM does not disclose the password, but a
-  malicious bore.pub operator or port squatter could in principle
-  relay/MITM the session. Accepted residual risk, bounded by:
-  synthetic reservation data only, a dedicated chaos secret,
-  a minutes-long exposure window, and HMAC-signed control
+  malicious tunnel operator or anyone who learns the random
+  trycloudflare hostname could in principle relay/MITM the
+  session. Accepted residual risk, bounded by: synthetic
+  reservation data only, a dedicated chaos secret, a
+  minutes-long exposure window, hostnames shared only through
+  the repo-scoped cache rendezvous, and HMAC-signed control
   requests/responses (timestamp window 120 s) so the control
-  plane cannot be driven without the secret. Rotate the secret
-  after any suspicious run:
+  plane cannot be driven without the secret. Evidence artifacts
+  contain the tunnel hostnames, but the tunnels die with the
+  primary job. Rotate the secret after any suspicious run:
   `openssl rand -hex 32 | tr -d '\n' | gh secret set PRAESIDIUM_CHAOS_PG_PASSWORD --repo mohamad824/stellar-praesidium`
-- bore is pinned (`v0.6.0`, x86_64 musl) and sha256-verified in
-  the workflow before install. bore.pub is a third-party public
-  tunnel: its availability is outside this repo's control, and a
-  bore outage fails the run honestly (evidence artifacts still
-  upload; the verdict fails).
+- cloudflared is pinned (`2026.12.2`, linux-amd64) and
+  sha256-verified in both jobs before install. Quick tunnels
+  are account-less with no uptime guarantee (Cloudflare's own
+  banner says so): availability is outside this repo's control,
+  and a tunnel/rendezvous outage fails the run honestly
+  (evidence artifacts still upload; the verdict fails) — exactly
+  how the bore failure in run 51718280289 presented.
 - Workflow is `workflow_dispatch` only, `permissions: contents:
   read`, concurrency group prevents overlapping runs, each job
   `timeout-minutes: 25`, script deadline 20 minutes.
@@ -103,11 +149,11 @@ runner VM A (primary job)                runner VM B (standby job)
 
 | # | Scenario | Pass condition |
 |---|---|---|
-| S0 | Topology + base backup | hostname/machine-id-hash/boot_id distinct; PG16 both; `pg_basebackup -R -C -S <slot>` over bore; standby streaming with `sync_state=sync` |
+| S0 | Topology + base backup | rendezvous resolved; boot_id + egress IP distinct (hostname/machine-id recorded only); PG16 both; `pg_basebackup -R -C -S <slot>` over tunnel; standby streaming with `sync_state=sync` |
 | S1 | Sync writes acked | 3 `remote_apply` reserves acked, each already applied on standby at ack; duplicate blocked |
 | S2 | Replica lag | replay paused: async acked but absent on standby (replica reads unsafe); sync reserve fail-closed, no ack; after resume both keys applied exactly once, same-key retry blocked |
 | S3 | Partition both directions | proxy severed: app reserve fail-closed, no replication sender on primary, primary-local async acked-but-at-risk and absent on standby, primary-local sync fail-closed; after heal catch-up exactly once, partition app key created no row then reserves once |
-| S4 | Primary SIGKILL + promote | 3 pre-crash sync keys acked; kill via control; primary unreachable via bore; manual `pg_ctl promote`; lost acknowledged = 0, duplicates allowed = 0 over all expected keys; new reserve works on promoted standby |
+| S4 | Primary SIGKILL + promote | 3 pre-crash sync keys acked; kill via control; primary unreachable via tunnel; manual `pg_ctl promote`; lost acknowledged = 0, duplicates allowed = 0 over all expected keys; new reserve works on promoted standby |
 | S5 | Split-brain probe | old primary restarted **fenced** (`default_transaction_read_only=on`, proxy healed so the probe reaches the server): duplicate of post-failover key rejected by the server, key absent on old primary, divergent timeline recorded; then `fence-hba` rejects all TCP (`28000`), then stop + sever is fail-closed |
 | S6 | Final audit | surviving primary: rows = distinct keys = expected keys |
 
@@ -118,8 +164,8 @@ Fencing here is read-only restart + pg_hba reject + immediate
 stop, driven over the control channel — it is not STONITH, not
 network-level isolation of a production primary, and not
 automated failover. Promotion is manual `pg_ctl promote`; the
-recorded kill-to-promoted time includes bore/control latency and
-is not a production RTO.
+recorded kill-to-promoted time includes tunnel/control latency
+and is not a production RTO.
 
 ## Evidence
 
@@ -128,10 +174,13 @@ Each chaos job uploads an artifact
 `physical-chaos-standby-attempt-<n>`, `if: always()`, 14-day
 retention) with `primary.json`/`standby.json` plus the job log.
 Evidence records, per side: hostname, machine-id **sha256**
-(raw machine-id never leaves the runner), boot_id, egress IP
-(recorded both sides; distinctness not required — runners may
-share NAT), PostgreSQL version, derived bore ports, timestamped
-events, every check, and timeline/LSN snapshots (initial, sync
+(raw machine-id never leaves the runner; both recorded only,
+image-baked values may match), boot_id, egress IP (both must
+differ for a pass), PostgreSQL version, transport
+(`cloudflared-quick-tunnel`; the verdict rejects anything else,
+including the local direct-smoke mode), tunnel hostnames +
+rendezvous sequence/backend, timestamped events, every check,
+and timeline/LSN snapshots (initial, sync
 replication, lag, partition, pre-kill both sides, promoted,
 old-primary-restarted, final). The verdict job downloads both,
 runs `--role verdict`, uploads `verdict.json`, and the workflow
@@ -155,19 +204,27 @@ gh run download <run-id> --repo mohamad824/stellar-praesidium \
 
 Expected duration is a few minutes of setup per runner
 (apt + npm) plus the scenario; hard caps are the 20-minute
-script deadline and 25-minute job timeout. If a bore port is
-taken or bore.pub is unreachable, the primary fails its tunnel
-check and the standby times out waiting for control — re-run
-the workflow (attempt + 1 derives new ports) rather than
+script deadline and 25-minute job timeout. If a quick tunnel or
+the cache rendezvous is unreachable, the primary fails its
+tunnel/rendezvous check and the standby times out waiting for
+the rendezvous — re-run the whole workflow (attempt + 1 gets a
+fresh rendezvous key and fresh tunnel hostnames) rather than
 retrying a single job, since the two jobs must start together.
+Local smoke without GitHub: `PRAESIDIUM_CHAOS_TRANSPORT=direct`
+plus `PRAESIDIUM_CHAOS_RENDEZVOUS_FILE=<path>` runs both roles as
+two processes on one host over loopback; its evidence is labelled
+`direct-local-smoke` and can never pass the verdict.
 
 ## Limits / not proven
 
 - No chassis/AZ anti-affinity guarantee (above); no real WAN
   partition of production networks — the partition is a TCP
   proxy sever on the primary runner, and inter-runner traffic
-  transits bore.pub, adding latency and a third-party dependency
-  a production deployment would not have.
+  transits Cloudflare's edge via quick tunnels, adding latency
+  and a third-party dependency a production deployment would
+  not have. Distinct egress IP is required for a pass; if GitHub
+  ever NATs both runners behind one egress address the verdict
+  fails honestly rather than weakening the criterion.
 - Manual promotion and control-channel fencing only: no
   Patroni/etcd/consensus, no leader election, no quorum, no
   STONITH, no automated rejoin (`pg_rewind`/rebuild of the old
