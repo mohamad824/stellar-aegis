@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 3ebeb92
-timestamp: 2026-12-25
+commit: 4fbcdfa
+timestamp: 2026-12-25T05:27:51Z
 reproduction: npm run validate (reviewer fills this template)
-result: template only — no independent reviewer result published yet (25 Dec 2026)
+result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped expected; template only — no independent reviewer result published yet (25 Dec 2026)
 validation: operator-run
 -->
 
@@ -29,7 +29,7 @@ AEGIS_REVIEWER="<your name/handle>" npm run validate
 `npm run validate` runs, in order: `npm run judge:path` (4 stages —
 payment succeeds, duplicate rejected, UNKNOWN investigated without
 reissue, failure repaired; expect 4/4 PASS), the JS suite (expect
-**344 pass / 0 fail / 18 skipped** locally; the 18 PostgreSQL suites
+JS suite: 344 pass / 0 fail / 18 skipped locally; the 18 PostgreSQL suites
 skip without a server and run in CI — a local skip is not a pass),
 the Rust kernel (expect **62 pass / 0 fail**), the evidence verifier
 on the sample testnet bundle, and the simulated demo. It writes

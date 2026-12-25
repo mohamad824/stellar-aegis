@@ -47,6 +47,7 @@ function fixtureRepo(t) {
   }
   writeFileSync(join(root, 'docs', 'INDEPENDENT-VALIDATION.md'), syncBody(burn));
   writeFileSync(join(root, 'docs', 'JUDGE-BRIEFING.md'), syncBody());
+  writeFileSync(join(root, 'docs', 'REVIEWER-RESULT-TEMPLATE.md'), syncBody());
   writeFileSync(join(root, 'docs', 'INDEPENDENT-VALIDATION.json'), JSON.stringify({
     testResults: { finalCommit: sha.slice(0, 7),
       suites: [{ name: 'js-all', passed: 10 }] },

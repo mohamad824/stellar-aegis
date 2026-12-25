@@ -97,7 +97,7 @@ content commit, and stated counts were never compared.
 
 The living sync set (`SYNC_DOCS` in the script: TEST-RESULTS,
 docs/INDEPENDENT-VALIDATION, SECURITY, CLAIMS, README, DEMO,
-docs/JUDGE-BRIEFING, plus the machine-readable
+docs/JUDGE-BRIEFING, docs/REVIEWER-RESULT-TEMPLATE, plus the machine-readable
 docs/INDEPENDENT-VALIDATION.json) must now describe the
 **anchor**: the newest commit reachable from HEAD that touches
 product paths (`src/`, `rust/`, `contracts/`, `bin/`, `demo/`,

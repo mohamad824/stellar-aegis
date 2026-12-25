@@ -111,6 +111,7 @@ export const SYNC_DOCS = [
   { file: 'README.md', countScope: 'all', burn: true },
   { file: 'DEMO.md', countScope: 'all', burn: false },
   { file: 'docs/JUDGE-BRIEFING.md', countScope: 'all', burn: false },
+  { file: 'docs/REVIEWER-RESULT-TEMPLATE.md', countScope: 'all', burn: false },
 ];
 export const SYNC_JSON = 'docs/INDEPENDENT-VALIDATION.json';
 
