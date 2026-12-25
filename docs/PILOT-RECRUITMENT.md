@@ -3,18 +3,38 @@
 <!-- docs-consistency: v1
 status: current
 commit: b296bb5
-timestamp: 2026-12-25T10:30:00Z
-reproduction: n/a — recruitment package; no outreach sent, approval gate below
-result: outreach sent 25 Dec 2026 on Zul's instruction to Flyn (hello@flyn.money) and Payd (support@paydhq.com) public addresses; no replies yet; pilot operator count remains 0
+timestamp: 2026-12-25T20:35:00Z
+reproduction: Gmail sent-mail and delivery-status records checked 26 Dec 2026 03:32 WIB; public contact pages cited below
+result: Payd email accepted by Gmail 25 Dec 2026; Flyn email NOT delivered yet (Gmail temporary-delay notice, retrying for 67 hours); follow-up outreach accepted by Gmail 26 Dec 2026 to Fiatsend partners@fiatsend.com and Beans info@beansapp.com; no replies yet; pilot operator count remains 0
 validation: operator-run
 -->
 
-Status: **sent 25 Dec 2026** on Zul's explicit instruction
-("Kirimkan kesiapa pun") to two verified public addresses:
-Flyn `hello@flyn.money` (published on flyn.money) and Payd
-`support@paydhq.com` (published in Payd's public API spec).
-Subject: "Independent assurance layer for your Stellar payouts
-— 2-hour testnet pilot?" No replies received yet.
+Status correction, 26 Dec 2026: the 25 Dec outreach was sent on
+Zul's explicit instruction ("Kirimkan kesiapa pun") to Flyn
+`hello@flyn.money` (published on flyn.money) and Payd
+`support@paydhq.com` (published in Payd's public API spec), but
+**the Flyn message has not been delivered**. Gmail's delivery-status
+notice (25 Dec 2026 21:58 WIB) reported a temporary problem and said
+Gmail would keep retrying for 67 hours; as of Zul's screenshot on
+26 Dec 2026 03:31 WIB it was still not complete. Do not count Flyn
+as contacted unless delivery or a reply is confirmed. The Payd
+message was accepted by Gmail; acceptance is not proof of delivery
+or reading.
+
+Follow-up outreach was accepted by Gmail on 26 Dec 2026 to two
+additional verified public addresses, with the same pilot ask:
+Fiatsend `partners@fiatsend.com` (partner support address published
+in Fiatsend's developer documentation; its public Console docs
+describe single and bulk Stellar payouts through SDP on testnet)
+and Beans `info@beansapp.com` (public Beans contact address; Beans
+publishes SDP bulk payments, and the SCF Flyn submission says Beans
+has agreed to use Flyn for its business payout offering). The Beans
+message also disclosed the Flyn delivery delay and asked Beans to
+forward the note if it has a working route to the Flyn team. No
+other Flyn address was found on flyn.money — `hello@flyn.money`
+remains its only published email — and no address was guessed.
+Subject for all messages: "Independent assurance layer for your
+Stellar payouts — 2-hour testnet pilot?" No replies received yet.
 Pilot operator count today: **0**. Nothing here claims a partner.
 
 ## Verified public targets (Stellar payout operators)
@@ -22,15 +42,18 @@ Pilot operator count today: **0**. Nothing here claims a partner.
 | Target | Why they fit | Public evidence |
 |---|---|---|
 | Payd | Bulk payouts moving to USDC on Stellar via SDP; B2B payout volume stated publicly | https://communityfund.stellar.org/submissions/recqwC1BcWB6L9q80 |
-| Flyn | Non-custodial business payouts built on SDP (SCF #46 award) | https://medium.com/stellar-community/scf-46-build-award-results-c5d6d5c42880 |
+| Flyn | Non-custodial business payouts built on SDP (SCF #46 award); only published email is hello@flyn.money and delivery is currently delayed | https://flyn.money/ |
+| Fiatsend | Business single and bulk Stellar payouts through SDP on testnet; partner support partners@fiatsend.com | https://docs.fiatsend.com/docs/products/fiatsend-console/ and https://developer.fiatsend.com/llms-full.txt |
+| Beans | SDP bulk payments; SCF Flyn submission says Beans agreed to use Flyn for business payouts; public contact info@beansapp.com | https://www.beansapp.com/post/meet-the-stellar-disbursement-platform-sdp and https://communityfund.stellar.org/submissions/recu5WQ0HPRrN9wP1 |
 | Airtm / Bridge | Enterprise USDC payouts on Stellar at scale | https://stellar.org/case-studies/airtm-x-bridge-case-study |
 | SDP adopters generally | Any org running SDP disbursements is the exact ICP | https://github.com/stellar/stellar-disbursement-platform-backend |
 
 Contact channel for each must be verified on the organisation's own
 public site at send time; no email addresses are guessed here.
-Smaller SDP-based operators (Flyn, Payd) are the realistic first
-pilot; Airtm-scale operators are a later credibility target, not a
-first ask.
+Smaller SDP-based operators (Flyn, Payd, Fiatsend, Beans) are the
+realistic first pilot; Airtm-scale operators are a later credibility
+target, not a first ask. Outreach is one personalised message per
+organisation — no bulk sends and no guessed addresses.
 
 ## The ask (one operator, testnet, 2 hours of their time)
 
