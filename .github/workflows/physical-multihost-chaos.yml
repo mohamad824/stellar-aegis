@@ -1,0 +1,140 @@
+name: Physical Multihost Chaos (Two Runners)
+# Two parallel jobs on two separate GitHub-hosted runner VMs, each
+# with PostgreSQL 16: primary (behind a local TcpProxy partition
+# switch, exposed via bore.pub on run_id+run_attempt-derived ports)
+# and standby (pg_basebackup -R over bore, synchronous replication,
+# scenario driver). A third verdict job needs both and compares
+# hostname/machine-id-hash/boot_id/egress-IP/PG-version/timeline/LSN
+# evidence artifacts. Honest label: two separate VMs; GitHub does
+# NOT guarantee chassis/rack/AZ anti-affinity. Manual dispatch
+# only; see docs/TWO-RUNNER-CHAOS-20261225.md.
+# Requires repo secret PRAESIDIUM_CHAOS_PG_PASSWORD (DB password +
+# control HMAC key; never printed).
+on:
+  workflow_dispatch:
+concurrency:
+  group: physical-multihost-chaos
+  cancel-in-progress: false
+permissions: { contents: read }
+env:
+  BORE_VERSION: v0.6.0
+  BORE_SHA256: e484d1e3acba77169b773f31a5bfb34192d4b660f44a094a658a2522cd2270f7
+jobs:
+  primary:
+    name: Primary (runner VM A)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with: { node-version: '24', cache: npm, cache-dependency-path: package-lock.json }
+      - name: Install PostgreSQL 16
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-16
+          /usr/lib/postgresql/16/bin/postgres --version
+          /usr/lib/postgresql/16/bin/pg_basebackup --version
+      - name: Install bore (pinned + sha256 verified)
+        run: |
+          curl -fsSL -o /tmp/bore.tar.gz \
+            "https://github.com/ekzhang/bore/releases/download/${BORE_VERSION}/bore-${BORE_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          echo "${BORE_SHA256}  /tmp/bore.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/bore.tar.gz -C /tmp
+          sudo install -m 0755 /tmp/bore /usr/local/bin/bore
+          bore --version
+      - run: npm ci
+      - name: Primary role (PG16 + partition proxy + bore + control)
+        env:
+          PRAESIDIUM_CHAOS_PG_PASSWORD: ${{ secrets.PRAESIDIUM_CHAOS_PG_PASSWORD }}
+          PRAESIDIUM_CHAOS_RUN_ID: ${{ github.run_id }}
+          PRAESIDIUM_CHAOS_RUN_ATTEMPT: ${{ github.run_attempt }}
+          PRAESIDIUM_PG_BIN: /usr/lib/postgresql/16/bin
+        run: |
+          set -o pipefail
+          mkdir -p physical-chaos-evidence
+          node scripts/physical-multihost-chaos.mjs --role primary \
+            --out physical-chaos-evidence/primary.json \
+            2>&1 | tee physical-chaos-evidence/primary.log
+      - name: Upload primary evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: physical-chaos-primary-attempt-${{ github.run_attempt }}
+          path: physical-chaos-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+  standby:
+    name: Standby + scenario driver (runner VM B)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with: { node-version: '24', cache: npm, cache-dependency-path: package-lock.json }
+      - name: Install PostgreSQL 16
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-16
+          /usr/lib/postgresql/16/bin/postgres --version
+          /usr/lib/postgresql/16/bin/pg_basebackup --version
+      - run: npm ci
+      - name: Standby role (basebackup, sync, partition, kill, promote, fencing)
+        env:
+          PRAESIDIUM_CHAOS_PG_PASSWORD: ${{ secrets.PRAESIDIUM_CHAOS_PG_PASSWORD }}
+          PRAESIDIUM_CHAOS_RUN_ID: ${{ github.run_id }}
+          PRAESIDIUM_CHAOS_RUN_ATTEMPT: ${{ github.run_attempt }}
+          PRAESIDIUM_PG_BIN: /usr/lib/postgresql/16/bin
+        run: |
+          set -o pipefail
+          mkdir -p physical-chaos-evidence
+          node scripts/physical-multihost-chaos.mjs --role standby \
+            --out physical-chaos-evidence/standby.json \
+            2>&1 | tee physical-chaos-evidence/standby.log
+      - name: Upload standby evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: physical-chaos-standby-attempt-${{ github.run_attempt }}
+          path: physical-chaos-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+  verdict:
+    name: Verdict (needs primary + standby)
+    needs: [primary, standby]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with: { node-version: '24' }
+      - name: Download primary + standby evidence
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: physical-chaos-*
+          path: physical-chaos-artifacts
+          merge-multiple: true
+      - name: Verdict (distinct VMs, PG16, duplicate=0, lost-acked=0, timeline)
+        run: |
+          set -o pipefail
+          ls -la physical-chaos-artifacts || true
+          node scripts/physical-multihost-chaos.mjs --role verdict \
+            --primary physical-chaos-artifacts/primary.json \
+            --standby physical-chaos-artifacts/standby.json \
+            --out physical-chaos-artifacts/verdict.json \
+            2>&1 | tee verdict.log
+          grep -Fq 'PHYSICAL-MULTIHOST-CHAOS VERDICT PASS' verdict.log
+      - name: Upload verdict
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: physical-chaos-verdict-attempt-${{ github.run_attempt }}
+          path: |
+            physical-chaos-artifacts/verdict.json
+            verdict.log
+          if-no-files-found: warn
+          retention-days: 14

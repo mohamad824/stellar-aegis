@@ -20,6 +20,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 <h1>Stellar Praesidium</h1>
 <p class="tag">Secure Every Payment. Recover Every Failure.</p>
 <p><b>Payment Assurance Infrastructure</b> — GateCheck + SettleBack = Stellar Praesidium.
+Version 0.2.0 · <a href="https://github.com/mohamad824/stellar-praesidium">Repo</a> ·
+JS suite: 295 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 Validate → Execute (unsigned handoff, no custody, no keys, never signs/submits) →
 Monitor → Recover → Verify. One closed loop, one receipt chain.</p>
 <p><b>This page runs the production engine in your browser</b>
@@ -39,7 +41,7 @@ the committed evidence file; hashes link to Horizon/explorer.</p>
 <button class="alt" id="btn-testnet">Real testnet evidence (10 scenarios)</button>
 <button class="alt" onclick="location.href='verify.html'">Independent Verification Portal</button>
 <button class="alt" id="btn-live">Live Horizon check</button>
-<div id="out" aria-live="polite"><pre>Judge path (60s): run the simulator → open testnet evidence → verify in the portal → tamper one character and watch it fail.
+<div id="out" aria-live="polite"><pre>Judge path: `npm run judge:path` (4 stages, one offline run: payment succeeds → duplicate rejected → UNKNOWN resolved without reissue → failure repaired; local simulation labelled, testnet evidence referenced not contacted) — or in the browser: run the simulator → open testnet evidence → verify in the portal → tamper one character and watch it fail.
 Honest limits: pilot 0 · no independent reviewer/audit · traction 0/0 · not production-ready · single-server PG simulation, not multi-host.</pre></div>
 <script type="module">
 import { validateAssurance, lifecycleTransition } from './src/assurance.mjs';

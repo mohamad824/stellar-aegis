@@ -2,9 +2,9 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 2480274
-timestamp: 2026-12-25T01:40:23Z
-reproduction: node bin/aegis.mjs verify docs/TESTNET-EVIDENCE-10.json (plus paths in body)
+commit: badabf6
+timestamp: 2026-12-25T03:19:24Z
+reproduction: npm run judge:path (plus paths in body)
 result: n/a — living one-page briefing, no measured result claimed here
 validation: operator-run
 -->
@@ -15,15 +15,28 @@ off unsigned XDR only, recover uncertain outcomes from ledger proof —
 never blind-retry — and seal verifiable evidence. **Praesidium never holds
 keys, never signs, never submits, never custodies.**
 
+Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
+Demo: https://mohamad824.github.io/stellar-praesidium/
+JS suite: 295 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+
 ## Run this first (< 3 minutes)
 
 ```sh
 npm ci
+npm run judge:path                  # 4 stages, one offline run; 4/4 PASS = exit 0
 node demo/judge-demo.mjs            # 9 scenarios; live anchor read-back
 node demo/judge-demo.mjs --offline  # same, anchor labelled UNVERIFIED
 scripts/verify-testnet-anchor.sh    # anchor only, read-only, exit 0/1/2
 npm test                            # full suite
 ```
+
+`npm run judge:path` (`scripts/judge-path.mjs`) tells the whole
+story in one offline, deterministic run — (1) payment succeeds,
+(2) duplicate rejected, (3) UNKNOWN investigated/resolved by ledger
+proof with zero reissues, (4) missing-trustline failure repaired
+(unsigned repair plan → staged verification → reissue). Its
+evidence is labelled **local simulation**; real testnet
+counterparts S1/S4+S10/S6+S7/S3 below are referenced, not contacted.
 
 Expected: scenarios 1–8 PASS offline in well under a second of engine
 time; scenario 9 PASS when testnet RPC/Horizon are reachable, otherwise

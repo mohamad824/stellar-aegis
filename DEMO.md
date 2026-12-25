@@ -1,7 +1,30 @@
 # Demo — Stellar Praesidium
 
+**Secure Every Payment. Recover Every Failure.**
+
+Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
+Demo: https://mohamad824.github.io/stellar-praesidium/
+JS suite: 295 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+
 Judge one-pager: [`docs/JUDGE-BRIEFING.md`](docs/JUDGE-BRIEFING.md).
 Video held by Zul; everything below is runnable without it.
+
+## Judge path: 4 stages, one run (start here)
+
+```sh
+npm ci
+npm run judge:path   # exit 0 only if 4/4 PASS; --json available
+```
+
+One offline, deterministic run (`scripts/judge-path.mjs`, Node only —
+no network, PostgreSQL, Rust, or keys) through the production
+engines: (1) payment succeeds, (2) duplicate rejected, (3) UNKNOWN
+investigated and resolved by ledger proof with zero reissues,
+(4) missing-trustline failure repaired via unsigned repair plan and
+staged repair verification. Evidence in this run is labelled
+**local simulation** (fixtures; nothing signed/submitted/settled);
+real testnet counterparts S1/S4+S10/S6+S7/S3 in
+`docs/TESTNET-EVIDENCE-10.json` are referenced, not contacted.
 
 ## Judge demo: 9 scenarios, < 3 minutes
 

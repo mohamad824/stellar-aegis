@@ -36,6 +36,7 @@ GateCheck + SettleBack = Stellar Praesidium
 One closed loop, one receipt. Praesidium sits beside SDP, wallets and x402
 facilitators; it does not replace them.
 
+Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium
 Demo60: https://mohamad824.github.io/stellar-praesidium/ · Evidence: https://mohamad824.github.io/stellar-praesidium/evidence.html
 
 ## Judge path — 60 seconds, Node only (start here)
@@ -44,9 +45,25 @@ Prerequisite: Node ≥ 22.13. No PostgreSQL, no Rust/cargo, no keys;
 nothing is signed or submitted.
 
 ```bash
-npm ci          # once, after clone (JS dependencies only)
-npm run judge   # the 60-second path; must finish in <60s
+npm ci            # once, after clone (JS dependencies only)
+npm run judge:path  # ONE run, 4 stages (below); exit 0 only if 4/4 PASS
+npm run judge     # the 60-second path; must finish in <60s
 ```
+
+`npm run judge:path` (`scripts/judge-path.mjs`) is the single
+four-stage story in one offline, deterministic run — (1) payment
+succeeds (validate GO → reserve → final gate → ledger proof),
+(2) duplicate rejected under the same sender + idempotency key,
+(3) UNKNOWN investigated and resolved by ledger proof with zero
+reissues, (4) missing-trustline failure repaired (unsigned repair
+plan → staged repair verification → reissue → settlement verified).
+Account/Horizon evidence there is labelled **local simulation**
+(fixture data through the production engines; nothing signed,
+submitted, or settled on any network); the real testnet
+counterparts (S1, S4/S10, S6/S7, S3) are referenced, not contacted:
+`docs/TESTNET-EVIDENCE-10.json` (a slow Horizon in live paths degrades
+to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 295 pass / 0 fail / 18 skipped
+(PostgreSQL suites skip locally without a server and run in CI).
 
 `npm run judge` (`scripts/judge-60.mjs`) runs the 9-scenario judge
 demo offline — 8 PASS + testnet anchor **UNVERIFIED** (honestly
@@ -218,7 +235,7 @@ node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results: JS suite: 292 pass / 0 fail / 17 skipped
+  Latest operator-run results: JS suite: 295 pass / 0 fail / 18 skipped
   locally (PostgreSQL suites skip without a server; see
   TEST-RESULTS.md), Rust kernel 58/58 (57/57 at `f6191f9`), fmt/clippy clean;
   PostgreSQL

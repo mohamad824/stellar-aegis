@@ -5,7 +5,7 @@ status: current
 commit: 958609f
 timestamp: 2026-12-25
 reproduction: npm run validate
-result: JS 292 pass / 0 fail / 17 skipped locally; four 25 Dec workstreams below
+result: JS 295 pass / 0 fail / 18 skipped locally; four 25 Dec workstreams below
 validation: operator-run
 -->
 
@@ -19,7 +19,7 @@ One-command reproduction: `npm run validate` (see
 
 ## Ultimate testing — 25 Dec 2026 (current)
 
-JS suite: 292 pass / 0 fail / 17 skipped (PostgreSQL suites run in CI
+JS suite: 295 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI
 against a real server). Pilot 0, no independent reviewer, not
 production-ready.
 
