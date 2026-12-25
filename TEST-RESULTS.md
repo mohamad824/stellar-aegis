@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 4fbcdfa
+commit: 2e0ce60
 timestamp: 2026-12-25T06:12:21Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
-result: synchronized to anchor 4fbcdfa (operator key rotation/revocation registry + reviewer package); JS 344 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
+result: synchronized to anchor 2e0ce60 (operator key rotation/revocation registry + reviewer package); JS 353 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -15,14 +15,34 @@ Machine-readable companion:
 [docs/INDEPENDENT-VALIDATION.json](docs/INDEPENDENT-VALIDATION.json).
 Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.md).
 One-command reproduction: `npm run validate` (expected judge:path
-4/4 PASS, JS suite: 344 pass / 0 fail / 18 skipped, Rust 62 pass /
+4/4 PASS, JS suite: 353 pass / 0 fail / 18 skipped, Rust 62 pass /
 0 fail, exit 0, `validation-report.json` written; see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)
 and its publication checklist).
 
+## Live dual-Horizon + judge testnet E2E — 25 Dec 2026 (current)
+
+Operator-run; pilot 0, independent reviewer 0. JS suite: 353 pass /
+0 fail / 18 skipped (+3 evidence-guard tests in
+`test/dual-horizon-live.test.mjs`; +6 from key-ceremony/multi-host
+at `6283e03`). Item 5: `node scripts/dual-horizon-live.mjs` PASS
+7/7 against real independent endpoints read-only — testnet SDF +
+Tatum and mainnet SDF + LOBSTR + Tatum agree exactly; disagreement
+(misconfigured-network) and unavailable (wrong-port) fault
+injections fail closed UNKNOWN/UNVERIFIED, settling nothing
+(docs/DUAL-HORIZON-LIVE-20261225.md). Item 6:
+`node scripts/judge-testnet-e2e.mjs` PASS 20/20 — one testnet path
+success (ledger 6431135) -> duplicate rejected (exactly one
+payment) -> UNKNOWN investigated by hash (6431138, zero reissues)
+-> missing-trustline recovery settles once (corrected 6431143);
+every stage settled only on dual-source proof, and
+`node scripts/verify-judge-e2e.mjs` refetched all 7 recorded
+hashes from both testnet sources PASS
+(docs/JUDGE-TESTNET-E2E-20261225.md). Video held; BUIDL untouched.
+
 ## Operator key rotation/revocation + reviewer package — 25 Dec 2026 (current)
 
-JS suite: 344 pass / 0 fail / 18 skipped (was 336/0/18 at
+JS suite: 353 pass / 0 fail / 18 skipped (was 336/0/18 at
 `3ebeb92`; +8 regression tests in
 `test/operator-key-rotation.test.mjs`, all passing). New
 `src/operator-key-registry.mjs`: append-only hash-chained registry

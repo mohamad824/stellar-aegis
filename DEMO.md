@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 4fbcdfa
+commit: 2e0ce60
 timestamp: 2026-12-25T06:12:21Z
 reproduction: npm run judge:path && npm run demo && node scripts/docs-consistency.mjs
-result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 2e0ce60; JS 353 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -13,7 +13,7 @@ validation: operator-run
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
-JS suite: 344 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+JS suite: 353 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 
 Judge one-pager: [`docs/JUDGE-BRIEFING.md`](docs/JUDGE-BRIEFING.md).
 Video held by Zul; everything below is runnable without it.
@@ -90,6 +90,19 @@ nothing is signed, submitted, or settled, and no payment is claimed.
   [`docs/TESTNET-DEPLOYMENT.md`](docs/TESTNET-DEPLOYMENT.md).
   `scripts/deploy-testnet.sh` is a dry run by default; `--execute`
   deploys a *new* instance with a different contract ID.
+
+## Judge testnet E2E + live dual-Horizon (real; verify read-only)
+
+One testnet path — success -> duplicate rejected -> UNKNOWN
+investigated -> recovery — settled only on dual-source (SDF +
+Tatum) proof, operator-run, pilot 0:
+[`docs/JUDGE-TESTNET-E2E-20261225.md`](docs/JUDGE-TESTNET-E2E-20261225.md).
+Judge one-line refetch of every recorded hash from both sources:
+
+```sh
+node scripts/verify-judge-e2e.mjs   # exit 0 = 7/7 hashes dual-corroborated
+node scripts/dual-horizon-live.mjs  # testnet SDF+Tatum, mainnet SDF+LOBSTR+Tatum
+```
 
 ## Other demo surfaces
 

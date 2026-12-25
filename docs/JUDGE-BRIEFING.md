@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 4fbcdfa
+commit: 2e0ce60
 timestamp: 2026-12-25T06:12:21Z
 reproduction: npm run judge:path (plus paths in body)
-result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 2e0ce60; JS 353 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -17,7 +17,7 @@ keys, never signs, never submits, never custodies.**
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
-JS suite: 344 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+JS suite: 353 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 
 ## Run this first (< 3 minutes)
 
@@ -100,8 +100,8 @@ Real testnet counterparts (10 scenarios, hash-chained, anchored):
   supplied, not multi-host. Dual-Horizon: two distinct-origin
   sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED,
   no single-source fallback, corroborates the indexer view not
-  consensus, mock sources in tests, no live dual-source run
-  claimed. Operator key rotation/revocation registry shipped
+  consensus, mock sources in tests, live dual-source run recorded
+  operator-run (docs/DUAL-HORIZON-LIVE-20261225.md). Operator key rotation/revocation registry shipped
   (append-only hash-chained, pinned registry admin key, proof of
   possession; no real rotation ceremony run yet).
 - Simulations are labelled per scenario above; anything not labelled

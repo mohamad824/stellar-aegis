@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 4fbcdfa
+commit: 2e0ce60
 timestamp: 2026-12-25T06:12:21Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 2e0ce60; JS 353 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -71,7 +71,7 @@ Account/Horizon evidence there is labelled **local simulation**
 submitted, or settled on any network); the real testnet
 counterparts (S1, S4/S10, S6/S7, S3) are referenced, not contacted:
 `docs/TESTNET-EVIDENCE-10.json` (a slow Horizon in live paths degrades
-to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 344 pass / 0 fail / 18 skipped
+to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 353 pass / 0 fail / 18 skipped
 (PostgreSQL suites skip locally without a server and run in CI).
 
 `npm run judge` (`scripts/judge-60.mjs`) runs the 9-scenario judge
@@ -290,7 +290,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results: JS suite: 344 pass / 0 fail / 18 skipped
+  Latest operator-run results: JS suite: 353 pass / 0 fail / 18 skipped
   locally (PostgreSQL suites skip without a server; see
   TEST-RESULTS.md), Rust kernel 62/62 (57/57 at `f6191f9` is historical), fmt/clippy clean;
   PostgreSQL
@@ -298,7 +298,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   (TEST-RESULTS.md). Reviewer package ready for an independent
   party — one command after clone + `npm ci`:
   `AEGIS_REVIEWER="<your name/handle>" npm run validate` (expected:
-  judge:path 4/4 PASS, JS suite: 344 pass / 0 fail / 18 skipped,
+  judge:path 4/4 PASS, JS suite: 353 pass / 0 fail / 18 skipped,
   Rust 62 pass / 0 fail, exit 0, `validation-report.json` written);
   fill in docs/REVIEWER-RESULT-TEMPLATE.md and follow its
   publication checklist, pass or fail. Independent reviewer
@@ -481,8 +481,10 @@ Out-of-band signing bypassing Praesidium cannot be prevented
    not multi-host. Dual-Horizon corroboration: two distinct-origin
    sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED,
    no single-source fallback, it corroborates the indexer view not
-   consensus, tests use mock sources, and no live dual-source run
-   claimed. Out-of-band signing cannot be prevented (no custody).
+   consensus, tests use mock sources, live dual-source run recorded
+   operator-run (docs/DUAL-HORIZON-LIVE-20261225.md:
+   testnet SDF+Tatum, mainnet SDF+LOBSTR+Tatum agree; disagreement/
+   unavailable fault injections fail closed UNKNOWN). Out-of-band signing cannot be prevented (no custody).
 8. **What is next?** One independent reviewer reproduction and one
    operator pilot on a real failed payout, published either way;
    then production multi-host deployment evidence.

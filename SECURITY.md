@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 4fbcdfa
+commit: 2e0ce60
 timestamp: 2026-12-25T06:12:06Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
+result: synchronized to anchor 2e0ce60; JS 353 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -16,7 +16,7 @@ engine) → Praesidium Execute (unsigned handoff) → Praesidium Recover
 (SettleBack engine) → Praesidium Verify (cryptographic evidence).
 
 Status, stated plainly (synchronized 25 Dec 2026 to commit
-`4fbcdfa`): **no security audit, no independent reviewer, no
+`2e0ce60`): **no security audit, no independent reviewer, no
 independent validation, customer pilot 0, traction 0, not
 production-ready.** Current tested surfaces include the P0
 authenticated surfaces (Ed25519-signed proof certificates,
@@ -28,8 +28,8 @@ synthetic fixtures — not a production SLO), the operator key
 rotation/revocation registry (`src/operator-key-registry.mjs`,
 append-only hash-chained, pinned admin key; no real rotation
 ceremony run yet), and one physical two-VM chaos PASS
-(run 51722520659, limits below). Current anchor `4fbcdfa`
-operator-run: JS suite: 344 pass / 0 fail / 18 skipped,
+(run 51722520659, limits below). Current anchor `2e0ce60`
+operator-run: JS suite: 353 pass / 0 fail / 18 skipped,
 Rust 62/0, judge:path 4/4, judge 8 PASS / 1 UNVERIFIED / 0 FAIL
 (TEST-RESULTS.md; the earlier clean-clone run at `2c23fd5` was
 336/0/18 and is recorded there as history). This document describes the security design and its
@@ -243,8 +243,10 @@ across ≥2 distinct-origin Horizon sources; any disagreement is
 UNKNOWN/UNVERIFIED, the favourable source is never picked, and
 there is no silent single-source fallback. That corroborates the
 indexer view — two Horizons read the same ledger, so it is not a
-second consensus/SCP proof, and the dual-source tests use mock
-sources (no live dual-source run is claimed). Evidence proves what
+second consensus/SCP proof; the dual-source tests use mock
+sources, live dual-source run recorded operator-run
+(docs/DUAL-HORIZON-LIVE-20261225.md, read-only, fault injections
+labelled). Evidence proves what
 was decided and bound, not that a payment settled.
 
 ## Surfaces

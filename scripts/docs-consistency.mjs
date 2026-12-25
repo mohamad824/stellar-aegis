@@ -426,7 +426,7 @@ export const SEMANTIC_CLAIMS = {
     ],
   },
   'dual-horizon': {
-    canonical: 'dual-Horizon: >=2 distinct-origin sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED, no single-source fallback, corroborates the indexer view not consensus, mock-source tests, no live dual-source run claimed',
+    canonical: 'dual-Horizon: >=2 distinct-origin sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED, no single-source fallback, corroborates the indexer view not consensus, mock-source tests, live dual-source run recorded operator-run',
     required: [
       [/dual[- ]horizon/i, 'dual-Horizon named'],
       [/distinct[- ]origin|independent origins/i, 'distinct-origin sources'],
@@ -435,7 +435,7 @@ export const SEMANTIC_CLAIMS = {
       [/no (?:silent )?single-source fallback/i, 'no single-source fallback'],
       [/corroborates[^.]{0,60}(?:indexer|not consensus)|not (?:a )?(?:second )?consensus/i, 'corroborates indexer view, not consensus'],
       [/mock sources|mock-source|fake fetch/i, 'mock-source tests labelled'],
-      [/no live dual[- ]source run/i, 'no live dual-source run claimed'],
+      [/live dual[- ]source run recorded/i, 'live dual-source run recorded'],
     ],
     forbidden: [
       { re: /\bdual[- ]horizon\b[^.|]{0,100}\b(?:consensus proof|proves consensus|second consensus)\b/i,
