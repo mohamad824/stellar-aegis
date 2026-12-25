@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: e34bf11
+commit: 646d028
 timestamp: 2026-12-25T08:49:58Z
 reproduction: npm run judge:path (judge path); currency checked by node scripts/docs-consistency.mjs
-result: synchronized to anchor e34bf11; JS 421 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, NOT submitted
+result: synchronized to anchor 646d028; JS 421 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, NOT submitted
 validation: operator-run
 -->
 

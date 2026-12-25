@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: e34bf11
+commit: 646d028
 timestamp: 2026-12-25T10:55:00Z
 reproduction: SDP_BASE_URL=<your-sdp> SDP_API_TOKEN=<redacted> node scripts/sdp-live-smoke.mjs
 result: real SDP 7.2.0 testnet deployment operator-run; 1 payment SUCCESS ledger 6434451; Praesidium smoke mapped 1/1, ledgerVerified 1/1; JS 421 pass / 0 fail / 18 skipped; pilot 0, no independent reviewer

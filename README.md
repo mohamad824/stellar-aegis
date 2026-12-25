@@ -61,10 +61,10 @@ Market fit: [docs/MARKET-FIT.md](docs/MARKET-FIT.md)
 
 <!-- docs-consistency: v1
 status: current
-commit: e34bf11
+commit: 646d028
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor e34bf11; JS 421 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 646d028; JS 421 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -429,7 +429,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   batch/webhook mapping, MCP server
   (`bin/aegis-mcp.mjs`). All unsigned handoffs; Praesidium never signs/submits.
 
-Final competition hardening at anchor `e34bf11` (operator-run): durable
+Final competition hardening at anchor `646d028` (operator-run): durable
 signing authorization registry (above), pilot onboarding with structured
 feedback + operator-reported integration-time measurement (pilot 0, no
 feedback or timing data yet — docs/PILOT-KIT.md), and an MPP/x402 audit

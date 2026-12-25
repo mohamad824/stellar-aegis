@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: e34bf11
+commit: 646d028
 timestamp: 2026-12-25T10:30:00Z
 reproduction: npm ci && node --test test/ecosystem.test.mjs test/score95-blockers.test.mjs && node scripts/sdp-live-smoke.mjs
 result: SDP adapter tested against actual SDP 7.2.0 testnet deployment 25 Dec 2026 (operator-run local); payment SUCCESS ledger 6434451; smoke mapped 1/1 ledgerVerified 1/1; pilot 0, independent reviewer 0
