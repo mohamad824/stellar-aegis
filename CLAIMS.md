@@ -20,7 +20,7 @@ independent reviewer, no independent validation, traction 0 stars / 0 forks,
 multi-host production deployment not proven (simulation only, from SettleBack).
 Clean-clone reproduction is operator-run, not independent validation.
 
-Final hardening evidence: rust/tests/final_hardening.rs + test/final-hardening.test.mjs (staged recovery, receipt integrity/replay, adversarial settlement/gate, 1,000 deterministic property cases), rust/tests/postgres_store.rs (verified settlement, 8/32/100-client and multi-process races, settlement/release race, expiration/rollback/reconnect/connection-interruption/partition), docs/FINAL-HARDENING.md, docs/VALIDATION.md and
+Final hardening evidence: rust/tests/final_hardening.rs + test/final-hardening.test.mjs (staged recovery, receipt integrity/replay, adversarial settlement/gate, 1,000 deterministic property cases), rust/tests/postgres_store.rs (verified settlement, 8/32/100/200-client and multi-process races, settlement/release race, expiration/rollback/reconnect/connection-interruption/partition), docs/FINAL-HARDENING.md, docs/VALIDATION.md and
 docs/INDEPENDENT-VALIDATION.md (reviewer packages: threat model,
 assumptions, exact reproduce commands, expected results, limitations,
 failed/skipped, production risks, async-replication data-loss window;
