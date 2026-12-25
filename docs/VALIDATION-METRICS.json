@@ -1,0 +1,39 @@
+{
+  "commit": "d1e2371c87805589075c0bbd09c30c0c7ccad641",
+  "date": "2026-12-25",
+  "status": "PARTIALLY VALIDATED",
+  "external_reviewer": false,
+  "pilot": 0,
+  "js": {
+    "pass": 266,
+    "fail": 0,
+    "skipped": 16,
+    "post_fix_pass": 271
+  },
+  "rust": {
+    "pass": 62,
+    "fail": 0
+  },
+  "parity_vectors": 100000,
+  "parity_mismatches": 0,
+  "pg_js": "16/16",
+  "pg_rust": "15/15",
+  "fuzz": {
+    "cargo_fuzz_runs": 622315,
+    "seconds": 61,
+    "crashes": 0
+  },
+  "probe": {
+    "pass": 16,
+    "info": 5,
+    "finding": 8,
+    "fail": 2
+  },
+  "testnet_anchor_tx": "721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44",
+  "contract": "CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB",
+  "not_tested": [
+    "physical multi-host failover",
+    "external reviewer reproduction",
+    "new disposable-account payment matrix"
+  ]
+}

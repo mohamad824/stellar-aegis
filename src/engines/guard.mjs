@@ -39,13 +39,23 @@ import { readFileSync, writeFileSync, existsSync, openSync, closeSync, unlinkSyn
 // Aegis holds no keys and stores no passwords.
 const sha = s => createHash('sha256').update(s).digest('hex');
 // Similarity fingerprint only — never used as a hard identity on its own.
+const lp = v => { const t = String(v ?? ''); return t.length + ':' + t; };
+// Exact stroops (BigInt) — float Number(amount).toFixed(7) collapses
+// 1-stroop differences near the int64 ceiling (validation finding A6/A8).
+export function stroopsExact(amount) {
+  const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(amount ?? ''));
+  if (!m) return null;
+  return BigInt(m[1]) * 10000000n + BigInt((m[2] ?? '').padEnd(7, '0'));
+}
 export function payoutDigest({ destination, asset, amount, memo = '' }) {
-  return sha([destination, asset === 'native' ? 'XLM' : asset, Number(amount).toFixed(7), memo ?? ''].join('|'));
+  const st = stroopsExact(amount);
+  return sha(['digest', destination, asset === 'native' ? 'XLM' : asset,
+    st === null ? 'invalid:' + String(amount) : st.toString(), memo ?? ''].map(lp).join('|'));
 }
 // Hard identity, or null when the payout carries no stable idempotency key.
 export function payoutKey(payout) {
   if (!payout?.idempotencyKey) return null;
-  return sha(['key', payout.sender ?? '', payout.idempotencyKey].join('|'));
+  return sha(['key', payout.sender ?? '', payout.idempotencyKey].map(lp).join('|'));
 }
 export const DEFAULT_RESERVATION_TTL_MS = 24 * 60 * 60 * 1000;
 export const reservationExpired = (e, now = Date.now()) =>
@@ -369,7 +379,7 @@ export function guardPlan(plan, onchainSettled = [], guard = null, { reservation
   const confirmationFor = payout => (confirmations || []).find(c => c?.confirmedBy &&
     c.destination === payout.destination &&
     normalizeAssetLabel(c.asset) === normalizeAssetLabel(payout.asset) &&
-    Number(c.amount).toFixed(7) === Number(payout.amount).toFixed(7) &&
+    stroopsExact(c.amount) !== null && stroopsExact(c.amount) === stroopsExact(payout.amount) &&
     (c.memo ?? '') === (payout.memo ?? '') &&
     senderCompat(c.sender ?? null, payout.sender ?? null)) || null;
   for (const { payout } of planPayouts(plan)) {
@@ -388,7 +398,7 @@ export function guardPlan(plan, onchainSettled = [], guard = null, { reservation
     const similarOnchain = keyMatch ? null : onchainSettled.find(o =>
       o.destination === p.destination &&
       normalizeAssetLabel(o.asset) === normalizeAssetLabel(p.asset) &&
-      Number(o.amount).toFixed(7) === Number(p.amount).toFixed(7) &&
+      stroopsExact(o.amount) !== null && stroopsExact(o.amount) === stroopsExact(p.amount) &&
       (o.memo === undefined || (o.memo ?? '') === (payout.memo ?? '')) &&
       senderCompat(senderOf(o), payout.sender ?? null) &&
       !(o.idempotencyKey && payout.idempotencyKey && o.idempotencyKey !== payout.idempotencyKey));

@@ -5,7 +5,7 @@
 // fail-closed manual/escalation, success only from ledger proof.
 import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { appendEntry, verifyChain } from './chain.mjs';
+import { appendEntry, verifyChain, canonicalJson } from './chain.mjs';
 
 export const RECOVERY_MACHINE_STATES = ['NOT_SUBMITTED','SUBMITTED','PENDING','CONFIRMED','FAILED','UNKNOWN','DIAGNOSED','REPAIR_REQUIRED','REPAIR_PROPOSED','REPAIR_EXECUTED_BY_OPERATOR','REPAIR_VERIFIED','REISSUE_ELIGIBLE','REISSUE_PROPOSED','SETTLEMENT_VERIFIED','ESCALATED','EXPIRED'];
 export const RECOVERY_TRANSITIONS = Object.freeze({
@@ -29,7 +29,7 @@ export class RecoveryMachine {
     this.id = id; this.payout = payout; this.file = file;
     this.state = 'NOT_SUBMITTED'; this.chain = [];
     this.createdAtMs = nowMs; this.updatedAtMs = nowMs; this.reissueCount = 0;
-    this._audit('created', { state: this.state }, nowMs); this._persist();
+    this._audit('created', { state: this.state, payout: this.payout }, nowMs); this._persist();
   }
   _audit(type, payload, atMs) { this.chain = appendEntry(this.chain, { type, payload: { id: this.id, ...payload }, atMs }); }
   _persist() {
@@ -46,6 +46,24 @@ export class RecoveryMachine {
     const doc = JSON.parse(readFileSync(file, 'utf8'));
     const v = verifyChain(doc.chain, { nowMs: Number.MAX_SAFE_INTEGER });
     if (!v.ok) throw new Error(`recovery state audit chain invalid (fail-closed): ${v.errors.join('; ')}`);
+    // Snapshot fields must agree with the audit chain (finding D4: editing
+    // state/payout/reissueCount in the file must not resurrect a reissue).
+    const fail = why => { throw new Error(`recovery snapshot does not match audit chain (fail-closed): ${why}`); };
+    if (!Array.isArray(doc.chain) || !doc.chain.length) fail('empty audit chain');
+    const created = doc.chain[0];
+    if (created.type !== 'created' || created.payload?.id !== doc.id) fail('created entry id mismatch');
+    if (created.payload.payout !== undefined &&
+        canonicalJson(created.payload.payout) !== canonicalJson(doc.payout)) fail('payout mismatch');
+    let chainState = created.payload.state, reissues = 0;
+    for (const e of doc.chain.slice(1)) {
+      if (e.type === 'transition') {
+        if (e.payload?.from !== chainState) fail(`transition from ${e.payload?.from} != chain state ${chainState}`);
+        chainState = e.payload.to;
+        if (chainState === 'REISSUE_PROPOSED') reissues++;
+      } else if (e.type === 'restart_uncertain') chainState = 'UNKNOWN';
+    }
+    if (doc.state !== chainState) fail(`state ${doc.state} != chain state ${chainState}`);
+    if ((doc.reissueCount ?? 0) !== reissues) fail(`reissueCount ${doc.reissueCount} != chain ${reissues}`);
     const m = Object.create(RecoveryMachine.prototype);
     Object.assign(m, doc, { file });
     // Restart safety: anything in-flight at crash time is uncertain.

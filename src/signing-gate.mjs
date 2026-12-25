@@ -214,8 +214,13 @@ function bindStep(step, plan, ctx) {
           err(`operation ${i} claimants ${JSON.stringify(dests)} do not match planned destination ${p.destination}`);
         }
         const pred = claimants[0]?.predicate ?? claimants[0]?._predicate;
-        if (typeof pred === 'string' && pred !== 'unconditional') {
-          err(`operation ${i} claimant predicate ${pred} is not the planned unconditional claim`);
+        // SDK decodes predicates as objects ({before_relative_time:...});
+        // only the exact unconditional predicate matches the plan (B4).
+        const predOk = pred === 'unconditional' ||
+          (pred && typeof pred === 'object' && Object.keys(pred).length === 1 &&
+           pred.unconditional !== undefined);
+        if (!predOk) {
+          err(`operation ${i} claimant predicate ${JSON.stringify(pred)} is not the planned unconditional claim`);
         }
       }
     });

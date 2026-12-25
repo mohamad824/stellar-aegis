@@ -3,7 +3,11 @@ import * as S from '@stellar/stellar-sdk';
 export const HORIZON = 'https://horizon.stellar.org';
 export const NETWORK = S.Networks.PUBLIC;
 export async function fetchTx(hash, fetchFn = fetch) {
-  const r = await fetchFn(`${HORIZON}/transactions/${hash}`);
+  if (!/^[0-9a-fA-F]{64}$/.test(String(hash ?? '')))
+    throw new Error('invalid transaction hash (expected 64 hex chars)');
+  const r = await fetchFn(`${HORIZON}/transactions/${hash}`,
+    fetchFn === fetch && typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+      ? { signal: AbortSignal.timeout(8000) } : undefined);
   if (!r.ok) throw new Error(`Horizon ${r.status} for tx ${hash}`);
   return r.json();
 }
