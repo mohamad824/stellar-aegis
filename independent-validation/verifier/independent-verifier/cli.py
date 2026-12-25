@@ -55,6 +55,11 @@ def main(argv=None):
     for name in ("fencing", "settlement", "report"):
         pp = sub.add_parser(name); pp.add_argument("file")
         pp.add_argument("--now-ms", type=int)
+        if name == "report":
+            pp.add_argument("--trusted-issuers",
+                            help="JSON file mapping issuerId -> "
+                                 "publicKeyHex, pinned out-of-band; "
+                                 "without it the report is rejected")
 
     args = parser.parse_args(argv)
     now_ms = getattr(args, "now_ms", None) or int(time.time() * 1000)
@@ -98,7 +103,17 @@ def main(argv=None):
         verdict = formats.verify_settlement_proof(doc.get("receipt", {}), doc.get("observations", []))
         print(json.dumps(verdict, indent=2)); return 0 if verdict["verdict"] == "SETTLED" else 1
     if args.kind == "report":
-        verdict = formats.verify_report(doc, now_ms)
+        trusted = None
+        if args.trusted_issuers:
+            try:
+                trusted = _load(args.trusted_issuers)
+            except (OSError, json.JSONDecodeError) as exc:
+                print(json.dumps({"status": "INVALID", "ok": False,
+                                  "errors": [f"cannot read trusted issuers: {exc}"]},
+                                 indent=2))
+                return 2
+        verdict = formats.verify_report(doc, now_ms,
+                                        trusted_issuers=trusted)
         print(json.dumps(verdict, indent=2)); return 0 if verdict["ok"] else 1
     receipt = doc.get("receipt", doc) if isinstance(doc, dict) else doc
     ok, detail = formats.verify_receipt(receipt)

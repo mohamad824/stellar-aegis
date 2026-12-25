@@ -27,14 +27,14 @@
     {
       "test": "network-partition.test.py",
       "exitCode": 0,
-      "summary": "network-partition: 4/4 PASS",
-      "output": "PASS  clean log verifies\n  PASS  partition seq gap rejected\n  PASS  minority stale-epoch write after heal rejected\n  PASS  empty log is INCOMPLETE not VERIFIED\nnetwork-partition: 4/4 PASS"
+      "summary": "network-partition: 7/7 PASS",
+      "output": "PASS  clean log verifies\n  PASS  partition seq gap rejected\n  PASS  minority stale-epoch write after heal rejected\n  PASS  leader change within same epoch rejected (one epoch one leader)\n  PASS  second leader reappearing in newer epoch rejected\n  PASS  leader change with epoch bump verifies\n  PASS  empty log is INCOMPLETE not VERIFIED\nnetwork-partition: 7/7 PASS"
     },
     {
       "test": "recovery-acked-write.test.py",
       "exitCode": 0,
-      "summary": "recovery-acked-write: 6/6 PASS",
-      "output": "PASS  acked writes present after recovery\n  PASS  lost acked write detected\n  PASS  duplicate write after failover rejected\n  PASS  settlement proof dual-source SETTLED\n  PASS  single source stays UNKNOWN\n  PASS  disagreement stays UNKNOWN\nrecovery-acked-write: 6/6 PASS"
+      "summary": "recovery-acked-write: 11/11 PASS",
+      "output": "PASS  acked writes present after recovery\n  PASS  lost acked write detected\n  PASS  duplicate write after failover rejected\n  PASS  settlement proof dual-source bound SETTLED\n  PASS  single source stays UNKNOWN\n  PASS  disagreement stays UNKNOWN\n  PASS  one source wrong txHash stays UNKNOWN\n  PASS  both sources agree on OTHER tx stays UNKNOWN\n  PASS  one source wrong operationIndex stays UNKNOWN\n  PASS  unbound observations (no hash/op) stay UNKNOWN\n  PASS  missing operationIndex stays UNKNOWN\nrecovery-acked-write: 11/11 PASS"
     },
     {
       "test": "replay-attack.test.py",
@@ -57,8 +57,8 @@
     {
       "test": "tampered-evidence.test.py",
       "exitCode": 0,
-      "summary": "tampered-evidence: 7/7 PASS",
-      "output": "PASS  baseline bundle verifies\n  PASS  tampered amount rejected\n  PASS  truncated evidence not VERIFIED\n  PASS  evidence past freshness is EXPIRED\n  PASS  sealed report verifies\n  PASS  altered report rejected\n  PASS  stale report is EXPIRED\ntampered-evidence: 7/7 PASS"
+      "summary": "tampered-evidence: 12/12 PASS",
+      "output": "PASS  baseline bundle verifies\n  PASS  tampered amount rejected\n  PASS  truncated evidence not VERIFIED\n  PASS  evidence past freshness is EXPIRED\n  PASS  signed sealed report verifies with pinned issuer\n  PASS  unsigned/unpinned report rejected\n  PASS  altered report rejected\n  PASS  altered report re-sealed with other key rejected (not pinned)\n  PASS  forged signature under pinned key rejected\n  PASS  signed report with FAIL results rejected\n  PASS  signed report with empty results rejected\n  PASS  stale report is EXPIRED\ntampered-evidence: 12/12 PASS"
     }
   ],
   "adversarialPassed": 10,

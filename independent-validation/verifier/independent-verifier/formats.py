@@ -405,6 +405,7 @@ def verify_fencing_log(entries, acked_ids=None):
                 "errors": ["fencing log empty or not a list"],
                 "disclaimer": DISCLAIMER}
     seen_writes, max_epoch, acked_present = set(), -1, set()
+    epoch_leader = {}
     for i, e in enumerate(entries):
         if not isinstance(e, dict):
             errors.append(f"entry {i}: not an object"); continue
@@ -425,8 +426,18 @@ def verify_fencing_log(entries, acked_ids=None):
             seen_writes.add(wid)
             if e.get("acked") is True:
                 acked_present.add(wid)
-        if not isinstance(e.get("leader"), str) or not e.get("leader"):
+        leader = e.get("leader")
+        if not isinstance(leader, str) or not leader:
             errors.append(f"entry {i}: leader missing")
+        elif epoch in epoch_leader and epoch_leader[epoch] != leader:
+            # One epoch, one leader -- strictly. A second leader in the
+            # same epoch is split-brain even if epochs never decrease.
+            errors.append(
+                f"entry {i}: epoch {epoch} leader changed "
+                f"{epoch_leader[epoch]!r} -> {leader!r} "
+                "(one epoch must have exactly one leader)")
+        else:
+            epoch_leader[epoch] = leader
     missing_acked = sorted(set(acked_ids or []) - acked_present)
     if missing_acked:
         errors.append(f"acknowledged writes lost after recovery: {missing_acked}")
@@ -438,8 +449,12 @@ def verify_fencing_log(entries, acked_ids=None):
 
 def verify_settlement_proof(receipt, observations, now_ms=None):
     """Settlement proof = valid VERIFIED receipt AND >=2 independent
-    ledger sources agreeing the tx succeeded at the receipt's ledger.
-    Anything less is UNKNOWN (fail-closed), never SETTLED."""
+    ledger sources agreeing the tx succeeded at the receipt's ledger,
+    where EVERY observation is bound to the receipt's exact
+    transactionHash AND operationIndex. Sources agreeing with each
+    other about a different transaction prove nothing about this
+    receipt. Missing/mismatched binding is UNKNOWN (fail-closed),
+    never SETTLED."""
     ok, detail = verify_receipt(receipt)
     if not ok:
         return {"verdict": "UNKNOWN", "reason": f"RECEIPT_INVALID:{detail}",
@@ -447,7 +462,35 @@ def verify_settlement_proof(receipt, observations, now_ms=None):
     if receipt.get("status") != "VERIFIED":
         return {"verdict": "UNKNOWN", "reason": "RECEIPT_NOT_VERIFIED_STATUS",
                 "disclaimer": DISCLAIMER}
-    corr = corroborate_ledger_sources(observations or [])
+    want_hash = receipt.get("transactionHash")
+    want_op = receipt.get("operationIndex")
+    if not isinstance(want_hash, str) or not HEX64.match(want_hash.lower()) \
+            or not _is_int(want_op) or want_op < 0:
+        return {"verdict": "UNKNOWN",
+                "reason": "RECEIPT_MISSING_TX_BINDING",
+                "disclaimer": DISCLAIMER}
+    usable = [o for o in (observations or [])
+              if isinstance(o, dict) and o.get("origin")]
+    for o in usable:
+        got_hash = o.get("transactionHash")
+        if not isinstance(got_hash, str) or not got_hash:
+            return {"verdict": "UNKNOWN",
+                    "reason": "OBSERVATION_NOT_BOUND_MISSING_TRANSACTION_HASH",
+                    "origin": o.get("origin"), "disclaimer": DISCLAIMER}
+        if got_hash.lower() != want_hash.lower():
+            return {"verdict": "UNKNOWN",
+                    "reason": "TRANSACTION_HASH_MISMATCH_RECEIPT_VS_SOURCE",
+                    "origin": o.get("origin"), "disclaimer": DISCLAIMER}
+        got_op = o.get("operationIndex")
+        if not _is_int(got_op):
+            return {"verdict": "UNKNOWN",
+                    "reason": "OBSERVATION_NOT_BOUND_MISSING_OPERATION_INDEX",
+                    "origin": o.get("origin"), "disclaimer": DISCLAIMER}
+        if got_op != want_op:
+            return {"verdict": "UNKNOWN",
+                    "reason": "OPERATION_INDEX_MISMATCH_RECEIPT_VS_SOURCE",
+                    "origin": o.get("origin"), "disclaimer": DISCLAIMER}
+    corr = corroborate_ledger_sources(usable)
     if corr["verdict"] != "SETTLED":
         return {"verdict": "UNKNOWN", "reason": corr["reason"],
                 "disclaimer": DISCLAIMER}
@@ -458,22 +501,81 @@ def verify_settlement_proof(receipt, observations, now_ms=None):
             "ledger": corr["ledger"], "disclaimer": DISCLAIMER}
 
 
+REPORT_DOMAIN = "stellar-praesidium/rivf-report/v1\n"
+
+
 def report_digest(report) -> str:
-    body = {k: v for k, v in report.items() if k != "reportDigest"}
+    body = {k: v for k, v in report.items()
+            if k not in ("reportDigest", "signature")}
     return hashlib.sha256(canonical_json(body).encode("utf-8")).hexdigest()
 
 
-def seal_report(report):
+def report_signing_message(report) -> bytes:
+    """Exact bytes the report issuer signs: domain + canonical body
+    including reportDigest. Re-sealing altered content therefore
+    needs the issuer's private key, not just a recomputed digest."""
+    body = {k: v for k, v in report.items() if k != "signature"}
+    return (REPORT_DOMAIN + canonical_json(body)).encode("utf-8")
+
+
+def seal_report(report, issuer_id=None, public_key_hex=None, sign_fn=None):
+    """Seal = digest + Ed25519 signature by a pinned issuer.
+
+    sign_fn(message_bytes) -> signature bytes is supplied by the
+    issuer's own tooling (see tools/report_signer.py); this verifier
+    module holds no private keys. Unsigned sealing is refused."""
+    if not issuer_id or not public_key_hex or sign_fn is None:
+        raise ValueError(
+            "seal_report requires issuer_id, public_key_hex and sign_fn; "
+            "a bare digest is not a seal")
+    if not HEX64.match(str(public_key_hex).lower()):
+        raise ValueError("public_key_hex must be 64 hex chars")
     sealed = dict(report)
+    sealed.pop("signature", None)
     sealed["reportDigest"] = report_digest(sealed)
+    signature = sign_fn(report_signing_message(sealed))
+    if not isinstance(signature, (bytes, bytearray)) or len(signature) != 64:
+        raise ValueError("sign_fn must return a 64-byte Ed25519 signature")
+    sealed["signature"] = {
+        "algorithm": "Ed25519", "issuerId": issuer_id,
+        "publicKeyHex": str(public_key_hex).lower(),
+        "signatureHex": bytes(signature).hex()}
     return sealed
 
 
-def verify_report(report, now_ms, max_age_ms=None):
-    """Independently verify a RIVF JSON report: self-digest intact,
-    required provenance present, not expired. A digest proves the
-    report was not altered after sealing -- NOT that its claims are
-    true; rerun reproduce.sh to check the claims."""
+def _results_all_pass(node, path="results"):
+    """Every recorded result must be PASS: any ok/pass False or any
+    non-zero exitCode anywhere under results fails the report. An
+    empty results object proves nothing and fails too."""
+    errors = []
+    if isinstance(node, dict):
+        if not node:
+            errors.append(f"{path}: empty (no results recorded)")
+        for key, value in node.items():
+            if key in ("ok", "pass") and value is not True:
+                errors.append(f"{path}.{key} is not PASS ({value!r})")
+            elif key == "exitCode" and value != 0:
+                errors.append(f"{path}.exitCode is not 0 ({value!r})")
+            else:
+                errors.extend(_results_all_pass(value, f"{path}.{key}"))
+    elif isinstance(node, list):
+        if not node and path.rsplit(".", 1)[-1] in (
+                "results", "adversarial", "checks", "tests"):
+            errors.append(f"{path}: empty list (no results recorded)")
+        for i, value in enumerate(node):
+            errors.extend(_results_all_pass(value, f"{path}[{i}]"))
+    return errors
+
+
+def verify_report(report, now_ms, max_age_ms=None, trusted_issuers=None):
+    """Independently verify a RIVF JSON report: Ed25519 signature by
+    an issuer pinned OUT-OF-BAND in trusted_issuers {issuerId:
+    publicKeyHex}, digest intact, provenance present, EVERY recorded
+    result PASS, not expired. A report altered and re-sealed with a
+    different key is rejected because its key is not the pinned one;
+    an unsigned report is rejected outright. The signature proves
+    who sealed it and that it was not altered -- NOT that its claims
+    are true; rerun reproduce.sh to check the claims."""
     if not isinstance(report, dict):
         return {"status": "INVALID", "ok": False, "errors": ["not an object"]}
     errors = []
@@ -482,6 +584,31 @@ def verify_report(report, now_ms, max_age_ms=None):
             errors.append(f"missing provenance field: {key}")
     if report.get("reportDigest") != report_digest(report):
         errors.append("reportDigest mismatch (altered after sealing)")
+    signature = report.get("signature")
+    if not isinstance(signature, dict):
+        errors.append("missing Ed25519 signature (unsigned report rejected)")
+    else:
+        issuer = signature.get("issuerId")
+        trusted = (trusted_issuers or {}).get(issuer)
+        if signature.get("algorithm") != "Ed25519":
+            errors.append("unsupported signature algorithm")
+        elif not trusted or not HEX64.match(str(trusted).lower()):
+            errors.append(
+                f"issuer {issuer!r} not pinned in trusted_issuers "
+                "(pin the issuer public key out-of-band)")
+        elif signature.get("publicKeyHex") != str(trusted).lower():
+            errors.append("signer key is not the pinned issuer key "
+                          "(re-sealed by a different key)")
+        elif not re.fullmatch(r"[0-9a-f]{128}",
+                              signature.get("signatureHex") or ""):
+            errors.append("malformed signatureHex")
+        elif not ed25519.verify(
+                bytes.fromhex(str(trusted).lower()),
+                report_signing_message(report),
+                bytes.fromhex(signature["signatureHex"])):
+            errors.append("Ed25519 signature invalid")
+    if "results" in report:
+        errors.extend(_results_all_pass(report["results"]))
     generated = report.get("generatedAtMs")
     if not _is_int(generated):
         errors.append("generatedAtMs missing (cannot check freshness)")

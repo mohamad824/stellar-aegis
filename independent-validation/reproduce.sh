@@ -117,6 +117,16 @@ test_results = {
           and blind_result["exitCode"] == 0
           and (full_result is None or full_result["exitCode"] == 0),
 }
+# Seal with Ed25519: issuer key from env if provided, else an
+# ephemeral key for this run (seed discarded; pin the printed public
+# key out-of-band -- an ephemeral seal proves non-alteration only).
+sys.path.insert(0, str(root / "tools"))
+import report_signer, secrets
+_seed_hex = os.environ.get("PRAESIDIUM_REPORT_SEED_HEX")
+_seed = bytes.fromhex(_seed_hex) if _seed_hex else secrets.token_bytes(32)
+_issuer = os.environ.get("PRAESIDIUM_REPORT_ISSUER_ID",
+                         "operator" if _seed_hex else "ephemeral-operator-run")
+_pub = report_signer.public_key_hex(_seed)
 rivf_report = formats.seal_report({
     "kind": "stellar-praesidium/rivf-report/v1",
     "commit": environment["commit"], "ranAtUtc": environment["ranAtUtc"],
@@ -125,7 +135,11 @@ rivf_report = formats.seal_report({
     "results": {"verification": verification, "tests": test_results},
     "validation": "operator-run; NOT independent until an outside reviewer "
                   "publishes their own run (see public challenge issue)",
-    "disclaimer": formats.DISCLAIMER})
+    "disclaimer": formats.DISCLAIMER},
+    issuer_id=_issuer, public_key_hex=_pub,
+    sign_fn=lambda m: report_signer.sign(_seed, m))
+print(f"report issuer: {_issuer} publicKeyHex: {_pub} "
+      "(pin out-of-band to verify reports/rivf-report.json)")
 for name, doc in (("rivf-report.json", rivf_report),
                   ("environment.json", environment),
                   ("verification-results.json", verification),

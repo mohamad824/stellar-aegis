@@ -1,8 +1,8 @@
 {
   "kind": "stellar-praesidium/rivf-report/v1",
-  "commit": "c14637370d4bf557e8408d50dda13e3db8132507",
-  "ranAtUtc": "2026-12-25T06:47:54Z",
-  "generatedAtMs": 1798181277812,
+  "commit": "dfc7199131f2d86be4e293783c8320bc88b4cf95",
+  "ranAtUtc": "2026-12-25T06:57:21Z",
+  "generatedAtMs": 1798181852289,
   "environment": {
     "compilers": {
       "python3": "Python 3.12.3",
@@ -24,10 +24,10 @@
     },
     "python": "3.12.3",
     "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
-    "commit": "c14637370d4bf557e8408d50dda13e3db8132507",
+    "commit": "dfc7199131f2d86be4e293783c8320bc88b4cf95",
     "branch": "main",
     "remote": "https://github.com/mohamad824/stellar-praesidium.git",
-    "ranAtUtc": "2026-12-25T06:47:54Z",
+    "ranAtUtc": "2026-12-25T06:57:21Z",
     "validation": "operator-run until an outside reviewer publishes their own run; this script is the package they run",
     "networkUsed": false,
     "mainImplementationImported": false
@@ -93,14 +93,14 @@
         {
           "test": "network-partition.test.py",
           "exitCode": 0,
-          "summary": "network-partition: 4/4 PASS",
-          "output": "PASS  clean log verifies\n  PASS  partition seq gap rejected\n  PASS  minority stale-epoch write after heal rejected\n  PASS  empty log is INCOMPLETE not VERIFIED\nnetwork-partition: 4/4 PASS"
+          "summary": "network-partition: 7/7 PASS",
+          "output": "PASS  clean log verifies\n  PASS  partition seq gap rejected\n  PASS  minority stale-epoch write after heal rejected\n  PASS  leader change within same epoch rejected (one epoch one leader)\n  PASS  second leader reappearing in newer epoch rejected\n  PASS  leader change with epoch bump verifies\n  PASS  empty log is INCOMPLETE not VERIFIED\nnetwork-partition: 7/7 PASS"
         },
         {
           "test": "recovery-acked-write.test.py",
           "exitCode": 0,
-          "summary": "recovery-acked-write: 6/6 PASS",
-          "output": "PASS  acked writes present after recovery\n  PASS  lost acked write detected\n  PASS  duplicate write after failover rejected\n  PASS  settlement proof dual-source SETTLED\n  PASS  single source stays UNKNOWN\n  PASS  disagreement stays UNKNOWN\nrecovery-acked-write: 6/6 PASS"
+          "summary": "recovery-acked-write: 11/11 PASS",
+          "output": "PASS  acked writes present after recovery\n  PASS  lost acked write detected\n  PASS  duplicate write after failover rejected\n  PASS  settlement proof dual-source bound SETTLED\n  PASS  single source stays UNKNOWN\n  PASS  disagreement stays UNKNOWN\n  PASS  one source wrong txHash stays UNKNOWN\n  PASS  both sources agree on OTHER tx stays UNKNOWN\n  PASS  one source wrong operationIndex stays UNKNOWN\n  PASS  unbound observations (no hash/op) stay UNKNOWN\n  PASS  missing operationIndex stays UNKNOWN\nrecovery-acked-write: 11/11 PASS"
         },
         {
           "test": "replay-attack.test.py",
@@ -123,8 +123,8 @@
         {
           "test": "tampered-evidence.test.py",
           "exitCode": 0,
-          "summary": "tampered-evidence: 7/7 PASS",
-          "output": "PASS  baseline bundle verifies\n  PASS  tampered amount rejected\n  PASS  truncated evidence not VERIFIED\n  PASS  evidence past freshness is EXPIRED\n  PASS  sealed report verifies\n  PASS  altered report rejected\n  PASS  stale report is EXPIRED\ntampered-evidence: 7/7 PASS"
+          "summary": "tampered-evidence: 12/12 PASS",
+          "output": "PASS  baseline bundle verifies\n  PASS  tampered amount rejected\n  PASS  truncated evidence not VERIFIED\n  PASS  evidence past freshness is EXPIRED\n  PASS  signed sealed report verifies with pinned issuer\n  PASS  unsigned/unpinned report rejected\n  PASS  altered report rejected\n  PASS  altered report re-sealed with other key rejected (not pinned)\n  PASS  forged signature under pinned key rejected\n  PASS  signed report with FAIL results rejected\n  PASS  signed report with empty results rejected\n  PASS  stale report is EXPIRED\ntampered-evidence: 12/12 PASS"
         }
       ],
       "adversarialPassed": 10,
@@ -139,5 +139,11 @@
   },
   "validation": "operator-run; NOT independent until an outside reviewer publishes their own run (see public challenge issue)",
   "disclaimer": "Internal receipt/chain/certificate integrity only \u2014 NOT proof of payment. Verify each ledger hash independently on Horizon/explorer. A fully rewritten bundle is only caught against an externally anchored head/count.",
-  "reportDigest": "b35174ad66ca173dd4e68f0ddc30489f39d02998d2c427944286dd739fa348ee"
+  "reportDigest": "f2e4fab9ea439dee697782d039ea42234292f2ce1aea2b8b59d484f4dea2774c",
+  "signature": {
+    "algorithm": "Ed25519",
+    "issuerId": "ephemeral-operator-run",
+    "publicKeyHex": "611d68dca82971be4545bbb860d0404acece84533a62dd80a297aba97cb91bce",
+    "signatureHex": "f6b187a68bf4a58561fc56eab8ffe44ba1424ab9dde1de5eb69b109085d999a42b514a824c98773e759bcc32a8b6a4c30426ba7b1a4f2d88d163ebcf910de40b"
+  }
 }

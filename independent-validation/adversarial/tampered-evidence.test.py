@@ -10,10 +10,46 @@ s.check("tampered amount rejected", not formats.verify_bundle(t, NOW)["ok"])
 inc = clone(bundle); inc["receipts"] = inc["receipts"][:1]
 s.check("truncated evidence not VERIFIED", formats.verify_bundle(inc, NOW, expected_count=2)["status"] == "INCOMPLETE")
 s.check("evidence past freshness is EXPIRED", formats.verify_bundle(bundle, NOW + 10**9)["status"] == "EXPIRED")
-rep = formats.seal_report({"commit": "abc", "ranAtUtc": "x", "environment": {}, "results": {},
-                           "validation": "operator-run", "generatedAtMs": NOW})
-s.check("sealed report verifies", formats.verify_report(rep, NOW)["ok"])
+import sys
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent / "tools"))
+import report_signer
+SEED = bytes(range(32)); ATTACKER = bytes(range(32, 64))
+PUB = report_signer.public_key_hex(SEED)
+PINNED = {"operator": PUB}
+def seal(doc, seed=SEED, issuer="operator"):
+    return formats.seal_report(doc, issuer_id=issuer,
+        public_key_hex=report_signer.public_key_hex(seed),
+        sign_fn=lambda m: report_signer.sign(seed, m))
+base = {"commit": "abc", "ranAtUtc": "x", "environment": {},
+        "results": {"tests": {"ok": True, "adversarial": [{"exitCode": 0}]}},
+        "validation": "operator-run", "generatedAtMs": NOW}
+rep = seal(clone(base))
+s.check("signed sealed report verifies with pinned issuer",
+        formats.verify_report(rep, NOW, trusted_issuers=PINNED)["ok"])
+s.check("unsigned/unpinned report rejected",
+        not formats.verify_report(rep, NOW)["ok"])
 rep2 = clone(rep); rep2["results"] = {"ok": True}
-s.check("altered report rejected", not formats.verify_report(rep2, NOW)["ok"])
-s.check("stale report is EXPIRED", formats.verify_report(rep, NOW + 10**9, max_age_ms=1000)["status"] == "EXPIRED")
+s.check("altered report rejected",
+        not formats.verify_report(rep2, NOW, trusted_issuers=PINNED)["ok"])
+# Attack: alter results, recompute digest, re-seal with attacker key.
+forged = clone(base); forged["results"] = {"tests": {"ok": True}}
+forged = seal(forged, seed=ATTACKER)
+s.check("altered report re-sealed with other key rejected (not pinned)",
+        not formats.verify_report(forged, NOW, trusted_issuers=PINNED)["ok"])
+# Attack: keep pinned issuerId/publicKeyHex, sign with attacker key.
+forged2 = clone(forged)
+forged2["signature"]["publicKeyHex"] = PUB
+s.check("forged signature under pinned key rejected",
+        not formats.verify_report(forged2, NOW, trusted_issuers=PINNED)["ok"])
+# All results must PASS even when correctly signed by pinned issuer.
+failing = clone(base)
+failing["results"] = {"tests": {"ok": False, "adversarial": [{"exitCode": 1}]}}
+s.check("signed report with FAIL results rejected",
+        not formats.verify_report(seal(failing), NOW, trusted_issuers=PINNED)["ok"])
+empty = clone(base); empty["results"] = {}
+s.check("signed report with empty results rejected",
+        not formats.verify_report(seal(empty), NOW, trusted_issuers=PINNED)["ok"])
+s.check("stale report is EXPIRED",
+        formats.verify_report(rep, NOW + 10**9, max_age_ms=1000,
+                              trusted_issuers=PINNED)["status"] == "EXPIRED")
 raise SystemExit(s.finish())

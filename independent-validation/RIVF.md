@@ -16,8 +16,8 @@ RIVF_SEED=<your-own-seed> ./reproduce.sh   # blind cases the author never saw
 ./reproduce.sh --full     # also main JS suite (needs node/npm)
 ```
 
-Writes `reports/rivf-report.json` (self-sealed; verify with
-`python3 verifier/independent-verifier/cli.py report reports/rivf-report.json`),
+Writes `reports/rivf-report.json` (Ed25519-signed by the run's issuer (ephemeral unless PRAESIDIUM_REPORT_SEED_HEX is set); verify with the issuer public key pinned out-of-band:
+`python3 verifier/independent-verifier/cli.py report reports/rivf-report.json --trusted-issuers pinned.json`),
 `test-results.json`, `verification-results.json`, `environment.json`
 (compiler versions, OS, dependencies, config/seed, commit SHA, results).
 
@@ -26,10 +26,9 @@ Writes `reports/rivf-report.json` (self-sealed; verify with
 Pure-Python re-implementation (`verifier/independent-verifier/`, no
 main-code imports): Ed25519 signature vs pinned issuer, receipt
 integrity digest, hash-chain linkage/head, sequence contiguity,
-fencing epoch (stale leader rejected), replay/duplicate settlement,
+fencing epoch (stale leader rejected; one epoch has exactly one leader), replay/duplicate settlement,
 settlement proof (VERIFIED receipt **and** ≥2 independent ledger
-sources agreeing; anything less = UNKNOWN, fail-closed), and report
-integrity/freshness. Forged, modified, incomplete (INCOMPLETE) and
+sources agreeing, every observation bound to the receipt's exact transactionHash and operationIndex; anything less = UNKNOWN, fail-closed), and report Ed25519 signature vs pinned issuer, all-results-PASS, integrity/freshness (altered-and-resealed reports are rejected). Forged, modified, incomplete (INCOMPLETE) and
 expired (EXPIRED) evidence are detected and never VERIFIED.
 
 ## Adversarial suite (10 classes) + blind cases
@@ -44,7 +43,7 @@ not unit-test repeats); pick your own seed.
 
 | | Before | After |
 |---|---|---|
-| Adversarial classes | 6 suites, 32 checks | 10 suites, 54 checks |
+| Adversarial classes | 6 suites, 32 checks | 10 suites, 67 checks |
 | Blind seed cases | none | 80 checks/seed, any seed |
 | Verifier scope | receipt/bundle/cert/dual-source | + sequence, fencing epoch, settlement proof, report integrity/expiry |
 | Environment record | python/platform/commit | + compilers, OS, dependencies, config/seed |
