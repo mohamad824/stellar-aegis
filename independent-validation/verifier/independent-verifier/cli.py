@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""CLI for the independent verifier (stdlib only, no main-code imports).
+
+Usage:
+  python3 cli.py bundle <bundle.json> [--expected-head HEX]
+                     [--expected-count N] [--expected-network testnet|public]
+                     [--now-ms MS]
+  python3 cli.py certificate <cert.json> --trusted-issuers <issuers.json>
+                     [--now-ms MS]
+  python3 cli.py receipt <receipt.json>
+
+Exit 0 only when the verdict is VERIFIED; 1 otherwise; 2 on usage/IO
+errors. The JSON verdict always carries the honest-limit disclaimer.
+"""
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import importlib
+
+_pkg = importlib.import_module("independent-verifier")
+formats = importlib.import_module("independent-verifier.formats")
+
+
+def _load(path):
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="kind", required=True)
+
+    p_bundle = sub.add_parser("bundle")
+    p_bundle.add_argument("file")
+    p_bundle.add_argument("--expected-head")
+    p_bundle.add_argument("--expected-count", type=int)
+    p_bundle.add_argument("--expected-network")
+    p_bundle.add_argument("--now-ms", type=int)
+
+    p_cert = sub.add_parser("certificate")
+    p_cert.add_argument("file")
+    p_cert.add_argument("--trusted-issuers",
+                        help="JSON file mapping issuerId -> publicKeyHex; "
+                             "defaults to a trustedIssuers object embedded "
+                             "beside the certificate (fixture convenience; "
+                             "pin out-of-band for real use)")
+    p_cert.add_argument("--now-ms", type=int)
+
+    p_receipt = sub.add_parser("receipt")
+    p_receipt.add_argument("file")
+
+    args = parser.parse_args(argv)
+    now_ms = getattr(args, "now_ms", None) or int(time.time() * 1000)
+    try:
+        doc = _load(args.file)
+    except (OSError, json.JSONDecodeError) as exc:
+        print(json.dumps({"status": "UNVERIFIED", "ok": False,
+                          "errors": [f"cannot read {args.file}: {exc}"]},
+                         indent=2))
+        return 2
+
+    if args.kind == "bundle":
+        verdict = formats.verify_bundle(
+            doc, now_ms, expected_head=args.expected_head,
+            expected_count=args.expected_count,
+            expected_network=args.expected_network)
+        print(json.dumps(verdict, indent=2))
+        return 0 if verdict["ok"] else 1
+    if args.kind == "certificate":
+        cert = doc.get("certificate", doc) if isinstance(doc, dict) else doc
+        trusted = None
+        if args.trusted_issuers:
+            try:
+                trusted = _load(args.trusted_issuers)
+            except (OSError, json.JSONDecodeError) as exc:
+                print(json.dumps({"result": "INVALID",
+                                  "reasons": [f"cannot read trusted issuers: {exc}"]},
+                                 indent=2))
+                return 2
+        elif isinstance(doc, dict):
+            trusted = doc.get("trustedIssuers")
+        verdict = formats.verify_certificate(cert, trusted, now_ms)
+        verdict["disclaimer"] = formats.DISCLAIMER
+        print(json.dumps(verdict, indent=2))
+        return 0 if verdict["result"] == "VERIFIED" else 1
+    receipt = doc.get("receipt", doc) if isinstance(doc, dict) else doc
+    ok, detail = formats.verify_receipt(receipt)
+    print(json.dumps({"status": "VERIFIED" if ok else "INVALID", "ok": ok,
+                      "detail": detail, "disclaimer": formats.DISCLAIMER},
+                     indent=2))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

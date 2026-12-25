@@ -1,0 +1,11 @@
+{
+  "python": "3.12.3",
+  "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+  "commit": "9c259aea31b36224100e002ef6078e76ed39c2aa",
+  "branch": "main",
+  "remote": "https://github.com/mohamad824/stellar-praesidium.git",
+  "ranAtUtc": "2026-12-25T06:39:56Z",
+  "validation": "operator-run until an outside reviewer publishes their own run; this script is the package they run",
+  "networkUsed": false,
+  "mainImplementationImported": false
+}

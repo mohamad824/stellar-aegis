@@ -43,8 +43,13 @@ things and report a pass.
 ## Reviewer package — start here (one command)
 
 Independent reviewer remains **0**: this package is ready for an
-independent party, and nothing here claims one has run it. From a
-clean clone, the one command is:
+independent party, and nothing here claims one has run it. A
+standalone cross-language package also lives in
+[`independent-validation/`](../independent-validation/README.md):
+a pure-Python verifier (standard library only, no main-code imports)
+plus six adversarial suites, run from a clean clone with
+`cd independent-validation && ./reproduce.sh`. From a
+clean clone, the one command for the full package is:
 
 ```bash
 git clone https://github.com/mohamad824/stellar-praesidium && cd stellar-praesidium && npm ci && AEGIS_REVIEWER="<your name/handle>" npm run validate

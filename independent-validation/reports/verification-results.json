@@ -1,0 +1,31 @@
+{
+  "bundle": {
+    "status": "VERIFIED",
+    "ok": true,
+    "disclaimer": "Internal receipt/chain/certificate integrity only \u2014 NOT proof of payment. Verify each ledger hash independently on Horizon/explorer. A fully rewritten bundle is only caught against an externally anchored head/count.",
+    "errors": [],
+    "warnings": [],
+    "headHash": "917a9c0b1a87c56ab109b6446e40ab904ca5ab75fea5f9c1c5ed47a5098723d6",
+    "count": 1,
+    "network": "testnet",
+    "ledgerEvidence": [
+      {
+        "hash": "01352c1cbae2ec1ffbb11472a2f69eff4695032512323bc49c2e86d924fa3133",
+        "ledger": 6418737,
+        "operationIndex": 0,
+        "network": "testnet",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/01352c1cbae2ec1ffbb11472a2f69eff4695032512323bc49c2e86d924fa3133"
+      }
+    ]
+  },
+  "certificate": {
+    "result": "VERIFIED",
+    "reasons": [
+      "ED25519_SIGNATURE_VERIFIED",
+      "DIGEST_MATCHES"
+    ],
+    "issuerId": "fixture-issuer-operator-run"
+  },
+  "ok": true,
+  "disclaimer": "Internal receipt/chain/certificate integrity only \u2014 NOT proof of payment. Verify each ledger hash independently on Horizon/explorer. A fully rewritten bundle is only caught against an externally anchored head/count."
+}

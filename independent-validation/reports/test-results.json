@@ -1,0 +1,44 @@
+{
+  "adversarial": [
+    {
+      "test": "duplicate-settlement.test.py",
+      "exitCode": 0,
+      "summary": "duplicate-settlement: 4/4 PASS",
+      "output": "PASS  same txHash+operationIndex for two payments rejected\n  PASS  distinct operations in one tx verify\n  PASS  truncated bundle vs anchored count is INCOMPLETE\n  PASS  extended bundle vs anchored count rejected\nduplicate-settlement: 4/4 PASS"
+    },
+    {
+      "test": "forged-receipt.test.py",
+      "exitCode": 0,
+      "summary": "forged-receipt: 9/9 PASS",
+      "output": "PASS  tampered amount (digest not recomputed) rejected\n  PASS  resealed VERIFIED without ledger proof rejected\n  PASS  UNKNOWN claiming proven settlement rejected\n  PASS  type-confused timestamp rejected\n  PASS  main-implementation certificate verifies cross-language\n  PASS  unsigned certificate rejected (digest is not a signature)\n  PASS  self-embedded key without pinned trust rejected\n  PASS  tampered signed certificate rejected\n  PASS  destination swapped inside bundle rejected\nforged-receipt: 9/9 PASS"
+    },
+    {
+      "test": "horizon-disagreement.test.py",
+      "exitCode": 0,
+      "summary": "horizon-disagreement: 6/6 PASS",
+      "output": "PASS  two agreeing sources settle\n  PASS  success disagreement is UNKNOWN (fail-closed)\n  PASS  ledger disagreement is UNKNOWN\n  PASS  same origin twice is not corroboration\n  PASS  not found anywhere stays UNKNOWN, not FAILED\n  PASS  agreeing on-chain failure is FAILED_ON_LEDGER\nhorizon-disagreement: 6/6 PASS"
+    },
+    {
+      "test": "replay-attack.test.py",
+      "exitCode": 0,
+      "summary": "replay-attack: 4/4 PASS",
+      "output": "PASS  baseline bundle verifies\n  PASS  exact receipt replay rejected\n  PASS  same paymentId, different receipt rejected\n  PASS  sender+idempotencyKey reused for second payment rejected\nreplay-attack: 4/4 PASS"
+    },
+    {
+      "test": "split-brain.test.py",
+      "exitCode": 0,
+      "summary": "split-brain: 4/4 PASS",
+      "output": "PASS  true history verifies against its anchored head\n  PASS  fork is internally consistent (limit stated, not hidden)\n  PASS  fork rejected against anchored head of true history\n  PASS  broken prevDigest linkage rejected\nsplit-brain: 4/4 PASS"
+    },
+    {
+      "test": "stale-leader.test.py",
+      "exitCode": 0,
+      "summary": "stale-leader: 5/5 PASS",
+      "output": "PASS  evidence past its freshness window is EXPIRED, not VERIFIED\n  PASS  evidence fetched after issuance rejected\n  PASS  evidence already stale at issuance rejected\n  PASS  future-dated receipt rejected\n  PASS  issuance going backwards (reordered) rejected\nstale-leader: 5/5 PASS"
+    }
+  ],
+  "adversarialPassed": 6,
+  "adversarialTotal": 6,
+  "fullMainSuite": null,
+  "ok": true
+}

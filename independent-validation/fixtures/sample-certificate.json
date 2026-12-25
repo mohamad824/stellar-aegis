@@ -1,0 +1,29 @@
+{
+  "note": "Operator-run fixture signed by main implementation with ephemeral key; private key discarded. Proves cross-language format only, not a real issuer.",
+  "trustedIssuers": {
+    "fixture-issuer-operator-run": "50578612715c3eec33b862e9279dd13995eea1f2ac51a42fd99fc94addd9a68f"
+  },
+  "certificate": {
+    "v": 2,
+    "certificateId": "fixture-cert-20261225",
+    "txHash": "01352c1cbae2ec1ffbb11472a2f69eff4695032512323bc49c2e86d924fa3133",
+    "network": "testnet",
+    "ledger": 6418737,
+    "reservationId": "d448f7d6-3efd-452d-8a96-3bfe89c7a761",
+    "asset": "XLM",
+    "amount": "5.0000000",
+    "destinationHash": "5481f606c0b50c141d0ef9ed55d0d1ab559d40f911f8b68c3b8d314523409087",
+    "status": "VERIFIED",
+    "evidenceHash": "917a9c0b1a87c56ab109b6446e40ab904ca5ab75fea5f9c1c5ed47a5098723d6",
+    "verifiedAtMs": 1798117320323,
+    "expiresAtMs": 1898117320323,
+    "issuerId": "fixture-issuer-operator-run",
+    "digest": "a344ad8cf82723478984357abd36427de73c8bf804f09abfe7b980da4cacd74e",
+    "signature": {
+      "algorithm": "Ed25519",
+      "publicKeyHex": "50578612715c3eec33b862e9279dd13995eea1f2ac51a42fd99fc94addd9a68f",
+      "signatureHex": "8eb162cead6fc1cac53f2e2ceab9433d33cb2b94d7037c2520cef0b3eb1c31d2b010834d2e3c6dee47c28ecdbc5d4d0a83dbf863d1ab0654a79a2e8ce143f302",
+      "keyId": "104cf7a180a91538"
+    }
+  }
+}

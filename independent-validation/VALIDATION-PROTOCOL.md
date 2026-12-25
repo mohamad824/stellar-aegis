@@ -1,0 +1,64 @@
+# Validation protocol — Stellar Praesidium
+
+For an outside reviewer who did not write the implementation. Goal:
+reproduce or refute the evidence-format claims without help from the
+author, then publish either outcome.
+
+## 1. Environment
+
+- Clean clone of https://github.com/mohamad824/stellar-praesidium
+  at a recorded commit (`git rev-parse HEAD`).
+- `python3` >= 3.9, standard library only. No network needed for
+  the default run; note in your report whether you ran offline.
+- Optional for `--full`: Node >= 22.13 and npm.
+
+## 2. Run
+
+```bash
+cd stellar-praesidium/independent-validation
+./reproduce.sh            # python-only package
+./reproduce.sh --full     # + main JS suite via npm
+```
+
+Record: exact command, exit code, full stdout, and the three
+generated files in `reports/` (`environment.json` already captures
+commit, branch, Python version, platform and timestamp).
+
+Expected at the current revision: bundle `VERIFIED`, certificate
+`VERIFIED`, adversarial 6/6 suites (32 checks) PASS, `RESULT: PASS`,
+exit 0. **Any deviation is a finding** — report it as-is; do not
+silently fix and re-report a pass. A failed reproduction is as
+valuable as a passing one.
+
+## 3. Attack beyond the shipped suites
+
+The shipped adversarial suites cover replay, duplicate settlement,
+stale evidence, forked history, forged receipt/certificate and
+dual-source disagreement. You are encouraged to go further, e.g.:
+
+- mutate any fixture field and confirm the verdict flips;
+- reseal a receipt with a false claim and confirm rejection;
+- present a forked bundle against the anchored head;
+- sign a certificate with your own key and confirm pinned-trust
+  rejection;
+- feed malformed JSON, type-confused fields, oversized inputs.
+
+Use the CLI in `verifier/independent-verifier/cli.py`; exit 0 means
+`VERIFIED` and nothing else may exit 0.
+
+## 4. Judge the claims
+
+Map each claim in `../CLAIMS.md` to what you actually executed.
+Distinguish three evidence classes and never upgrade one into
+another: (a) independently reproduced by you, (b) operator-run
+evidence shipped in the repo, (c) untested. Pilot, reviewer and
+traction counts are 0 until a named outside party says otherwise —
+including you, if you publish.
+
+## 5. Publish
+
+Publish pass or fail with: commit SHA, environment, exact commands,
+unedited outputs, `reports/*.json`, and any deviations from this
+protocol. The repo's `docs/REVIEWER-RESULT-TEMPLATE.md` is a ready
+format. Do not label author-run results as independent validation,
+and do not let the author edit your report before publication.

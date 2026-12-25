@@ -1,0 +1,33 @@
+name: Independent Validation Package
+
+on:
+  push:
+    paths:
+      - "independent-validation/**"
+      - ".github/workflows/independent-validation-package.yml"
+  pull_request:
+    paths:
+      - "independent-validation/**"
+      - ".github/workflows/independent-validation-package.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: One-command reproduction (stdlib only, no main code)
+        working-directory: independent-validation
+        run: ./reproduce.sh
+      - name: Upload generated reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: independent-validation-reports
+          path: independent-validation/reports/
