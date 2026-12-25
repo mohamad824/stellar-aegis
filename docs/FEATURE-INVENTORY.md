@@ -1,5 +1,14 @@
 # Feature Inventory — Product Focus Consolidation (25 Dec 2026)
 
+<!-- docs-consistency: v1
+status: current
+commit: dea2816
+timestamp: 2026-12-25T10:40:00Z
+reproduction: npm run demo:core && npm test
+result: synchronized to anchor dea2816; JS 418 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+validation: operator-run
+-->
+
 One product: **Stellar Praesidium — Payment Assurance Infrastructure
 for Stellar.** Prevent duplicate Stellar payouts, resolve uncertain
 payment outcomes, and prove settlement with ledger-backed evidence.

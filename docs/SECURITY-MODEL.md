@@ -1,5 +1,14 @@
 # Security Model — guarantees and limitations
 
+<!-- docs-consistency: v1
+status: current
+commit: dea2816
+timestamp: 2026-12-25T10:40:00Z
+reproduction: npm run demo:core && npm test
+result: synchronized to anchor dea2816; JS 418 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+validation: operator-run
+-->
+
 Guarantees (tested): fail-closed policy decisions; single-winner
 idempotency under concurrent requests; single-use fingerprint-bound
 execution authorization (replay, expiry, network/asset/destination
