@@ -38,7 +38,9 @@
     "operator:100": "node scripts/operator-100-testnet.mjs",
     "operator": "node scripts/operator-batch.mjs",
     "demo:market-fit": "node scripts/market-fit-demo.mjs",
-    "compare:ecosystem": "node scripts/comparative-validation.mjs"
+    "compare:ecosystem": "node scripts/comparative-validation.mjs",
+    "pilot:validation": "node scripts/pilot-validation.mjs",
+    "verify:pilot": "node scripts/verify-pilot-evidence.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

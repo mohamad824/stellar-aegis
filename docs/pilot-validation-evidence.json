@@ -1,0 +1,504 @@
+{
+  "kind": "stellar-praesidium/pilot-validation/v1",
+  "label": "OPERATOR-LED TEST — not a customer pilot; pilot partner 0",
+  "network": "Stellar Testnet",
+  "mainnetTouched": false,
+  "runId": "my2tpkw9",
+  "startedAt": "2026-12-25T10:04:04.233Z",
+  "finishedAt": "2026-12-25T10:07:09.596Z",
+  "baseCommit": "c7d876a",
+  "accounts": {
+    "sender": "GDWNIQXPXEKQPJLUUZHS26SJKPAGUD64EA5I7DB5KYLALUZBD4XVIAWV",
+    "issuer": "GA7GNXL65WGGAQFVYMUTBPLQVPQW7KHBG44FECZG5JL33IOO2O2NO5BC",
+    "recipients": [
+      "GCQ3SVST6ZWM5XFLYEX5Y5HJFTVWUVRKEMJNSTVUOHND5WSI3Y6DY3QV",
+      "GBH3XTUDECB4WFBHVVXT6V55CVGSFMQW5MKZG6DKAE4ECC2OI573KR7T",
+      "GDNZ2OPQEE4MWNIM6TVWF5IZX3TXIULXOG3QL3CPZQQXAKZA7YAOMSLD",
+      "GBK5HZJ5M4RJQJD4EZ5SACGRWOENFT5L3IMFIDZAXWUVH5A657W35QIV",
+      "GAL5RMEDRYR3OI5RPQCG4EVH2QTRKIAKCCW4WEPJLHJRYZ2NNTWIDCL2",
+      "GA2X6P65CDPLN3N5PWACOOOFQJHEUWOYPRK3ILOXF6TA4XX4ERIV67ZY",
+      "GAMEXVH2FAGOLNFKHDZ24M4JSVLAU2AXODBHVMXEQI4LOO3VDZVF53AT",
+      "GAQLGHYKTLDZ6DW7HWH5LNFWLSGUI26D6E27COYQTQCA3TCLY3X65NEB"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": 1,
+      "name": "valid recipient successful payment",
+      "expected": "GO + ALLOW + settled on ledger",
+      "actual": "gate=GO policy=ALLOW auth=consumed successful=true ledger=6433906",
+      "status": "PASS",
+      "evidence": {
+        "txHash": "03ccb1754bce86543fcfeec0fbd8bb3d48fd8fe5e4450b877a8d0b96dec20560",
+        "ledger": 6433906
+      }
+    },
+    {
+      "id": 2,
+      "name": "recipient does not exist",
+      "expected": "gate WILL_FAIL op_no_destination; ledger confirms failure",
+      "actual": "gate=WILL_FAIL codes=op_no_destination ledgerSuccessful=false codes={\"transaction\":\"tx_failed\",\"operations\":[\"op_no_destination\"]}",
+      "status": "PASS",
+      "evidence": {
+        "txHash": "93408e6138ee27dc49e7f715297c6bfbc0428d17a8dcd958d61b1ce882cab242",
+        "ledger": 6433907,
+        "faultInjection": true
+      }
+    },
+    {
+      "id": 3,
+      "name": "recipient has no trustline",
+      "expected": "gate WILL_FAIL op_no_trust; ledger confirms",
+      "actual": "gate=WILL_FAIL codes=op_no_trust ledgerSuccessful=false",
+      "status": "PASS",
+      "evidence": {
+        "txHash": "f8e9ce1ba655341a348543a549abdbc2777f8f060d89795db997fd5559ed9df0",
+        "ledger": 6433908,
+        "faultInjection": true
+      }
+    },
+    {
+      "id": 4,
+      "name": "insufficient sender balance",
+      "expected": "gate WILL_FAIL op_underfunded; ledger confirms",
+      "actual": "gate=WILL_FAIL codes=op_underfunded ledgerSuccessful=false",
+      "status": "PASS",
+      "evidence": {
+        "txHash": "2c30f80350681e9514fc6da7e7498fd39c97c2afcde874690b59e770ef46f1d4",
+        "ledger": 6433909,
+        "faultInjection": true
+      }
+    },
+    {
+      "id": 5,
+      "name": "insufficient reserve",
+      "expected": "available < 0.5 XLM detected pre-signing; ledger rejects",
+      "actual": "balance=1.2000000 minBalance=1 available=0.2000000 ledgerSuccessful=false codes={\"transaction\":\"tx_failed\",\"operations\":[\"op_underfunded\"]}",
+      "status": "PASS",
+      "evidence": {
+        "txHash": "1507149834a199a7acbb6d565fb235741d735e53cb92da4eda403c64d55788c7",
+        "ledger": 6433910,
+        "faultInjection": true
+      }
+    },
+    {
+      "id": 6,
+      "name": "asset issuer/authorization problem",
+      "expected": "gate WILL_FAIL op_not_authorized; ledger confirms",
+      "actual": "gate=WILL_FAIL codes=op_not_authorized ledgerSuccessful=false",
+      "status": "PASS",
+      "evidence": {
+        "txHash": "3a1d3d8ec5aa59e4197de16f689c043f7a0bcb6c4e853031e9ea95493da26d96",
+        "ledger": 6433911,
+        "faultInjection": true
+      }
+    },
+    {
+      "id": 7,
+      "name": "invalid/missing memo when required",
+      "expected": "missing required order memo refused by operator policy; >28-byte memo BLOCKED pre-signing",
+      "actual": "memoTooLongBlocked=true (missing-memo refusal is operator policy, not protocol; no tx submitted)",
+      "status": "PASS",
+      "evidence": {
+        "submitted": false
+      }
+    },
+    {
+      "id": 8,
+      "name": "duplicate payout request",
+      "expected": "16 concurrent reserves -> exactly 1 winner",
+      "actual": "winners=1 rejected=15 rejectedOutcome=duplicate_instruction",
+      "status": "PASS",
+      "evidence": {
+        "concurrent": 16
+      }
+    },
+    {
+      "id": 9,
+      "name": "repeated execution request",
+      "expected": "authorization replay rejected; duplicate key rejected",
+      "actual": "replay=replay_or_unknown first=true second=false/duplicate_idempotency_key",
+      "status": "PASS",
+      "evidence": {}
+    },
+    {
+      "id": 10,
+      "name": "network timeout after submission",
+      "expected": "outcome UNKNOWN, safeToRetry=false, no blind resubmission",
+      "actual": "state=UNKNOWN safeToRetry=false (response discarded, labelled)",
+      "status": "PASS",
+      "evidence": {
+        "txHash": "d0aa9826b30fd5c1878998dafead1931f8e9d4b4af04898b7bd6fcb48a2034da"
+      }
+    },
+    {
+      "id": 11,
+      "name": "UNKNOWN settlement outcome resolved by hash",
+      "expected": "precomputed hash found on ledger; CONFIRMED without reissue",
+      "actual": "resolved=CONFIRMED successful=true ledger=6433912",
+      "status": "PASS",
+      "evidence": {
+        "txHash": "d0aa9826b30fd5c1878998dafead1931f8e9d4b4af04898b7bd6fcb48a2034da",
+        "ledger": 6433912
+      }
+    },
+    {
+      "id": 12,
+      "name": "failed transaction followed by recovery",
+      "expected": "repair trustline -> gate GO -> corrected payment settles exactly once",
+      "actual": "gateAfterRepair=GO successful=true ledger=6433914 recoveryMs=10078",
+      "status": "PASS",
+      "evidence": {
+        "txHash": "8a62b9f10d2dbab790d36156cb12af2dcf70effd8adf58fd0d4c872c09bdc6af",
+        "ledger": 6433914,
+        "recoveryMs": 10078
+      }
+    },
+    {
+      "id": 13,
+      "name": "reconciliation using authoritative ledger evidence",
+      "expected": "both settled payments SETTLED_VERIFIED stroop-exact",
+      "actual": "summary={\"total\":2,\"settledVerified\":2,\"duplicatePayout\":0,\"incorrect\":0,\"failed\":0,\"unresolved\":0} reconMs=1",
+      "status": "PASS",
+      "evidence": {
+        "reconMs": 1
+      }
+    },
+    {
+      "id": 14,
+      "name": "tampered settlement receipt",
+      "expected": "tampered INVALID; valid+ledger VERIFIED; valid without ledger UNVERIFIED",
+      "actual": "valid=VERIFIED/VERIFIED tampered=INVALID noLedger=UNVERIFIED",
+      "status": "PASS",
+      "evidence": {}
+    },
+    {
+      "id": 15,
+      "name": "expired/stale network data",
+      "expected": "stale evidence classified UNVERIFIED (not SAFE)",
+      "actual": "classification=UNVERIFIED rules=EVIDENCE_STALE",
+      "status": "PASS",
+      "evidence": {}
+    }
+  ],
+  "bypassAttempts": [
+    {
+      "attempt": "issue authorization without approvals (policy DENY)",
+      "result": "policy_not_allow",
+      "blocked": true
+    },
+    {
+      "attempt": "self-approval / unbound approval",
+      "result": "DENY",
+      "reasons": [
+        "policy.approvalBinding",
+        "policy.requiredApprovals"
+      ],
+      "blocked": true
+    },
+    {
+      "attempt": "consume authorization for tampered amount (3000 vs 30)",
+      "result": "binding_mismatch",
+      "blocked": true
+    },
+    {
+      "attempt": "consume authorization after expiry",
+      "result": "expired",
+      "blocked": true
+    },
+    {
+      "attempt": "mainnet instruction under testnet policy",
+      "result": "DENY",
+      "blocked": true
+    }
+  ],
+  "metrics": {
+    "batchInstructions": 50,
+    "batchValidateMs": 2496,
+    "classCounts": {
+      "SAFE": 48,
+      "WARNING": 2
+    },
+    "invalidDetectedBeforeSigning": 0,
+    "duplicateIntentFlagged": 2,
+    "duplicateReservesBlocked": 15,
+    "unknownInvestigated": 1,
+    "unknownBlindReissues": 0,
+    "recoveryMs": 10078,
+    "reconMs": 1,
+    "verifiableEvidencePct": 100,
+    "setupMs": 140808,
+    "totalMs": 185258,
+    "baseline": "NOT MEASURED — no customer baseline exists; no improvement % claimed"
+  },
+  "transactions": [
+    {
+      "label": "sender trustlines",
+      "hash": "2e939bd9709c1255b5b819b666ddf717ee20080e33b4e7dbb40b43aae544e753",
+      "successful": true,
+      "ledger": 6433891,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/2e939bd9709c1255b5b819b666ddf717ee20080e33b4e7dbb40b43aae544e753"
+    },
+    {
+      "label": "recipient trustline",
+      "hash": "c04494f6cde1d66636bad6c359f2ac4a0372973be687129ae2e3c4adceeed68b",
+      "successful": true,
+      "ledger": 6433892,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/c04494f6cde1d66636bad6c359f2ac4a0372973be687129ae2e3c4adceeed68b"
+    },
+    {
+      "label": "recipient trustline",
+      "hash": "8184328e387f73d653a3fe6e10cabbdf1ca7d6caca8a58d9a02cb9b17450ebb9",
+      "successful": true,
+      "ledger": 6433893,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/8184328e387f73d653a3fe6e10cabbdf1ca7d6caca8a58d9a02cb9b17450ebb9"
+    },
+    {
+      "label": "recipient trustline",
+      "hash": "a2592d76403d54e249ea93a2a144e6fb48203077dbe568f3ecb79989db98fc95",
+      "successful": true,
+      "ledger": 6433894,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/a2592d76403d54e249ea93a2a144e6fb48203077dbe568f3ecb79989db98fc95"
+    },
+    {
+      "label": "recipient trustline",
+      "hash": "e66741f7135bee054d04693c604f036d4080189365c4828d4f88012e0ae48aff",
+      "successful": true,
+      "ledger": 6433895,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/e66741f7135bee054d04693c604f036d4080189365c4828d4f88012e0ae48aff"
+    },
+    {
+      "label": "recipient trustline",
+      "hash": "3e3e743cbfae02fe42aba64475c1a9dcfff9f567cc87dddc00547131c18e0156",
+      "successful": true,
+      "ledger": 6433896,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/3e3e743cbfae02fe42aba64475c1a9dcfff9f567cc87dddc00547131c18e0156"
+    },
+    {
+      "label": "recipient trustline",
+      "hash": "33b61a65f45c3aebeb8a93f127862b60be4a32fa49445c22c32ddb02647d5209",
+      "successful": true,
+      "ledger": 6433897,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/33b61a65f45c3aebeb8a93f127862b60be4a32fa49445c22c32ddb02647d5209"
+    },
+    {
+      "label": "recipient trustline",
+      "hash": "f1539aad6a144320e6c404f06ccb781f79ccb6bd999aff698d7bc07bb139cc85",
+      "successful": true,
+      "ledger": 6433898,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/f1539aad6a144320e6c404f06ccb781f79ccb6bd999aff698d7bc07bb139cc85"
+    },
+    {
+      "label": "recipient trustline",
+      "hash": "bf2f214cb12657b05779e75f80b458da97070cc024eff2e0f629cb76e67c3fc9",
+      "successful": true,
+      "ledger": 6433899,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/bf2f214cb12657b05779e75f80b458da97070cc024eff2e0f629cb76e67c3fc9"
+    },
+    {
+      "label": "issuer auth-required",
+      "hash": "457237570c1fce6770e0c5d5da7db419bdd535dd5de18cb5390e4f748765b049",
+      "successful": true,
+      "ledger": 6433900,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/457237570c1fce6770e0c5d5da7db419bdd535dd5de18cb5390e4f748765b049"
+    },
+    {
+      "label": "auth recipient trustline (unauthorized)",
+      "hash": "457db6be2a10e1203017618b47b0772120e0963da622bdcf9af0916f5238bc52",
+      "successful": true,
+      "ledger": 6433901,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/457db6be2a10e1203017618b47b0772120e0963da622bdcf9af0916f5238bc52"
+    },
+    {
+      "label": "authorize sender trustline",
+      "hash": "21cdb5129cf3bf8278b2ad070dbb9972ad7f77277329834f275cb006619ec3ed",
+      "successful": true,
+      "ledger": 6433902,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/21cdb5129cf3bf8278b2ad070dbb9972ad7f77277329834f275cb006619ec3ed"
+    },
+    {
+      "label": "issue PILOT",
+      "hash": "a6184b5772ed40335fb8db4b2ee3cc03fe34aea84f0c6a4eb78bc1bc5c5f8b9d",
+      "successful": true,
+      "ledger": 6433903,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/a6184b5772ed40335fb8db4b2ee3cc03fe34aea84f0c6a4eb78bc1bc5c5f8b9d"
+    },
+    {
+      "label": "issue PILOTAUTH",
+      "hash": "75a172c07c2ddbf8c8a02eef0598b8bb822daa36d5d0d2b31a0d5cea5699ab73",
+      "successful": true,
+      "ledger": 6433904,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/75a172c07c2ddbf8c8a02eef0598b8bb822daa36d5d0d2b31a0d5cea5699ab73"
+    },
+    {
+      "label": "create low-reserve account",
+      "hash": "35dc0414a35704713bacea387ab82dc179e16f69ac81ce90108fbca8d9d6682f",
+      "successful": true,
+      "ledger": 6433905,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/35dc0414a35704713bacea387ab82dc179e16f69ac81ce90108fbca8d9d6682f"
+    },
+    {
+      "label": "s1 valid payment",
+      "hash": "03ccb1754bce86543fcfeec0fbd8bb3d48fd8fe5e4450b877a8d0b96dec20560",
+      "successful": true,
+      "ledger": 6433906,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/03ccb1754bce86543fcfeec0fbd8bb3d48fd8fe5e4450b877a8d0b96dec20560"
+    },
+    {
+      "label": "s2 fault injection (gate bypassed, labelled)",
+      "hash": "93408e6138ee27dc49e7f715297c6bfbc0428d17a8dcd958d61b1ce882cab242",
+      "successful": false,
+      "ledger": 6433907,
+      "codes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_no_destination"
+        ]
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/93408e6138ee27dc49e7f715297c6bfbc0428d17a8dcd958d61b1ce882cab242"
+    },
+    {
+      "label": "s3 fault injection (gate bypassed, labelled)",
+      "hash": "f8e9ce1ba655341a348543a549abdbc2777f8f060d89795db997fd5559ed9df0",
+      "successful": false,
+      "ledger": 6433908,
+      "codes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_no_trust"
+        ]
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/f8e9ce1ba655341a348543a549abdbc2777f8f060d89795db997fd5559ed9df0"
+    },
+    {
+      "label": "s4 fault injection (gate bypassed, labelled)",
+      "hash": "2c30f80350681e9514fc6da7e7498fd39c97c2afcde874690b59e770ef46f1d4",
+      "successful": false,
+      "ledger": 6433909,
+      "codes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_underfunded"
+        ]
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/2c30f80350681e9514fc6da7e7498fd39c97c2afcde874690b59e770ef46f1d4"
+    },
+    {
+      "label": "s5 fault injection (reserve check bypassed, labelled)",
+      "hash": "1507149834a199a7acbb6d565fb235741d735e53cb92da4eda403c64d55788c7",
+      "successful": false,
+      "ledger": 6433910,
+      "codes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_underfunded"
+        ]
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/1507149834a199a7acbb6d565fb235741d735e53cb92da4eda403c64d55788c7"
+    },
+    {
+      "label": "s6 fault injection (gate bypassed, labelled)",
+      "hash": "3a1d3d8ec5aa59e4197de16f689c043f7a0bcb6c4e853031e9ea95493da26d96",
+      "successful": false,
+      "ledger": 6433911,
+      "codes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_not_authorized"
+        ]
+      },
+      "explorer": "https://stellar.expert/explorer/testnet/tx/3a1d3d8ec5aa59e4197de16f689c043f7a0bcb6c4e853031e9ea95493da26d96"
+    },
+    {
+      "label": "s10 response discarded (labelled timeout simulation)",
+      "hash": "d0aa9826b30fd5c1878998dafead1931f8e9d4b4af04898b7bd6fcb48a2034da",
+      "discardedResponse": true
+    },
+    {
+      "label": "s12 recovery: recipient adds trustline",
+      "hash": "bb574d6f7ec12eec6f21bf5933523b1890d3a1a22bc82ba44d1739fc023760d3",
+      "successful": true,
+      "ledger": 6433913,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/bb574d6f7ec12eec6f21bf5933523b1890d3a1a22bc82ba44d1739fc023760d3"
+    },
+    {
+      "label": "s12 corrected payment",
+      "hash": "8a62b9f10d2dbab790d36156cb12af2dcf70effd8adf58fd0d4c872c09bdc6af",
+      "successful": true,
+      "ledger": 6433914,
+      "codes": null,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/8a62b9f10d2dbab790d36156cb12af2dcf70effd8adf58fd0d4c872c09bdc6af"
+    }
+  ],
+  "receipt": {
+    "format": "stellar-praesidium/verifiable-receipt/v1",
+    "paymentIdentity": "59b0dd891aec410c27033d22584fba568a4b4b43da23dcee767c33df471714e1",
+    "externalSystem": "operator-led-pilot",
+    "externalId": "s1-valid",
+    "network": "testnet",
+    "instructed": {
+      "sender": "GDWNIQXPXEKQPJLUUZHS26SJKPAGUD64EA5I7DB5KYLALUZBD4XVIAWV",
+      "destination": "GCQ3SVST6ZWM5XFLYEX5Y5HJFTVWUVRKEMJNSTVUOHND5WSI3Y6DY3QV",
+      "asset": "PILOT:GA7GNXL65WGGAQFVYMUTBPLQVPQW7KHBG44FECZG5JL33IOO2O2NO5BC",
+      "amount": "10",
+      "memo": "s1-valid"
+    },
+    "reconciliationStatus": "SETTLED_VERIFIED",
+    "txHash": "03ccb1754bce86543fcfeec0fbd8bb3d48fd8fe5e4450b877a8d0b96dec20560",
+    "ledger": 6433906,
+    "operationIndex": null,
+    "issuedAtMs": 1798193229403,
+    "integrityDigest": "91e2ab1ab49c1e290c3541d2f85dff28017c81ea8ed6250e4adc65bdd5693fcb"
+  },
+  "reconciliation": {
+    "rows": [
+      {
+        "paymentIdentity": "59b0dd891aec410c27033d22584fba568a4b4b43da23dcee767c33df471714e1",
+        "externalId": "s1-valid",
+        "status": "SETTLED_VERIFIED",
+        "detail": "Settled in ledger 6433906 tx 03ccb1754bce86543fcfeec0fbd8bb3d48fd8fe5e4450b877a8d0b96dec20560.",
+        "txHashes": [
+          "03ccb1754bce86543fcfeec0fbd8bb3d48fd8fe5e4450b877a8d0b96dec20560"
+        ]
+      },
+      {
+        "paymentIdentity": "b3cdea0f82293bfd0e5e4fcff9b3599109f9b51a7b3d158b057e94a9b55f7d2e",
+        "externalId": "s10-unknown",
+        "status": "SETTLED_VERIFIED",
+        "detail": "Settled in ledger 6433912 tx d0aa9826b30fd5c1878998dafead1931f8e9d4b4af04898b7bd6fcb48a2034da.",
+        "txHashes": [
+          "d0aa9826b30fd5c1878998dafead1931f8e9d4b4af04898b7bd6fcb48a2034da"
+        ]
+      }
+    ],
+    "summary": {
+      "total": 2,
+      "settledVerified": 2,
+      "duplicatePayout": 0,
+      "incorrect": 0,
+      "failed": 0,
+      "unresolved": 0
+    }
+  },
+  "verdict": "PASS",
+  "businessValidation": "Problem partially confirmed (operator-led; no customer)",
+  "integrationMaturity": "Pilot-ready (testnet); not production-ready",
+  "evidenceQuality": "Independently verifiable testnet hashes + operator-generated records"
+}
