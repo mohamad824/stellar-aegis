@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 3563687
+commit: 1c32d35
 timestamp: 2026-12-25T08:49:58Z
 reproduction: npm run judge:path (plus paths in body)
-result: synchronized to anchor 3563687; JS 391 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 1c32d35; JS 397 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -17,7 +17,7 @@ keys, never signs, never submits, never custodies.**
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
-JS suite: 391 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+JS suite: 397 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 Rust 62 pass / 0 fail; Rust↔JS parity 10,000 vectors; PostgreSQL races
 8/32/100/200 clients in CI. Anchor `5529e69`. Canonical workflow:
 VALIDATE → AUTHORIZE → EXECUTE (unsigned handoff) → MONITOR/RECONCILE →

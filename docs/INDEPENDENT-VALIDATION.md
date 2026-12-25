@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 3563687
+commit: 1c32d35
 timestamp: 2026-12-25T08:49:58Z
 reproduction: npm ci && npm run judge:path && npm test (full: npm run validate)
-result: JS 391 pass / 0 fail / 18 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
+result: JS 397 pass / 0 fail / 18 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
 validation: operator-run
 -->
 
@@ -57,7 +57,7 @@ git clone https://github.com/mohamad824/stellar-praesidium && cd stellar-praesid
 ```
 
 Expected output: `PASS` for judge:path (4/4 PASS), JS suite
-(391 pass / 0 fail / 18 skipped without a PostgreSQL server), Rust
+(397 pass / 0 fail / 18 skipped without a PostgreSQL server), Rust
 kernel (62 pass / 0 fail), evidence verifier, and demo; exit 0;
 `validation-report.json` written with the exact commit. Then fill
 in [REVIEWER-RESULT-TEMPLATE.md](REVIEWER-RESULT-TEMPLATE.md) and
@@ -73,7 +73,7 @@ hardening evidence), [ADVERSARIAL-VALIDATION.md](ADVERSARIAL-VALIDATION.md)
 [../SECURITY.md](../SECURITY.md), [../ARCHITECTURE.md](../ARCHITECTURE.md),
 [../THREAT-MODEL.md](../THREAT-MODEL.md),
 [../TEST-RESULTS.md](../TEST-RESULTS.md) (latest operator-run results
-at the current revision: JS **391 pass / 0 fail / 18 skipped** locally —
+at the current revision: JS **397 pass / 0 fail / 18 skipped** locally —
 PostgreSQL suites skip without a server and run in CI — Rust 62/62,
 PostgreSQL JS 16/16 + Rust 15/15 against a real server, parity
 10,000 shared vectors plus a 100,000-vector differential run with
@@ -315,7 +315,7 @@ npm ci                        # once, after clone (JS dependencies only)
 npm run judge:path            # 4 stages; exit 0 only if 4/4 PASS
 npm run judge                 # 60-second path; 8 PASS + 1 UNVERIFIED anchor
 
-# --- JavaScript suite (391 pass / 0 fail / 18 skipped locally; the 18 PostgreSQL suites skip without a server and
+# --- JavaScript suite (397 pass / 0 fail / 18 skipped locally; the 18 PostgreSQL suites skip without a server and
 #     run in CI — a local skip is not a pass, see notes below) ---
 npm test
 
@@ -369,7 +369,7 @@ shows:
 | Check | Expected |
 |---|---|
 | `npm run judge:path` | 4/4 PASS, exit 0 (offline, local simulation labelled) |
-| `npm test` | 391 pass, 0 fail, 18 skipped locally (PostgreSQL suites; they run in CI) |
+| `npm test` | 397 pass, 0 fail, 18 skipped locally (PostgreSQL suites; they run in CI) |
 | `cargo test` (no features) | 62 pass, 0 fail (incl. parity marker `PARITY VECTORS EXECUTED: 10000 cases`) |
 | `cargo test --features postgres` with `AEGIS_PG_URL` | above + PostgreSQL integration tests pass (Rust 15/15, JS 16/16 in CI), with `PG ... EXECUTED` lines in `--nocapture` output |
 | `cargo fmt --check`, `clippy -D warnings`, `cargo doc` with `RUSTDOCFLAGS=-D warnings` | clean, no output |
