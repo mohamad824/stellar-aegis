@@ -22,7 +22,7 @@ infrastructure. It does not build a competing payment platform.
 | Horizon | Parsed classic history, accounts/payments/operations; SDF-hosted history is bounded and Horizon is nearing end-of-life | Dual-source corroboration; disagreement fails closed as UNKNOWN/UNVERIFIED |
 | Stellar SDK | Transaction building, signing primitives, network access | Unsigned handoff bound to a validated plan; Praesidium never holds keys |
 | Wallets / signers | Key custody and signing | One-time execution authorization bound to exact content + network |
-| x402 / MPP facilitators | Machine-payment protocol flows | Assurance mapping (preflight + recovery lookup); mapping-only, no wire protocol claimed |
+| x402 / MPP facilitators | Machine-payment protocol flows | Assurance mapping (preflight + recovery lookup); x402 live testnet facilitator settle demonstrated 26 Dec 2026 (docs/X402-LIVE-TESTNET-20261226.md), MPP mapping-only |
 
 Overlap audit conclusion: bulk processing, RPC, wallet infrastructure,
 submission, basic monitoring, and SDP retry/channel-account management

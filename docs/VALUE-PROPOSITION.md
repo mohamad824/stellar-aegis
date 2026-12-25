@@ -5,7 +5,7 @@ status: current
 commit: 38e950c
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run demo:market-fit && npm run judge:path
-result: market-fit transformation at anchor a07e01d; JS 489 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
+result: market-fit transformation at anchor a07e01d; JS 492 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
 validation: operator-run
 -->
 

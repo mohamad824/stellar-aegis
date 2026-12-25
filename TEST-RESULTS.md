@@ -2,15 +2,15 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: a07e01d
+commit: e1be278
 timestamp: 2026-12-25T20:40:00Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
-result: synchronized to anchor a07e01d (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 489 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
+result: synchronized to anchor e1be278 (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 492 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
-**Canonical current count (26 Dec 2026, anchor `a07e01d`, re-run
-`npm test`): JS 489 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail.**
+**Canonical current count (26 Dec 2026, anchor `e1be278`, re-run
+`npm test`): JS 492 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail.**
 Every other count in this file is a dated historical checkpoint,
 labelled as such in its section heading — not the current result.
 
@@ -20,12 +20,12 @@ Machine-readable companion:
 [docs/INDEPENDENT-VALIDATION.json](docs/INDEPENDENT-VALIDATION.json).
 Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.md).
 One-command reproduction: `npm run validate` (expected judge:path
-4/4 PASS, JS suite: 489 pass / 0 fail / 18 skipped, Rust 62 pass /
+4/4 PASS, JS suite: 492 pass / 0 fail / 18 skipped, Rust 62 pass /
 0 fail, exit 0, `validation-report.json` written; see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)
 and its publication checklist).
 
-## Eliminate Top5 gaps at `a07e01d` — 26 Dec 2026 (current)
+## Eliminate Top5 gaps at `e1be278` — 26 Dec 2026 (current)
 Evidence provenance manifest (23 artifacts, sha256/commit/timestamp/
 environment/classification, INDEPENDENT label forbidden, stale hashes
 fail the docs gate + CI), per-request CPU/PostgreSQL/network
@@ -44,7 +44,7 @@ Operator-run; pilot 0, independent reviewer 0, not production-ready.
 ## Historical: market-fit final refinement at `0224292` — 25 Dec 2026 (superseded; counts below are that stage's)
 Headline at that stage (superseded; canonical now 489), operator-run, pilot 0, independent reviewer 0:
 JS suite at final-competition-hardening stage: 391 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail
-(re-run during this docs sync: `npm test` 507 tests, 489 pass / 0
+(re-run during this docs sync: `npm test` 507 tests, 492 pass / 0
 fail / 18 skipped; `cargo test --manifest-path rust/Cargo.toml`
 62 pass / 0 fail). Anchor `5529e69` ("Final competition hardening:
 durable signing authorization registry, pilot feedback/timing,

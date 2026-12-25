@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: a07e01d
+commit: e1be278
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && ./verify.sh && npm test
-result: synchronized to anchor a07e01d; JS 489 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, BUIDL not submitted
+result: synchronized to anchor e1be278; JS 492 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, BUIDL not submitted
 validation: operator-run
 -->
 
@@ -26,7 +26,7 @@ journey CLI, durable signing authorization registry, pilot feedback +
 operator-reported integration-time kit (pilot 0, no data yet), and an
 MPP/x402 audit classifying both adapters mapping-only (fixture E2E
 simulation-only; no wire protocol, facilitator client, or peer
-interop), this report set. JS suite: 489 pass / 0 fail / 18 skipped
+interop), this report set. JS suite: 492 pass / 0 fail / 18 skipped
 (PostgreSQL in CI); Rust 62 pass / 0 fail.
 
 ## Five differentiators (shipped, evidence-linked)

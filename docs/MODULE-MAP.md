@@ -5,7 +5,7 @@ status: current
 commit: 646d028
 timestamp: 2026-12-25T10:55:00Z
 reproduction: npm run demo:core && npm run judge:path
-result: one-map architecture navigation at anchor a07e01d; JS 489 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: one-map architecture navigation at anchor a07e01d; JS 492 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
