@@ -2,21 +2,27 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 11ccf18
+commit: 76a7731
 timestamp: 2026-12-25
 reproduction: gh workflow run physical-multihost-chaos.yml --repo mohamad824/stellar-praesidium --ref main
-result: bore transport FAILED in dispatch run 51718280289 (bore.pub:7835 timeout, 11 restarts, standby 600s timeout); cloudflared quick tunnels PROVEN working on the runner in dispatch run 51721358419 (trycloudflare hostname issued, tunnel registered) but cache rendezvous FAILED there (ACTIONS_RESULTS_URL/ACTIONS_CACHE_URL/ACTIONS_RUNTIME_TOKEN missing from run-step env, primary exited); GitHub API issue rendezvous implemented 25 Dec 2026, not yet dispatched; no pass claimed until a verdict artifact shows PHYSICAL-MULTIHOST-CHAOS VERDICT PASS
+result: PASS dispatch run 51722520659 (25 Dec 2026, commit 76a7731) PHYSICAL-MULTIHOST-CHAOS VERDICT PASS 13/13, duplicate=0, lostAcked=0, timeline 1->2, distinct boot_ids and egress IPs (172.212.228.228 vs 20.169.103.8), PG 16.16 both runners, cloudflared quick tunnels + GitHub issue rendezvous; earlier failures bore run 51718280289 and cache rendezvous run 51721358419 recorded below; chassis/AZ anti-affinity NOT guaranteed by GitHub
 validation: operator-run
 -->
 
 Operator-run harness, implemented 25 Dec 2026 on base `badabf6`.
 Pilot 0, no independent reviewer, not production-ready — unchanged.
-This document describes the harness and how to dispatch it; it is
-**not** a result report. Both real dispatches so far (run
-`51718280289`, bore.pub transport; run `51721358419`, cloudflared
-tunnels + cache rendezvous) **failed** before any scenario
-ran — see the failure records below — so no pass, failover time,
-or duplicate/lost number is claimed here. The local one-host
+**Result: PASS** — dispatch run `51722520659` (25 Dec 2026,
+commit `76a7731`) completed success on both runner jobs and the
+verdict job: `PHYSICAL-MULTIHOST-CHAOS VERDICT PASS: 13/13`,
+duplicate=0, lostAcked=0, promoted timeline 1→2, distinct
+boot_ids, distinct egress IPs (primary `172.212.228.228`,
+standby `20.169.103.8`), PostgreSQL 16.16 on both runners,
+cloudflared quick tunnels with GitHub-issue rendezvous. Two
+earlier dispatches failed before any scenario ran (run
+`51718280289` bore.pub; run `51721358419` cache rendezvous) —
+see the failure records below. Label stays honest: two separate
+GitHub-hosted runner VMs; chassis/AZ anti-affinity is **not**
+guaranteed by GitHub. The local one-host
 harness (`scripts/multihost-chaos.mjs`,
 `docs/MULTIHOST-CHAOS-20261225.md`) remains the fast regression;
 this workflow is the physical two-machine counterpart.
