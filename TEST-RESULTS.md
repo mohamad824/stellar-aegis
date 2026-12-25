@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: c4af1a2
-timestamp: 2026-12-25T04:52:00Z
-reproduction: npm test
-result: JS 336 pass / 0 fail / 18 skipped locally; P2 benchmark + demo 25 Dec below
+commit: 2c23fd5
+timestamp: 2026-12-25T05:13:09Z
+reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
+result: clean clone at 2c23fd5 exit 0 throughout; JS 336 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -17,7 +17,38 @@ Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.m
 One-command reproduction: `npm run validate` (see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)).
 
-## P2 performance benchmarking + competition demo — 25 Dec 2026 (current)
+## Synchronization + clean-clone validation at `2c23fd5` — 25 Dec 2026 (current)
+
+JS suite: 336 pass / 0 fail / 18 skipped. This entry synchronizes
+this report to commit `2c23fd5` ("P0: sync independent-validation
+package to f051500 (JS 336, P0/P1/P2, two-VM chaos, signing
+boundary)"); the docs-consistency header above previously cited the
+stale `c4af1a2`. The P0/P1/P2 entries below remain the per-stage
+records (318 → 333 → 336).
+
+Clean-clone validation, operator-run 25 Dec 2026 12:11–12:13 WIB:
+fresh `git clone https://github.com/mohamad824/stellar-praesidium.git`
+into an empty `/tmp` directory (HEAD verified
+`2c23fd53ab835e8f1bee0316be7f024ba2442132`, no pre-existing
+`node_modules` or build cache), Node v24.22.1, npm 10.9.4,
+cargo/rustc 1.100.1 (`~/.cargo/bin`). Exact results:
+
+| Step | Command | Exit | Result |
+|---|---|---|---|
+| Clone | `git clone https://github.com/mohamad824/stellar-praesidium.git` | 0 | HEAD `2c23fd5` |
+| Install | `npm ci` | 0 | 58 packages added, lockfile-exact |
+| Judge path | `npm run judge:path` | 0 | 4/4 PASS (local simulation, offline, nothing signed/submitted/settled) |
+| Judge 60s | `npm run judge` | 0 | 8 PASS / 1 UNVERIFIED / 0 FAIL (scenario 9 anchor read-only, UNVERIFIED offline — not a pass) |
+| JS suite | `npm test` | 0 | 354 tests: 336 pass / 0 fail / 18 skipped / 0 cancelled / 0 todo (18 PostgreSQL suites skip without a server; they run in CI) |
+| Rust kernel | `cargo test --manifest-path rust/Cargo.toml` | 0 | 62 pass / 0 fail / 0 ignored |
+
+Operator-run clean clone, still **not independent validation**:
+pilot 0, no independent reviewer, not production-ready. A reviewer
+repeating the commands above on the same commit and publishing the
+result — pass or fail — is the independent validation this project
+does not yet have.
+
+## P2 performance benchmarking + competition demo — 25 Dec 2026
 
 JS suite: 336 pass / 0 fail / 18 skipped (was 333/0/18 at `c4af1a2`;
 +3 benchmark tests in `test/benchmark-p2.test.mjs`, all passing).

@@ -6,9 +6,20 @@ GateCheck + SettleBack = Stellar Praesidium. Praesidium Validate (GateCheck
 engine) → Praesidium Execute (unsigned handoff) → Praesidium Recover
 (SettleBack engine) → Praesidium Verify (cryptographic evidence).
 
-Status, stated plainly (24 Dec 2026): **no security audit, no
-independent reviewer, no independent validation, customer pilot 0,
-traction 0.** This document describes the security design and its
+Status, stated plainly (synchronized 25 Dec 2026 to commit
+`2c23fd5`): **no security audit, no independent reviewer, no
+independent validation, customer pilot 0, traction 0, not
+production-ready.** Current tested surfaces include the P0
+authenticated surfaces (Ed25519-signed proof certificates,
+authenticated approval/policy, persistent recovery autopilot), the
+P1 surfaces (dual-Horizon corroboration, shared signing-burn
+registry, REST tenant isolation, Idempotency-Key enforcement), the
+P2 critical-path benchmarks and 60-second demo flow (operator-run,
+synthetic fixtures — not a production SLO), and one physical
+two-VM chaos PASS (run 51722520659, limits below). Clean-clone
+validation at `2c23fd5` is operator-run: JS 336 pass / 0 fail /
+18 skipped, Rust 62/0, judge:path 4/4, judge 8 PASS /
+1 UNVERIFIED / 0 FAIL, all exit 0 (TEST-RESULTS.md). This document describes the security design and its
 tested controls so a reviewer can attack it; it is not an audit
 result. See [CLAIMS.md](CLAIMS.md) for every claim mapped to evidence
 and its limit, [THREAT-MODEL.md](THREAT-MODEL.md) for adversaries and
@@ -97,9 +108,20 @@ wallet's pinned network:
   burned (fail closed). Rebuild with a fresh sequence/reservation
   instead of re-signing the same bytes.
 
-Honest limits: the burn registry is in-process — it cannot stop an
-operator who signs the same envelope in a second process or directly
-in a wallet, bypassing Praesidium entirely. Stellar sequence numbers make
+Honest limits (signing boundary): the one-time **authorization** is
+in-process only — object identity in the gate's process; a signer in
+another process must re-run the gate there, and a serialized verdict
+never authorizes signing anywhere. The envelope **burn** is
+in-process by default; with the P1 shared registry
+(`src/shared-registry.mjs`, `FileSigningBurnRegistry`) the burn is
+recorded under a cross-process file lock on one host / shared
+filesystem (atomic O_EXCL + rename, not NFS) before the wallet call,
+so a second process on that host refuses the same envelope, and a
+registry conflict or failure refuses signing (fail closed). It is
+not a multi-host registry — multi-host needs a transactional store
+behind the same interface. Neither mechanism can stop an operator
+who signs the same envelope directly in a wallet, bypassing
+Praesidium entirely. Stellar sequence numbers make
 the second submission fail on-chain once the first lands, but Praesidium
 cannot prevent out-of-band signing; no custody means no such power.
 The Rust kernel does not parse XDR (zero-dependency decision core):
@@ -146,10 +168,17 @@ arbiter is PostgreSQL `UNIQUE(sender, idempotency_key)`
 CI against a real server (8/32/100-client and multi-process races produce exactly one
 winner; verified settlement is an atomic row-locked transition on
 exact ledger evidence; the bare-hash settle helper is test-only).
-Honest limit: multi-client simulation against one server — not
-production multi-server deployment, not physical partition/failover,
-and an async-replication failover can lose a committed reservation
-(see docs/INDEPENDENT-VALIDATION.md §9). Without a stable idempotency
+Physical multi-host evidence (25 Dec 2026): one operator-run
+two-VM chaos dispatch, GitHub Actions run
+[51722520659](https://github.com/mohamad824/stellar-praesidium/actions/runs/51722520659)
+at `76a7731`, verdict PASS 13/13, duplicate=0, lostAcked=0,
+timeline 1→2, distinct boot_ids and egress IPs, PostgreSQL 16.16 on
+both runners (docs/TWO-RUNNER-CHAOS-20261225.md). Honest limits:
+GitHub does not guarantee chassis/AZ anti-affinity for the two
+runner VMs; one dispatch is not a production multi-server
+deployment and not partition/failover proof for an operator's own
+hosts; an async-replication failover can still lose a committed
+reservation (see docs/INDEPENDENT-VALIDATION.md §9). Without a stable idempotency
 key, attribute similarity is a warning requiring recorded operator
 confirmation, never a hard block — legitimate recurring payouts must
 not be permanently blocked, and similarity cannot prove duplication.
@@ -158,20 +187,59 @@ not be permanently blocked, and similarity cannot prove duplication.
 
 Praesidium Verify receipts bind verdict, gate, recovery and reconciliation
 with canonical serialization + SHA-256 integrity and a replay
-registry (including a cross-language Rust/JS digest vector).
+registry (including a cross-language Rust/JS digest vector). A
+digest seal is tamper-evidence, not authorship. Authorship, where
+claimed, is the P0 Ed25519 surface (`src/operator-auth.mjs`):
+proof certificates are issued only signed (unsigned issuance is
+refused) and verify only against a pinned trusted issuer key with
+expiry — a digest-recompute forgery is INVALID; approvals are
+signed, bound to one subject fingerprint + policy digest, expiring,
+and replay-checked across restarts (`FileApprovalReplayRegistry`,
+shared under the P1 file lock); signed policies verify against
+pinned signers and fail closed, with no fallback to an unverified
+policy body. Operator private keys live outside the repo (env or
+explicit argument, never logged, no default key); public keys must
+be pinned out-of-band, and there is no key rotation/revocation
+registry yet. The P0 persistent recovery autopilot
+(`src/persistent-recovery.mjs`) keeps an atomic, hash-chained state
+file: after a restart, pending cases resume UNKNOWN/WAIT_NO_RETRY
+with no reissue path, and tampering with the state file fails
+closed. It is single-writer; multi-process recovery belongs in the
+PostgreSQL repository.
 Settlement is proven from the ledger (successful tx + exactly
 matching operation + bound index + exact memo), never from a bare
-hash or an operator/facilitator claim. Evidence proves what was
-decided and bound, not that a payment settled.
+hash or an operator/facilitator claim. In dual-Horizon mode
+(`src/dual-horizon.mjs`) the same evidence must agree exactly
+across ≥2 distinct-origin Horizon sources; any disagreement is
+UNKNOWN/UNVERIFIED, the favourable source is never picked, and
+there is no silent single-source fallback. That corroborates the
+indexer view — two Horizons read the same ledger, so it is not a
+second consensus/SCP proof, and the dual-source tests use mock
+sources (no live dual-source run is claimed). Evidence proves what
+was decided and bound, not that a payment settled.
 
 ## Surfaces
 
 - SDK (`src/index.mjs`), CLI (`bin/aegis.mjs`), MCP stdio
   (`bin/aegis-mcp.mjs`, read/decision tools only), REST
   (`src/rest.mjs`, decision/read only — there is deliberately no
-  sign/submit route; secret-shaped body values refused; optional
-  bearer check is a minimal shared secret, not production auth: put
-  a real gateway in front).
+  sign/submit route; secret-shaped body values refused; invalid
+  keys are refused before body parse). REST authentication is a
+  shared-secret bearer check, optionally per tenant: tenant mode
+  gives each tenant its own key, isolated Duplicate Guard state,
+  and its own rate-limit bucket (per-tenant 429), and
+  `POST /v1/reserve` requires an `Idempotency-Key` (same key +
+  same payload replays the original result; same key + different
+  payload is 409; idempotency records are in-memory, with the
+  guard as the post-restart backstop). This is still not
+  production auth — put a real gateway in front.
+- Benchmarks/demo (P2): `npm run bench` measures critical paths
+  (validate, reserve race, signing gate, signed certificate,
+  approval/policy, persistent recovery, dual-Horizon logic, REST
+  reserve handler, evidence verify) with p50/p95/p99 on synthetic
+  fixtures in one process, and the demo page runs a 60-second
+  Validate → Execute → Recover → Verify live-engine flow. Neither
+  is a security control, a capacity claim, or an SLO.
 - Adapters (wallet, Soroban descriptor, x402, PSP) are unsigned
   handoffs. A facilitator/PSP success claim is not ledger proof.
 
@@ -192,7 +260,8 @@ in product; testnet demo keys are ephemeral, operator-side, never
 committed.
 
 ## Fase 6–11 security notes
-- Differential parity (1,200 vectors) caught and fixed JS/Rust
+- Differential parity (1,200 vectors then; 10,000 deterministic
+  cases now, CI floor 10,000) caught and fixed JS/Rust
   disagreements: malformed payouts now rejected by the JS guard;
   JS receipt verification enforces the same closed vocabularies,
   PROPOSED/EXECUTED binding and idempotency-conflict rules as Rust.
