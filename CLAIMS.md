@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 5529e69
+commit: 3563687
 timestamp: 2026-12-25T08:49:58Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 5529e69; JS 391 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, not production-ready
+result: synchronized to anchor 3563687; JS 391 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, not production-ready
 validation: operator-run
 -->
 
@@ -24,7 +24,7 @@ GateCheck + SettleBack = Stellar Praesidium
 | Rust main engine | Verdict, reservation, final gate, diagnosis/recovery decision, fee-bump pricing decided in Rust | `cargo test` 62/62 at `2c23fd5` clean clone (57/57 at `f6191f9`) + PostgreSQL suites JS 16/16 / Rust 15/15 in CI, CI rust-kernel job | JS layer remains Horizon/XDR transport; kernel decision core in-memory; shared-host safety via the PostgreSQL transactional store above; production multi-host deployment not proven |
 | No custody, no keys, no execution | No signing code in product path | Code inspection; receipt states it | Signer is outside Praesidium |
 
-Known gaps, stated plainly (synchronized 25 Dec 2026 to `5529e69`):
+Known gaps, stated plainly (synchronized 25 Dec 2026 to `3563687`):
 customer pilot 0 (highest impact), no independent reviewer, no
 independent validation, no security audit, traction 0 stars / 0 forks,
 not production-ready. Physical multi-host evidence is one operator-run

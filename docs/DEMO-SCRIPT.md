@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 5529e69
+commit: 3563687
 timestamp: 2026-12-25T08:50:13Z
 reproduction: npm run judge:path && npm test (script segments labelled simulation / fault injection / real testnet below)
-result: synchronized to anchor 5529e69; JS 391 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, BUIDL not submitted
+result: synchronized to anchor 3563687; JS 391 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, BUIDL not submitted
 validation: operator-run
 -->
 
