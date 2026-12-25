@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: e703022
+commit: 63c41c4
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor e703022; JS 448 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
+result: synchronized to anchor 63c41c4; JS 456 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -15,7 +15,7 @@ GateCheck + SettleBack = Stellar Praesidium. Praesidium Validate (GateCheck
 engine) → Praesidium Execute (unsigned handoff) → Praesidium Recover
 (SettleBack engine) → Praesidium Verify (cryptographic evidence).
 
-Status, stated plainly (synchronized 25 Dec 2026 to `e703022`):
+Status, stated plainly (synchronized 25 Dec 2026 to `63c41c4`):
 **no security audit, no independent reviewer, no
 independent validation, customer pilot 0, traction 0, not
 production-ready.** Current tested surfaces include the P0
@@ -33,7 +33,7 @@ not a production ceremony), and one physical two-VM chaos PASS
 `5529e69` adds the durable signing authorization registry, pilot
 feedback/timing kit (pilot 0, no data yet), and the MPP/x402
 mapping-only audit (no wire protocol/facilitator/peer interop;
-fixture E2E is simulation-only). Operator-run: JS suite: 448 pass /
+fixture E2E is simulation-only). Operator-run: JS suite: 456 pass /
 0 fail / 18 skipped,
 Rust 62/0, judge:path 4/4, judge 8 PASS / 1 UNVERIFIED / 0 FAIL
 (TEST-RESULTS.md; the earlier clean-clone run at `2c23fd5` was

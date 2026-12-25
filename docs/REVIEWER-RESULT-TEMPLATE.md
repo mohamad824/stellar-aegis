@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: e703022
+commit: 63c41c4
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm run validate (reviewer fills this template)
-result: synchronized to anchor e703022; JS 448 pass / 0 fail / 18 skipped expected; template only — no independent reviewer result published yet (25 Dec 2026)
+result: synchronized to anchor 63c41c4; JS 456 pass / 0 fail / 18 skipped expected; template only — no independent reviewer result published yet (25 Dec 2026)
 validation: operator-run
 -->
 
@@ -42,7 +42,7 @@ and report lines:
 | Step | Expected |
 |---|---|
 | Judge path | `PASS Judge path (expect 4/4 PASS: success, duplicate rejected, UNKNOWN investigated, recovery repaired)` |
-| JS suite | `PASS JS suite (expect 448 pass / 0 fail / 18 skipped without AEGIS_PG_URL; PostgreSQL suites run in CI)` — JS suite: 448 pass / 0 fail / 18 skipped locally; the 18 PostgreSQL suites skip without a server and run in CI, a local skip is not a pass |
+| JS suite | `PASS JS suite (expect 456 pass / 0 fail / 18 skipped without AEGIS_PG_URL; PostgreSQL suites run in CI)` — JS suite: 456 pass / 0 fail / 18 skipped locally; the 18 PostgreSQL suites skip without a server and run in CI, a local skip is not a pass |
 | Rust kernel | `PASS Rust kernel (expect 62 pass / 0 fail)` |
 | Evidence verifier | `PASS Evidence verifier on sample bundle` |
 | Demo | `PASS Demo (simulated, nothing signed/submitted)` |
