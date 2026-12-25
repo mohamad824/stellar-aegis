@@ -65,9 +65,9 @@ test('readiness gate stays pilot-ready, not production-ready', () => {
   assert.match(g.verdict, /PILOT-READY \(TESTNET\)/);
   assert.deepEqual(g.unmetProduction.sort(), [
     'independent-review', 'mainnet-operation', 'real-operator-pilot',
-    'sdp-deployment-tested', 'willingness-to-pay']);
+    'sdp-external-tenant', 'willingness-to-pay']);
   const full = readinessGate({ realOperatorPilot: true,
-    independentReview: true, sdpDeploymentTested: true,
+    independentReview: true, sdpExternalTenant: true,
     paidCustomer: true, mainnetOperation: true });
   assert.equal(full.verdict, 'PRODUCTION-READY');
 });

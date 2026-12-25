@@ -154,7 +154,8 @@ test('execution authorization gate: single-use, bound, expiring', () => {
 test('SDP adapter maps instructions without claiming direct integration', () => {
   const adapter = createSdpAdapter({ policy });
   assert.equal(adapter.directIntegrationClaim, false);
-  assert.match(adapter.limitation, /Not tested against an actual SDP/);
+  assert.match(adapter.limitation, /operator-run SDP 7\.2\.0 testnet/);
+  assert.match(adapter.limitation, /not a third-party tenant, not production/);
   const ins = mk('sdp-1');
   const out = adapter.receiveInstruction({
     id: 'sdp-1', distributionAccount: 'GSENDER', receiver: 'GSELLER',

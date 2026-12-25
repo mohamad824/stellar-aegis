@@ -44,8 +44,11 @@ test('sdp smoke without SDP_BASE_URL is NOT RUN, never a fabricated pass', async
 
 test('sdp smoke maps a live SDP payment and verifies its hash on Horizon', async () => {
   const sdp = await serve((req, res) => json(res, 200, { data: [payment] }));
-  const horizon = await serve((req, res) => json(res, 200,
-    { successful: true, ledger: 6434451, hash: HASH }));
+  const horizon = await serve((req, res) => req.url.includes('/operations')
+    ? json(res, 200, { _embedded: { records: [{ type: 'payment',
+        to: payment.receiver_wallet.stellar_address, amount: '1.0000000',
+        asset_type: 'native' }] } })
+    : json(res, 200, { successful: true, ledger: 6434451, hash: HASH }));
   try {
     const r = await smoke({ SDP_BASE_URL: sdp.url, SDP_HORIZON_URL: horizon.url });
     assert.equal(r.code, 0, r.stdout);

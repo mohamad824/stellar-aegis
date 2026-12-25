@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Honest readiness gate: separates what is proven from what is not.
 // Production-ready requires ALL production criteria; today several are
-// unmet by design (no real operator, no external reviewer, no SDP
-// deployment test, no paid customer), so the verdict stays
+// unmet by design (no real operator, no external reviewer, no external SDP tenant,
+// no paid customer), so the verdict stays
 // PILOT-READY (TESTNET), NOT production-ready. Criteria flip only
 // when evidence files/flags supplied by a human say so — the gate
 // never upgrades itself.
@@ -22,9 +22,9 @@ export function readinessGate(evidence = {}) {
     { id: 'independent-review', tier: 'production',
       met: evidence.independentReview === true,
       evidence: evidence.independentReview ? 'external reviewer report supplied' : 'external reviewer count: 0' },
-    { id: 'sdp-deployment-tested', tier: 'production',
-      met: evidence.sdpDeploymentTested === true,
-      evidence: evidence.sdpDeploymentTested ? 'sdp-live-smoke green on real tenant' : 'adapter schema-verified only; sdp-live-smoke NOT RUN' },
+    { id: 'sdp-external-tenant', tier: 'production',
+      met: evidence.sdpExternalTenant === true,
+      evidence: evidence.sdpExternalTenant ? 'sdp-live-smoke green on external tenant' : 'SDP 7.2.0 operator-run testnet deployment tested (ledger 6434451); external tenant count: 0' },
     { id: 'willingness-to-pay', tier: 'production',
       met: evidence.paidCustomer === true,
       evidence: evidence.paidCustomer ? 'paid pilot/customer supplied' : 'paid customers: 0; WTP NOT MEASURED' },
