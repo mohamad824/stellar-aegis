@@ -1,7 +1,7 @@
 {
   "kind": "stellar-praesidium/evidence-metrics/v1",
   "generatedBy": "node scripts/evidence-metrics.mjs",
-  "anchorCommit": "48017e7",
+  "anchorCommit": "e703022",
   "validation": "operator-run",
   "pilot": 0,
   "independentReviewer": 0,
