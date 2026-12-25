@@ -1,7 +1,7 @@
 // Engine 2 — Root Cause Engine. Decodes envelope + result XDR (fee-bump inner
 // included), classifies every operation, preserves raw codes as evidence.
 import * as S from '@stellar/stellar-sdk';
-import { HORIZON, NETWORK } from '../horizon.mjs';
+import { HORIZON, NETWORK, fetchWithTimeout } from '../horizon.mjs';
 const CLASS = {
   paymentNoTrust:'op_no_trust', paymentSrcNoTrust:'op_src_no_trust', paymentUnderfunded:'op_underfunded',
   paymentLineFull:'op_line_full', paymentNoDestination:'op_no_destination', paymentNotAuthorized:'op_not_authorized',
@@ -158,11 +158,11 @@ export function diagnoseTx(record, { expectedMemo } = {}) {
     failureClasses: byClass, operations, findings,
     verdict: record.successful ? 'settled' : failed.length ? 'failed' : `failed_at_tx_level:${txCode}` };
 }
-export async function scanRecent({ pages = 10, fetchFn = fetch } = {}) {
+export async function scanRecent({ pages = 10, fetchFn = fetch, timeoutMs = 8000 } = {}) {
   let url = `${HORIZON}/transactions?limit=200&order=desc&include_failed=true`;
   let scanned = 0; const failed = []; let first, last, firstT, lastT;
   for (let p = 0; p < pages; p++) {
-    const j = await (await fetchFn(url)).json(); const recs = j._embedded.records;
+    const j = await (await fetchWithTimeout(fetchFn, url, { timeoutMs })).json(); const recs = j._embedded.records;
     if (!recs.length) break;
     scanned += recs.length; first ??= recs[0].ledger; firstT ??= recs[0].created_at;
     last = recs.at(-1).ledger; lastT = recs.at(-1).created_at;

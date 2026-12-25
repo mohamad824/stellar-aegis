@@ -104,7 +104,9 @@ graph restricted to wasm32v1-none
 (`contracts/aegis-anchor/deny.toml`). This is mitigation +
 proof of non-exposure in the shipped artifact, not an upstream
 patch; the finding stays open until soroban-env-host updates
-elliptic-curve/ed25519-dalek.
+elliptic-curve/ed25519-dalek. Ongoing monitoring (Dependabot,
+CI/weekly audit gates, exit criteria) is recorded once in
+`docs/TOOLS.md` "Findings and caveats" — not duplicated here.
 
 ### F2 — REST: no rate limiting, unbounded reservation growth within TTL (low–medium, known/documented)
 

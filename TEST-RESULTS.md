@@ -10,7 +10,7 @@ One-command reproduction: `npm run validate` (see
 
 ## Ultimate testing — 25 Dec 2026 (current)
 
-JS suite: 266 pass / 0 fail / 16 skipped (PostgreSQL suites run in CI
+JS suite: 281 pass / 0 fail / 16 skipped (PostgreSQL suites run in CI
 against a real server). Pilot 0, no independent reviewer, not
 production-ready.
 
@@ -81,9 +81,11 @@ independent reviewer, not production-ready.
   simulation, logical clock — not multi-host proof.
   docs/DISTRIBUTED2-SENTINEL-OUTCOMES.md.
 - **Sentinel outcomes**: 180 labelled cases, false ALLOW 0, attack
-  HOLD 90/90, unassessable held 40/40, benign ALLOW 40/50 (10 false
-  HOLDs = declared payroll-burst trade-off). Synthetic corpus, not
-  field precision/recall.
+  HOLD 90/90, unassessable held 40/40, benign ALLOW 50/50 (false
+  HOLD 0; payroll burst ALLOWs via dispersed-payroll shape
+  exemption, concentrated/dispersed-large/new-recipient/sustained
+  shapes still HOLD per test/sentinel2.test.mjs). Synthetic corpus,
+  not field precision/recall.
 - **Proof stages**: 8-stage staged verifier; unanchored =
   internally-consistent-only; sync signatures UNKNOWN, async Ed25519
   verified (real keypair test, forged signature INVALID).

@@ -50,6 +50,7 @@ import { buildProofBatch, getProof, verifyProof, ProofNetworkRegistry }
   from '../src/proof-network.mjs';
 import { analyzeStaleReservations, reconcileAfterFailover }
   from '../src/recovery-intelligence.mjs';
+import { fetchWithTimeout, HORIZON_UNAVAILABLE_LABEL } from '../src/horizon.mjs';
 
 // Existing testnet anchor, copied from docs/TESTNET-DEPLOYMENT.md
 // (deployed 2026-12-25T00:54:14Z). This demo never deploys or anchors;
@@ -432,9 +433,21 @@ async function scenario9({ checkAnchor, rpcUrl, horizonUrl, timeoutMs }) {
         + `hash=${short(a.anchoredHash)} ledger=${a.ledger} `
         + '(reference only, NOT verified against testnet in this run)' };
   }
+  // timeoutMs is the TOTAL network budget for this scenario (Horizon +
+  // every RPC call share it), so a slow Horizon/RPC cannot stack
+  // per-call timeouts past the judge window. Exhaustion degrades to
+  // UNVERIFIED with the unavailable/stale label — never PASS, never
+  // substituted data.
+  const deadlineMs = performance.now() + timeoutMs;
+  const remaining = () => {
+    const left = deadlineMs - performance.now();
+    if (left <= 0) { const e = new Error(`network budget ${timeoutMs}ms exhausted`);
+      e.name = 'TimeoutError'; e.code = 'horizon_timeout'; throw e; }
+    return left;
+  };
   try {
-    const hz = await fetch(`${horizonUrl}/transactions/${a.anchorTx}`,
-      { signal: AbortSignal.timeout(timeoutMs) });
+    const hz = await fetchWithTimeout(fetch,
+      `${horizonUrl}/transactions/${a.anchorTx}`, { timeoutMs: remaining() });
     check(hz.ok, `Horizon HTTP ${hz.status}`);
     const tx = await hz.json();
     check(tx.successful === true && tx.ledger === a.ledger,
@@ -446,7 +459,7 @@ async function scenario9({ checkAnchor, rpcUrl, horizonUrl, timeoutMs }) {
     const account = await Promise.race([
       server.getAccount(a.submitter),
       new Promise((_, reject) => setTimeout(
-        () => reject(new Error(`RPC timeout ${timeoutMs}ms`)), timeoutMs)),
+        () => reject(new Error(`RPC timeout (network budget ${timeoutMs}ms)`)), remaining())),
     ]);
     const simulate = async (method, args) => {
       const built = new S.TransactionBuilder(account,
@@ -456,7 +469,7 @@ async function scenario9({ checkAnchor, rpcUrl, horizonUrl, timeoutMs }) {
       const sim = await Promise.race([
         server.simulateTransaction(built),
         new Promise((_, reject) => setTimeout(
-          () => reject(new Error(`RPC timeout ${timeoutMs}ms`)), timeoutMs)),
+          () => reject(new Error(`RPC timeout (network budget ${timeoutMs}ms)`)), remaining())),
       ]);
       if (sim.error) throw new Error(`RPC simulate ${method}: ${sim.error}`);
       return S.scValToNative(sim.result.retval);
@@ -487,9 +500,9 @@ async function scenario9({ checkAnchor, rpcUrl, horizonUrl, timeoutMs }) {
     if (/mismatch|successful=|returned no record|count=|anchored hash !=/
       .test(e.message)) throw e;
     return { status: 'UNVERIFIED',
-      detail: `network check failed (${String(e.message).slice(0, 120)}); `
+      detail: `${HORIZON_UNAVAILABLE_LABEL}: network check failed (${String(e.message).slice(0, 120)}); `
         + `${local}; contract=${short(a.contractId)} hash=${short(a.anchoredHash)} `
-        + '(offline/unverified in this run — do not cite as verified)' };
+        + '(stale/unavailable, offline/unverified in this run, no data substituted — do not cite as verified)' };
   }
 }
 
@@ -497,7 +510,7 @@ export async function runJudgeDemo({
   log = () => {}, checkAnchor = true,
   rpcUrl = ANCHOR_REFERENCE.rpcUrl,
   horizonUrl = ANCHOR_REFERENCE.horizonUrl,
-  timeoutMs = 10000,
+  timeoutMs = 8000, // total scenario-9 network budget, not per call
 } = {}) {
   const ctx = fixtureContext();
   const defs = [

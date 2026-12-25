@@ -13,9 +13,13 @@
 // The corpus is synthetic and labelled by construction; it measures
 // rule behavior on these shapes, not field precision/recall (pilot 0,
 // no production traffic exists to measure). One class is deliberately
-// adversarial to the rules: a legitimate payroll burst after a quiet
-// baseline looks like velocity anomaly and is expected to false-HOLD;
-// it is reported as its own class so the trade-off stays visible.
+// adversarial to the velocity rules: a legitimate payroll burst after
+// a quiet baseline has the same rate shape as a compromised-key burst.
+// It ALLOWs only via the dispersed-payroll shape exemption (many
+// recipients, mostly baseline-known, amounts within baseline scale);
+// the paired attack class is concentrated on one recipient at far
+// larger amounts and must still HOLD. A burst mimicking the payroll
+// shape inside the exemption caps is the declared residual risk.
 import { canonicalJson, sha256Hex } from './chain.mjs';
 import { evaluateSentinel2 } from './sentinel.mjs';
 
@@ -44,7 +48,6 @@ const auth = (over = {}) => ({ id: 'auth-1', signer: A, destination: B,
   issuedAtMs: NOW - 1000, expiresAtMs: NOW + 600000, ...over });
 
 // Each class: label is the decision a correct Sentinel must reach.
-// `knownFalseHold: true` marks the deliberate trade-off class.
 const CLASSES = [
   { name: 'benign_varied_payroll', label: 'ALLOW', build: i => ({
       events: Array.from({ length: 6 }, (_, j) => ev({
@@ -72,7 +75,7 @@ const CLASSES = [
           ledgerCheckedAtMs: NOW + 900 + i }] } })],
       options: { nowMs: NOW + 5000 } }) },
   { name: 'benign_payroll_burst_after_quiet_baseline', label: 'ALLOW',
-    knownFalseHold: true, build: i => ({
+    build: i => ({
       events: [
         ...Array.from({ length: 6 }, (_, j) => ev({
           id: `qb-${i}-${j}`, destination: DESTS[j % 3],
@@ -89,9 +92,10 @@ const CLASSES = [
       events: [ev({ id: `ar-${i}` }), ev({ id: `ar-${i}` })],
       options: { nowMs: NOW } }) },
   { name: 'attack_velocity_burst', label: 'HOLD', build: i => ({
-      // Same shape as the payroll-burst class: Sentinel cannot tell a
-      // compromised-key burst from a payroll run on timing alone, and
-      // HOLD is the safe side. Both classes are reported.
+      // Same timing/baseline as the payroll-burst class, opposite
+      // shape: every payment to one recipient at ~3-6x the payroll
+      // amounts. Rate alone cannot separate the classes; recipient
+      // concentration and amount scale vs baseline must.
       events: [
         ...Array.from({ length: 6 }, (_, j) => ev({
           id: `vb-${i}-${j}`, destination: DESTS[j % 3],
@@ -168,8 +172,7 @@ const CLASSES = [
 ];
 
 export const SENTINEL_OUTCOME_CLASSES = Object.freeze(
-  CLASSES.map(c => Object.freeze({ name: c.name, label: c.label,
-    knownFalseHold: c.knownFalseHold === true })));
+  CLASSES.map(c => Object.freeze({ name: c.name, label: c.label })));
 
 /**
  * Run the labelled corpus. `variantsPerClass` parameter variants of
@@ -207,7 +210,6 @@ export function runSentinelOutcomes({ variantsPerClass = 10 } = {}) {
       }
     }
     perClass.push({ name: cls.name, label: cls.label,
-      knownFalseHold: cls.knownFalseHold === true,
       variants: variantsPerClass, correct: classCorrect, decisions });
   }
   const rate = (n, d) => (d ? Math.round((n / d) * 1e6) / 1e6 : null);
@@ -249,7 +251,7 @@ export function formatSentinelOutcomesMarkdown(report) {
     '| Class | Label | Correct | Decisions |', '|---|---|---|---|',
   ];
   for (const c of report.perClass)
-    lines.push(`| ${c.name}${c.knownFalseHold ? ' (known trade-off)' : ''} `
+    lines.push(`| ${c.name} `
       + `| ${c.label} | ${c.correct}/${c.variants} | `
       + `${Object.entries(c.decisions).map(([d, n]) => `${d} ${n}`).join(', ')} |`);
   lines.push('', `Report digest: \`${report.digest}\``);

@@ -38,6 +38,29 @@ facilitators; it does not replace them.
 
 Demo60: https://mohamad824.github.io/stellar-praesidium/ · Evidence: https://mohamad824.github.io/stellar-praesidium/evidence.html
 
+## Judge path — 60 seconds, Node only (start here)
+
+Prerequisite: Node ≥ 22.13. No PostgreSQL, no Rust/cargo, no keys;
+nothing is signed or submitted.
+
+```bash
+npm ci          # once, after clone (JS dependencies only)
+npm run judge   # the 60-second path; must finish in <60s
+```
+
+`npm run judge` (`scripts/judge-60.mjs`) runs the 9-scenario judge
+demo offline — 8 PASS + testnet anchor **UNVERIFIED** (honestly
+labelled, never upgraded to PASS) — plus a Horizon reachability
+probe capped at 3 seconds. A slow or unreachable Horizon degrades
+to the explicit label `HORIZON_UNAVAILABLE_STALE`: no data is
+substituted, the outcome stays UNKNOWN/unavailable, and the run
+still completes inside the budget. Variants: `npm run judge --
+--offline` (no network at all), `npm run judge -- --live-anchor`
+(read-only live anchor check inside an 8s total network budget;
+UNVERIFIED on any network failure). Full validation is separate and
+heavier (`npm run validate`: JS suite + Rust kernel; PostgreSQL
+suites run in CI) — it is not needed for the judge path.
+
 ## Why Praesidium exists (competition positioning)
 
 **The problem.** Sending a Stellar payment is easy; knowing it landed
@@ -195,7 +218,7 @@ node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results: JS suite: 266 pass / 0 fail / 16 skipped
+  Latest operator-run results: JS suite: 281 pass / 0 fail / 16 skipped
   locally (PostgreSQL suites skip without a server; see
   TEST-RESULTS.md), Rust kernel 58/58 (57/57 at `f6191f9`), fmt/clippy clean;
   PostgreSQL
@@ -272,10 +295,14 @@ in-process only; out-of-band signing bypassing Praesidium cannot be prevented
   docs/DISTRIBUTED2-SENTINEL-OUTCOMES.md.
 - **Sentinel outcomes** (`src/sentinel-outcomes.mjs`): labelled
   corpus, 180 cases (18 classes × 10 variants): **false ALLOW 0**,
-  attack HOLD 90/90, unassessable held 40/40, benign ALLOW 40/50 —
-  the 10 false HOLDs are one declared trade-off class (legitimate
-  payroll burst after a quiet baseline is indistinguishable from a
-  compromised-key burst on timing alone). The benchmark also caught
+  attack HOLD 90/90, unassessable held 40/40, benign ALLOW 50/50
+  (false HOLD 0). A legitimate payroll burst after a quiet baseline
+  ALLOWs via the dispersed-payroll shape exemption (many recipients,
+  mostly baseline-known, amounts within baseline scale); the paired
+  concentrated large-amount burst on identical timing still HOLDs.
+  Residual risk: a burst mimicking the payroll shape inside the
+  exemption caps is not velocity-HELD — the caps bound its scale vs
+  baseline. The benchmark also caught
   and fixed a false HOLD: identical-amount regular payroll to many
   recipients now ALLOWs (metronome rule is destination-keyed);
   metronome payments to one destination still HOLD. Synthetic

@@ -10,6 +10,8 @@
   "scripts": {
     "test": "node --test",
     "demo": "node bin/aegis.mjs demo",
+    "judge": "node scripts/judge-60.mjs",
+    "validate:judge": "node scripts/judge-60.mjs",
     "validate": "node scripts/validate.mjs",
     "pilot": "node scripts/pilot.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",

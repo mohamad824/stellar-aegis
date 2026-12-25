@@ -170,17 +170,22 @@ test('distributed2 sweep inputs fail closed; outcome classifier catches violatio
 
 // --- Sentinel outcomes ------------------------------------------------------
 
-test('sentinel outcomes: zero false ALLOW, false HOLD only known trade-off', () => {
+test('sentinel outcomes: zero false ALLOW, zero false HOLD', () => {
   const r = runSentinelOutcomes();
   assert.equal(r.total, 180);
+  assert.equal(r.correct, 180);
   assert.equal(r.falseAllow, 0);
   assert.equal(r.attack.holdRate, 1);
   assert.equal(r.unassessable.heldRate, 1);
-  const falseHoldClasses = r.perClass
-    .filter(c => c.label === 'ALLOW' && c.correct < c.variants);
-  assert.deepEqual(falseHoldClasses.map(c => c.name),
-    ['benign_payroll_burst_after_quiet_baseline']);
-  assert.equal(r.falseHold, 10);
+  assert.equal(r.benign.allow, 50);
+  assert.equal(r.falseHold, 0);
+  // Payroll burst after a quiet baseline ALLOWs via the dispersed-
+  // payroll shape exemption; the concentrated large-amount velocity
+  // burst on the same timing/baseline still HOLDs.
+  const byClass = Object.fromEntries(r.perClass.map(c => [c.name, c]));
+  assert.equal(
+    byClass.benign_payroll_burst_after_quiet_baseline.correct, 10);
+  assert.equal(byClass.attack_velocity_burst.correct, 10);
   // Regular identical payroll to many recipients ALLOWs (destination-keyed
   // metronome rule); metronome to one destination still HOLDs.
   const byName = Object.fromEntries(r.perClass.map(c => [c.name, c]));

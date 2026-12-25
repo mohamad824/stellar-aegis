@@ -82,6 +82,23 @@ jobs:
       # Audits rust/Cargo.lock (incl. optional postgres feature deps).
       - name: cargo audit (RustSec advisories)
         run: cargo audit --file rust/Cargo.lock
+      # Contract lockfile: exactly two known advisories are ignored
+      # (RUSTSEC-2026-0387 crypto-bigint 0.5.5, RUSTSEC-2026-0620
+      # curve25519-dalek 4.1.3). Both are cfg(not(wasm))
+      # soroban-env-host 30.0.1 host/test-only crates, absent from
+      # the deployed wasm32v1-none graph (hard-gated by cargo-deny
+      # in rust-tools below), with no patched release inside
+      # soroban-sdk 30.1.0. Ignoring exactly these two IDs keeps
+      # this a hard gate: any NEW advisory in the contract
+      # lockfile fails CI. Monitoring/exit criteria:
+      # docs/TOOLS.md "Findings and caveats". Never add an
+      # --ignore without the same wasm-absence proof; remove both
+      # ignores once upstream soroban-env-host ships patched
+      # elliptic-curve/ed25519-dalek and plain cargo audit passes.
+      - name: cargo audit (Soroban contract lockfile, 2 known host-only advisories ignored)
+        run: >-
+          cargo audit --file contracts/aegis-anchor/Cargo.lock
+          --ignore RUSTSEC-2026-0387 --ignore RUSTSEC-2026-0620
   fuzz-regression:
     # Deterministic property/adversarial regression, NOT
     # coverage-guided fuzzing: re-runs the existing seeded suites
@@ -325,8 +342,11 @@ jobs:
         run: cargo nextest run --manifest-path rust/Cargo.toml
       - name: cargo deny (advisories, licenses, bans, sources)
         run: cargo deny --manifest-path rust/Cargo.toml check
+      # Full check (not advisories-only): deny.toml restricts the
+      # graph to wasm32v1-none, so licenses/bans/sources also gate
+      # exactly the shipped artifact's dependency set.
       - name: cargo deny (Soroban contract, shipped wasm graph)
-        run: cargo deny --manifest-path contracts/aegis-anchor/Cargo.toml check advisories
+        run: cargo deny --manifest-path contracts/aegis-anchor/Cargo.toml check
       - name: cargo llvm-cov (summary)
         run: cargo llvm-cov --manifest-path rust/Cargo.toml --summary-only
       # Bounded mutation slice: the full kernel lists 1,229

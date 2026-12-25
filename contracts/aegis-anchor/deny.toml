@@ -1,5 +1,10 @@
 # cargo-deny policy for the aegis-anchor Soroban contract.
-# Run: cargo deny --manifest-path contracts/aegis-anchor/Cargo.toml check advisories
+# Run: cargo deny --manifest-path contracts/aegis-anchor/Cargo.toml check
+# (full check: advisories, licenses, bans, sources — all on the
+# wasm32v1-none graph below; gated in CI rust-tools and weekly in
+# rust-security.yml. The full lockfile, host crates included, is
+# separately gated by cargo audit with exactly the two known
+# host-only advisory IDs ignored; see docs/TOOLS.md.)
 #
 # The shipped artifact is the wasm32v1-none build; the graph is
 # restricted to that target. soroban-sdk pulls soroban-env-host only

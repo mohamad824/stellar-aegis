@@ -5,7 +5,7 @@
 // or cross-origin operation pagination all yield UNKNOWN-style
 // non-proof, never a settlement — and hands the structured evidence
 // to the guard, which validates it against the reservation itself.
-import { HORIZON } from '../horizon.mjs';
+import { HORIZON, fetchWithTimeout, HORIZON_UNAVAILABLE_LABEL } from '../horizon.mjs';
 import { normalizeAssetLabel, HASH_RE } from './settlement-evidence.mjs';
 
 export const HORIZON_URLS = { public: 'https://horizon.stellar.org', testnet: 'https://horizon-testnet.stellar.org' };
@@ -50,8 +50,6 @@ export function verifySettlement(payout, tx, operations, operationIndex = null) 
     matches: matches.length, hash: tx.hash, ledger: tx.ledger };
 }
 
-const timeoutSignal = ms => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout)
-  ? AbortSignal.timeout(ms) : undefined;
 
 // Fetch structured ledger evidence for one transaction hash.
 // Returns {ok:true, evidence} or {ok:false, outcome, detail} where
@@ -69,21 +67,23 @@ export async function fetchLedgerEvidence(hash, {
   const wantHash = String(hash).toLowerCase();
   const get = async url => {
     let res;
-    try { res = await fetchFn(url, { signal: timeoutSignal(timeoutMs) }); }
+    try { res = await fetchWithTimeout(fetchFn, url, { timeoutMs }); }
     catch (e) {
-      const timedOut = e?.name === 'TimeoutError' || e?.name === 'AbortError';
+      const timedOut = e?.name === 'TimeoutError' || e?.name === 'AbortError' || e?.code === 'horizon_timeout';
       return { error: timedOut ? 'horizon_timeout' : 'horizon_unreachable',
-        detail: timedOut ? 'Horizon request timed out; outcome UNKNOWN — never settle or reissue.'
-          : 'Horizon unreachable; outcome UNKNOWN — never settle or reissue.' };
+        label: HORIZON_UNAVAILABLE_LABEL, stale: true,
+        detail: timedOut ? `${HORIZON_UNAVAILABLE_LABEL}: Horizon request timed out; outcome UNKNOWN, no data substituted — never settle or reissue.`
+          : `${HORIZON_UNAVAILABLE_LABEL}: Horizon unreachable; outcome UNKNOWN, no data substituted — never settle or reissue.` };
     }
     if (res.status === 404) return { error: 'not_found', detail: 'Transaction not found on Horizon.' };
     if (!res.ok) return { error: 'horizon_error', status: res.status,
-      detail: `Horizon HTTP ${res.status}; outcome UNKNOWN.` };
+      label: HORIZON_UNAVAILABLE_LABEL, stale: true,
+      detail: `${HORIZON_UNAVAILABLE_LABEL}: Horizon HTTP ${res.status}; outcome UNKNOWN, no data substituted.` };
     try { return { json: await res.json() }; }
     catch { return { error: 'malformed_evidence', detail: 'Horizon returned unparsable JSON.' }; }
   };
   const txR = await get(`${base}/transactions/${wantHash}`);
-  if (txR.error) return { ok: false, outcome: txR.error, status: txR.status ?? null, detail: txR.detail };
+  if (txR.error) return { ok: false, outcome: txR.error, status: txR.status ?? null, label: txR.label ?? null, stale: txR.stale ?? false, detail: txR.detail };
   const tx = txR.json;
   if ((tx.hash || '').toLowerCase() !== wantHash)
     return { ok: false, outcome: 'hash_mismatch',
@@ -100,7 +100,8 @@ export async function fetchLedgerEvidence(hash, {
         detail: `Operation list exceeds ${maxOperationPages} pages; refusing partial evidence.` };
     const r = await get(url);
     if (r.error) return { ok: false, outcome: r.error === 'not_found' ? 'partial_evidence' : r.error,
-      status: r.status ?? null, detail: `Operations fetch failed (${r.detail}) Partial evidence never settles.` };
+      status: r.status ?? null, label: r.label ?? null, stale: r.stale ?? false,
+      detail: `Operations fetch failed (${r.detail}) Partial evidence never settles.` };
     const records = r.json?._embedded?.records;
     if (!Array.isArray(records))
       return { ok: false, outcome: 'partial_evidence', detail: 'Operations page has no records array.' };

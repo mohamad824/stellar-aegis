@@ -1,7 +1,7 @@
 // Stellar SettleBack — Autonomous Payment Recovery & Reconciliation
 // Infrastructure. Independent layer beside SDP/wallets/x402 facilitators,
 // not a replacement for SDP. Individual + mass scope, same six engines.
-export { HORIZON, NETWORK, fetchTx, fetchAccount, sequencesFor, fetchAccountStates, fetchAccountEvidence } from './horizon.mjs';
+export { HORIZON, NETWORK, HORIZON_TIMEOUT_MS, HORIZON_UNAVAILABLE_LABEL, fetchWithTimeout, probeHorizon, fetchTx, fetchAccount, sequencesFor, fetchAccountStates, fetchAccountEvidence } from './horizon.mjs';
 export { classifyTxStatus, detectTx, detectRetryStorms } from './engines/detector.mjs';
 export { classify, failureFamily, isPayoutRelevantRaw, payoutBreakdown, PAYOUT_FAMILIES, PAYOUT_CLASSES, PAYOUT_DEFINITION, EXPLAIN, decodeResultCodes, diagnoseTx, scanRecent } from './engines/root-cause.mjs';
 export { recoveryPlan, reportMarkdown, buildUnsigned, assetFromLabel, validatePlanSequences, verifyBeforeSigning } from './engines/planner.mjs';

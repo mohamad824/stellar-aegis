@@ -19,3 +19,16 @@ jobs:
         with: { tool: 'cargo-audit,cargo-deny' }
       - run: cargo audit --file rust/Cargo.lock
       - run: cargo deny --manifest-path rust/Cargo.toml check
+      # Weekly re-scan of the Soroban contract against fresh
+      # RustSec data even when nothing was pushed: a new advisory
+      # on an unchanged lockfile must surface here, not only on
+      # the next push/PR. The two --ignore IDs are the known
+      # host/test-only findings (RUSTSEC-2026-0387,
+      # RUSTSEC-2026-0620; absent from the deployed
+      # wasm32v1-none graph, see contracts/aegis-anchor/deny.toml
+      # and docs/TOOLS.md). The cargo-deny run re-proves that
+      # absence on the shipped graph every week.
+      - run: >-
+          cargo audit --file contracts/aegis-anchor/Cargo.lock
+          --ignore RUSTSEC-2026-0387 --ignore RUSTSEC-2026-0620
+      - run: cargo deny --manifest-path contracts/aegis-anchor/Cargo.toml check

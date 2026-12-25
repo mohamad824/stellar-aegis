@@ -34,16 +34,23 @@ ${formatDistributed2Markdown(sweep)}
 
 ${formatSentinelOutcomesMarkdown(outcomes)}
 
-## Reading the two known trade-offs
+## Reading the trade-offs
 
 - \`stale_replica\` HELD_SAFE in every sweep run is the correct
   outcome: when only stale/divergent standbys survive, promoting
   nobody is the safety property, and held intents are not lost.
-- \`benign_payroll_burst_after_quiet_baseline\` false-HOLDs in every
-  variant: a legitimate payroll burst and a compromised-key burst are
-  indistinguishable on timing alone, so Sentinel holds both. The
-  operator cost is one review; the alternative (allow bursts) is the
-  dangerous false ALLOW this benchmark gates at zero.
+- \`benign_payroll_burst_after_quiet_baseline\` ALLOWs in every
+  variant via the dispersed-payroll shape exemption: rate alone
+  cannot separate payroll from a compromised-key burst, so the
+  velocity rules also check recipient dispersion, baseline-known
+  recipients, and amount scale vs baseline. The paired
+  \`attack_velocity_burst\` (one recipient, far larger amounts, same
+  timing/baseline) still HOLDs in every variant, as do dispersed-
+  large, concentrated-small, new-recipient, and sustained shapes
+  (regression tests in test/sentinel2.test.mjs). Residual risk,
+  stated plainly: a burst mimicking the payroll shape inside the
+  exemption caps is not velocity-HELD; the caps bound per-payment
+  (<=3x baseline max) and window-total (<=6x baseline total) scale.
 `;
 
 console.log(md);

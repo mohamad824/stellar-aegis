@@ -17,6 +17,7 @@ const C = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGO6V';
 const D = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJXFF';
 const E = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL7NV';
 const F = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANHUF';
+const G = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
 
 const ev = (over = {}) => ({
   id: 'pay-1', sender: A, destination: B, asset: 'XLM', amount: '5.0000000',
@@ -48,11 +49,13 @@ test('sentinel2 velocity anomaly: burst vs own baseline, explainable evidence', 
     id: `base-${i}`, destination: [B, C, D][i % 3], amount: `${i + 1}`,
     memo: `base-${i}`, idempotencyKey: `bk-${i}`,
     atMs: NOW - 3_500_000 + i * 500_000 }));
-  // Burst: 8 payments inside one minute, far above baseline rate.
+  // Burst: 8 payments inside one minute to ONE recipient at amounts
+  // far above baseline scale — the drain shape. (The dispersed,
+  // baseline-scale payroll shape ALLOWs; see the payroll-shape test.)
   const burst = Array.from({ length: 8 }, (_, i) => ev({
-    id: `burst-${i}`, destination: [B, C, D, E][i % 4], amount: `${10 + i}`,
+    id: `burst-${i}`, destination: B, amount: `${50 + i}`,
     memo: `burst-${i}`, idempotencyKey: `burst-k-${i}`,
-    atMs: NOW + i * 5000 }));
+    atMs: NOW + i * 4000 }));
   const r = evaluateSentinel2([...baseline, ...burst],
     { nowMs: NOW + 60_000, basePolicy: FRESH });
   assert.equal(r.decision, 'HOLD', explainSentinel2(r));
@@ -68,6 +71,76 @@ test('sentinel2 velocity anomaly: burst vs own baseline, explainable evidence', 
   const noBaseline = evaluateSentinel2(burst,
     { nowMs: NOW + 60_000, basePolicy: FRESH });
   assert.equal(signal(noBaseline, 'VELOCITY_ANOMALY'), undefined);
+});
+
+test('sentinel2 payroll shape: dispersed baseline-scale burst ALLOWs, drain shapes HOLD', () => {
+  // Same quiet baseline as the outcomes corpus: 6 payments (1..6 XLM)
+  // to B/C/D over the preceding hour.
+  const baseline = Array.from({ length: 6 }, (_, i) => ev({
+    id: `qb-${i}`, destination: [B, C, D][i % 3], amount: `${i + 1}`,
+    memo: `base-${i}`, idempotencyKey: `qb-k-${i}`,
+    atMs: NOW - 3_500_000 + i * 500_000 }));
+  const burst = (dests, amounts, stepMs = 5000) => amounts.map((amount, i) => ev({
+    id: `pb-${i}`, destination: dests[i % dests.length], amount: `${amount}`,
+    memo: `payroll-${i}`, idempotencyKey: `pb-k-${i}`,
+    atMs: NOW + i * stepMs }));
+  const run = (events, over = {}) => evaluateSentinel2(events,
+    { nowMs: NOW + 60_000, basePolicy: FRESH, ...over });
+
+  // Normal payroll burst: 8 payments 10..17 XLM over 5 recipients
+  // (mostly baseline-known) inside a minute. Rate is anomalous, shape
+  // is payroll: ALLOW, no velocity signal.
+  const payroll = run([...baseline,
+    ...burst([B, C, D, E, F], [10, 11, 12, 13, 14, 15, 16, 17])]);
+  assert.equal(payroll.decision, 'ALLOW', explainSentinel2(payroll));
+  assert.equal(signal(payroll, 'VELOCITY_ANOMALY'), undefined);
+  assert.equal(signal(payroll, 'VELOCITY_AMOUNT_ANOMALY'), undefined);
+
+  // Exemption is a policy knob: disabling it holds the same payroll.
+  const held = run([...baseline,
+    ...burst([B, C, D, E, F], [10, 11, 12, 13, 14, 15, 16, 17])],
+    { velocityPayrollExemption: false });
+  assert.equal(held.decision, 'HOLD');
+  assert.ok(signal(held, 'VELOCITY_ANOMALY'));
+
+  // Every near-miss shape still HOLDs on a velocity rule:
+  const shapes = {
+    // Concentrated on one recipient, payroll-scale amounts.
+    concentrated: burst([B], [10, 11, 12, 13, 14, 15, 16, 17]),
+    // Dispersed, but amounts far above baseline scale (drain split
+    // across recipients does not become payroll).
+    dispersedLarge: burst([B, C, D, E, F], [50, 51, 52, 53, 54, 55, 56, 57]),
+    // Dispersed at payroll amounts, but mostly to recipients the
+    // baseline never paid (fan-out to new accounts).
+    newRecipients: burst([E, F, G, B, E, F, G, E],
+      [10, 11, 12, 13, 14, 15, 16, 17]),
+    // Payroll-shaped prefix that keeps going: window total passes
+    // 6x the whole baseline-hour total, so a later window HOLDs.
+    sustained: burst([B, C, D, E, F],
+      Array.from({ length: 20 }, () => 17), 2500),
+  };
+  for (const [name, events] of Object.entries(shapes)) {
+    const r = run([...baseline, ...events]);
+    assert.equal(r.decision, 'HOLD', `${name}: ${explainSentinel2(r)}`);
+    assert.ok(signal(r, 'VELOCITY_ANOMALY')
+      || signal(r, 'VELOCITY_AMOUNT_ANOMALY'), name);
+    // HOLD evidence shows the shape stats that failed the exemption.
+    const s = signal(r, 'VELOCITY_ANOMALY')
+      || signal(r, 'VELOCITY_AMOUNT_ANOMALY');
+    assert.equal(typeof s.evidence.payrollShape.distinctDestinations,
+      'number', name);
+  }
+  // Concentrated shape: exemption fails on dispersion, visibly.
+  const conc = run([...baseline, ...shapes.concentrated]);
+  assert.equal(signal(conc, 'VELOCITY_ANOMALY')
+    .evidence.payrollShape.distinctDestinations, 1);
+
+  // Malformed exemption policy fails closed, never ALLOW.
+  const bad = run([...baseline,
+    ...burst([B, C, D, E, F], [10, 11, 12, 13, 14, 15, 16, 17])],
+    { velocityPayrollMaxPaymentFactor: 0 });
+  assert.equal(bad.decision, 'UNKNOWN');
+  assert.ok(codes(bad).includes('SENTINEL2_INVALID_POLICY'));
 });
 
 test('sentinel2 settlement pattern: regular identical settlements + fan-in + before-proposal', () => {

@@ -1,7 +1,7 @@
 // Engine 1 — Failure Detector. A submitted payment is settled, failed
 // on-chain, expired-never-landed, or UNCERTAIN (not found, timebounds alive).
 // Uncertain is never called safe-to-retry: the original may still land.
-import { HORIZON } from '../horizon.mjs';
+import { HORIZON, fetchWithTimeout, HORIZON_UNAVAILABLE_LABEL } from '../horizon.mjs';
 export function classifyTxStatus({ record, submittedAt, maxTime, now = new Date() }) {
   // `state` is the explicit submission state (see submission-state.mjs):
   // settled=CONFIRMED, failed/expired=FAILED, not-found with live
@@ -17,11 +17,26 @@ export function classifyTxStatus({ record, submittedAt, maxTime, now = new Date(
     safeToRetry: false,
     detail: `Not found on Horizon${age} and timebounds not yet expired. It may still land. DO NOT retry yet — wait for expiry or on-chain proof, then re-check.` };
 }
-export async function detectTx(hash, { submittedAt, maxTime, fetchFn = fetch } = {}) {
-  const r = await fetchFn(`${HORIZON}/transactions/${hash}`);
-  if (r.status === 404) return { hash, ...classifyTxStatus({ record: null, submittedAt, maxTime }) };
-  if (!r.ok) throw new Error(`Horizon ${r.status}`);
-  return { hash, ...classifyTxStatus({ record: await r.json(), submittedAt, maxTime }) };
+export async function detectTx(hash, { submittedAt, maxTime, fetchFn = fetch, timeoutMs = 8000 } = {}) {
+  let r;
+  try {
+    r = await fetchWithTimeout(fetchFn, `${HORIZON}/transactions/${hash}`, { timeoutMs });
+  } catch (e) {
+    // Slow/unreachable Horizon: UNKNOWN with an honest unavailable
+    // label — no substituted record, never safe to retry/reissue.
+    return { hash, status: 'uncertain_held', state: 'UNKNOWN', safeToRetry: false,
+      evidenceStatus: 'unavailable', label: HORIZON_UNAVAILABLE_LABEL, stale: true,
+      outcome: e?.code === 'horizon_timeout' ? 'horizon_timeout' : 'horizon_unreachable',
+      detail: `${HORIZON_UNAVAILABLE_LABEL}: Horizon did not answer within ${timeoutMs}ms or is unreachable; outcome UNKNOWN, no data substituted. DO NOT retry/reissue.` };
+  }
+  if (r.status === 404) return { hash, evidenceStatus: 'missing', stale: false,
+    ...classifyTxStatus({ record: null, submittedAt, maxTime }) };
+  if (!r.ok) return { hash, status: 'uncertain_held', state: 'UNKNOWN', safeToRetry: false,
+    evidenceStatus: 'unavailable', label: HORIZON_UNAVAILABLE_LABEL, stale: true,
+    outcome: 'horizon_error',
+    detail: `${HORIZON_UNAVAILABLE_LABEL}: Horizon HTTP ${r.status}; outcome UNKNOWN, no data substituted. DO NOT retry/reissue.` };
+  return { hash, evidenceStatus: 'fresh', stale: false,
+    ...classifyTxStatus({ record: await r.json(), submittedAt, maxTime }) };
 }
 export function detectRetryStorms(failedPayments, { threshold = 3 } = {}) {
   const groups = new Map();

@@ -84,12 +84,34 @@ mutations) remains the broad mutation gate.
   "wasm"))` host/test-only dependencies — the deployed
   wasm32v1-none artifact does not link them, proven by
   `cargo deny --manifest-path contracts/aegis-anchor/Cargo.toml
-  check advisories` (graph restricted to wasm32v1-none in
-  `contracts/aegis-anchor/deny.toml`, gated in CI rust-tools).
+  check` (graph restricted to wasm32v1-none in
+  `contracts/aegis-anchor/deny.toml`; full advisories/licenses/
+  bans/sources check, gated in CI rust-tools) and by
+  `cargo tree --locked --target wasm32v1-none` listing neither
+  crate (nor soroban-env-host/ed25519-dalek/elliptic-curve).
   Residual exposure is host unit-test code only, on stable Rust
   without AVX-512 cfg (the curve25519-dalek advisory workaround).
-  Re-check on every soroban-sdk release; Dependabot watches
-  `/contracts/aegis-anchor`.
+  **Monitoring (canonical record for this finding; other docs
+  point here):** Dependabot proposes weekly (Monday) cargo
+  updates for `/contracts/aegis-anchor` (`.github/dependabot.yml`;
+  PRs only, nothing auto-merges). CI `dependency-audit` runs
+  `cargo audit` on the contract lockfile ignoring exactly
+  RUSTSEC-2026-0387 and RUSTSEC-2026-0620, so any *new* advisory
+  fails the build; `rust-security.yml` repeats that audit plus
+  the wasm-graph cargo-deny weekly (Mon 03:23 UTC) so a fresh
+  RustSec entry surfaces even with no push. Upstream watch:
+  soroban-env-host's elliptic-curve (crypto-bigint ≥0.7.6 needs
+  a newer elliptic-curve than 0.13) and ed25519-dalek
+  (curve25519-dalek ≥5.1.0 needs ed25519-dalek >2.2) — i.e. a
+  soroban-sdk release whose env-host drops both pins.
+  **Exit criteria:** on every soroban-sdk bump (Dependabot PR or
+  manual), run plain `cargo audit --file
+  contracts/aegis-anchor/Cargo.lock` with no ignores; when it
+  passes, delete both `--ignore` flags from `ci.yml` and
+  `rust-security.yml` in the same change and close this finding.
+  Never add a third `--ignore` without the same wasm-absence
+  proof (cargo tree + cargo-deny on the wasm32v1-none graph)
+  recorded here.
 - `cargo audit` yanked-check timed out against the VM registry
   mirror; `--no-yanked` was used locally. CI runs plain
   `cargo audit` (yanked check included) on GitHub runners.

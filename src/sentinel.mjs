@@ -960,6 +960,22 @@ export const DEFAULT_SENTINEL2_POLICY = Object.freeze({
   velocityAnomalyFactor: 3,          // observed >= factor x expected
   velocityAnomalyMinCount: 5,        // ...and at least this many events
   velocityAnomalyMinBaselineCount: 3,// baseline must exist to call it anomaly
+  // Dispersed-payroll shape exemption for the two velocity rules: a
+  // burst that is spread over many recipients, mostly recipients the
+  // baseline already paid, with no single payment or window total far
+  // beyond baseline scale, is normal payroll after a quiet baseline,
+  // not a drain. A concentrated burst, a large-amount burst, or a
+  // fan-out to mostly new recipients never qualifies. Residual risk,
+  // stated plainly: a compromised key mimicking this exact shape
+  // inside these caps is not velocity-HELD; the caps bound what such
+  // a window can move relative to baseline (per payment and total).
+  // Set velocityPayrollExemption:false to hold every burst again.
+  velocityPayrollExemption: true,
+  velocityPayrollMinDistinctDestinations: 4,
+  velocityPayrollMaxDestinationShareBps: 4000,   // no recipient > 40% of window
+  velocityPayrollMinKnownDestinationShareBps: 5000, // >= 50% to baseline recipients
+  velocityPayrollMaxPaymentFactor: 3,   // vs largest baseline single payment
+  velocityPayrollMaxWindowTotalFactor: 6, // vs whole baseline-window total
   // Settlement pattern.
   settlementPatternMinCount: 4,
   settlementRegularityMaxCvBps: 500, // interval stddev/mean <= 5%
@@ -998,6 +1014,17 @@ function resolvePolicy2(input) {
   if (!(typeof p.velocityAnomalyFactor === 'number'
       && Number.isFinite(p.velocityAnomalyFactor) && p.velocityAnomalyFactor > 1))
     errors.push('policy.velocityAnomalyFactor must be a number > 1');
+  intAtLeast('velocityPayrollMinDistinctDestinations', 2);
+  for (const name of ['velocityPayrollMaxDestinationShareBps',
+      'velocityPayrollMinKnownDestinationShareBps'])
+    if (!Number.isSafeInteger(p[name]) || p[name] < 0 || p[name] > 10000)
+      errors.push(`policy.${name} must be an integer in 0..10000`);
+  for (const name of ['velocityPayrollMaxPaymentFactor',
+      'velocityPayrollMaxWindowTotalFactor'])
+    if (!(typeof p[name] === 'number' && Number.isFinite(p[name]) && p[name] > 0))
+      errors.push(`policy.${name} must be a number > 0`);
+  if (typeof p.velocityPayrollExemption !== 'boolean')
+    errors.push('policy.velocityPayrollExemption must be a boolean');
   if (!Number.isSafeInteger(p.settlementRegularityMaxCvBps)
       || p.settlementRegularityMaxCvBps < 0 || p.settlementRegularityMaxCvBps > 10000)
     errors.push('policy.settlementRegularityMaxCvBps must be an integer in 0..10000');
@@ -1185,6 +1212,70 @@ export function evaluateSentinel2(events, options = {}) {
     list.sort((a, b) => a.record.atMs - b.record.atMs || a.index - b.index);
 
   // ---- 1. Velocity anomaly window (rate vs own baseline) ----
+  // Dispersed-payroll shape of one candidate window vs its baseline.
+  // Timing/rate alone cannot tell payroll from a compromised-key
+  // burst; recipient dispersion, known recipients, and amount scale
+  // vs baseline can tell the corpus shapes apart. Every condition
+  // must hold, on complete evidence (one asset, every destination
+  // and amount present); anything missing or mixed fails closed and
+  // the velocity rules fire as before. Stats are returned either way
+  // so a HOLD explains why the window was not payroll-shaped.
+  const payrollShape = (inWindow, baseline) => {
+    const destCounts = new Map();
+    let knownCount = 0, windowTotal = 0n, windowMaxPayment = 0n;
+    let baselineTotal = 0n, baselineMaxPayment = 0n, complete = true;
+    const baselineDestinations = new Set(
+      baseline.map(v => v.record.destination).filter(Boolean));
+    const assets = new Set();
+    for (const v of baseline) {
+      assets.add(v.record.asset);
+      if (!v.record.amountStroops) { complete = false; continue; }
+      const amount = BigInt(v.record.amountStroops);
+      baselineTotal += amount;
+      if (amount > baselineMaxPayment) baselineMaxPayment = amount;
+    }
+    for (const v of inWindow) {
+      assets.add(v.record.asset);
+      if (!v.record.destination || !v.record.amountStroops) {
+        complete = false; continue;
+      }
+      destCounts.set(v.record.destination,
+        (destCounts.get(v.record.destination) || 0) + 1);
+      if (baselineDestinations.has(v.record.destination)) knownCount++;
+      const amount = BigInt(v.record.amountStroops);
+      windowTotal += amount;
+      if (amount > windowMaxPayment) windowMaxPayment = amount;
+    }
+    const distinctDestinations = destCounts.size;
+    const maxDestinationCount = distinctDestinations
+      ? Math.max(...destCounts.values()) : 0;
+    const shareBps = n => (inWindow.length
+      ? Math.round((n * 10000) / inWindow.length) : 0);
+    const stats = {
+      distinctDestinations,
+      maxDestinationShareBps: shareBps(maxDestinationCount),
+      knownDestinationShareBps: shareBps(knownCount),
+      windowMaxPaymentStroops: windowMaxPayment.toString(),
+      baselineMaxPaymentStroops: baselineMaxPayment.toString(),
+      windowTotalStroops: windowTotal.toString(),
+      baselineTotalStroops: baselineTotal.toString(),
+    };
+    const factorOk = (value, factor, cap) =>
+      value * 1000n <= BigInt(Math.round(factor * 1000)) * cap;
+    const exempt = p.velocityPayrollExemption && complete
+      && assets.size === 1 && !assets.has(null)
+      && baselineTotal > 0n && baselineMaxPayment > 0n
+      && distinctDestinations >= p.velocityPayrollMinDistinctDestinations
+      && maxDestinationCount * 10000
+        <= p.velocityPayrollMaxDestinationShareBps * inWindow.length
+      && knownCount * 10000
+        >= p.velocityPayrollMinKnownDestinationShareBps * inWindow.length
+      && factorOk(windowMaxPayment, p.velocityPayrollMaxPaymentFactor,
+        baselineMaxPayment)
+      && factorOk(windowTotal, p.velocityPayrollMaxWindowTotalFactor,
+        baselineTotal);
+    return { exempt, stats };
+  };
   for (const [sender, list] of [...bySender.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     let reportedCount = false, reportedAmount = false;
     for (let right = 0; right < list.length; right++) {
@@ -1196,7 +1287,10 @@ export function evaluateSentinel2(events, options = {}) {
       if (baseline.length < p.velocityAnomalyMinBaselineCount) continue;
       const scale = p.velocityAnomalyWindowMs / p.velocityBaselineWindowMs;
       const expectedCount = baseline.length * scale;
-      if (!reportedCount && inWindow.length >= p.velocityAnomalyMinCount
+      // Payroll-shaped windows are exempt from both velocity rules;
+      // scanning continues, so a later non-payroll window still HOLDs.
+      const shape = payrollShape(inWindow, baseline);
+      if (!shape.exempt && !reportedCount && inWindow.length >= p.velocityAnomalyMinCount
           && inWindow.length >= p.velocityAnomalyFactor * Math.max(expectedCount, 1)) {
         reportedCount = true;
         add('VELOCITY_ANOMALY', inWindow,
@@ -1211,7 +1305,8 @@ export function evaluateSentinel2(events, options = {}) {
             minCount: p.velocityAnomalyMinCount,
             windowStartMs: windowStart, windowEndMs: endMs,
             velocityAnomalyWindowMs: p.velocityAnomalyWindowMs,
-            velocityBaselineWindowMs: p.velocityBaselineWindowMs });
+            velocityBaselineWindowMs: p.velocityBaselineWindowMs,
+            payrollShape: shape.stats });
       }
       const sum = vs => vs.reduce((s, v) => s + (v.record.amountStroops
         ? BigInt(v.record.amountStroops) : 0n), 0n);
@@ -1219,7 +1314,7 @@ export function evaluateSentinel2(events, options = {}) {
       // Compare in BigInt: window >= factor * baseline * windowMs/baselineMs
       // <=> window * baselineMs * 1000 >= factorMilli * baseline * windowMs.
       const factorMilli = BigInt(Math.round(p.velocityAnomalyFactor * 1000));
-      if (!reportedAmount && inWindow.length >= p.velocityAnomalyMinCount
+      if (!shape.exempt && !reportedAmount && inWindow.length >= p.velocityAnomalyMinCount
           && baselineStroops > 0n
           && windowStroops * BigInt(p.velocityBaselineWindowMs) * 1000n
             >= factorMilli * baselineStroops * BigInt(p.velocityAnomalyWindowMs)
@@ -1236,7 +1331,8 @@ export function evaluateSentinel2(events, options = {}) {
             factorThreshold: p.velocityAnomalyFactor,
             windowStartMs: windowStart, windowEndMs: endMs,
             velocityAnomalyWindowMs: p.velocityAnomalyWindowMs,
-            velocityBaselineWindowMs: p.velocityBaselineWindowMs });
+            velocityBaselineWindowMs: p.velocityBaselineWindowMs,
+            payrollShape: shape.stats });
       }
       if (reportedCount && reportedAmount) break;
     }
