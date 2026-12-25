@@ -1,0 +1,124 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stellar Praesidium — Judge Page</title>
+<style>
+:root{--bg:#070b18;--card:#111833;--line:#27336b;--fg:#e9edfb;--mut:#9aa7cc;--acc:#6ee7a0;--acc2:#8ab4ff;--warn:#ffd166}
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fg);margin:0;background:var(--bg)}
+main{max-width:960px;margin:auto;padding:36px 24px 56px}
+h1{font-size:40px;margin:0 0 6px}.tag{color:var(--acc);font-size:20px;font-weight:650}
+h2{font-size:23px;margin:34px 0 8px}p,li{color:var(--mut);line-height:1.6;max-width:78ch}
+b,code{color:var(--fg)}a{color:var(--acc2)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0}
+pre{background:#0a0f24;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;color:var(--fg)}
+.warn{color:var(--warn)}
+</style></head><body><main>
+<h1>Stellar Praesidium</h1>
+<p class="tag">Secure Every Payment. Recover Every Failure.</p>
+<p>Payment assurance infrastructure beside the signer. Praesidium
+<b>never holds keys, never signs, never submits, never custodies</b> —
+it validates, reserves exactly-once, hands off unsigned XDR, recovers
+uncertain outcomes from ledger proof, and seals verifiable evidence.</p>
+
+<h2>The problem</h2>
+<p>Stellar payments fail in ways senders discover too late: missing
+trustlines, look-alike issuers, insufficient balance, frozen assets —
+and the dangerous case, a timeout where nobody knows whether the
+payment landed. Blind retry can pay twice; doing nothing strands the
+recipient. Batch payout operators and AI agents that pay (x402/MPP)
+need a fail-closed answer before signing and a safe recovery path
+after an UNKNOWN outcome.</p>
+
+<h2>Why Stellar</h2>
+<p>Stellar is built for payments: fast finality, low fees, issued
+assets with trustlines and authorization flags, claimable balances,
+and Soroban contracts. Those same features create the failure modes
+above — trustline/issuer checks are Stellar-specific, and Soroban
+lets evidence heads be anchored on-chain. Praesidium is the assurance
+layer beside SDP, wallets and x402 facilitators, not a replacement.</p>
+
+<h2>Architecture</h2>
+<div class="card"><ul>
+<li><b>Praesidium Validate</b> — GO / RISKY / WILL FAIL verdicts with
+reasons, repair plans as unsigned XDR per signer, Sentinel policy
+firewall (false ALLOW 0 on the adversarial corpus).</li>
+<li><b>Praesidium Execute</b> — exactly-once reservation
+(PostgreSQL-transactional Duplicate Guard), authenticated approval
+bound to the transaction fingerprint, signing gate that rejects any
+altered XDR. Handoff is unsigned; the operator's signer decides.</li>
+<li><b>Praesidium Recover</b> — UNKNOWN is investigated by hash,
+never blind-retried; reissue only on an allowlist of proven failure
+classes; persistent recovery autopilot, dual-Horizon corroboration
+(disagreement = UNKNOWN, fail-closed).</li>
+<li><b>Praesidium Verify</b> — hash-chained receipts, Ed25519 signed
+proof certificates, Soroban evidence anchor, and a separate
+pure-Python verifier that shares no code with the main implementation.</li>
+</ul></div>
+
+<h2>What is different</h2>
+<ul>
+<li>One closed loop — validate → reserve → recover → prove — for batch
+payout operators, not only agent spending caps.</li>
+<li>Rust decision kernel with JS parity (10,000 vectors; 100,000
+differential vectors, zero mismatch, operator-run).</li>
+<li>Evidence a judge can check without trusting the author: separate
+verifier, blind seed cases with a seed the author never saw, signed
+JSON report against a pinned stable issuer key.</li>
+<li>Physical two-VM chaos PASS (duplicate=0, lostAcked=0) — with the
+limit stated plainly below.</li>
+</ul>
+
+<h2>Reproduce it yourself (one command)</h2>
+<pre>git clone https://github.com/mohamad824/stellar-praesidium
+cd stellar-praesidium &amp;&amp; ./verify.sh</pre>
+<p>Requirements: <code>python3</code> ≥ 3.9, standard library only.
+No install, no network, no secret, no account, no personal
+configuration. Expected: evidence bundle, signed certificate and
+recovery/failover evidence PASS; adversarial <b>10/10 suites
+(79 checks)</b> PASS; blind seed cases 80/80 PASS; a SUMMARY table,
+the exact commit hash, signed <code>reports/rivf-report.json</code>,
+and <code>RESULT: PASS</code> with exit 0. Any FAIL is a finding —
+publish it as-is.</p>
+<p>Try your own attacks afterwards: mutate any fixture field, reseal
+a receipt with a false claim, sign a certificate with your own key,
+present a forked bundle against the anchored head, or run
+<code>RIVF_SEED=&lt;your-seed&gt; ./verify.sh</code>. Instructions:
+<a href="https://github.com/mohamad824/stellar-praesidium/blob/main/independent-validation/README.md">independent-validation/README.md</a>.</p>
+
+<h2>Demo verification</h2>
+<ul>
+<li>Live demo: <a href="https://mohamad824.github.io/stellar-praesidium/">mohamad824.github.io/stellar-praesidium</a>
+— 60-second Validate → Execute (duplicate rejected) → Recover
+UNKNOWN → Verify flow.</li>
+<li>Judge path (offline, Node): <code>npm ci &amp;&amp; npm run judge:path</code> — 4/4 PASS.</li>
+<li>Testnet anchor read-back and judge E2E evidence are linked from
+<a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/JUDGE-BRIEFING.md">docs/JUDGE-BRIEFING.md</a>.</li>
+<li>Signed report check:
+<code>python3 independent-validation/verifier/independent-verifier/cli.py report independent-validation/reports/rivf-report.json --trusted-issuers independent-validation/trusted-issuers.json</code></li>
+</ul>
+
+<h2>Stable evidence identity</h2>
+<p>Committed reports are sealed by the stable operator issuer
+<code>praesidium-operator-2026</code>, public key
+<code>9a707ea542fa3e95058fdad3f26a3c3340d57e7b08fc93cf2cbaad748243337e</code>,
+pinned in <code>independent-validation/trusted-issuers.json</code>
+with rotation/revocation windows. The private key is never in the
+repository. <span class="warn">A signature proves integrity and
+origin relative to that key — never that the signed claims are
+true.</span> Rerunning <code>./verify.sh</code> is how claims are
+checked; a judge run without the operator key seals ephemerally and
+is labelled as such.</p>
+
+<h2>Honest limits</h2>
+<ul>
+<li><b>Pilot 0, independent reviewer 0, traction 0.</b> Everything so
+far is operator-run; your published run would be the first
+independent validation.</li>
+<li>Testnet only; not production-ready, not audited.</li>
+<li>Two-VM chaos is not production HA: chassis/AZ anti-affinity is
+not guaranteed by the runner provider.</li>
+<li>Signing authorization is in-process only; an operator signing
+outside Praesidium cannot be controlled by the application.</li>
+<li>A receipt is not proof of payment — the ledger transaction is;
+verify hashes on Horizon/explorer.</li>
+</ul>
+</main></body></html>

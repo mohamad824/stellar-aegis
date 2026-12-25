@@ -328,6 +328,56 @@ def verify_bundle(doc, now_ms, expected_head=None, expected_count=None,
                   ledgerEvidence=ledger_evidence)
 
 
+def _trusted_entry(trusted_issuers, issuer_id):
+    """Normalize a pinned issuer entry.
+
+    Accepted forms (pinned OUT-OF-BAND by the reader, never taken from
+    the evidence itself):
+      "issuerId": "<publicKeyHex>"                      (no window)
+      "issuerId": {"publicKeyHex": ..., "notBeforeMs": ...,
+                   "notAfterMs": ...,        # rotation boundary
+                   "revokedAtMs": ...,       # revocation time
+                   "compromisedSinceMs": ...}  # compromise window start
+    Returns (publicKeyHex|None, entry_dict). A signature proves
+    integrity relative to this key; it never proves the signed
+    claims are true -- rerun the tests to check claims.
+    """
+    raw = (trusted_issuers or {}).get(issuer_id)
+    if isinstance(raw, str):
+        return raw.lower(), {}
+    if isinstance(raw, dict):
+        pub = raw.get("publicKeyHex")
+        return (pub.lower() if isinstance(pub, str) else None), raw
+    return None, {}
+
+
+def _issuer_window_errors(entry, issued_ms):
+    """Rotation/revocation windows judged at issuance time.
+
+    Pre-rotation documents keep verifying; old-key use after the
+    rotation boundary (notAfterMs) is rejected. Revocation rejects
+    issuance at/after compromisedSinceMs when known, else at/after
+    revokedAtMs. Missing/invalid issuance time fails closed when a
+    window is declared.
+    """
+    errors = []
+    bounded = any(entry.get(k) is not None for k in
+                  ("notBeforeMs", "notAfterMs", "revokedAtMs",
+                   "compromisedSinceMs"))
+    if bounded and not _is_int(issued_ms):
+        return ["ISSUER_WINDOW_UNCHECKABLE_NO_ISSUANCE_TIME"]
+    if _is_int(entry.get("notBeforeMs")) and issued_ms < entry["notBeforeMs"]:
+        errors.append("ISSUER_KEY_NOT_YET_VALID_AT_ISSUANCE")
+    if _is_int(entry.get("notAfterMs")) and issued_ms >= entry["notAfterMs"]:
+        errors.append("ISSUER_KEY_ROTATED_AWAY_BEFORE_ISSUANCE")
+    comp = entry.get("compromisedSinceMs")
+    if _is_int(comp) and issued_ms >= comp:
+        errors.append("ISSUER_KEY_REVOKED_COMPROMISE_WINDOW")
+    elif _is_int(entry.get("revokedAtMs")) and issued_ms >= entry["revokedAtMs"]:
+        errors.append("ISSUER_KEY_REVOKED_BEFORE_ISSUANCE")
+    return errors
+
+
 def verify_certificate(cert, trusted_issuers, now_ms):
     """Verify a signed proof certificate against PINNED issuer keys.
     A self-embedded key proves nothing: without pinned trust the
@@ -345,12 +395,16 @@ def verify_certificate(cert, trusted_issuers, now_ms):
     recomputed = hashlib.sha256(canonical_json(body).encode("utf-8")).hexdigest()
     if recomputed != digest:
         return {"result": "INVALID", "reasons": ["TAMPERED_DIGEST_MISMATCH"]}
-    trusted = (trusted_issuers or {}).get(cert.get("issuerId"))
+    trusted, entry = _trusted_entry(trusted_issuers, cert.get("issuerId"))
     if not trusted or not HEX64.match(trusted):
         return {"result": "INVALID", "reasons": ["TRUSTED_ISSUER_NOT_CONFIGURED"]}
+    issued = cert.get("issuedAtMs")
+    window = _issuer_window_errors(entry, issued if _is_int(issued) else now_ms)
+    if window:
+        return {"result": "INVALID", "reasons": window}
     if not isinstance(signature, dict) or signature.get("algorithm") != "Ed25519":
         return {"result": "INVALID", "reasons": ["UNSUPPORTED_SIGNATURE_ALGORITHM"]}
-    if signature.get("publicKeyHex") != trusted.lower():
+    if signature.get("publicKeyHex") != trusted:
         return {"result": "INVALID", "reasons": ["SIGNER_KEY_NOT_TRUSTED"]}
     sig_hex = signature.get("signatureHex") or ""
     if not re.fullmatch(r"[0-9a-f]{128}", sig_hex):
@@ -589,21 +643,24 @@ def verify_report(report, now_ms, max_age_ms=None, trusted_issuers=None):
         errors.append("missing Ed25519 signature (unsigned report rejected)")
     else:
         issuer = signature.get("issuerId")
-        trusted = (trusted_issuers or {}).get(issuer)
+        trusted, entry = _trusted_entry(trusted_issuers, issuer)
         if signature.get("algorithm") != "Ed25519":
             errors.append("unsupported signature algorithm")
-        elif not trusted or not HEX64.match(str(trusted).lower()):
+        elif not trusted or not HEX64.match(trusted):
             errors.append(
                 f"issuer {issuer!r} not pinned in trusted_issuers "
                 "(pin the issuer public key out-of-band)")
-        elif signature.get("publicKeyHex") != str(trusted).lower():
+        elif _issuer_window_errors(entry, report.get("generatedAtMs")):
+            errors.extend(_issuer_window_errors(
+                entry, report.get("generatedAtMs")))
+        elif signature.get("publicKeyHex") != trusted:
             errors.append("signer key is not the pinned issuer key "
                           "(re-sealed by a different key)")
         elif not re.fullmatch(r"[0-9a-f]{128}",
                               signature.get("signatureHex") or ""):
             errors.append("malformed signatureHex")
         elif not ed25519.verify(
-                bytes.fromhex(str(trusted).lower()),
+                bytes.fromhex(trusted),
                 report_signing_message(report),
                 bytes.fromhex(signature["signatureHex"])):
             errors.append("Ed25519 signature invalid")
@@ -619,4 +676,72 @@ def verify_report(report, now_ms, max_age_ms=None, trusted_issuers=None):
                 "errors": errors + ["report older than max_age_ms"]}
     status = "INVALID" if errors else "VERIFIED"
     return {"status": status, "ok": status == "VERIFIED", "errors": errors,
+            "disclaimer": DISCLAIMER}
+
+
+def verify_recovery_evidence(doc, now_ms):
+    """Verify a recovery/failover evidence bundle as one unit.
+
+    doc: {"fencing": {"entries": [...], "ackedIds": [...]},
+          "bundle": <evidence bundle>, "expectedHead": ...,
+          "expectedCount": ..., "expectedNetwork": ...}
+    Proves, from the exported evidence alone: acknowledged writes
+    are still present after recovery, duplicate settlement count is
+    0 (one ledger operation / idempotency key proves one payment),
+    no stale leader wrote after a newer epoch, leader changes only
+    with an epoch bump (fencing), and the receipt bundle verifies
+    against its anchored head. This is evidence verification, not a
+    production HA claim: the two-VM chaos run behind such a bundle
+    does not guarantee chassis/AZ anti-affinity or production
+    failover behaviour.
+    """
+    if not isinstance(doc, dict):
+        return {"status": "INVALID", "ok": False,
+                "errors": ["recovery evidence must be an object"],
+                "disclaimer": DISCLAIMER}
+    fencing = doc.get("fencing") or {}
+    f = verify_fencing_log(fencing.get("entries"),
+                           acked_ids=fencing.get("ackedIds"))
+    bundle = doc.get("bundle") or {}
+    b = verify_bundle(bundle, now_ms,
+                      expected_head=doc.get("expectedHead"),
+                      expected_count=doc.get("expectedCount"),
+                      expected_network=doc.get("expectedNetwork"))
+    seen_ops, seen_idem, duplicates = {}, {}, 0
+    acked_receipts = []
+    for entry in bundle.get("receipts") or []:
+        r = entry.get("receipt") or {} if isinstance(entry, dict) else {}
+        acked_receipts.append(r.get("paymentId"))
+        tx, op = r.get("transactionHash"), r.get("operationIndex")
+        if tx and _is_int(op):
+            key = f"{tx}:{op}"
+            if key in seen_ops and seen_ops[key] != r.get("paymentId"):
+                duplicates += 1
+            seen_ops[key] = r.get("paymentId")
+        if r.get("idempotencyKey"):
+            key = str(r.get("sender")) + "\n" + str(r["idempotencyKey"])
+            if key in seen_idem and seen_idem[key] != r.get("paymentId"):
+                duplicates += 1
+            seen_idem[key] = r.get("paymentId")
+    errors = list(f["errors"]) + list(b["errors"])
+    if duplicates:
+        errors.append(f"duplicate settlement count {duplicates} != 0")
+    # ackedIds in a recovery doc name acknowledged payments: the
+    # recovered bundle must still carry every one of them.
+    missing_payments = sorted(
+        set(fencing.get("ackedIds") or []) - set(acked_receipts))
+    if missing_payments:
+        errors.append(
+            f"acknowledged payments missing from recovered bundle: "
+            f"{missing_payments}")
+    status = "INVALID" if errors else (
+        "VERIFIED" if f["ok"] and b["ok"] else b["status"])
+    return {"status": status, "ok": status == "VERIFIED",
+            "errors": errors, "duplicateSettlement": duplicates,
+            "fencing": {"status": f["status"], "maxEpoch": f.get("maxEpoch"),
+                        "ackedPresent": f.get("ackedPresent")},
+            "bundle": {"status": b["status"], "count": b.get("count"),
+                       "headHash": b.get("headHash")},
+            "limit": "two-VM chaos evidence is not production HA; "
+                     "chassis/AZ anti-affinity not guaranteed",
             "disclaimer": DISCLAIMER}

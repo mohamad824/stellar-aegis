@@ -3,7 +3,7 @@
 Settlement proof must bind BOTH sources to the receipt's exact
 transactionHash and operationIndex: sources agreeing about some
 other transaction at the same ledger prove nothing here."""
-from _harness import Suite, formats, make_receipt, clone, NOW
+from _harness import Suite, formats, make_receipt, make_bundle, clone, NOW
 s = Suite("recovery-acked-write")
 log = [{"seq": i, "epoch": 1, "leader": "A", "writeId": f"w{i}", "acked": True} for i in range(3)]
 s.check("acked writes present after recovery", formats.verify_fencing_log(log, acked_ids=["w0", "w1", "w2"])["ok"])
@@ -44,4 +44,38 @@ s.check("unbound observations (no hash/op) stay UNKNOWN",
 no_op = [obs("sdf"), obs("lobstr")]; del no_op[1]["operationIndex"]
 s.check("missing operationIndex stays UNKNOWN",
         formats.verify_settlement_proof(r, no_op)["verdict"] == "UNKNOWN")
+
+# Recovery evidence bundle: acked writes + bundle + fencing as one unit.
+r2 = make_receipt(paymentId="pay-0002", idempotencyKey="adv-2",
+                  transactionHash="2" * 64, issuedAtMs=NOW - 500)
+bundle = make_bundle([r, r2])
+fence = [{"seq": 0, "epoch": 1, "leader": "A", "writeId": "pay-0001", "acked": True},
+         {"seq": 1, "epoch": 1, "leader": "A", "writeId": "pay-0002", "acked": True},
+         {"seq": 2, "epoch": 2, "leader": "B", "writeId": "pay-0003", "acked": False}]
+doc = {"fencing": {"entries": fence, "ackedIds": ["pay-0001", "pay-0002"]},
+       "bundle": bundle, "expectedHead": bundle["headDigest"],
+       "expectedCount": 2, "expectedNetwork": "testnet"}
+v = formats.verify_recovery_evidence(doc, NOW)
+s.check("recovery evidence bundle VERIFIED (acked present, dup=0)",
+        v["ok"] and v["duplicateSettlement"] == 0, str(v))
+stale = clone(doc); stale["fencing"]["entries"].append(
+    {"seq": 3, "epoch": 1, "leader": "A", "writeId": "pay-0004", "acked": True})
+s.check("stale leader write after epoch bump rejected",
+        not formats.verify_recovery_evidence(stale, NOW)["ok"])
+same_epoch = clone(doc); same_epoch["fencing"]["entries"][1]["leader"] = "C"
+s.check("leader change without epoch bump rejected (split-brain)",
+        not formats.verify_recovery_evidence(same_epoch, NOW)["ok"])
+lost_doc = clone(doc); lost_doc["fencing"]["ackedIds"] = ["pay-0001", "pay-9999"]
+s.check("acknowledged write lost in recovery detected",
+        not formats.verify_recovery_evidence(lost_doc, NOW)["ok"])
+dup_r = make_receipt(paymentId="pay-0003", idempotencyKey="adv-3",
+                     issuedAtMs=NOW - 400)  # same tx/op as r
+dup_bundle = make_bundle([r, dup_r])
+dup_doc = clone(doc); dup_doc["bundle"] = dup_bundle
+dup_doc["expectedHead"] = dup_bundle["headDigest"]
+v = formats.verify_recovery_evidence(dup_doc, NOW)
+s.check("duplicate settlement in recovered bundle rejected (count>0)",
+        not v["ok"] and v["duplicateSettlement"] >= 1, str(v))
+s.check("two-VM limit stated in recovery verdict",
+        "not production HA" in v["limit"])
 raise SystemExit(s.finish())

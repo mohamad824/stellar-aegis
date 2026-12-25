@@ -22,13 +22,12 @@ does not yet have.
 
 ```bash
 git clone https://github.com/mohamad824/stellar-praesidium
-cd stellar-praesidium/independent-validation
-./reproduce.sh
+cd stellar-praesidium && ./verify.sh
 ```
 
 Requirements: `python3` >= 3.9. No `pip install`, no `npm install`,
-no network. Expected: bundle `VERIFIED`, certificate `VERIFIED`,
-adversarial `10/10 suites PASS` (67 checks), blind seed cases
+no network. Expected: a SUMMARY table with `[PASS]`/`[FAIL]` per section, the exact commit hash, bundle `VERIFIED`, certificate `VERIFIED`, recovery/failover evidence `VERIFIED` (duplicateSettlement=0),
+adversarial `10/10 suites PASS` (79 checks), blind seed cases
 `80/80 PASS`, `RESULT: PASS`, exit 0, and fresh
 `reports/rivf-report.json`, `reports/test-results.json`,
 `reports/verification-results.json`, `reports/environment.json`.
@@ -44,7 +43,7 @@ independent-validation/
 ├── VALIDATION-PROTOCOL.md     how to run, judge and publish a review
 ├── THREAT-MODEL.md            what this package can and cannot prove
 ├── reproduce.sh               one-command reproduction
-├── adversarial/               10 attack suites (67 checks)
+├── adversarial/               10 attack suites (79 checks)
 │   ├── replay-attack.test.py
 │   ├── duplicate-settlement.test.py
 │   ├── stale-leader.test.py
@@ -104,6 +103,62 @@ and the verifier says so instead of passing it.
 - Fixtures are operator-run samples (ephemeral signing key,
   discarded). They prove cross-language format agreement, not a real
   issuer or a real pilot.
+
+## Stable evidence identity (pinned issuer)
+
+Committed reports are sealed by the stable operator issuer
+`praesidium-operator-2026`; its public key is published in
+[`trusted-issuers.json`](trusted-issuers.json) with validity,
+rotation and revocation windows. Pin that file **out-of-band**
+(compare it through a channel the report author cannot rewrite)
+before trusting a seal:
+
+```bash
+python3 verifier/independent-verifier/cli.py report \
+  reports/rivf-report.json --trusted-issuers trusted-issuers.json
+```
+
+The private key is never in this repository. A signature proves
+integrity and origin relative to the pinned key — **not that the
+signed claims are true**; rerunning `./verify.sh` checks the claims.
+Rotation: successor key gets its own `notBeforeMs`, the old issuer
+gets `notAfterMs`; pre-rotation reports keep verifying, old-key
+reports issued after the boundary are rejected. Revocation:
+`revokedAtMs` + `compromisedSinceMs` reject reports issued inside
+the compromise window. Judge runs without the operator key seal
+ephemerally and are labelled `ephemeral-operator-run`.
+
+## Recovery / failover evidence
+
+`fixtures/recovery-evidence.json` demonstrates the combined check
+(operator-run derived sample, labelled in the file): acknowledged
+writes still present after recovery, duplicate settlement count 0,
+stale leader fenced by epoch, leader change only with an epoch
+bump, bundle verified against its anchored head.
+
+```bash
+python3 verifier/independent-verifier/cli.py recovery \
+  fixtures/recovery-evidence.json --now-ms 1798117321323
+```
+
+Limit, explicit: two-VM chaos evidence is **not production HA**;
+chassis/AZ anti-affinity is not guaranteed.
+
+## Try additional attacks yourself
+
+No secret or configuration needed. Each must flip the verdict to
+FAIL/INVALID/UNKNOWN (exit non-zero), never VERIFIED:
+
+1. Mutate any amount/hash in `fixtures/sample-evidence-bundle.json`
+   and re-run the bundle CLI — expect INVALID.
+2. Sign a certificate/report with your own fresh key and verify
+   against `trusted-issuers.json` — expect rejection (unpinned).
+3. Truncate the bundle or present it against a different
+   `--expected-head` — expect INCOMPLETE/INVALID.
+4. Add a stale-epoch write or a second leader in one epoch to the
+   recovery fixture — expect INVALID.
+5. Pick a blind seed the author never saw:
+   `RIVF_SEED=<your-seed> ./verify.sh` from the repo root.
 
 ## RIVF
 

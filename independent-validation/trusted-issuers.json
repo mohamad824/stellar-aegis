@@ -1,0 +1,19 @@
+{
+  "kind": "stellar-praesidium/trusted-issuers/v1",
+  "note": "Stable public identity for operator-run RIVF report seals. Pin this file out-of-band (compare it through a channel the report author cannot rewrite) before trusting a seal. A signature proves integrity and origin relative to this key only; it does NOT prove the signed claims are true. Rerun ./verify.sh to check claims. The private key is never in this repository.",
+  "issuers": {
+    "praesidium-operator-2026": {
+      "publicKeyHex": "9a707ea542fa3e95058fdad3f26a3c3340d57e7b08fc93cf2cbaad748243337e",
+      "status": "active",
+      "notBeforeMs": 1798160000000,
+      "notAfterMs": null,
+      "revokedAtMs": null,
+      "compromisedSinceMs": null
+    }
+  },
+  "history": [
+    {"event": "register", "issuerId": "praesidium-operator-2026", "atUtc": "2026-12-25", "reason": "stable operator report-sealing identity replaces per-run ephemeral seals for committed reports; judge runs without the private key still seal ephemerally and are labelled as such"}
+  ],
+  "rotationProcedure": "Generate the successor key offline, add it here with its own notBeforeMs, set the old issuer notAfterMs to the rotation instant, publish this file out-of-band, then sign new reports with the successor. Pre-rotation reports keep verifying; old-key reports issued at/after notAfterMs are rejected.",
+  "revocationProcedure": "On suspected compromise set revokedAtMs and compromisedSinceMs (earliest suspected compromise; use the key creation time if unknown), publish out-of-band immediately, and rotate. Reports issued inside the compromise window are rejected."
+}

@@ -8,6 +8,9 @@
 # no network, no main-implementation code is imported or executed.
 # Writes reports/test-results.json, reports/verification-results.json
 # and reports/environment.json; exit 0 only if every check passes.
+# Judge entry from repo root: ./verify.sh (same run). No secret,
+# no account, no personal configuration is required; without an
+# issuer key the report seal is ephemeral and labelled as such.
 # Optional: ./reproduce.sh --full also runs the main JS suite
 # (npm ci && npm run judge:path && npm test) when node/npm exist.
 set -u
@@ -71,12 +74,30 @@ cert_doc = json.loads((root / "fixtures/sample-certificate.json")
                       .read_text(encoding="utf-8"))
 cert_verdict = formats.verify_certificate(
     cert_doc["certificate"], cert_doc["trustedIssuers"], NOW)
+recovery_doc = json.loads((root / "fixtures/recovery-evidence.json")
+                          .read_text(encoding="utf-8"))
+recovery_verdict = formats.verify_recovery_evidence(recovery_doc, NOW)
 verification = {
     "bundle": bundle_verdict,
     "certificate": cert_verdict,
-    "ok": bundle_verdict["ok"] and cert_verdict["result"] == "VERIFIED",
+    "recoveryEvidence": recovery_verdict,
+    "ok": bundle_verdict["ok"] and cert_verdict["result"] == "VERIFIED"
+          and recovery_verdict["ok"],
     "disclaimer": formats.DISCLAIMER,
 }
+print("Stellar Praesidium — independent verification (judge run)")
+print(f"commit: {environment['commit']}")
+print("No secret/account/config needed. PASS = check held; "
+      "FAIL = attack accepted or evidence rejected.")
+print(f"[{'PASS' if bundle_verdict['ok'] else 'FAIL'}] evidence bundle: "
+      f"{bundle_verdict['status']}")
+print(f"[{'PASS' if cert_verdict['result'] == 'VERIFIED' else 'FAIL'}] "
+      f"signed certificate: {cert_verdict['result']}")
+print(f"[{'PASS' if recovery_verdict['ok'] else 'FAIL'}] recovery/failover "
+      f"evidence: {recovery_verdict['status']} "
+      f"(duplicateSettlement={recovery_verdict['duplicateSettlement']}, "
+      "acked writes present, stale leader fenced)")
+print("adversarial suites:")
 
 # --- adversarial suite ---
 tests = sorted((root / "adversarial").glob("*.test.py"))
@@ -123,9 +144,16 @@ test_results = {
 sys.path.insert(0, str(root / "tools"))
 import report_signer, secrets
 _seed_hex = os.environ.get("PRAESIDIUM_REPORT_SEED_HEX")
+_local_seed = Path.home() / ".config/stellar-praesidium/report-issuer-seed.hex"
+if not _seed_hex and _local_seed.exists():
+    # Stable operator identity: private key lives OUTSIDE the repo
+    # (mode 600); only the public key is published/pinned in
+    # trusted-issuers.json. Judges never need this file.
+    _seed_hex = _local_seed.read_text(encoding="utf-8").strip()
 _seed = bytes.fromhex(_seed_hex) if _seed_hex else secrets.token_bytes(32)
-_issuer = os.environ.get("PRAESIDIUM_REPORT_ISSUER_ID",
-                         "operator" if _seed_hex else "ephemeral-operator-run")
+_issuer = os.environ.get(
+    "PRAESIDIUM_REPORT_ISSUER_ID",
+    "praesidium-operator-2026" if _seed_hex else "ephemeral-operator-run")
 _pub = report_signer.public_key_hex(_seed)
 rivf_report = formats.seal_report({
     "kind": "stellar-praesidium/rivf-report/v1",
@@ -147,13 +175,28 @@ for name, doc in (("rivf-report.json", rivf_report),
     (root / "reports" / name).write_text(
         json.dumps(doc, indent=2) + "\n", encoding="utf-8")
 
-print(f"bundle: {bundle_verdict['status']}  "
-      f"certificate: {cert_verdict['result']}  "
-      f"adversarial: {test_results['adversarialPassed']}/"
-      f"{test_results['adversarialTotal']} suites PASS")
-print("reports written to reports/{rivf-report,test-results,"
-      "verification-results,environment}.json")
 ok = verification["ok"] and test_results["ok"]
+print()
+print("=== SUMMARY ===")
+for label, passed in (
+        ("evidence bundle", bundle_verdict["ok"]),
+        ("signed certificate", cert_verdict["result"] == "VERIFIED"),
+        ("recovery/failover evidence", recovery_verdict["ok"]),
+        (f"adversarial {test_results['adversarialPassed']}/"
+         f"{test_results['adversarialTotal']} suites",
+         test_results["adversarialPassed"] == test_results["adversarialTotal"]),
+        (f"blind seed cases ({blind_result['summary']})",
+         blind_result["exitCode"] == 0)):
+    print(f"[{'PASS' if passed else 'FAIL'}] {label}")
+print(f"commit: {environment['commit']}")
+print("reports: reports/rivf-report.json (signed JSON), "
+      "reports/test-results.json, reports/verification-results.json, "
+      "reports/environment.json")
+print("verify the signed report against the pinned stable issuer:")
+print("  python3 verifier/independent-verifier/cli.py report "
+      "reports/rivf-report.json --trusted-issuers trusted-issuers.json")
+print("signature = integrity/origin relative to the pinned key, "
+      "NOT truth of claims; this rerun is how claims are checked.")
 print("RESULT:", "PASS" if ok else "FAIL")
 sys.exit(0 if ok else 1)
 PY

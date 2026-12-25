@@ -43,7 +43,7 @@ not unit-test repeats); pick your own seed.
 
 | | Before | After |
 |---|---|---|
-| Adversarial classes | 6 suites, 32 checks | 10 suites, 67 checks |
+| Adversarial classes | 6 suites, 32 checks | 10 suites, 79 checks |
 | Blind seed cases | none | 80 checks/seed, any seed |
 | Verifier scope | receipt/bundle/cert/dual-source | + sequence, fencing epoch, settlement proof, report integrity/expiry |
 | Environment record | python/platform/commit | + compilers, OS, dependencies, config/seed |

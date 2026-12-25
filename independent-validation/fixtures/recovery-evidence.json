@@ -1,0 +1,64 @@
+{
+  "kind": "stellar-praesidium/recovery-evidence/v1",
+  "label": "operator-run derived sample: fencing log constructed around the shipped sample bundle to demonstrate the verifier; not a production failover record. Two-VM chaos evidence is not production HA; chassis/AZ anti-affinity not guaranteed.",
+  "fencing": {
+    "entries": [
+      {
+        "seq": 0,
+        "epoch": 1,
+        "leader": "A",
+        "writeId": "d448f7d6-3efd-452d-8a96-3bfe89c7a761",
+        "acked": true
+      },
+      {
+        "seq": 1,
+        "epoch": 2,
+        "leader": "B",
+        "writeId": "failover-marker",
+        "acked": false
+      }
+    ],
+    "ackedIds": [
+      "d448f7d6-3efd-452d-8a96-3bfe89c7a761"
+    ]
+  },
+  "bundle": {
+    "format": "stellar-aegis/evidence-bundle/v1",
+    "network": "Test SDF Network ; September 2015",
+    "exportedAtMs": 1798117320323,
+    "receiptCount": 1,
+    "headDigest": "917a9c0b1a87c56ab109b6446e40ab904ca5ab75fea5f9c1c5ed47a5098723d6",
+    "receipts": [
+      {
+        "seq": 0,
+        "prevDigest": "b3c53acb6539ff29a245acfcb9683391d34ae0a02251d5840f0b15b2e390a038",
+        "chainDigest": "917a9c0b1a87c56ab109b6446e40ab904ca5ab75fea5f9c1c5ed47a5098723d6",
+        "receipt": {
+          "paymentId": "d448f7d6-3efd-452d-8a96-3bfe89c7a761",
+          "sender": "GDJEHHB2ZSHBCEDPSMW6ESQXO4W7ECT2A7VRHKHIPEYW6NXMTVSA37XJ",
+          "destination": "GAVTVU3IPSDNLUYVG6BKZR7QAV5F4WQUXXRFFPL2LK3OFMNSFFK6BQGP",
+          "asset": "XLM",
+          "amount": "5.0000000",
+          "memo": "aegis-s1",
+          "idempotencyKey": "testnet-s1",
+          "preflightVerdict": "GO",
+          "finalGateResult": "READY FOR HUMAN SIGNING",
+          "status": "VERIFIED",
+          "transactionHash": "01352c1cbae2ec1ffbb11472a2f69eff4695032512323bc49c2e86d924fa3133",
+          "operationIndex": 0,
+          "ledger": 6418737,
+          "ledgerVerificationResult": "proven",
+          "recoveryActions": [],
+          "reconciliationResult": "matched",
+          "issuedAtMs": 1798117320323,
+          "evidenceFetchedAtMs": 1798117319323,
+          "evidenceFreshnessMs": 600000,
+          "integrityDigest": "557cbab78e8521db463c7bee691b6bd6642d2d92688d59d3e2818f5040e46f43"
+        }
+      }
+    ]
+  },
+  "expectedHead": "917a9c0b1a87c56ab109b6446e40ab904ca5ab75fea5f9c1c5ed47a5098723d6",
+  "expectedCount": 1,
+  "expectedNetwork": "testnet"
+}

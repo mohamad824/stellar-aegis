@@ -52,4 +52,27 @@ s.check("signed report with empty results rejected",
 s.check("stale report is EXPIRED",
         formats.verify_report(rep, NOW + 10**9, max_age_ms=1000,
                               trusted_issuers=PINNED)["status"] == "EXPIRED")
+
+# Stable identity: pinned registry entry with validity windows.
+# Signature = integrity/origin relative to the key, NOT truth of claims.
+REG = {"operator": {"publicKeyHex": PUB, "notBeforeMs": NOW - 10_000,
+                    "notAfterMs": None, "revokedAtMs": None,
+                    "compromisedSinceMs": None}}
+s.check("stable pinned registry entry verifies",
+        formats.verify_report(rep, NOW, trusted_issuers=REG)["ok"])
+rot = clone(REG); rot["operator"]["notAfterMs"] = NOW - 1
+s.check("old key after rotation boundary rejected",
+        not formats.verify_report(rep, NOW, trusted_issuers=rot)["ok"])
+pre = clone(base); pre["generatedAtMs"] = NOW - 5_000
+s.check("pre-rotation report still verifies after rotation",
+        formats.verify_report(seal(pre), NOW, trusted_issuers=rot)["ok"])
+rev = clone(REG); rev["operator"]["revokedAtMs"] = NOW - 1
+rev["operator"]["compromisedSinceMs"] = NOW - 1
+s.check("report inside compromise window rejected (revoked)",
+        not formats.verify_report(rep, NOW, trusted_issuers=rev)["ok"])
+s.check("pre-compromise report still verifies",
+        formats.verify_report(seal(pre), NOW, trusted_issuers=rev)["ok"])
+future = clone(REG); future["operator"]["notBeforeMs"] = NOW + 1
+s.check("key used before its validity start rejected",
+        not formats.verify_report(rep, NOW, trusted_issuers=future)["ok"])
 raise SystemExit(s.finish())

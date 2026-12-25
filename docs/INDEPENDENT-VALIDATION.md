@@ -47,7 +47,7 @@ independent party, and nothing here claims one has run it. A
 standalone cross-language package also lives in
 [`independent-validation/`](../independent-validation/README.md):
 a pure-Python verifier (standard library only, no main-code imports)
-plus ten adversarial suites (67 checks) and seed-generated blind
+plus ten adversarial suites (79 checks) and seed-generated blind
 cases, run from a clean clone with
 `cd independent-validation && ./reproduce.sh`. From a
 clean clone, the one command for the full package is:

@@ -48,6 +48,8 @@ facilitators; it does not replace them.
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium
 Demo60: https://mohamad824.github.io/stellar-praesidium/ · Evidence: https://mohamad824.github.io/stellar-praesidium/evidence.html
 
+Judges: start at the [judge page](judge.html) — problem, architecture, one-command `./verify.sh` reproduction, demo verification and honest limits.
+
 ## Judge path — 60 seconds, Node only (start here)
 
 Prerequisite: Node ≥ 22.13. No PostgreSQL, no Rust/cargo, no keys;

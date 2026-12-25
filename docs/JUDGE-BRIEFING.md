@@ -22,6 +22,7 @@ JS suite: 353 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 ## Run this first (< 3 minutes)
 
 ```sh
+./verify.sh                         # independent verification, python3 only, no secret/config
 npm ci
 npm run judge:path                  # 4 stages, one offline run; 4/4 PASS = exit 0
 node demo/judge-demo.mjs            # 9 scenarios; live anchor read-back
@@ -107,3 +108,5 @@ Real testnet counterparts (10 scenarios, hash-chained, anchored):
   possession; operator-run ceremony drill with ephemeral keys run 25 Dec 2026 (19/19, testnet-anchored, docs/KEY-ROTATION-CEREMONY-20261225.md), not a production ceremony).
 - Simulations are labelled per scenario above; anything not labelled
   real did not touch a network.
+
+Judge page: `judge.html` (problem, why Stellar, architecture, advantages, reproduction, demo verification, limits).

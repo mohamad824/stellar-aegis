@@ -8,6 +8,7 @@ Usage:
   python3 cli.py certificate <cert.json> --trusted-issuers <issuers.json>
                      [--now-ms MS]
   python3 cli.py receipt <receipt.json>
+  python3 cli.py recovery <recovery-evidence.json> [--now-ms MS]
 
 Exit 0 only when the verdict is VERIFIED; 1 otherwise; 2 on usage/IO
 errors. The JSON verdict always carries the honest-limit disclaimer.
@@ -52,7 +53,7 @@ def main(argv=None):
 
     p_receipt = sub.add_parser("receipt")
     p_receipt.add_argument("file")
-    for name in ("fencing", "settlement", "report"):
+    for name in ("fencing", "settlement", "report", "recovery"):
         pp = sub.add_parser(name); pp.add_argument("file")
         pp.add_argument("--now-ms", type=int)
         if name == "report":
@@ -83,7 +84,7 @@ def main(argv=None):
         trusted = None
         if args.trusted_issuers:
             try:
-                trusted = _load(args.trusted_issuers)
+                trusted = _load(args.trusted_issuers); trusted = trusted.get("issuers", trusted) if isinstance(trusted, dict) else trusted
             except (OSError, json.JSONDecodeError) as exc:
                 print(json.dumps({"result": "INVALID",
                                   "reasons": [f"cannot read trusted issuers: {exc}"]},
@@ -106,7 +107,7 @@ def main(argv=None):
         trusted = None
         if args.trusted_issuers:
             try:
-                trusted = _load(args.trusted_issuers)
+                trusted = _load(args.trusted_issuers); trusted = trusted.get("issuers", trusted) if isinstance(trusted, dict) else trusted
             except (OSError, json.JSONDecodeError) as exc:
                 print(json.dumps({"status": "INVALID", "ok": False,
                                   "errors": [f"cannot read trusted issuers: {exc}"]},
@@ -114,6 +115,9 @@ def main(argv=None):
                 return 2
         verdict = formats.verify_report(doc, now_ms,
                                         trusted_issuers=trusted)
+        print(json.dumps(verdict, indent=2)); return 0 if verdict["ok"] else 1
+    if args.kind == "recovery":
+        verdict = formats.verify_recovery_evidence(doc, now_ms)
         print(json.dumps(verdict, indent=2)); return 0 if verdict["ok"] else 1
     receipt = doc.get("receipt", doc) if isinstance(doc, dict) else doc
     ok, detail = formats.verify_receipt(receipt)
