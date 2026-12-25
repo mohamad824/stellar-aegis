@@ -1,7 +1,7 @@
 {
   "name": "stellar-praesidium",
   "version": "0.2.0",
-  "description": "Stellar Praesidium \u2014 Payment Assurance Infrastructure. Secure Every Payment. Recover Every Failure. GateCheck + SettleBack = Stellar Praesidium: Praesidium Validate, Praesidium Execute (unsigned handoff), Praesidium Recover, Praesidium Verify. Rust decision kernel. No custody, no keys, no execution.",
+  "description": "Stellar Praesidium — Never Lose Track of a Stellar Payout. Payment Assurance Infrastructure for marketplace payout operators: prevent duplicate payouts, recover UNKNOWN outcomes, verify settlement with ledger-backed evidence. Secure Every Payment. Recover Every Failure. Rust decision kernel. No custody, no keys, never signs, never submits.",
   "type": "module",
   "bin": {
     "praesidium": "bin/aegis.mjs",

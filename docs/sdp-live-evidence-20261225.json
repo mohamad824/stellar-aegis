@@ -1,0 +1,110 @@
+{
+  "evidenceType": "REAL_SDP_DEPLOYMENT_OPERATOR_RUN",
+  "date": "2026-12-25",
+  "network": "testnet",
+  "sdp": {
+    "version": "7.2.0",
+    "image": "docker.io/stellar/stellar-disbursement-platform-backend:latest",
+    "imageIndexDigest": "sha256:6e44f8bb2e81676321d8d1b5382abfdcee6100d863ed891993e8295f3322a20d",
+    "amd64ManifestDigest": "sha256:6e3fe65d944888e0b45a4b11e574710e9b4406af9eb214aa1b07ab71143e11ff",
+    "method": "official image layers extracted via registry API (no Docker daemon); static Go binary run directly; embedded PostgreSQL 16.4 binaries; single-tenant mode; SDP core serve + TSS processes",
+    "tenantId": "bdf79b97-ea67-42ae-bb35-1b0ffbb5cf8f",
+    "tenantName": "default",
+    "distributionAccount": "GBZILATDK5HBD2PLPPBCUTCT4GUL7HWYFQQNBFYQ742TANYJB63I7TEF",
+    "channelAccount": "GBXH4HSCK6EO63GGYK2X4M3LZ5QVCA6OC5LG3GK4MSOI6SWEIV7UGSBP",
+    "health": "GET /health 200 status pass version 7.2.0 database pass"
+  },
+  "disbursement": {
+    "id": "84fe0290-c5a0-474a-98f4-fa2d850ecf20",
+    "name": "Praesidium SDP live test 2026-12-25",
+    "status": "COMPLETED"
+  },
+  "payment": {
+    "id": "e05a8adb-3ef7-4719-a9d9-82a2ae8cbcdf",
+    "amount": "1.0000000",
+    "asset": {
+      "id": "9d5ab475-6c77-42ae-b22c-5add4202fc24",
+      "code": "XLM",
+      "issuer": "",
+      "deleted_at": null
+    },
+    "status": "SUCCESS",
+    "stellarTransactionId": "b39c8a7417170bceb92d8ca52a28583f35fba8d62af8f8d8af2bc249fece05c5",
+    "receiverWallet": {
+      "id": "8104cb5e-4274-4cf8-87ab-526775abaeac",
+      "receiver": {
+        "id": "86a5e5e0-e725-4768-90a2-a8e91cef2710"
+      },
+      "wallet": {
+        "id": "d5f17949-1dcd-4c89-8af6-f0be338f08fe",
+        "name": "User Managed Wallet",
+        "enabled": true,
+        "user_managed": true
+      },
+      "stellar_address": "GDCTVA3CBOPSETEULVFSBMXJHA7ERNMIRHETGA2WMGBOT4I4WEF2TTR4",
+      "status": "REGISTERED",
+      "status_history": [
+        {
+          "status": "REGISTERED",
+          "timestamp": "2026-12-25T10:51:18.961537Z"
+        },
+        {
+          "status": "DRAFT",
+          "timestamp": "2026-12-25T10:51:18.961537Z"
+        }
+      ],
+      "created_at": "2026-12-25T10:51:18.961537Z",
+      "updated_at": "2026-12-25T10:51:18.961537Z",
+      "invitation_sent_at": null
+    },
+    "senderAddress": "GBZILATDK5HBD2PLPPBCUTCT4GUL7HWYFQQNBFYQ742TANYJB63I7TEF",
+    "externalPaymentId": null,
+    "statusHistory": [
+      {
+        "status": "DRAFT",
+        "status_message": "",
+        "timestamp": "2026-12-25T10:51:18.961537Z"
+      },
+      {
+        "status": "READY",
+        "status_message": "",
+        "timestamp": "2026-12-25T10:51:18.99791Z"
+      },
+      {
+        "status": "PENDING",
+        "status_message": "",
+        "timestamp": "2026-12-25T10:51:42.018299Z"
+      },
+      {
+        "status": "SUCCESS",
+        "status_message": "",
+        "timestamp": "2026-12-25T10:52:12.010295Z"
+      }
+    ]
+  },
+  "ledgerVerification": {
+    "horizon": "https://horizon-testnet.stellar.org",
+    "txHash": "b39c8a7417170bceb92d8ca52a28583f35fba8d62af8f8d8af2bc249fece05c5",
+    "successful": true,
+    "ledger": 6434451,
+    "feeChargedStroops": 200
+  },
+  "praesidiumSmoke": {
+    "command": "SDP_BASE_URL=http://127.0.0.1:18000 SDP_API_TOKEN=<redacted> node scripts/sdp-live-smoke.mjs",
+    "paymentsListed": 1,
+    "mapped": 1,
+    "unknownStatus": 0,
+    "successPayments": 1,
+    "ledgerVerified": 1,
+    "outcomes": {
+      "SETTLED_CLAIMED_BY_SDP": 1
+    },
+    "directIntegrationClaim": true
+  },
+  "limits": [
+    "operator-run local deployment, not a third-party SDP tenant",
+    "single 1 XLM testnet payment; SDP UI/dashboard not run",
+    "not production, not mainnet, pilot operator 0, independent reviewer 0",
+    "ephemeral testnet keys generated for this run and discarded; none recorded here"
+  ]
+}
