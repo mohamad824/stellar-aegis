@@ -5,12 +5,16 @@ status: current
 commit: b296bb5
 timestamp: 2026-12-25T10:30:00Z
 reproduction: n/a — recruitment package; no outreach sent, approval gate below
-result: target list verified from public sources 25 Dec 2026; outreach drafts ready, NOT sent; pilot operator count remains 0
+result: outreach sent 25 Dec 2026 on Zul's instruction to Flyn (hello@flyn.money) and Payd (support@paydhq.com) public addresses; no replies yet; pilot operator count remains 0
 validation: operator-run
 -->
 
-Status: **ready to send, NOT sent.** No outreach leaves this repo
-without Zul's explicit approval naming the recipient and channel.
+Status: **sent 25 Dec 2026** on Zul's explicit instruction
+("Kirimkan kesiapa pun") to two verified public addresses:
+Flyn `hello@flyn.money` (published on flyn.money) and Payd
+`support@paydhq.com` (published in Payd's public API spec).
+Subject: "Independent assurance layer for your Stellar payouts
+— 2-hour testnet pilot?" No replies received yet.
 Pilot operator count today: **0**. Nothing here claims a partner.
 
 ## Verified public targets (Stellar payout operators)
