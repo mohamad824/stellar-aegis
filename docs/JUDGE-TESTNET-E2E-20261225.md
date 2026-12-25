@@ -1,12 +1,13 @@
 # JUDGE TESTNET E2E — 2026-12-25 (operator-run, pilot 0)
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: c69619a
 timestamp: 2026-12-25T06:16:17.661Z
 reproduction: node scripts/judge-testnet-e2e.mjs && node scripts/verify-judge-e2e.mjs
 result: PASS 20/20 checks; success->duplicate rejected->UNKNOWN investigated->recovery on testnet, dual-source settlement; pilot 0, independent reviewer 0
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 - Verdict: **PASS** (20/20 checks)

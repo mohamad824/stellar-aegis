@@ -1,12 +1,13 @@
 # P2 — Performance benchmarking + competition UI/demo (25 Dec 2026)
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: c4af1a2
 timestamp: 2026-12-25T04:52:00Z
 reproduction: npm run bench -- --write && npm run bench:check && npm test
 result: JS 336 pass / 0 fail / 18 skipped (was 333/0/18 at c4af1a2); bench:check PASS; demo flow verified in headless Chromium desktop+mobile; pilot 0, independent reviewer 0
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 Operator-run. Pilot 0, independent reviewer 0, traction 0/0, not
@@ -64,7 +65,7 @@ a fast wrong answer is visible. Environment recorded: Node, CPU,
 platform/arch, OS release, memory, commit SHA (HEAD at run time,
 `unknown` if git is absent — never invented), timestamp.
 `docs/BENCHMARKS.md` now carries the Documentation Consistency
-Gate header (`status: current`, reproduction command,
+Gate header (`status: historical`, reproduction command,
 `validation: operator-run`).
 
 Measured run (2026-12-25T04:45:17Z, Node v24.22.1, linux/x64 OS

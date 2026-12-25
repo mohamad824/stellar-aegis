@@ -105,7 +105,8 @@ See docs/SECURITY-TEST-RESULTS.md.
   MISSING_EVIDENCE (unresolved), never assumed settled; archival
   sources (Horizon history, Hubble, Galexie, operator indexer) are
   the documented path for older evidence.
-- **Adapter overclaim**: the SDP adapter is mapping-and-local-engine,
-  not tested against an actual SDP deployment; claiming direct
-  integration without that run would be a documentation-integrity
+- **Adapter overclaim**: the SDP adapter was tested against an operator-run
+  local SDP 7.2.0 deployment (testnet SUCCESS ledger 6434451, smoke
+  ledger-verified 1/1), not a third-party tenant or production;
+  claiming more than that run would be a documentation-integrity
   failure, guarded by the docs consistency gate.

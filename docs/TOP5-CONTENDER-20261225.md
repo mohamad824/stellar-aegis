@@ -1,10 +1,11 @@
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 4054d63
 timestamp: 2026-12-25T11:59:54Z
 reproduction: npm ci && npm run validate:top5 && npm run demo:core && npm run judge:path
 result: 12-scenario validation 12/12 PASS operator-run; JS 422 pass / 0 fail / 18 skipped; pilot 0, independent reviewer 0
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 # Stellar Praesidium — Top 5 Contender Assessment (25 Dec 2026)

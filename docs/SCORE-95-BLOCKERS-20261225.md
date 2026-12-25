@@ -1,12 +1,13 @@
 # Score 9.5 Blockers — What Was Fixed, What Only Humans Can Fix
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: b296bb5
 timestamp: 2026-12-25T10:30:00Z
 reproduction: node scripts/readiness-gate.mjs && node scripts/sdp-live-smoke.mjs; node scripts/wtp-analyze.mjs
 result: JS 417 pass; SDP adapter schema-verified, smoke NOT RUN; pilot 0, reviewer 0, WTP NOT MEASURED; verdict pilot-ready testnet not production-ready
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 Five blockers were named. Code can shrink each one's distance;

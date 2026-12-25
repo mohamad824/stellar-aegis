@@ -5,7 +5,7 @@ status: current
 commit: 5725d22
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && node --test test/ecosystem.test.mjs && npm run compare:ecosystem
-result: ecosystem-native assurance layer operator-run; SDP adapter mapping-and-local-engine, not tested against an actual SDP deployment; pilot 0, independent reviewer 0
+result: ecosystem-native assurance layer operator-run; SDP adapter tested against an operator-run local SDP 7.2.0 deployment (testnet payment SUCCESS ledger 6434451, smoke ledger-verified 1/1); not a third-party tenant, not production; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 

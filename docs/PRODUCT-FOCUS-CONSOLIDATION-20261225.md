@@ -1,12 +1,13 @@
 # Product Focus Consolidation — 25 Dec 2026
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: dea2816
 timestamp: 2026-12-25T10:40:00Z
 reproduction: npm run demo:core && npm test && node scripts/docs-consistency.mjs
 result: synchronized to anchor dea2816; JS 418 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 Before: many named subsystems (Sentinel, Recovery Intelligence,

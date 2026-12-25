@@ -78,6 +78,8 @@ result: synchronized to anchor a07e01d; JS 489 pass / 0 fail / 18 skipped operat
 validation: operator-run
 -->
 
+> **Canonical test count (26 Dec 2026, anchor `a07e01d`, `npm test` re-run): JS 489 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
+
 **Payment Assurance Infrastructure**
 
 **Secure Every Payment. Recover Every Failure.**

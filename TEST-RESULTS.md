@@ -9,6 +9,11 @@ result: synchronized to anchor a07e01d (operator key rotation/revocation registr
 validation: operator-run
 -->
 
+**Canonical current count (26 Dec 2026, anchor `a07e01d`, re-run
+`npm test`): JS 489 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail.**
+Every other count in this file is a dated historical checkpoint,
+labelled as such in its section heading — not the current result.
+
 Operator-run results, **not independent validation**: no independent
 reviewer, no security audit, customer pilot 0 (25 Dec 2026).
 Machine-readable companion:
@@ -35,10 +40,10 @@ evaluation plan + market-fit ROI over labelled assumptions, judge
 30-second clarity, final readiness gate with clean-room mode.
 Operator-run; pilot 0, independent reviewer 0, not production-ready.
 
-## Final competition hardening at `5529e69` — 25 Dec 2026 (current)
-## Market-fit final refinement at `0224292` — 25 Dec 2026 (current)
-Current headline, operator-run, pilot 0, independent reviewer 0:
-JS suite: 489 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail
+## Historical: final competition hardening at `5529e69` — 25 Dec 2026 (superseded; counts below are that stage's)
+## Historical: market-fit final refinement at `0224292` — 25 Dec 2026 (superseded; counts below are that stage's)
+Headline at that stage (superseded; canonical now 489), operator-run, pilot 0, independent reviewer 0:
+JS suite at final-competition-hardening stage: 391 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail
 (re-run during this docs sync: `npm test` 507 tests, 489 pass / 0
 fail / 18 skipped; `cargo test --manifest-path rust/Cargo.toml`
 62 pass / 0 fail). Anchor `5529e69` ("Final competition hardening:
@@ -133,7 +138,7 @@ checklist (docs/REVIEWER-RESULT-TEMPLATE.md); independent
 reviewer remains 0. Operator-run; pilot 0, independent
 reviewer 0.
 
-## Synchronization + clean-clone validation at `2c23fd5` — 25 Dec 2026
+## Historical: Synchronization + clean-clone validation at `2c23fd5` — 25 Dec 2026 (superseded; counts below are that stage's)
 
 JS suite: 336 pass / 0 fail / 18 skipped. This entry synchronizes
 this report to commit `2c23fd5` ("P0: sync independent-validation
@@ -164,7 +169,7 @@ repeating the commands above on the same commit and publishing the
 result — pass or fail — is the independent validation this project
 does not yet have.
 
-## P2 performance benchmarking + competition demo — 25 Dec 2026
+## Historical: P2 performance benchmarking + competition demo — 25 Dec 2026 (superseded; counts below are that stage's)
 
 JS suite: 336 pass / 0 fail / 18 skipped (was 333/0/18 at `c4af1a2`;
 +3 benchmark tests in `test/benchmark-p2.test.mjs`, all passing).
@@ -177,7 +182,7 @@ the demo page. Full report:
 [docs/P2-BENCHMARK-DEMO-20261225.md](docs/P2-BENCHMARK-DEMO-20261225.md).
 Operator-run; pilot 0, independent reviewer 0.
 
-## P1 dual Horizon / shared burn / tenants / idempotency — 25 Dec 2026
+## Historical: P1 dual Horizon / shared burn / tenants / idempotency — 25 Dec 2026 (superseded; counts below are that stage's)
 
 JS suite at that checkpoint: 333 pass / 0 fail / 18 skipped (was 318/0/18 at `298c04a`;
 +15 P1 regression tests in
@@ -189,7 +194,7 @@ with per-tenant 429, and Idempotency-Key enforcement on
 [docs/P1-DUAL-SHARED-TENANT-IDEMPOTENCY-20261225.md](docs/P1-DUAL-SHARED-TENANT-IDEMPOTENCY-20261225.md).
 Operator-run; pilot 0, independent reviewer 0.
 
-## P0 authenticated surfaces — 25 Dec 2026
+## Historical: P0 authenticated surfaces — 25 Dec 2026 (superseded; counts below are that stage's)
 
 JS suite at that checkpoint: 318 pass / 0 fail / 18 skipped (was 308/0/18; +10 P0
 regression tests in `test/p0-authenticated.test.mjs`, all passing).
@@ -201,7 +206,7 @@ UNKNOWN resumes without reissue, tamper fails closed). Full report:
 [docs/P0-AUTHENTICATED-20261225.md](docs/P0-AUTHENTICATED-20261225.md).
 Operator-run; pilot 0, independent reviewer 0.
 
-## Ultimate testing — 25 Dec 2026
+## Historical: Ultimate testing — 25 Dec 2026 (superseded; counts below are that stage's)
 
 JS suite at that checkpoint: 308 pass / 0 fail / 18 skipped
 (PostgreSQL suites run in CI
@@ -262,7 +267,7 @@ production-ready.
   slice: 7 caught, 1 unviable, 0 missed (full kernel lists 1,229
   mutants; per-module slices are the feasible bound).
 
-## Distributed 2.0 / Sentinel outcomes / Proof stages — 25 Dec 2026
+## Historical: Distributed 2.0 / Sentinel outcomes / Proof stages — 25 Dec 2026 (superseded; counts below are that stage's)
 
 At that checkpoint: 251 pass / 0 fail / 16 skipped. Pilot 0, no
 independent reviewer, not production-ready.
@@ -296,11 +301,11 @@ independent reviewer, not production-ready.
 - **Claim consistency**: headline counts and honest limits gated
   across README/CLAIMS/TEST-RESULTS/competitive doc by test.
 
-## Elite engineering — 25 Dec 2026
+## Historical: Elite engineering — 25 Dec 2026 (superseded; counts below are that stage's)
 
 Sentinel + Proof Network (Merkle) + Recovery Intelligence + fault injection: JS **196 pass / 0 fail / 16 skipped** (PostgreSQL in CI), new suites 52/52. Fault suite (seed aegis-1): duplicate settlements 0, lost 0, consistency violations 0, stale-replica NO_SAFE_STANDBY. Simulation labelled, not multi-host production proof.
 
-## CI run 51674362880 fix — 25 Dec 2026
+## Historical: CI run 51674362880 fix — 25 Dec 2026 (superseded; counts below are that stage's)
 
 Root cause: commit `aa595fe` grew parity vectors 1,200 → 2,000 but
 `.github/workflows/ci.yml` still grepped the stale marker
@@ -383,7 +388,7 @@ above. Operator-run — still not independent validation.
 | Demo (simulated) | `node bin/aegis.mjs demo` | runs; labelled SIMULATED, nothing signed/submitted/settled |
 | PostgreSQL integration | `AEGIS_PG_URL=postgres://... cargo test --manifest-path rust/Cargo.toml --features postgres` | **not run in this local verification** (no PostgreSQL server in this environment). 13 tests in `rust/tests/postgres_store.rs`, run in CI against a real server. Do not read this table as a local PG pass. |
 
-## What the Task C tests prove
+## Historical: What the Task C tests prove (superseded; counts below are that stage's)
 
 Signing (`test/signing-and-recovery-states.test.mjs`):
 
@@ -434,7 +439,7 @@ crashed the gate instead of failing closed; `buildUnsigned` used
 `100 * ops` as the SDK *base* fee (quadratic overpay on multi-op
 plans) — now base fee 100/op.
 
-## Pre-existing suites (unchanged claims, re-run above)
+## Historical: Pre-existing suites (unchanged claims, re-run above) (superseded; counts below are that stage's)
 
 Property tests (deterministic seeds), XDR fuzz corpus (500 mutations),
 adversarial gate/recovery/settlement/receipt tests, fault injection,
@@ -459,7 +464,7 @@ Publish your result — pass or fail — with the exact commit and
 outputs. That publication is the independent validation this project
 does not yet have.
 
-## TOP5 upgrade results (24 Dec 2026, operator-run)
+## Historical: TOP5 upgrade results (24 Dec 2026, operator-run) (superseded; counts below are that stage's)
 - JS 88/88 (`npm test`), Rust 48/48 (`cargo test`), fmt/clippy
   (-D warnings, postgres feature) clean, rustdoc clean.
 - New: top5-assurance 12, top5-adversarial 7, top5-parity 2 (JS);
@@ -473,7 +478,7 @@ does not yet have.
 
 Clean-clone (workspace clone, npm ci): JS 88/88, Rust 48/48. First attempt in /tmp failed from tmpfs disk-full, not code.
 
-## Top-5 final hardening (Fase 1–5, branch `top5-final-hardening`, 24 Dec 2026)
+## Historical: Top-5 final hardening (Fase 1–5, branch `top5-final-hardening`, 24 Dec 2026) (superseded; counts below are that stage's)
 
 Operator-run, not independent validation; pilot 0. Audit + plan:
 [docs/TOP5-FINAL-HARDENING-AUDIT.md](docs/TOP5-FINAL-HARDENING-AUDIT.md).
@@ -525,7 +530,7 @@ multi-server/partition/failover/replication/clock-skew proof;
 Horizon evidence in tests is fixture-based, no live settlement;
 no independent reviewer.
 
-## Fase 6–11 (branch `top5-final-hardening`, 24 Dec 2026, operator-run)
+## Historical: Fase 6–11 (branch `top5-final-hardening`, 24 Dec 2026, operator-run) (superseded; counts below are that stage's)
 
 - **Parity (Fase 6):** 1,200 shared vectors (8×150) pass in JS
   (`test/parity-vectors.test.mjs` 9/9) and Rust
@@ -560,7 +565,7 @@ no independent reviewer.
   failover); testnet only, ephemeral accounts; pilot 0; no
   independent reviewer/audit; not production-ready.
 
-## Four workstreams — 25 Dec 2026 (operator-run)
+## Historical: Four workstreams — 25 Dec 2026 (operator-run) (superseded; counts below are that stage's)
 
 1. **Multi-host chaos** (`node scripts/multihost-chaos.mjs`, docs/MULTIHOST-CHAOS-20261225.md): 30/30 PASS — partition, replica lag, primary SIGKILL + promote, split-brain fencing; duplicate=0, lost-sync-acked=0. Two PostgreSQL processes on ONE host — not physical multi-host.
 2. **Continuous Evidence Registry** (docs/CONTINUOUS-EVIDENCE-REGISTRY.md): aegis-anchor v2 contract tests 12/12; testnet contract CDDVQY3WGY6JFXFZIO6BYKL4J4AFJK2KMYANQCJNUF27WCUONSUOZLD7, rotation + append + public reads verified, old-authorizer/duplicate rejected (simulation). Proof instance frozen (ephemeral secrets discarded).

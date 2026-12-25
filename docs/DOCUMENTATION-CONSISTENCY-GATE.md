@@ -1,12 +1,13 @@
 # Documentation Consistency Gate
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 4fbcdfa
 timestamp: 2026-12-25T06:13:06Z
 reproduction: node scripts/docs-consistency.mjs && node --test test/docs-consistency.test.mjs
 result: living sync set + semantic claim gate enforced against anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 Operator-run gate, not independent validation. Pilot 0, independent

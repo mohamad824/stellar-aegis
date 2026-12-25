@@ -1,12 +1,13 @@
 # Operator key rotation / revocation ceremony (25 Dec 2026)
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 6283e03
 timestamp: 2026-12-25
 reproduction: node scripts/key-rotation-ceremony.mjs --verify docs/key-ceremony-evidence-20261225.json --online
 result: ceremony 19/19 checks PASS operator-run with testnet anchor contract CA2SYT4HTAMLXAMDOPMLS46VK7TCHNBWLBXJW36PSAWJNKE5DXK2IP33 entries 0/1/2; public verification 22/22 PASS (offline 17 + online contract reads 5); ephemeral keys, pilot 0, not independent
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 Operator-run ceremony drill, 25 Dec 2026 (generated

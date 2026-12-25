@@ -1,12 +1,13 @@
 # Physical multi-host chaos — two GitHub runner VMs (25 Dec 2026)
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 76a7731
 timestamp: 2026-12-25
 reproduction: gh workflow run physical-multihost-chaos.yml --repo mohamad824/stellar-praesidium --ref main
 result: PASS dispatch run 51722520659 (25 Dec 2026, commit 76a7731) PHYSICAL-MULTIHOST-CHAOS VERDICT PASS 13/13, duplicate=0, lostAcked=0, timeline 1->2, distinct boot_ids and egress IPs (172.212.228.228 vs 20.169.103.8), PG 16.16 both runners, cloudflared quick tunnels + GitHub issue rendezvous; earlier failures bore run 51718280289 and cache rendezvous run 51721358419 recorded below; chassis/AZ anti-affinity NOT guaranteed by GitHub
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 Operator-run harness, implemented 25 Dec 2026 on base `badabf6`.

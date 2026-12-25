@@ -1,10 +1,11 @@
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 752e457
 timestamp: 2026-12-25T20:26:34Z
 reproduction: npm test && npm run adversarial:exceptional && npm run verify:differential && npm run demo:60-7
 result: JS 473 pass expected at anchor, adversarial 15/15, differential PASS, demo 7/7; pilot 0, reviewer 0, not production-ready
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 # Final technical readiness (26 Dec 2026)

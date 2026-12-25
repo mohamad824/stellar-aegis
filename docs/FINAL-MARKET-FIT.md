@@ -1,12 +1,13 @@
 # Final Market Fit — Stellar Praesidium
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 7666097
 timestamp: 2026-12-25T12:27:00Z
 reproduction: node scripts/market-fit-demo.mjs && node scripts/readiness-gate.mjs
 result: positioning defensible vs official SDP docs; pilot 0, WTP not measured, JS 430 pass
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 **Positioning:** Payment Assurance Infrastructure for Marketplace

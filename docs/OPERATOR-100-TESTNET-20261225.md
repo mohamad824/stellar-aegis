@@ -1,12 +1,13 @@
 # OPERATOR WORKFLOW — 100 TESTNET PAYMENTS (2026-12-25, operator-run, pilot 0)
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 8609d1b
 timestamp: 2026-12-25T08:14:39.100Z
 reproduction: node scripts/operator-100-testnet.mjs
 result: PASS 100/100 settled exactly once; 1 duplicate rejected; 0 pending; 1 failed recovered, 1 UNKNOWN resolved, 1 duplicate rejected; pilot 0
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 - Verdict: **PASS** · run `my2pq3w1` · base commit `8609d1b`

@@ -1,12 +1,13 @@
 # P1 Dual Horizon, Shared Burn Registry, Tenant Isolation, Idempotency — 25 Dec 2026
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 298c04a
 timestamp: 2026-12-25T04:38:54Z
 reproduction: node --test test/p1-dual-shared-tenant-idempotency.test.mjs && npm test && npm run typecheck && npm run judge:path
 result: P1 regression 15/15 pass; full JS suite 333 pass / 0 fail / 18 skipped (baseline 298c04a: 318/0/18); typecheck clean; judge:path 4/4; pilot 0, independent reviewer 0
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 Operator-run report, not independent validation. Pilot 0,

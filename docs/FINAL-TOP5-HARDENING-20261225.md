@@ -1,12 +1,13 @@
 # Final Top-5 hardening — Stellar Praesidium (25 Dec 2026)
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 666511d
 timestamp: 2026-12-25T08:20:00Z
 reproduction: ./verify.sh && npm run judge:path && npm run judge && npm run validate && npm run operator:100 && npm run chaos:multihost && npm run docs:check
 result: JS 365 pass / 0 fail / 18 skipped; Rust 62/62; operator-100 PASS 100/100; chaos 38/38; pilot 0, independent reviewer 0
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 Operator-run freeze audit at anchor `666511d`. Video held by Zul.

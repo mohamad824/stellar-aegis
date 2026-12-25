@@ -610,6 +610,27 @@ export function checkSyncDoc({ file, countScope, burn, semantic = [] }, text, { 
   return errors;
 }
 
+
+// P0 count consistency (26 Dec 2026, Zul catch: README/TEST-RESULTS
+// and living docs outside SYNC_DOCS carried 400-448 while canonical
+// was 489, gate green): EVERY status:current report — not only the
+// sync set — must state the canonical JS count in its header result
+// (when it states one) and in its first body JS headline (when it
+// has one). Dated snapshots must be status: historical instead.
+export function checkCurrentDocCounts(file, meta, text, canonical) {
+  const errors = [];
+  if (meta?.status !== 'current' || !canonical) return errors;
+  const headerCount = meta.result?.match(/JS (\d+) pass/);
+  if (headerCount && Number(headerCount[1]) !== canonical) {
+    errors.push(`${file}: current header result JS ${headerCount[1]} pass != canonical JS ${canonical} pass; sync the count or relabel the doc historical with a dated reason`);
+  }
+  const first = [...text.matchAll(JS_HEADLINE_RE)][0];
+  if (first && Number(first[1]) !== canonical) {
+    errors.push(`${file}: current first JS headline "${first[0].replace(/\s+/g, ' ')}" != canonical JS ${canonical} pass; sync it or label that section historical above the headline`);
+  }
+  return errors;
+}
+
 export function checkSyncJson(text, { anchor, canonical }) {
   const errors = [];
   let doc;
@@ -790,6 +811,8 @@ export function runSyncChecks(root, { anchor, syncDocs = SYNC_DOCS } = {}) {
 
 export function runGate({ root, now = new Date(), maxAgeDays = 30, isAncestor, exemptions = HISTORICAL_EXEMPTIONS, anchor, syncDocs = SYNC_DOCS } = {}) {
   const ancestor = isAncestor ?? gitIsAncestor(root);
+  const resolvedAnchor = anchor ?? gitAnchor(root);
+  const canonical = resolvedAnchor ? canonicalJsCount(root, resolvedAnchor).count : null;
   const results = [];
   for (const rel of collectReports(root)) {
     const path = join(root, rel);
@@ -799,8 +822,10 @@ export function runGate({ root, now = new Date(), maxAgeDays = 30, isAncestor, e
     }
     const parsed = parseHeader(readFileSync(path, 'utf8'));
     if (parsed) {
+      const text = readFileSync(path, 'utf8');
       const errors = [...parsed.errors.map((e) => `${rel}: ${e}`),
-        ...checkReport(rel, parsed.meta, { now, maxAgeDays, isAncestor: ancestor })];
+        ...checkReport(rel, parsed.meta, { now, maxAgeDays, isAncestor: ancestor }),
+        ...checkCurrentDocCounts(rel, parsed.meta, text, canonical)];
       results.push({
         file: rel,
         outcome: errors.length ? 'fail' : (parsed.meta.status === 'historical' ? 'exempt' : 'pass'),

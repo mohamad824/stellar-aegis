@@ -1,10 +1,11 @@
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 37d7dbf
 timestamp: 2026-12-25T11:20:00Z
 reproduction: npm run demo:core && npm test
 result: synchronized to anchor 37d7dbf; JS 421 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 # Product Clarity Audit — Final Judge Clarity, 25 Dec 2026

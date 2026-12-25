@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ROOT_REPORTS, checkReport, checkSemanticClaims, checkSyncDoc, checkSyncJson, isAnchorPath, parseHeader, runGate } from '../scripts/docs-consistency.mjs';
+import { ROOT_REPORTS, checkCurrentDocCounts, checkReport, checkSemanticClaims, checkSyncDoc, checkSyncJson, isAnchorPath, parseHeader, runGate } from '../scripts/docs-consistency.mjs';
 
 const NOW = new Date('2026-12-25T12:00:00Z');
 
@@ -109,6 +109,12 @@ function gate(t, files) {
 }
 
 test('fresh current report passes', (t) => {
+  // P0 count consistency: current docs outside SYNC_DOCS must state
+  // the canonical count; historical docs keep their stage counts.
+  assert.equal(checkCurrentDocCounts('docs/X.md', { status: 'current', result: 'JS 413 pass' }, 'JS suite: 413 pass / 0 fail / 18 skipped', 489).length, 2);
+  assert.equal(checkCurrentDocCounts('docs/X.md', { status: 'current', result: 'JS 489 pass' }, 'JS suite: 489 pass / 0 fail / 18 skipped', 489).length, 0);
+  assert.equal(checkCurrentDocCounts('docs/X.md', { status: 'historical', result: 'JS 308 pass' }, 'JS suite: 308 pass / 0 fail / 18 skipped', 489).length, 0);
+
   const { summary, results } = gate(t, { 'FRESH-REPORT.md': header({ commit: '__SHA__' }) });
   assert.equal(summary.failed, 0, JSON.stringify(results));
   assert.equal(results.find((r) => r.file === 'docs/FRESH-REPORT.md').outcome, 'pass');

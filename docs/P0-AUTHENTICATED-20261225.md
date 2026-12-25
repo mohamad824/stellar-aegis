@@ -1,12 +1,13 @@
 # P0 Authenticated Surfaces — 25 Dec 2026
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: a26b72f
 timestamp: 2026-12-25T04:30:40Z
 reproduction: node --test test/p0-authenticated.test.mjs && npm test
 result: P0 regression 10/10 pass; full JS suite 318 pass / 0 fail / 18 skipped (baseline a26b72f: 308/0/18); pilot 0, independent reviewer 0
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 Operator-run report, not independent validation. Pilot 0,

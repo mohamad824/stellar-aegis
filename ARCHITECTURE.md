@@ -195,8 +195,10 @@ DuplicateGuard backends), independent reconciliation
 (`issueVerifiableReceipt`/`verifyVerifiableReceipt`), execution
 authorization gate (`ExecutionAuthorizationGate`, single-use,
 content+network bound), and external adapters (`createSdpAdapter` —
-mapping-and-local-engine, not tested against an actual SDP
-deployment; no direct-integration claim). See
+tested against an operator-run local SDP 7.2.0 deployment
+(testnet SUCCESS ledger 6434451, smoke ledger-verified 1/1);
+not a third-party tenant, not production, no direct-integration
+claim beyond that run). See
 docs/ECOSYSTEM-COMPATIBILITY.md, docs/SDP-INTEGRATION.md,
 docs/IDEMPOTENCY-DESIGN.md, docs/RECONCILIATION-DESIGN.md,
 docs/RECEIPT-VERIFICATION.md, docs/COMPARATIVE-VALIDATION.md.

@@ -1,12 +1,13 @@
 # Multi-host partition / failover / split-brain strengthening (25 Dec 2026)
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 1ccd33f
 timestamp: 2026-12-25
 reproduction: gh workflow run physical-multihost-chaos.yml --repo mohamad824/stellar-praesidium --ref main && node scripts/multihost-chaos.mjs
 result: two-VM dispatch run 51739053477 PASS verdict 16/16 standby 63/63 duplicate=0 lostAcked=0/18 lostSyncAcked=0/10 partitionCycles=3 fencing epoch 1->2 (over run 51722520659 13/13); one-host harness 38/38 incl S8 failover-back lost=0/11 duplicate=0/11; chassis/AZ anti-affinity NOT guaranteed, pilot 0, not production
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 Operator-run, 25 Dec 2026. Pilot 0, no independent reviewer, not

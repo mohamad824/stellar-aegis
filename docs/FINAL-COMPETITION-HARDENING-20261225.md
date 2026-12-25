@@ -1,12 +1,13 @@
 # Final competition hardening — Stellar Praesidium (25 Dec 2026)
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 5529e69
 timestamp: 2026-12-25T08:50:39Z
 reproduction: npm test && cargo test --manifest-path rust/Cargo.toml && npm run docs:check
 result: synchronized to anchor 5529e69; JS 391 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; docs-consistency checked=90 passed=41 exempt=49 failed=0; pilot 0, independent reviewer 0; video held, BUIDL not submitted
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 Operator-run final docs synchronization to product anchor `5529e69`

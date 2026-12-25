@@ -1,12 +1,13 @@
 # SDP Live Deployment Test — 25 Dec 2026
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 646d028
 timestamp: 2026-12-25T10:55:00Z
 reproduction: SDP_BASE_URL=<your-sdp> SDP_API_TOKEN=<redacted> node scripts/sdp-live-smoke.mjs
 result: real SDP 7.2.0 testnet deployment operator-run; 1 payment SUCCESS ledger 6434451; Praesidium smoke mapped 1/1, ledgerVerified 1/1; JS 421 pass / 0 fail / 18 skipped; pilot 0, no independent reviewer
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 Status upgrade: the SDP adapter is no longer only schema-verified.

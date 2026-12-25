@@ -1,12 +1,13 @@
 # Market-Fit Final Audit — Stellar Praesidium
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 38e950c
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run demo:market-fit && npm run judge:path && node scripts/docs-consistency.mjs
 result: market-fit final refinement at anchor 38e950c; JS 400 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, product-market fit not claimed
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 ## Narrowed market

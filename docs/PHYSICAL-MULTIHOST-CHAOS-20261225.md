@@ -1,12 +1,13 @@
 # Physical multi-host chaos — boundary proof + network-namespace isolation (25 Dec 2026)
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: badabf6
 timestamp: 2026-12-25
 reproduction: npm run chaos:netns
 result: 39/39 checks PASS, lost sync-acked=0/5, duplicates after failover=0/5, stale-epoch writes rejected; physical multi-host NOT TESTED (one VM/kernel)
 validation: operator-run
+historical-reason: dated snapshot report (25 Dec 2026); test counts are that stage\'s, superseded by canonical JS 489 pass at anchor a07e01d (TEST-RESULTS.md)
 -->
 
 Operator-run, 25 Dec 2026, base commit `badabf6`. Pilot 0, no
