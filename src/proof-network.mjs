@@ -609,19 +609,19 @@ export class ProofNetworkRegistry {
 export const PUBLIC_VERIFICATION_PACKAGE_FORMAT =
   'stellar-aegis/proof-network/public-verification-package/v2';
 
-// Deployed 2026-12-24 on Stellar TESTNET (docs/SOROBAN-ANCHOR.md).
+// Deployed 2026-12-25 on Stellar TESTNET (soroban-sdk 30.1.0) (docs/SOROBAN-ANCHOR.md).
 // Testnet only; the ephemeral deployer secret was discarded, so this
 // instance is frozen at its single anchor. It proves commitment of the
-// anchored hash no later than ledger 6425129, not correctness.
+// anchored hash no later than ledger 6427279, not correctness.
 export const AEGIS_SOROBAN_TESTNET_ANCHOR = Object.freeze({
   kind: 'soroban-evidence-anchor',
   network: 'testnet',
-  contractId: 'CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI',
-  anchorTxHash: '18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c',
-  anchorLedger: 6425129,
+  contractId: 'CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB',
+  anchorTxHash: '721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44',
+  anchorLedger: 6427279,
   anchoredEvidenceHash: '39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467',
   anchoredWhat: 'chain.head of docs/TESTNET-EVIDENCE-10.json (10-scenario evidence hash-chain head)',
-  explorerUrl: 'https://stellar.expert/explorer/testnet/contract/CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI',
+  explorerUrl: 'https://stellar.expert/explorer/testnet/contract/CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB',
   limits: 'Stellar testnet only (state can reset); single authorized submitter; '
     + 'instance frozen at one anchor (ephemeral deployer secret discarded); '
     + 'an anchor proves commitment time, not evidence correctness.',

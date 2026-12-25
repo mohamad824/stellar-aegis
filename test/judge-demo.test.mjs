@@ -47,10 +47,10 @@ test('judge demo offline: 8 PASS + anchor UNVERIFIED, nothing settled', async ()
   assert.match(byN[9].detail, /NOT verified/);
   assert.match(byN[9].detail, /chain\.head/);
   assert.equal(ANCHOR_REFERENCE.contractId,
-    'CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI');
+    'CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB');
   assert.equal(ANCHOR_REFERENCE.anchorTx,
-    '18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c');
-  assert.equal(ANCHOR_REFERENCE.ledger, 6425129);
+    '721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44');
+  assert.equal(ANCHOR_REFERENCE.ledger, 6427279);
   assert.ok(r.totalMs < 180000, 'inside the 3-minute judge window');
 });
 

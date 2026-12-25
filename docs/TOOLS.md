@@ -68,13 +68,28 @@ mutations) remains the broad mutation gate.
 ## Findings and caveats (not hidden)
 
 - **Contracts audit, 2 vulnerabilities**, both transitive through
-  `soroban-sdk 26` host dependencies, no patched release inside
-  that line: `crypto-bigint 0.5.5` RUSTSEC-2026-0387 (timing
+  `soroban-sdk` host dependencies, no patched release inside the
+  current line: `crypto-bigint 0.5.5` RUSTSEC-2026-0387 (timing
   variability; fix ≥0.7.6) and `curve25519-dalek 4.1.3`
-  RUSTSEC-2026-0620 (AVX-512 scalar bug; fix ≥5.1.0), plus 11
-  warnings (heapless 0.8.0 unsoundness advisories, chrono/paste
-  unmaintained). Fixing requires a soroban-sdk major upgrade and
-  contract redeploy decision — not done silently here.
+  RUSTSEC-2026-0620 (AVX-512 scalar bug; fix ≥5.1.0). Update
+  25 Dec 2026: soroban-sdk bumped 26.1.1 → 30.1.0 (Dependabot
+  PR #5 merged, contract tests 8/8, contract redeployed to
+  testnet `CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB`
+  built with stellar-cli 30.1.0, anchor ledger 6427279 verified
+  live). The bump removed the 9 heapless unsoundness warnings
+  (lockfile 227 deps, 2 unmaintained warnings remain: chrono,
+  paste) but did **not** close the 2 vulnerabilities: upstream
+  soroban-env-host 30.0.1 still pins elliptic-curve 0.13 /
+  ed25519-dalek 2.2. Both crates are `cfg(not(target_family =
+  "wasm"))` host/test-only dependencies — the deployed
+  wasm32v1-none artifact does not link them, proven by
+  `cargo deny --manifest-path contracts/aegis-anchor/Cargo.toml
+  check advisories` (graph restricted to wasm32v1-none in
+  `contracts/aegis-anchor/deny.toml`, gated in CI rust-tools).
+  Residual exposure is host unit-test code only, on stable Rust
+  without AVX-512 cfg (the curve25519-dalek advisory workaround).
+  Re-check on every soroban-sdk release; Dependabot watches
+  `/contracts/aegis-anchor`.
 - `cargo audit` yanked-check timed out against the VM registry
   mirror; `--no-yanked` was used locally. CI runs plain
   `cargo audit` (yanked check included) on GitHub runners.

@@ -245,7 +245,7 @@ in-process only; out-of-band signing bypassing Aegis cannot be prevented
 - **Real testnet, 5 scenarios** (`demo/testnet-demo.mjs`,
   `docs/TESTNET-EVIDENCE.json`): operator-signed outside the product
   with ephemeral testnet accounts; hashes verified on Horizon.
-  Simulation parts labelled. Soroban anchor deployed on testnet: `docs/SOROBAN-ANCHOR.md` (contract `CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI`).
+  Simulation parts labelled. Soroban anchor deployed on testnet: `docs/SOROBAN-ANCHOR.md` (contract `CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB`).
 - **Simulator + dashboard**: 12 deterministic scenarios
   (`src/simulator12.mjs`), `index.html` judge path, `verify.html`.
 - Docs: `docs/TOP5_GAP_ANALYSIS.md`, `docs/DEMO-SCRIPT.md`,

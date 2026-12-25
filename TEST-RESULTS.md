@@ -47,10 +47,20 @@ production-ready.
   clippy --all-targets -D warnings clean; llvm-cov 0.9.4 lines
   81.59% / regions 79.11% / functions 87.45%; cargo-deny 0.22.3
   advisories/bans/licenses/sources ok; cargo-audit 0.23.0 kernel
-  lockfile 85 deps 0 vulnerabilities. Contracts lockfile: 215
-  deps, 2 vulnerabilities transitive via soroban-sdk 26
-  (RUSTSEC-2026-0387 crypto-bigint, RUSTSEC-2026-0620
-  curve25519-dalek) + 11 warnings — see docs/TOOLS.md.
+  lockfile 85 deps 0 vulnerabilities. Contracts lockfile at that
+  checkpoint: 215 deps, 2 vulnerabilities transitive via
+  soroban-sdk 26 (RUSTSEC-2026-0387 crypto-bigint,
+  RUSTSEC-2026-0620 curve25519-dalek) + 11 warnings. Update
+  25 Dec 2026: soroban-sdk bumped to 30.1.0 (Dependabot PR #5,
+  contract tests 8/8, redeployed testnet
+  `CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB`,
+  anchor ledger 6427279); heapless warnings gone, lockfile now
+  227 deps with the same 2 host/test-only vulnerabilities + 2
+  unmaintained warnings — both crates are cfg(not(wasm))
+  soroban-env-host dependencies and never enter the deployed
+  wasm (`cargo deny` on the wasm32v1-none graph: advisories ok,
+  gated in CI). No patched release exists inside soroban-sdk
+  30.1.0; see docs/TOOLS.md.
 - **Mutation**: JS 22/23 killed (95.7%) on first run; survivor
   `fencing-restore-resurrection-allowed` was masked by the
   holder-swap guard — same-holder unfence regression added, then
@@ -116,7 +126,7 @@ Reproduce: `node --test test/parity-vectors.test.mjs` and
 |---|---|
 | JS | **142 pass / 0 fail / 16 skipped** (PostgreSQL in CI) |
 | Rust kernel | **57 pass / 0 fail**, parity marker `PARITY VECTORS EXECUTED: 2000 cases` |
-| Soroban anchor contract | **8 pass / 0 fail**; deployed testnet `CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI`, anchor tx `18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c` (docs/SOROBAN-ANCHOR.md) |
+| Soroban anchor contract | **8 pass / 0 fail**; deployed testnet `CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB`, anchor tx `721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44` (docs/SOROBAN-ANCHOR.md) |
 | TypeScript | `npm run typecheck` exit 0 (types/aegis.d.ts, 149+15 exports declared) |
 | Python verifier tooling | 7/7 (`tools/test_verify_evidence.py`) |
 | Elite demo | `node demo/elite-demo.mjs` exit 0, labelled simulation |

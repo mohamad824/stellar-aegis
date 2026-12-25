@@ -11,7 +11,7 @@ PATH=$HOME/.cargo/bin:$PATH cargo build --release --target wasm32v1-none
 ```
 
 Deployed on Stellar testnet as
-`CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI` — see
+`CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB` — see
 [`../../docs/SOROBAN-ANCHOR.md`](../../docs/SOROBAN-ANCHOR.md) for tx
 hashes, independent verification, reproduction
 (`scripts/deploy-aegis-anchor.mjs`), and honest limits.

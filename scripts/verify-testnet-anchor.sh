@@ -56,18 +56,18 @@ import * as S from '@stellar/stellar-sdk';
 const REF = {
   network: 'testnet',
   passphrase: S.Networks.TESTNET,
-  contractId: 'CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI',
-  submitter: 'GB2F2B6LNFH4DV4B6JK6YXQ4PZVTXJBAM7T2KAN3PZ4GMIFCRIYOKHR3',
-  uploadTx: '1a136f0711f1cfa6656f03ed0dedc0df7bf9cbc865b75a524c7faa94cb63eb96',
-  uploadLedger: 6425127,
-  createTx: 'd944d7d055e517f4b6c307ae1c2c632b38a57eaaa6632b464cd1d3ce5dd38193',
-  createLedger: 6425128,
-  anchorTx: '18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c',
-  anchorLedger: 6425129,
+  contractId: 'CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB',
+  submitter: 'GBLBBXENHRLQ4PPEZUF6M6QQVST2YHBIWM53M6EFIWHC7HDKGAEV2MEY',
+  uploadTx: 'de62e05b39b6d3e422da4aadfe35649ccef3eb174783d4ca3461754c3bb5d735',
+  uploadLedger: 6427277,
+  createTx: 'a404b7455486edb638419da234b1f81098dbc2d95cebea7f0f546c3c7b512bff',
+  createLedger: 6427278,
+  anchorTx: '721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44',
+  anchorLedger: 6427279,
   anchoredHash:
     '39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467',
   index: 0,
-  timestamp: 1798149304,
+  timestamp: 1798160054,
 };
 const rpcUrl = process.env.AEGIS_RPC_URL || 'https://soroban-testnet.stellar.org';
 const horizonUrl = (process.env.AEGIS_HORIZON_URL

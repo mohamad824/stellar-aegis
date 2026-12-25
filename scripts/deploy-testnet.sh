@@ -4,9 +4,9 @@
 # read it back (verification). Wraps scripts/deploy-aegis-anchor.mjs.
 #
 # The existing, already-deployed instance does NOT need this script:
-#   contract  CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI
-#   anchor tx 18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c
-#             (ledger 6425129)
+#   contract  CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB
+#   anchor tx 721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44
+#             (ledger 6427279)
 # Verify that instance read-only with scripts/verify-testnet-anchor.sh.
 # Running this script with --execute creates a DIFFERENT contract ID.
 #
@@ -62,9 +62,15 @@ fi
 WASM="${AEGIS_ANCHOR_WASM:-contracts/aegis-anchor/target/wasm32v1-none/release/aegis_anchor.wasm}"
 
 if [ "$BUILD" = "1" ]; then
-  echo "Building anchor wasm (contracts/aegis-anchor, wasm32v1-none)..."
+  # soroban-sdk 30 contracts must be built with stellar-cli v30+
+  # (`stellar contract build`), per the SDK release notes.
+  if ! command -v stellar >/dev/null 2>&1; then
+    echo "deploy-testnet: stellar-cli v30+ is required to build (soroban-sdk 30)" >&2
+    exit 2
+  fi
+  echo "Building anchor wasm (contracts/aegis-anchor, stellar contract build)..."
   (cd contracts/aegis-anchor \
-    && PATH="$HOME/.cargo/bin:$PATH" cargo build --release --target wasm32v1-none)
+    && PATH="$HOME/.cargo/bin:$PATH" stellar contract build)
 fi
 
 if [ "$EXECUTE" != "1" ]; then
@@ -72,10 +78,10 @@ if [ "$EXECUTE" != "1" ]; then
 Dry run — no transaction will be sent.
 
 Existing testnet instance (already deployed; verify it read-only):
-  contract  CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI
-  anchor tx 18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c (ledger 6425129)
+  contract  CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB
+  anchor tx 721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44 (ledger 6427279)
   verify:   scripts/verify-testnet-anchor.sh
-  explorer: https://stellar.expert/explorer/testnet/contract/CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI
+  explorer: https://stellar.expert/explorer/testnet/contract/CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB
 
 --execute would, on Stellar TESTNET only:
   1. deployment  upload wasm ($WASM), create contract with the
@@ -108,5 +114,5 @@ if [ ! -f "$WASM" ]; then
 fi
 
 echo "Deploying a NEW Aegis anchor instance to Stellar TESTNET..." >&2
-echo "Existing instance CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI is not modified." >&2
+echo "Existing instance CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB is not modified." >&2
 exec node scripts/deploy-aegis-anchor.mjs

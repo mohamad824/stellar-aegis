@@ -35,7 +35,7 @@ test('proof2 package: self-contained offline verify, anchor is reference-only', 
   assert.equal(doc.proofs.length, 3);
   assert.equal(doc.digestSeal.kind, 'digest-seal-not-a-signature');
   assert.equal(doc.anchor.contractId,
-    'CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI');
+    'CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB');
   assert.equal(doc.anchor.network, 'testnet');
   // This bundle was NOT anchored on-chain; the package must say so.
   assert.equal(doc.anchor.relation, 'reference-only-not-this-bundle');
@@ -105,7 +105,7 @@ test('proof2 export refuses receipts outside the batch and duplicate receipts', 
   assert.equal(verifyPublicVerificationPackage(noAnchor.json).ok, true);
   const badAnchor = pkg({ anchor: { network: 'testnet', contractId: 'nope' } });
   assert.equal(badAnchor.ok, false);
-  assert.equal(AEGIS_SOROBAN_TESTNET_ANCHOR.anchorLedger, 6425129);
+  assert.equal(AEGIS_SOROBAN_TESTNET_ANCHOR.anchorLedger, 6427279);
   assert.match(AEGIS_SOROBAN_TESTNET_ANCHOR.limits, /testnet only/);
 });
 

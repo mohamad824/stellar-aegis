@@ -3,33 +3,33 @@
 A small Soroban contract that anchors an Aegis evidence hash on-chain:
 first-write-wins, one authorized submitter, duplicate hashes rejected.
 Source: [`contracts/aegis-anchor/`](../contracts/aegis-anchor/) (Rust,
-soroban-sdk 26). Deploy/anchor script:
+soroban-sdk 30.1.0). Deploy/anchor script:
 [`scripts/deploy-aegis-anchor.mjs`](../scripts/deploy-aegis-anchor.mjs).
 This supersedes the earlier no-deploy decision in
 [`SOROBAN-DECISION.md`](SOROBAN-DECISION.md).
 
 ## Deployment (Stellar TESTNET only — not mainnet)
 
-Deployed 2026-12-24T21:55:04Z (25 Dec 2026 04:55 WIB) with an ephemeral,
+Deployed 2026-12-25T00:54:14Z (25 Dec 2026 04:55 WIB) with an ephemeral,
 Friendbot-funded deployer keypair generated in memory; the secret was
 never printed, stored, or committed.
 
 | Item | Value |
 |---|---|
-| Contract ID | `CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI` |
-| Authorized submitter / deployer | `GB2F2B6LNFH4DV4B6JK6YXQ4PZVTXJBAM7T2KAN3PZ4GMIFCRIYOKHR3` |
-| Wasm hash (sha256 of built wasm, 18,010 bytes) | `effc765ee30e43eec5dcf7c3a9195d3734a0cb77b8f33b42df16602fb28ba961` |
-| Friendbot funding tx | `c7ee85904d9d30ef151ab78b8028fda161169a86ea27abb8365ab50a3774c10b` |
-| Upload wasm tx (ledger 6425127) | `1a136f0711f1cfa6656f03ed0dedc0df7bf9cbc865b75a524c7faa94cb63eb96` |
-| Create contract tx (ledger 6425128) | `d944d7d055e517f4b6c307ae1c2c632b38a57eaaa6632b464cd1d3ce5dd38193` |
-| Anchor tx (ledger 6425129) | `18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c` |
+| Contract ID | `CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB` |
+| Authorized submitter / deployer | `GBLBBXENHRLQ4PPEZUF6M6QQVST2YHBIWM53M6EFIWHC7HDKGAEV2MEY` |
+| Wasm hash (sha256 of built wasm, 6,284 bytes) | `5b4ceb76240614238609c9681502ce92b7adb0cb4d949521767e0681ce908fd0` |
+| Friendbot funding tx | `e254e0c02d796a263afeee8c7e307c94b34862fef4ca6de4e7f51b5b76cf1d40` |
+| Upload wasm tx (ledger 6427277) | `de62e05b39b6d3e422da4aadfe35649ccef3eb174783d4ca3461754c3bb5d735` |
+| Create contract tx (ledger 6427278) | `a404b7455486edb638419da234b1f81098dbc2d95cebea7f0f546c3c7b512bff` |
+| Anchor tx (ledger 6427279) | `721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44` |
 | Anchored evidence hash | `39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467` |
 | Evidence source | `chain.head` of [`TESTNET-EVIDENCE-10.json`](TESTNET-EVIDENCE-10.json) (head of the 10-scenario evidence hash-chain) |
 | Network context stored | `testnet` (Symbol) |
 | Record index / count after anchor | `0` / `1` |
 
-Explorer: https://stellar.expert/explorer/testnet/contract/CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI
-Anchor tx: https://stellar.expert/explorer/testnet/tx/18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c
+Explorer: https://stellar.expert/explorer/testnet/contract/CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB
+Anchor tx: https://stellar.expert/explorer/testnet/tx/721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44
 
 ## Contract interface
 
@@ -54,7 +54,7 @@ on write and on `get`.
 ```sh
 cd contracts/aegis-anchor
 PATH=$HOME/.cargo/bin:$PATH cargo test            # 8 unit tests
-PATH=$HOME/.cargo/bin:$PATH cargo build --release --target wasm32v1-none
+stellar contract build   # stellar-cli 30.1.0, required for soroban-sdk 30
 ```
 
 Unit tests cover: anchor + get/count/has + event topics, duplicate
@@ -84,8 +84,8 @@ pinned to testnet in code; the script cannot target mainnet.
 ## Verify independently (no trust in this repo)
 
 1. Open the anchor tx on stellar.expert (link above) or Horizon:
-   `https://horizon-testnet.stellar.org/transactions/18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c`
-   — `successful: true`, ledger 6425129.
+   `https://horizon-testnet.stellar.org/transactions/721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44`
+   — `successful: true`, ledger 6427279.
 2. Read the record back over Soroban RPC simulation (read-only, any
    funded testnet source account works; this was verified from an
    unrelated account in the evidence document):
@@ -94,7 +94,7 @@ pinned to testnet in code; the script cannot target mainnet.
    import { Contract, TransactionBuilder, Networks, rpc, scValToNative, xdr }
      from '@stellar/stellar-sdk';
    const s = new rpc.Server('https://soroban-testnet.stellar.org');
-   const c = new Contract('CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI');
+   const c = new Contract('CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB');
    const hash = xdr.ScVal.scvBytes(Buffer.from(
      '39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467', 'hex'));
    const acct = await s.getAccount('<any funded testnet G...>');
@@ -102,8 +102,8 @@ pinned to testnet in code; the script cannot target mainnet.
      .addOperation(c.call('get', hash)).setTimeout(60).build();
    const sim = await s.simulateTransaction(tx);
    console.log(scValToNative(sim.result.retval));
-   // -> { evidence_hash: <bytes>, index: 0n, ledger: 6425129,
-   //      network: 'testnet', submitter: 'GB2F2B6L...', timestamp: 1798149304n }
+   // -> { evidence_hash: <bytes>, index: 0n, ledger: 6427279,
+   //      network: 'testnet', submitter: 'GBLBBXEN...', timestamp: 1798160054n }
    ```
 
    `count()` returns `1`, `has(hash)` returns `true`,
@@ -113,7 +113,7 @@ pinned to testnet in code; the script cannot target mainnet.
    `docs/TESTNET-EVIDENCE-10.json` is exactly the anchored hash, and the
    chain in that file can be re-verified with the repo's standalone
    verifier. The anchor tx also emitted a contract event with topics
-   `("anchor", <evidence hash bytes>)` at ledger 6425129 (RPC `getEvents`).
+   `("anchor", <evidence hash bytes>)` at ledger 6427279 (RPC `getEvents`).
 
 ## Honest limits
 
@@ -128,7 +128,7 @@ pinned to testnet in code; the script cannot target mainnet.
   contract ID from the same script.
 - **An anchor proves commitment, not correctness.** It shows this exact
   hash was committed by the authorized submitter no later than ledger
-  6425129. It does not prove the underlying evidence is true — that
+  6427279. It does not prove the underlying evidence is true — that
   still rests on the hash-chain, the standalone verifier, and the
   Horizon ledger evidence the chain references.
 - **The network label is submitter-asserted.** `network: "testnet"` is a
@@ -142,5 +142,5 @@ pinned to testnet in code; the script cannot target mainnet.
   untouched record can eventually need restoration before it reads.
 - **Not audited.** Small surface, unit-tested, but no external audit.
   Wasm hash above matches `sha256sum` of the locally built artifact
-  (soroban-sdk 26.1.1, `wasm32v1-none`); bit-for-bit rebuilds depend on
+  (soroban-sdk 30.1.0, `wasm32v1-none`); bit-for-bit rebuilds depend on
   the exact toolchain.

@@ -90,6 +90,22 @@ trivy/grype alone. (Parallel CI work already made the contract
 audit report-only with this rationale; that file was not touched
 here.)
 
+**Update 25 Dec 2026 (RUSTSEC fix pass):** soroban-sdk bumped
+26.1.1 → 30.1.0 via Dependabot PR #5 (merged), contract tests
+8/8, wasm rebuilt with stellar-cli 30.1.0 and redeployed to
+testnet as `CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB`
+(anchor tx ledger 6427279, verified live 12/12). Heapless
+warnings are gone (227 deps, 2 unmaintained warnings left), but
+RUSTSEC-2026-0387 and RUSTSEC-2026-0620 remain in the lockfile:
+soroban-env-host 30.0.1 still pins the vulnerable host crates.
+Both are cfg(not(wasm)) host/test-only and absent from the
+deployed wasm graph, now gated in CI by cargo-deny with the
+graph restricted to wasm32v1-none
+(`contracts/aegis-anchor/deny.toml`). This is mitigation +
+proof of non-exposure in the shipped artifact, not an upstream
+patch; the finding stays open until soroban-env-host updates
+elliptic-curve/ed25519-dalek.
+
 ### F2 — REST: no rate limiting, unbounded reservation growth within TTL (low–medium, known/documented)
 
 Confirmed live: 300 bad-auth requests in 261 ms and 300 `/health`

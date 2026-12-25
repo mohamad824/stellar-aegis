@@ -40,10 +40,10 @@ Real testnet counterparts (10 scenarios, hash-chained, anchored):
 
 ## Testnet anchor (real, already deployed — verify, don't redeploy)
 
-- Contract `CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI`
-  — https://stellar.expert/explorer/testnet/contract/CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI
-- Anchor tx `18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c`,
-  ledger 6425129 — https://stellar.expert/explorer/testnet/tx/18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c
+- Contract `CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB`
+  — https://stellar.expert/explorer/testnet/contract/CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB
+- Anchor tx `721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44`,
+  ledger 6427279 — https://stellar.expert/explorer/testnet/tx/721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44
 - Anchored hash = evidence chain head
   `39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467`;
   duplicate anchor rejected (`AlreadyAnchored`, simulation-checked).

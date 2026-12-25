@@ -39,11 +39,11 @@ nothing is signed, submitted, or settled, and no payment is claimed.
 
 ## Testnet anchor (real; verify read-only, do not redeploy)
 
-- Contract `CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI`:
-  https://stellar.expert/explorer/testnet/contract/CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI
-- Anchor tx `18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c`
-  (ledger 6425129):
-  https://stellar.expert/explorer/testnet/tx/18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c
+- Contract `CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB`:
+  https://stellar.expert/explorer/testnet/contract/CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB
+- Anchor tx `721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44`
+  (ledger 6427279):
+  https://stellar.expert/explorer/testnet/tx/721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44
 - Verify: `scripts/verify-testnet-anchor.sh` (exit 0 VERIFIED /
   1 MISMATCH / 2 UNVERIFIED; signs and submits nothing).
 - Deployment vs invocation vs verification:

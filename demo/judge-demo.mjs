@@ -52,15 +52,15 @@ import { analyzeStaleReservations, reconcileAfterFailover }
   from '../src/recovery-intelligence.mjs';
 
 // Existing testnet anchor, copied from docs/TESTNET-DEPLOYMENT.md
-// (deployed 2026-12-24T21:55:04Z). This demo never deploys or anchors;
+// (deployed 2026-12-25T00:54:14Z). This demo never deploys or anchors;
 // it only reads this reference back.
 export const ANCHOR_REFERENCE = Object.freeze({
-  contractId: 'CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI',
-  submitter: 'GB2F2B6LNFH4DV4B6JK6YXQ4PZVTXJBAM7T2KAN3PZ4GMIFCRIYOKHR3',
-  anchorTx: '18f36595457f6452d15da366ab0d2b16f2799a541c6681b66008f48903ce2e4c',
+  contractId: 'CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB',
+  submitter: 'GBLBBXENHRLQ4PPEZUF6M6QQVST2YHBIWM53M6EFIWHC7HDKGAEV2MEY',
+  anchorTx: '721c6ec55f7e6d77474a21fdf866c130f1a785eaca3643b9947f51350f1b3c44',
   anchoredHash:
     '39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467',
-  ledger: 6425129,
+  ledger: 6427279,
   index: 0,
   network: 'testnet',
   rpcUrl: 'https://soroban-testnet.stellar.org',

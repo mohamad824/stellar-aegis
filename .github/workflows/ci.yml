@@ -304,11 +304,13 @@ jobs:
     # as prebuilt binaries via taiki-e/install-action (same pinned
     # SHA as cargo-audit above). Versions observed locally and the
     # exact bounded commands: docs/TOOLS.md. cargo-audit already
-    # gates rust/Cargo.lock in dependency-audit; the Soroban
-    # contract lockfile audit is report-only there because its two
-    # findings are transitive soroban-sdk host dependencies
-    # (RUSTSEC-2026-0387, RUSTSEC-2026-0620) with no patched
-    # release inside soroban-sdk 26.
+    # gates rust/Cargo.lock in dependency-audit. The Soroban
+    # contract (soroban-sdk 30.1.0) is gated below on its shipped
+    # wasm32v1-none graph (contracts/aegis-anchor/deny.toml): the
+    # two remaining lockfile findings (RUSTSEC-2026-0387,
+    # RUSTSEC-2026-0620) are cfg(not(wasm)) soroban-env-host
+    # host/test-only crates that never enter the deployed wasm,
+    # with no patched release inside soroban-sdk 30.1.0.
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -323,6 +325,8 @@ jobs:
         run: cargo nextest run --manifest-path rust/Cargo.toml
       - name: cargo deny (advisories, licenses, bans, sources)
         run: cargo deny --manifest-path rust/Cargo.toml check
+      - name: cargo deny (Soroban contract, shipped wasm graph)
+        run: cargo deny --manifest-path contracts/aegis-anchor/Cargo.toml check advisories
       - name: cargo llvm-cov (summary)
         run: cargo llvm-cov --manifest-path rust/Cargo.toml --summary-only
       # Bounded mutation slice: the full kernel lists 1,229

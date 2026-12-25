@@ -1,0 +1,43 @@
+# cargo-deny policy for the aegis-anchor Soroban contract.
+# Run: cargo deny --manifest-path contracts/aegis-anchor/Cargo.toml check advisories
+#
+# The shipped artifact is the wasm32v1-none build; the graph is
+# restricted to that target. soroban-sdk pulls soroban-env-host only
+# under cfg(not(target_family = "wasm")), so host/test-only crates
+# (crypto-bigint 0.5.5 RUSTSEC-2026-0387, curve25519-dalek 4.1.3
+# RUSTSEC-2026-0620, via soroban-env-host 30.0.1) never enter the
+# deployed wasm. They remain in Cargo.lock for host unit tests and
+# are tracked in docs/ULTIMATE-SECURITY-TOOLS.md until upstream
+# soroban-env-host moves to patched elliptic-curve/ed25519-dalek.
+
+[graph]
+targets = ["wasm32v1-none"]
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+  "MPL-2.0",
+]
+confidence-threshold = 0.8
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

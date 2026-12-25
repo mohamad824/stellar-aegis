@@ -317,7 +317,7 @@ schema creation is idempotent and advisory-lock serialized.
   rejected with codes 2/3/1, emits `("anchor", hash)` event),
   `get` / `has` / `count` / `submitter`,
   `set_submitter(current, new)` rotation. Deployed instance
-  `CCXOM627Y7ZQSOPPMMUPNAVW5TVWOFBTSSUKFAM2R3U37BSEKHLV7XHI` anchors the
+  `CACBB7KUJKL4H35I62ZIMQ6UGHADGXKEC7RNZSMH2EQ5RS4BHMQ77UGB` anchors the
   TESTNET-EVIDENCE-10 chain head; deployer key was ephemeral and
   discarded, so that instance is frozen at one anchor. An anchor proves
   commitment, not correctness; the network label is submitter-asserted.
