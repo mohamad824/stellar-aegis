@@ -21,6 +21,8 @@ function fixtureRepo(t) {
   mkdirSync(join(root, 'docs'));
   mkdirSync(join(root, 'src'));
   mkdirSync(join(root, 'scripts'));
+  mkdirSync(join(root, 'independent-validation', 'adversarial'), { recursive: true });
+  writeFileSync(join(root, 'independent-validation', 'adversarial', 'x.test.py'), '# fixture\n');
   writeFileSync(join(root, 'src', 'seed.mjs'), 'export {};\n');
   writeFileSync(join(root, 'scripts', 'validate.mjs'),
     "// expect 10 pass / 0 fail\n");
@@ -65,6 +67,18 @@ function fixtureRepo(t) {
       suites: [{ name: 'js-all', passed: 10 }] },
     limits: [burn, semantic],
   }));
+  // independent-validation package fixture: 1 suite / 2 checks,
+  // report citing the package anchor (the seed commit), ephemeral
+  // limit stated.
+  mkdirSync(join(root, 'independent-validation', 'reports'), { recursive: true });
+  writeFileSync(join(root, 'independent-validation', 'reports', 'test-results.json'),
+    JSON.stringify({ adversarialPassed: 1, adversarialTotal: 1,
+      adversarial: [{ summary: 'x: 2/2 PASS' }] }));
+  writeFileSync(join(root, 'independent-validation', 'reports', 'rivf-report.json'),
+    JSON.stringify({ commit: sha }));
+  const ivDoc = 'adversarial 1/1 suites PASS (2 checks). An ephemeral Ed25519 seal does not prove identity; pin the public key out-of-band.\n';
+  writeFileSync(join(root, 'independent-validation', 'README.md'), ivDoc);
+  writeFileSync(join(root, 'independent-validation', 'VALIDATION-PROTOCOL.md'), ivDoc);
   return { root, sha };
 }
 

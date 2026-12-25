@@ -28,8 +28,9 @@ cd stellar-praesidium/independent-validation
 
 Requirements: `python3` >= 3.9. No `pip install`, no `npm install`,
 no network. Expected: bundle `VERIFIED`, certificate `VERIFIED`,
-adversarial `6/6 suites PASS` (32 checks), `RESULT: PASS`, exit 0,
-and fresh `reports/test-results.json`,
+adversarial `10/10 suites PASS` (67 checks), blind seed cases
+`80/80 PASS`, `RESULT: PASS`, exit 0, and fresh
+`reports/rivf-report.json`, `reports/test-results.json`,
 `reports/verification-results.json`, `reports/environment.json`.
 
 `./reproduce.sh --full` additionally runs the main JS suite
@@ -43,13 +44,18 @@ independent-validation/
 ├── VALIDATION-PROTOCOL.md     how to run, judge and publish a review
 ├── THREAT-MODEL.md            what this package can and cannot prove
 ├── reproduce.sh               one-command reproduction
-├── adversarial/               6 attack suites (32 checks)
+├── adversarial/               10 attack suites (67 checks)
 │   ├── replay-attack.test.py
 │   ├── duplicate-settlement.test.py
 │   ├── stale-leader.test.py
 │   ├── split-brain.test.py
 │   ├── forged-receipt.test.py
-│   └── horizon-disagreement.test.py
+│   ├── horizon-disagreement.test.py
+│   ├── invalid-signature.test.py
+│   ├── network-partition.test.py
+│   ├── recovery-acked-write.test.py
+│   └── tampered-evidence.test.py
+├── blind/                     seed-generated blind cases (80/seed)
 ├── verifier/
 │   └── independent-verifier/  pure-Python verifier (stdlib only)
 │       ├── cli.py             bundle / certificate / receipt CLI
@@ -86,6 +92,15 @@ and the verifier says so instead of passing it.
   invariants**. Live-system behaviour (PostgreSQL chaos, two-VM
   failover, testnet pilot) is evidenced elsewhere in the repo and is
   not re-proven by this package.
+- An ephemeral Ed25519 seal **does not prove identity**: anyone can
+  generate a fresh key and sign anything with it. The signature is
+  proof of integrity relative to that key only — that the report
+  was not altered after signing — never proof that its claims are
+  true or that a named party produced it. For a seal to mean
+  anything, the public key must be published and pinned through an
+  independent, out-of-band channel before the report is trusted;
+  `reproduce.sh` prints its ephemeral public key for exactly that
+  pinning, and the verifier rejects unpinned issuers.
 - Fixtures are operator-run samples (ephemeral signing key,
   discarded). They prove cross-language format agreement, not a real
   issuer or a real pilot.

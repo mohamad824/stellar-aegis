@@ -627,6 +627,88 @@ export function checkSyncJson(text, { anchor, canonical }) {
   return errors;
 }
 
+// independent-validation/ package sync (25 Dec 2026 catch: its
+// README/VALIDATION-PROTOCOL still promised 6 suites / 32 checks
+// and the committed rivf-report.json still cited dfc7199 after the
+// package grew to 10 suites / 67 checks at 59a1c82, gate green).
+// Canonical suite/check counts come from the shipped adversarial
+// files and the committed test-results summaries; the committed
+// rivf report must cite the anchor, and the ephemeral-key limit
+// must stay stated where a reviewer reads it.
+export function checkIndependentValidationPackage(root, { anchor } = {}) {
+  const errors = [];
+  const base = join(root, 'independent-validation');
+  const advDir = join(base, 'adversarial');
+  if (!existsSync(advDir)) return ['independent-validation/adversarial: package missing'];
+  const suites = readdirSync(advDir).filter((f) => f.endsWith('.test.py')).length;
+  let checks = null;
+  try {
+    const t = JSON.parse(readFileSync(join(base, 'reports/test-results.json'), 'utf8'));
+    if (t.adversarialTotal !== suites || t.adversarialPassed !== suites) {
+      errors.push(`independent-validation/reports/test-results.json: adversarial ${t.adversarialPassed}/${t.adversarialTotal} != ${suites} shipped suites`);
+    }
+    checks = (t.adversarial ?? []).reduce((sum, s) => {
+      const m = String(s.summary ?? '').match(/(\d+)\/(\d+) PASS/);
+      return sum + (m ? Number(m[2]) : 0);
+    }, 0);
+    if (!checks) errors.push('independent-validation/reports/test-results.json: no adversarial check counts in summaries');
+  } catch (e) {
+    errors.push(`independent-validation/reports/test-results.json: unreadable (${e.message})`);
+  }
+  try {
+    const r = JSON.parse(readFileSync(join(base, 'reports/rivf-report.json'), 'utf8'));
+    // Package anchor: newest commit touching package code (not its
+    // docs/reports, so committing a fresh report cannot stale
+    // itself). The committed report must cite that commit.
+    let pkgAnchor = null;
+    try {
+      pkgAnchor = execFileSync('git', ['-C', root, 'log', '-1', '--format=%H', '--',
+        'independent-validation/verifier', 'independent-validation/adversarial',
+        'independent-validation/blind', 'independent-validation/tools',
+        'independent-validation/reproduce.sh'],
+        { encoding: 'utf8' }).trim() || null;
+    } catch { /* shallow/no git: fail closed below */ }
+    if (!pkgAnchor) {
+      errors.push('independent-validation/reports/rivf-report.json: cannot resolve package anchor commit (shallow clone?); failing closed');
+    } else if (!r.commit || !pkgAnchor.startsWith(r.commit.slice(0, 7)) || !r.commit.startsWith(pkgAnchor.slice(0, 7))) {
+      errors.push(`independent-validation/reports/rivf-report.json: stale commit ${String(r.commit ?? '(missing)').slice(0, 7)} != package anchor ${pkgAnchor.slice(0, 7)}; re-run ./reproduce.sh and commit the fresh report`);
+    }
+  } catch (e) {
+    errors.push(`independent-validation/reports/rivf-report.json: unreadable (${e.message})`);
+  }
+  for (const rel of ['independent-validation/README.md',
+                     'independent-validation/VALIDATION-PROTOCOL.md']) {
+    const path = join(root, rel);
+    if (!existsSync(path)) { errors.push(`${rel}: missing`); continue; }
+    const text = readFileSync(path, 'utf8');
+    for (const m of text.matchAll(/(\d+)\/(\d+) suites/g)) {
+      if (Number(m[1]) !== suites || Number(m[2]) !== suites) {
+        errors.push(`${rel}: stale adversarial claim "${m[0]}" != ${suites}/${suites} suites shipped`);
+      }
+    }
+    if (!new RegExp(`${suites}/${suites} suites`).test(text)) {
+      errors.push(`${rel}: must state current adversarial result ${suites}/${suites} suites`);
+    }
+    if (checks) {
+      for (const m of text.matchAll(/(\d+) checks/g)) {
+        if (Number(m[1]) !== checks) {
+          errors.push(`${rel}: stale adversarial claim "${m[0]}" != ${checks} checks in committed test-results`);
+        }
+      }
+      if (!new RegExp(`${checks} checks`).test(text)) {
+        errors.push(`${rel}: must state current adversarial total ${checks} checks`);
+      }
+    }
+  }
+  const readme = existsSync(join(base, 'README.md'))
+    ? readFileSync(join(base, 'README.md'), 'utf8') : '';
+  if (!/ephemeral/i.test(readme) || !/does not prove identity/i.test(readme)
+      || !/out-of-band/i.test(readme)) {
+    errors.push('independent-validation/README.md: ephemeral-key limit missing (an ephemeral Ed25519 seal does not prove identity; the public key must be published/pinned out-of-band)');
+  }
+  return errors;
+}
+
 export function runSyncChecks(root, { anchor, syncDocs = SYNC_DOCS } = {}) {
   const resolvedAnchor = anchor ?? gitAnchor(root);
   if (!resolvedAnchor) {
@@ -653,6 +735,8 @@ export function runSyncChecks(root, { anchor, syncDocs = SYNC_DOCS } = {}) {
       { anchor: resolvedAnchor, canonical });
     results.push({ file: SYNC_JSON, outcome: errors.length ? 'fail' : 'pass', errors, via: 'sync' });
   }
+  const ivErrors = checkIndependentValidationPackage(root, { anchor: resolvedAnchor });
+  results.push({ file: 'independent-validation/', outcome: ivErrors.length ? 'fail' : 'pass', errors: ivErrors, via: 'sync' });
   return results;
 }
 

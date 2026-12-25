@@ -1,8 +1,8 @@
 {
   "kind": "stellar-praesidium/rivf-report/v1",
-  "commit": "dfc7199131f2d86be4e293783c8320bc88b4cf95",
-  "ranAtUtc": "2026-12-25T06:57:21Z",
-  "generatedAtMs": 1798181852289,
+  "commit": "59a1c825b7919563d09559781264ec726fc73b09",
+  "ranAtUtc": "2026-12-25T07:19:46Z",
+  "generatedAtMs": 1798183193258,
   "environment": {
     "compilers": {
       "python3": "Python 3.12.3",
@@ -24,10 +24,10 @@
     },
     "python": "3.12.3",
     "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
-    "commit": "dfc7199131f2d86be4e293783c8320bc88b4cf95",
+    "commit": "59a1c825b7919563d09559781264ec726fc73b09",
     "branch": "main",
     "remote": "https://github.com/mohamad824/stellar-praesidium.git",
-    "ranAtUtc": "2026-12-25T06:57:21Z",
+    "ranAtUtc": "2026-12-25T07:19:46Z",
     "validation": "operator-run until an outside reviewer publishes their own run; this script is the package they run",
     "networkUsed": false,
     "mainImplementationImported": false
@@ -139,11 +139,11 @@
   },
   "validation": "operator-run; NOT independent until an outside reviewer publishes their own run (see public challenge issue)",
   "disclaimer": "Internal receipt/chain/certificate integrity only \u2014 NOT proof of payment. Verify each ledger hash independently on Horizon/explorer. A fully rewritten bundle is only caught against an externally anchored head/count.",
-  "reportDigest": "f2e4fab9ea439dee697782d039ea42234292f2ce1aea2b8b59d484f4dea2774c",
+  "reportDigest": "f9957b9eeec7c798fad0e0eae712a5734e785d818ff3d406ecd990fd926e3d11",
   "signature": {
     "algorithm": "Ed25519",
     "issuerId": "ephemeral-operator-run",
-    "publicKeyHex": "611d68dca82971be4545bbb860d0404acece84533a62dd80a297aba97cb91bce",
-    "signatureHex": "f6b187a68bf4a58561fc56eab8ffe44ba1424ab9dde1de5eb69b109085d999a42b514a824c98773e759bcc32a8b6a4c30426ba7b1a4f2d88d163ebcf910de40b"
+    "publicKeyHex": "82e12d64daefb1e3b95275b67016112dc5468163df49d913a9f2ec96180ac86a",
+    "signatureHex": "4ef22bf90cdf7ebe6477e76215014c5cca1aaa790fb5309272222f8af7a5f344036fa820019e50a70fa71994e4256dad6a97040d7f6b2815668e87683268d809"
   }
 }

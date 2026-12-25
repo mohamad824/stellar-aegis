@@ -25,7 +25,8 @@ generated files in `reports/` (`environment.json` already captures
 commit, branch, Python version, platform and timestamp).
 
 Expected at the current revision: bundle `VERIFIED`, certificate
-`VERIFIED`, adversarial 6/6 suites (32 checks) PASS, `RESULT: PASS`,
+`VERIFIED`, adversarial 10/10 suites (67 checks) PASS, blind seed cases
+80/80 PASS, `RESULT: PASS`,
 exit 0. **Any deviation is a finding** — report it as-is; do not
 silently fix and re-report a pass. A failed reproduction is as
 valuable as a passing one.
@@ -33,8 +34,11 @@ valuable as a passing one.
 ## 3. Attack beyond the shipped suites
 
 The shipped adversarial suites cover replay, duplicate settlement,
-stale evidence, forked history, forged receipt/certificate and
-dual-source disagreement. You are encouraged to go further, e.g.:
+stale evidence, forked history, forged receipt/certificate,
+dual-source disagreement, invalid signature, network partition
+(one epoch, one leader), recovery after acknowledged writes
+(settlement proof bound to transaction hash + operation index) and
+tampered evidence (including re-sealed reports). You are encouraged to go further, e.g.:
 
 - mutate any fixture field and confirm the verdict flips;
 - reseal a receipt with a false claim and confirm rejection;
@@ -59,6 +63,9 @@ including you, if you publish.
 
 Publish pass or fail with: commit SHA, environment, exact commands,
 unedited outputs, `reports/*.json`, and any deviations from this
-protocol. The repo's `docs/REVIEWER-RESULT-TEMPLATE.md` is a ready
+protocol. If you seal your report, publish the Ed25519 public key
+through an independent channel: an ephemeral seal does not prove
+identity, and a signature only proves integrity relative to its
+key, not that the claims inside are true. The repo's `docs/REVIEWER-RESULT-TEMPLATE.md` is a ready
 format. Do not label author-run results as independent validation,
 and do not let the author edit your report before publication.
