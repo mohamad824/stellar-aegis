@@ -28,8 +28,10 @@ export { REST_ROUTES, createRestHandler, createAegisServer } from './rest.mjs';
 // Offline end-to-end demo + local benchmarks (simulated fixtures).
 export { runDemo, DEMO_FIXTURE } from './demo.mjs';
 export { runBenchmarks, formatBenchmarkMarkdown, summarize, checkBenchmarks, BENCH_P95_CEILINGS_MS } from './benchmark.mjs';
-// Signing security: XDR-to-plan binding + one-time signing authorization.
-export { inspectUnsignedXdr, bindPlanXdr, issueSigningAuthorization, consumeSigningAuthorization, isLiveSigningAuthorization } from './signing-gate.mjs';
+// Signing security: XDR-to-plan binding + one-time signing authorization
+// (nonce + expiry + tx fingerprint; signed durable authorizations are
+// registered/consumed via src/shared-registry.mjs, outside this entry).
+export { inspectUnsignedXdr, bindPlanXdr, issueSigningAuthorization, consumeSigningAuthorization, isLiveSigningAuthorization, verifySigningAuthorization, registerSigningAuthorization, signingAuthorizationRecord, signingTxFingerprint, SIGNING_AUTHORIZATION_DOMAIN, DEFAULT_SIGNING_AUTHORIZATION_TTL_MS, MAX_SIGNING_AUTHORIZATION_TTL_MS } from './signing-gate.mjs';
 // Explicit submission/recovery outcome states (uncertain != confirmed).
 export { SUBMISSION_STATES, TERMINAL_STATES, classifySubmission, SubmissionTracker } from './engines/submission-state.mjs';
 // TOP5 assurance engine + Monitor + hash chain + P0-A/B/C.
@@ -48,7 +50,7 @@ export { generateOperatorKeyPair, ed25519PublicKeyHex, operatorPrivateKeyFromEnv
 // Operator key rotation/revocation registry (certificate issuer +
 // evidence authorizer lifecycle; file-backed variant lives in
 // src/operator-key-registry.mjs alongside these).
-export { KEY_ROLES, KEY_REGISTRY_DOMAIN, KEY_POSSESSION_DOMAIN, operatorKeyId, keyPossessionPayload, proveKeyPossession, createOperatorKeyRegistry, registerOperatorKey, rotateOperatorKey, revokeOperatorKey, verifyOperatorKeyRegistry, operatorKeyStatusAt, verifyCertificateWithKeyRegistry, verifyAuthorizerAnchor } from './operator-key-registry.mjs';
+export { KEY_ROLES, KEY_REGISTRY_DOMAIN, KEY_POSSESSION_DOMAIN, operatorKeyId, keyPossessionPayload, proveKeyPossession, createOperatorKeyRegistry, registerOperatorKey, rotateOperatorKey, revokeOperatorKey, verifyOperatorKeyRegistry, operatorKeyStatusAt, verifyCertificateWithKeyRegistry, verifyAuthorizerAnchor, signingAuthorizerStatusCheck } from './operator-key-registry.mjs';
 // Persistent Recovery Autopilot + file replay registry live outside
 // this entry (Node fs): src/persistent-recovery.mjs
 //   (PersistentRecoveryAutopilot, FileApprovalReplayRegistry).
@@ -72,8 +74,11 @@ export { validateApiKey, assertRestExposure, validateTenants } from './rest.mjs'
 // P1 dual-Horizon corroboration (two independent ledger sources,
 // disagreement = UNKNOWN/UNVERIFIED, never pick the favourable one).
 export { fetchDualLedgerEvidence, settleWithDualLedgerProof, validateDualSources, DUAL_HORIZON_LABELS, LIVE_HORIZON_SOURCES } from './dual-horizon.mjs';
-// P1 shared signing-burn registry lives outside this browser-safe
-// entry (Node fs + cross-process lock): src/shared-registry.mjs
-//   (FileSigningBurnRegistry, MemorySigningBurnRegistry).
+// P1 shared signing-burn registry + Fase 4 durable signing
+// authorization registry live outside this browser-safe entry
+// (Node fs + cross-process lock): src/shared-registry.mjs
+//   (FileSigningBurnRegistry, MemorySigningBurnRegistry,
+//    FileSigningAuthorizationRegistry,
+//    MemorySigningAuthorizationRegistry).
 export { createStructuredLogger, formatLogLine, attachPoolErrorHandler } from './observability.mjs';
 export { OPERATOR_RISK_CLASSES, parsePayoutCsv, classifyOperatorBatch, signWebhookPayload, verifyWebhookSignature, deliverWebhook, samplePayoutCsv } from './operator.mjs';

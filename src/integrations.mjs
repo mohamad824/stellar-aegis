@@ -23,13 +23,21 @@ export function assertNoSecret(value, where = 'input') {
 // The wallet signs; Aegis only hands over unsigned XDR that passed the gate.
 // Signing requires the LIVE one-time authorization issued by
 // verifyBeforeSigning in this process, for this exact envelope, under
-// the wallet's pinned network (default PUBLIC). A forged {ok:true}, a
-// serialized verdict, an envelope tampered after validation, or a
-// second signing of the same envelope are all refused — there is no
-// gate bypass through this adapter. Consumption burns the envelope
-// before the wallet is called, so a wallet failure does not reopen
-// duplicate signing; rebuild with a fresh sequence/reservation.
-export function walletAdapter({ signTransaction, networkPassphrase = NETWORK, burnRegistry = null } = {}) {
+// the wallet's pinned network (default PUBLIC) — or, Fase 4, a signed
+// authorization registered in the durable authorization registry and
+// verified against a pinned authorizer key (authorizationRegistry +
+// trustedAuthorizers, optionally keyStatusCheck for
+// rotation/revocation), which is how a signer in another process
+// consumes exactly once. A forged {ok:true}, a serialized verdict
+// without durable registration, an expired/revoked authorization, an
+// envelope tampered after validation, or a second signing of the
+// same envelope are all refused — there is no gate bypass through
+// this adapter. Consumption burns the envelope before the wallet is
+// called, so a wallet failure does not reopen duplicate signing;
+// rebuild with a fresh sequence/reservation.
+export function walletAdapter({ signTransaction, networkPassphrase = NETWORK,
+    burnRegistry = null, authorizationRegistry = null,
+    trustedAuthorizers = null, keyStatusCheck = null, nowMs = null } = {}) {
   if (typeof signTransaction !== 'function') throw new Error('walletAdapter: signTransaction function required');
   if (!networkPassphrase) throw new Error('walletAdapter: networkPassphrase pin is required; refusing to default silently at sign time');
   return {
@@ -38,14 +46,19 @@ export function walletAdapter({ signTransaction, networkPassphrase = NETWORK, bu
     async signUnsigned({ xdr, gate = null, authorization = null } = {}) {
       assertNoSecret(xdr, 'xdr');
       const consumed = consumeSigningAuthorization(authorization || gate,
-        { xdr, networkPassphrase, burnRegistry });
+        { xdr, networkPassphrase, burnRegistry, authorizationRegistry,
+          trustedAuthorizers, keyStatusCheck,
+          ...(nowMs != null ? { nowMs: typeof nowMs === 'function' ? nowMs() : nowMs } : {}) });
       if (!consumed.ok) {
-        return { signed: false, label: 'DRAFT — DO NOT SIGN', reason: consumed.reason };
+        return { signed: false, label: 'DRAFT — DO NOT SIGN',
+          code: consumed.code ?? null, reason: consumed.reason };
       }
       try {
         const signedTxXdr = await signTransaction(xdr, { networkPassphrase });
         return { signed: true, signedTxXdr, submitted: false,
           authorizationDigest: consumed.digest, step: consumed.step.step,
+          nonce: consumed.nonce, txFingerprint: consumed.txFingerprint,
+          burnScope: consumed.burnScope,
           note: 'signed by wallet; submission is the operator/wallet step, not Aegis' };
       } catch (e) {
         return { signed: false, label: 'DRAFT — DO NOT SIGN', authorizationBurned: true,
@@ -71,14 +84,24 @@ export function sorobanInvocation({ contractId, method, args = [], source }) {
 export function x402RequirementToPreflight(req = {}) {
   const payTo = req.payTo || req.destination;
   if (!payTo) throw new Error('x402: payTo/destination required');
+  assertNoSecret(payTo, 'x402 payTo');
   return { destination: payTo, amount: String(req.maxAmountRequired ?? req.amount ?? ''),
     assetCode: req.assetCode || 'XLM', assetIssuer: req.assetIssuer || '',
     memo: req.memo || '', idempotencyKey: req.idempotencyKey || req.nonce || null };
 }
 export function x402SettleToRecovery(settle = {}) {
-  if (settle.success) return { status: 'success', hash: settle.transaction || settle.txHash || null };
-  return { status: 'failed', hash: settle.transaction || settle.txHash || null,
-    action: 'diagnose before any retry — never blind-retry an x402 settle' };
+  const hash = settle.transaction || settle.txHash || settle.hash || null;
+  if (settle.success === true || settle.status === 'success')
+    return { status: 'success', hash,
+      action: 'verify settlement against ledger before marking paid' };
+  // Only an EXPLICIT failure is 'failed'. A missing/pending/ambiguous
+  // settle result is UNKNOWN: the payment may still have landed, so it
+  // must be investigated by hash, never labelled failed-and-retried.
+  if (settle.success === false || /^(failed|error|rejected)$/i.test(settle.status || ''))
+    return { status: 'failed', hash,
+      action: 'diagnose before any retry — never blind-retry an x402 settle' };
+  return { status: 'unknown', hash,
+    action: 'UNKNOWN: investigate by hash, never blind-retry an x402 settle' };
 }
 
 // Payment service providers: batch rows -> payouts with stable idempotency
@@ -143,17 +166,24 @@ export function handleMcpRequest(req = {}) {
 export function mppChallengeToPreflight(ch = {}) {
   const payTo = ch.payTo || ch.recipient || ch.destination;
   if (!payTo) throw new Error('mpp: payTo/recipient required');
+  assertNoSecret(payTo, 'mpp payTo');
   return { destination: payTo, amount: String(ch.amount ?? ''),
     assetCode: ch.assetCode || ch.currency || 'XLM',
     assetIssuer: ch.assetIssuer || ch.issuer || '',
     memo: ch.memo || ch.reference || '',
     idempotencyKey: ch.idempotencyKey || ch.challengeId || ch.nonce || null,
-    source: 'mpp-challenge-adapter' };
+    // NOT `source`: validatePaymentInput reads `source` as the sender
+    // account, so an adapter label there fails closed as an invalid
+    // address (found by the MPP E2E composition test, 25 Dec 2026).
+    adapterSource: 'mpp-challenge-adapter' };
 }
 export function mppReceiptToRecovery(receipt = {}) {
   const hash = receipt.transaction || receipt.txHash || receipt.hash || null;
   if (receipt.status === 'success' || receipt.success)
     return { status: 'success', hash, action: 'verify settlement against ledger before marking paid' };
+  if (/^(failed|error|rejected)$/i.test(receipt.status || ''))
+    return { status: 'failed', hash,
+      action: 'diagnose before any retry — never blind-retry an MPP payment' };
   return { status: 'unknown', hash,
     action: 'UNKNOWN: investigate by hash, never blind-retry an MPP payment' };
 }

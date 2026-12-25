@@ -323,6 +323,8 @@ declare module 'stellar-aegis' {
   export function sorobanInvocation(input: { contractId: string; method: string; args?: unknown[]; source?: string }): AnyRecord;
   export function x402RequirementToPreflight(req?: AnyRecord): AnyRecord;
   export function x402SettleToRecovery(settle?: AnyRecord): AnyRecord;
+  export function mppChallengeToPreflight(challenge?: AnyRecord): AnyRecord;
+  export function mppReceiptToRecovery(receipt?: AnyRecord): AnyRecord;
   export function pspBatchToPayouts(rows?: AnyRecord[], opts?: { sender?: string }): Payout[];
   export function pspWebhookToEvent(evt?: AnyRecord): AnyRecord;
   export const MCP_TOOLS: Array<{ name: string; description: string; inputSchema: AnyRecord }>;
@@ -405,9 +407,17 @@ declare module 'stellar-aegis' {
   // Signing gate
   export function inspectUnsignedXdr(xdr: string, networkPassphrase?: string): AnyRecord;
   export function bindPlanXdr(plan: Plan, opts: AnyRecord): AnyRecord;
-  export function issueSigningAuthorization(input: { binding: AnyRecord; reservationIds?: string[] }): AnyRecord;
-  export function consumeSigningAuthorization(value: unknown, opts?: { xdr?: string; networkPassphrase?: string | null; burnRegistry?: { burn(key: string): boolean } | null }): AnyRecord;
+  export function issueSigningAuthorization(input: { binding: AnyRecord; reservationIds?: string[]; authorizerId?: string | null; authorizerPrivateKey?: unknown; issuedAtMs?: number; ttlMs?: number; expiresAtMs?: number | null; nonce?: string | null; registry?: AnyRecord | null }): AnyRecord;
+  export function consumeSigningAuthorization(value: unknown, opts?: { xdr?: string; networkPassphrase?: string | null; burnRegistry?: { burn(key: string): boolean } | null; authorizationRegistry?: AnyRecord | null; trustedAuthorizers?: Record<string, string> | null; keyStatusCheck?: ((input: AnyRecord) => AnyRecord | boolean) | null; nowMs?: number }): AnyRecord;
   export function isLiveSigningAuthorization(value: unknown): boolean;
+  export function verifySigningAuthorization(value: unknown, opts?: AnyRecord): AnyRecord;
+  export function registerSigningAuthorization(authorization: unknown, registry: AnyRecord, opts?: { nowMs?: number }): AnyRecord;
+  export function signingAuthorizationRecord(authorization: unknown): AnyRecord;
+  export function signingTxFingerprint(step: AnyRecord, networkPassphrase: string): string;
+  export const SIGNING_AUTHORIZATION_DOMAIN: string;
+  export const DEFAULT_SIGNING_AUTHORIZATION_TTL_MS: number;
+  export const MAX_SIGNING_AUTHORIZATION_TTL_MS: number;
+  export function signingAuthorizerStatusCheck(registry: unknown, opts?: { trustedAdminPublicKeyHex?: string | null }): (input: AnyRecord) => AnyRecord;
 
   // Assurance / lifecycle / monitor / hash chain
   export const RISK_VERDICTS: RiskVerdict[];

@@ -71,6 +71,12 @@ export const KEY_POSSESSION_DOMAIN = 'operator-key-registry-possession';
 export const KEY_ROLES = Object.freeze({
   CERTIFICATE_ISSUER: 'certificate-issuer',
   EVIDENCE_AUTHORIZER: 'evidence-authorizer',
+  // Fase 4: keys that sign durable signing authorizations
+  // (src/signing-gate.mjs). Same lifecycle semantics: rotation keeps
+  // authorizations issued before the cutover consumable until their
+  // short expiry, revocation kills outstanding authorizations at
+  // consumption time (see signingAuthorizerStatusCheck below).
+  SIGNING_AUTHORIZER: 'signing-authorizer',
 });
 
 /** Stable key id: first 16 hex of sha256(key value), as in operator-auth. */
@@ -481,4 +487,30 @@ export class FileOperatorKeyRegistry {
     return this.#mutate(doc => revokeOperatorKey(doc, args, opts));
   }
   verify(opts) { return verifyOperatorKeyRegistry(this.#read(), opts); }
+}
+
+/**
+ * Key-status checker for durable signing authorizations (Fase 4):
+ * returns the `keyStatusCheck` function consumeSigningAuthorization /
+ * verifySigningAuthorization (src/signing-gate.mjs) expect, backed by
+ * this registry verified against the pinned admin key. Pass either a
+ * registry document + trustedAdminPublicKeyHex (verified once here;
+ * a registry that does not verify yields a checker that trusts
+ * nothing, fail-closed) or an already-verified registry result.
+ * Rebuild the checker after appending rotation/revocation events so
+ * consumption sees the latest lifecycle state — a checker built from
+ * a stale document cannot know about a later revocation.
+ */
+export function signingAuthorizerStatusCheck(verifiedOrDoc,
+    { trustedAdminPublicKeyHex = null } = {}) {
+  const verified = verifiedOrDoc?.keys instanceof Map
+    ? verifiedOrDoc
+    : verifyOperatorKeyRegistry(verifiedOrDoc, { trustedAdminPublicKeyHex });
+  return ({ subjectId, keyValue = null, keyId = null, atMs } = {}) => {
+    if (!verified.ok)
+      return { trusted: false, status: 'registry-unverified',
+        reasons: [verified.reason] };
+    return operatorKeyStatusAt(verified, {
+      role: KEY_ROLES.SIGNING_AUTHORIZER, subjectId, keyValue, keyId, atMs });
+  };
 }

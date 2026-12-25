@@ -40,14 +40,61 @@
 // the gate is re-run and a fresh authorization is issued. If the
 // wallet call fails after consumption the envelope stays burned —
 // fail closed; rebuild with a fresh sequence/reservation instead of
-// re-signing the same bytes. Honest limit: the registry is
-// in-process. A signer in another process must re-run the gate there;
-// a serialized verdict alone never authorizes signing anywhere.
+// re-signing the same bytes.
+//
+// Fase 4 (durable multi-process authorization): every authorization
+// now carries a single-use nonce, an issue/expiry window (default
+// 15 minutes, hard cap 24 hours — a gate verdict is fresh evidence,
+// not a standing permission), and a per-step transaction fingerprint
+// binding network + signer + sequences + tx hash + XDR hash + fee.
+// With an authorizer key (Ed25519, held outside the repo, verified
+// against a pinned public key exactly like operator approvals) the
+// authorization is signed and can be registered in the durable
+// cross-process registry (FileSigningAuthorizationRegistry,
+// src/shared-registry.mjs): a signer in ANOTHER process may then
+// consume it — once per nonce/fingerprint pair, atomically, with
+// replay refused from durable state. The trust model is conjunctive
+// and fail-closed: serialized token alone = refused (no registry),
+// registry record alone = refused (no valid signature against the
+// pinned authorizer key), expired/revoked/wrong-network/tampered =
+// refused, and a key-rotation/revocation status check
+// (src/operator-key-registry.mjs, role 'signing-authorizer') can be
+// wired in so a revoked authorizer key kills its outstanding
+// authorizations at consumption time. Unsigned authorizations keep
+// the legacy in-process-only behaviour, now with nonce + expiry
+// enforced there too.
 import * as S from '@stellar/stellar-sdk';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { NETWORK } from './horizon.mjs';
 import { normalizeAssetLabel } from './engines/guard.mjs';
 import { validateNetworkPassphrase } from './validate.mjs';
+import { canonicalJson } from './chain.mjs';
+import { signOperatorPayload, verifyOperatorPayload } from './operator-auth.mjs';
+
+export const SIGNING_AUTHORIZATION_DOMAIN = 'signing-authorization';
+export const DEFAULT_SIGNING_AUTHORIZATION_TTL_MS = 15 * 60 * 1000;
+export const MAX_SIGNING_AUTHORIZATION_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Transaction fingerprint for one bound step: the single value a
+ * durable authorization binds and the registry burns. Network is an
+ * explicit input (not just implied by the network-bound tx hash), so
+ * the same envelope bytes authorized under one passphrase can never
+ * be consumed under another.
+ */
+export function signingTxFingerprint(step, networkPassphrase) {
+  return sha256(canonicalJson({
+    v: 1, domain: SIGNING_AUTHORIZATION_DOMAIN,
+    networkPassphrase: String(networkPassphrase ?? ''),
+    signer: step?.signer ?? null,
+    sequenceUsed: step?.sequenceUsed != null ? String(step.sequenceUsed) : null,
+    envelopeSequence: step?.envelopeSequence != null
+      ? String(step.envelopeSequence) : null,
+    txHash: step?.txHash ?? null, xdrHash: step?.xdrHash ?? null,
+    feeStroops: step?.feeStroops != null ? String(step.feeStroops) : null,
+    operations: step?.operations ?? null,
+  }));
+}
 
 const sha256 = s => createHash('sha256').update(s).digest('hex');
 
@@ -107,7 +154,10 @@ export function inspectUnsignedXdr(xdr, networkPassphrase = NETWORK) {
     // Transaction hash is network-bound: the same envelope bytes hash
     // differently under a different passphrase, which is exactly why
     // the passphrase is pinned before this hash means anything.
-    txHash: tx.hash().toString('hex'),
+    // Buffer.from first: SDK hash() returns a Uint8Array, whose
+    // toString('hex') silently ignores the encoding and yields
+    // comma-separated decimal bytes, not hex (Fase 4 fix).
+    txHash: Buffer.from(tx.hash()).toString('hex'),
     xdrHash: sha256(xdr),
   };
 }
@@ -248,15 +298,15 @@ function bindStep(step, plan, ctx) {
       'operation metadata; refusing to authorize unbound operations');
   }
 
-  return {
-    errors,
-    bound: errors.length ? null : {
-      step: step.step, action: step.action, signer: step.signer,
-      sequenceUsed: String(step.sequenceUsed), envelopeSequence: info.sequence,
-      txHash: info.txHash, xdrHash: info.xdrHash, feeStroops: info.feeStroops,
-      operations: ops,
-    },
+  const boundStep = errors.length ? null : {
+    step: step.step, action: step.action, signer: step.signer,
+    sequenceUsed: String(step.sequenceUsed), envelopeSequence: info.sequence,
+    txHash: info.txHash, xdrHash: info.xdrHash, feeStroops: info.feeStroops,
+    operations: ops,
   };
+  if (boundStep)
+    boundStep.txFingerprint = signingTxFingerprint(boundStep, ctx.networkPassphrase);
+  return { errors, bound: boundStep };
 }
 
 // Bind every XDR-carrying step of a plan to its metadata under a
@@ -315,32 +365,115 @@ export function bindPlanXdr(plan, {
   };
 }
 
-// --- One-time signing authorization registry (in-process) -----------
+// --- Signing authorization: nonce + expiry + fingerprint + signature --
+// In-process registry (legacy unsigned path) plus the durable
+// cross-process path (signed + registered). See module header.
 const liveAuthorizations = new WeakMap(); // authorization object -> record
 const consumedEnvelopes = new Set();      // `${passphrase}|${xdrHash}` burned forever
+const HEX64 = /^[0-9a-f]{64}$/;
 
-export function issueSigningAuthorization({ binding, reservationIds = [] }) {
+function normalizeAuthStep(step, networkPassphrase) {
+  const s = {
+    step: step?.step ?? null, action: step?.action ?? null,
+    signer: step?.signer ?? null,
+    sequenceUsed: step?.sequenceUsed != null ? String(step.sequenceUsed) : null,
+    envelopeSequence: step?.envelopeSequence != null
+      ? String(step.envelopeSequence) : null,
+    txHash: step?.txHash ?? null, xdrHash: step?.xdrHash ?? null,
+    feeStroops: step?.feeStroops != null ? String(step.feeStroops) : null,
+    operations: step?.operations ?? null,
+  };
+  s.txFingerprint = step?.txFingerprint
+    ?? signingTxFingerprint(s, networkPassphrase);
+  return s;
+}
+
+// Exact body the digest covers and the authorizer signs (digest
+// included in the signed payload, certificate-style). Any field
+// added to an authorization must be added here or it is unauthenticated.
+function authorizationBody(a) {
+  return {
+    v: 2, kind: 'aegis-signing-authorization',
+    id: a.id, nonce: a.nonce, networkPassphrase: a.networkPassphrase,
+    authorizerId: a.authorizerId ?? null,
+    issuedAtMs: a.issuedAtMs, expiresAtMs: a.expiresAtMs,
+    reservationIds: [...(a.reservationIds ?? [])],
+    steps: (a.steps ?? []).map(s => normalizeAuthStep(s, a.networkPassphrase)),
+  };
+}
+const authorizationDigest = body =>
+  sha256(canonicalJson({ domain: SIGNING_AUTHORIZATION_DOMAIN, ...body }));
+
+/**
+ * Issue a one-time signing authorization for a bound plan.
+ * Unsigned (default): in-process only, nonce + expiry enforced here.
+ * Signed (authorizerId + authorizerPrivateKey, key held outside the
+ * repo): portable proof of issuance; register it with
+ * registerSigningAuthorization (or pass `registry` here) so a signer
+ * in another process can consume it exactly once from durable state.
+ * Registration conflict with `registry` throws — the authorization
+ * was not durably recorded and must not be handed to a signer.
+ */
+export function issueSigningAuthorization({ binding, reservationIds = [],
+    authorizerId = null, authorizerPrivateKey = null,
+    issuedAtMs = Date.now(), ttlMs = DEFAULT_SIGNING_AUTHORIZATION_TTL_MS,
+    expiresAtMs = null, nonce = null, registry = null } = {}) {
   if (!binding?.bound) throw new Error('cannot issue signing authorization for an unbound plan');
-  const digest = sha256(JSON.stringify({
-    v: 1, networkPassphrase: binding.networkPassphrase,
-    reservationIds: [...reservationIds].sort(),
-    steps: binding.steps.map(s => [s.step, s.signer, s.sequenceUsed, s.txHash, s.xdrHash]),
-  }));
+  if (!Array.isArray(binding.steps) || binding.steps.length === 0)
+    throw new Error('cannot issue signing authorization with no bound steps');
+  if (!Number.isFinite(issuedAtMs))
+    throw new TypeError('issueSigningAuthorization requires a finite issuedAtMs');
+  const expiry = expiresAtMs ?? (issuedAtMs + ttlMs);
+  if (!Number.isFinite(expiry) || expiry <= issuedAtMs)
+    throw new TypeError('signing authorization expiry must be after issuance (authorizations must expire)');
+  if (expiry - issuedAtMs > MAX_SIGNING_AUTHORIZATION_TTL_MS)
+    throw new TypeError(`signing authorization TTL exceeds the ${MAX_SIGNING_AUTHORIZATION_TTL_MS}ms cap; a gate verdict is fresh evidence, not a standing permission — re-run the gate instead`);
+  if (!!authorizerId !== !!authorizerPrivateKey)
+    throw new TypeError('authorizerId and authorizerPrivateKey must be supplied together (signed durable authorization) or not at all (in-process only)');
+  const authNonce = nonce ?? randomBytes(32).toString('hex');
+  if (!HEX64.test(authNonce))
+    throw new TypeError('signing authorization nonce must be 64 hex chars (32 random bytes)');
+  const body = authorizationBody({
+    id: randomUUID(), nonce: authNonce,
+    networkPassphrase: binding.networkPassphrase, authorizerId,
+    issuedAtMs, expiresAtMs: expiry, reservationIds,
+    steps: binding.steps,
+  });
+  const fps = new Set();
+  for (const s of body.steps) {
+    if (!HEX64.test(s.txHash ?? '') || !HEX64.test(s.xdrHash ?? '')
+        || s.txFingerprint !== signingTxFingerprint(s, body.networkPassphrase))
+      throw new Error('bound step fingerprint/hash mismatch; refusing to authorize an inconsistently bound envelope');
+    if (fps.has(s.txFingerprint))
+      throw new Error('duplicate transaction fingerprint in one authorization; refusing');
+    fps.add(s.txFingerprint);
+  }
+  const digest = authorizationDigest(body);
+  const signature = authorizerPrivateKey
+    ? signOperatorPayload(SIGNING_AUTHORIZATION_DOMAIN,
+        { ...body, digest }, authorizerPrivateKey)
+    : null;
   const authorization = Object.freeze({
-    kind: 'aegis-signing-authorization',
-    id: randomUUID(),
-    digest,
-    networkPassphrase: binding.networkPassphrase,
-    reservationIds: [...reservationIds],
-    steps: binding.steps.map(s => ({ ...s })),
-    consumableInProcessOnly: true,
-    note: 'One-time, in-process authorization. A serialized copy does not authorize ' +
-      'signing; re-run verifyBeforeSigning in the signing process.',
+    ...body, digest, signature,
+    reservationIds: [...body.reservationIds],
+    steps: body.steps.map(s => Object.freeze({ ...s })),
+    durable: !!signature,
+    consumableInProcessOnly: !signature,
+    note: signature
+      ? 'Signed one-time authorization. Cross-process consumption additionally requires registration in the durable authorization registry and a pinned authorizer key; this token alone does not authorize signing.'
+      : 'One-time, in-process authorization. A serialized copy does not authorize signing; re-run verifyBeforeSigning in the signing process, or issue a signed authorization and register it durably.',
   });
   liveAuthorizations.set(authorization, {
-    digest, networkPassphrase: binding.networkPassphrase,
-    byXdrHash: new Map(binding.steps.map(s => [s.xdrHash, s])),
+    digest, nonce: authNonce, networkPassphrase: body.networkPassphrase,
+    authorizerId, issuedAtMs, expiresAtMs: expiry, registered: false,
+    byXdrHash: new Map(body.steps.map(s => [s.xdrHash, s])),
   });
+  if (registry != null) {
+    const registered = registerSigningAuthorization(
+      authorization, registry, { nowMs: issuedAtMs });
+    if (!registered.ok)
+      throw new Error(`durable authorization registration refused (${registered.reason}): ${registered.detail ?? ''}`);
+  }
   return authorization;
 }
 
@@ -349,60 +482,318 @@ export function isLiveSigningAuthorization(value) {
   return !!auth && liveAuthorizations.has(auth);
 }
 
+/** Plain durable-registry record for an authorization. */
+export function signingAuthorizationRecord(authorization) {
+  const a = authorization?.kind === 'aegis-signing-authorization'
+    ? authorization : authorization?.authorization;
+  if (!a) throw new TypeError('signingAuthorizationRecord requires an authorization');
+  const body = authorizationBody(a);
+  return {
+    id: body.id, nonce: body.nonce, digest: a.digest,
+    authorizerId: body.authorizerId,
+    networkPassphrase: body.networkPassphrase,
+    issuedAtMs: body.issuedAtMs, expiresAtMs: body.expiresAtMs,
+    reservationIds: body.reservationIds, steps: body.steps,
+  };
+}
+
+/**
+ * Register a live signed authorization in the durable registry
+ * (FileSigningAuthorizationRegistry or same interface). Registration
+ * is the issuer-side half of cross-process consumption and must
+ * happen in the issuing process: only a live authorization object
+ * can be registered, so a serialized/forged token cannot squat a
+ * fingerprint in the registry and block the genuine authorization.
+ * Returns the registry result {ok} / {ok:false, reason, detail};
+ * registry corruption/lock failure throws (fail-closed).
+ */
+export function registerSigningAuthorization(authorization, registry,
+    { nowMs = Date.now() } = {}) {
+  const auth = authorization?.kind === 'aegis-signing-authorization'
+    ? authorization : authorization?.authorization;
+  const record = auth ? liveAuthorizations.get(auth) : null;
+  if (!record)
+    throw new Error('only a live authorization issued in this process can be registered durably');
+  if (!auth.signature)
+    throw new Error('unsigned authorization cannot be registered durably; supply authorizerId + authorizerPrivateKey at issuance so other processes can verify it against a pinned key');
+  if (typeof registry?.register !== 'function')
+    throw new TypeError('authorization registry is malformed (no register(record)); refusing');
+  const result = registry.register(
+    signingAuthorizationRecord(auth), { nowMs });
+  if (result?.ok) record.registered = true;
+  return result;
+}
+
+function keyStatusRefusal(keyStatusCheck, auth, nowMs) {
+  // Rotation/revocation integration. Checker contract (see
+  // signingAuthorizerStatusCheck in src/operator-key-registry.mjs):
+  // ({role, subjectId, keyValue, keyId, atMs}) ->
+  // {trusted, status, reasons} | boolean.
+  //  * At issuance the key must have been trusted: an authorization
+  //    signed after rotation-away, before registration, or inside a
+  //    compromise window never verifies.
+  //  * At consumption a REVOKED key kills its outstanding
+  //    authorizations even if they were issued before the compromise
+  //    window (unlike historical certificates): revocation is the
+  //    operator saying "stop trusting this key now". Scheduled
+  //    rotation alone does not kill a short-lived authorization
+  //    issued before the cutover.
+  const base = { role: 'signing-authorizer', subjectId: auth.authorizerId,
+    keyValue: auth.signature?.publicKeyHex ?? null,
+    keyId: auth.signature?.keyId ?? null, authorization: auth };
+  let atIssue, atNow;
+  try {
+    atIssue = keyStatusCheck({ ...base, atMs: auth.issuedAtMs, nowMs });
+    atNow = keyStatusCheck({ ...base, atMs: nowMs, nowMs });
+  } catch {
+    return { code: 'AUTHORIZER_KEY_STATUS_UNAVAILABLE',
+      reason: 'authorizer key status check failed (fail-closed); refusing to sign' };
+  }
+  const trustedOf = r => r === true || r?.trusted === true;
+  if (!trustedOf(atIssue))
+    return { code: 'AUTHORIZER_KEY_NOT_TRUSTED_AT_ISSUANCE',
+      reason: `authorizer key was not trusted at issuance (${atIssue?.status ?? 'untrusted'}: ${(atIssue?.reasons ?? []).join(', ') || 'no reason given'})` };
+  const nowStatus = typeof atNow === 'object' ? atNow?.status : null;
+  const nowReasons = typeof atNow === 'object' ? (atNow?.reasons ?? []) : [];
+  if (nowStatus === 'revoked' || nowStatus === 'revoked-after-issuance'
+      || nowReasons.some(r => /^KEY_(REVOKED|COMPROMISED)/.test(r)))
+    return { code: 'AUTHORIZER_KEY_REVOKED',
+      reason: `authorizer key has been revoked (${nowReasons.join(', ') || nowStatus}); outstanding authorizations from it are refused` };
+  if (atNow === false || nowStatus === 'unknown'
+      || nowStatus === 'registry-unverified')
+    return { code: 'AUTHORIZER_KEY_NOT_TRUSTED',
+      reason: `authorizer key trust cannot be established now (${nowStatus ?? 'untrusted'}); refusing (fail-closed)` };
+  return null;
+}
+
+/**
+ * Pure verification of a (possibly serialized) signed authorization:
+ * shape, digest, Ed25519 signature against the PINNED authorizer key,
+ * network binding, expiry/not-yet-valid, per-step fingerprint
+ * recomputation, presented-envelope binding (hash + parsed tx hash +
+ * signer + envelope timebounds), and optional key
+ * rotation/revocation status. Does NOT consume anything: consumption
+ * is the registry's atomic check-and-mark in
+ * consumeSigningAuthorization, so a rejected attempt burns nothing.
+ */
+export function verifySigningAuthorization(value, {
+    xdr = null, networkPassphrase = null, trustedAuthorizers = null,
+    keyStatusCheck = null, nowMs = Date.now(), clockSkewMs = 60_000 } = {}) {
+  const auth = value?.kind === 'aegis-signing-authorization' ? value : value?.authorization;
+  const refuse = (code, reason) => ({ ok: false, code, reason });
+  if (!Number.isFinite(nowMs))
+    return refuse('MALFORMED_AUTHORIZATION',
+      'a finite nowMs is required (expiry cannot be checked against NaN)');
+  if (!auth || auth.v !== 2 || typeof auth.id !== 'string' || !auth.id
+      || !HEX64.test(auth.nonce ?? '')
+      || !HEX64.test(auth.digest ?? '') || !auth.networkPassphrase
+      || (auth.reservationIds != null && !Array.isArray(auth.reservationIds))
+      || !Array.isArray(auth.steps) || auth.steps.length === 0
+      || auth.steps.some(s => !s || typeof s !== 'object' || Array.isArray(s))
+      || !Number.isFinite(auth.issuedAtMs) || !Number.isFinite(auth.expiresAtMs)
+      || auth.expiresAtMs <= auth.issuedAtMs)
+    return refuse('MALFORMED_AUTHORIZATION',
+      'not a well-formed v2 signing authorization (nonce/digest/network/steps/expiry required)');
+  if (auth.expiresAtMs - auth.issuedAtMs > MAX_SIGNING_AUTHORIZATION_TTL_MS)
+    return refuse('AUTHORIZATION_TTL_EXCESSIVE',
+      'authorization validity window exceeds the cap; refusing a standing permission');
+  if (networkPassphrase && networkPassphrase !== auth.networkPassphrase)
+    return refuse('NETWORK_MISMATCH',
+      `network mismatch: authorization is for "${auth.networkPassphrase}", wallet is pinned to "${networkPassphrase}"`);
+  if (nowMs > auth.expiresAtMs)
+    return refuse('AUTHORIZATION_EXPIRED',
+      'signing authorization has expired; re-run verifyBeforeSigning for a fresh authorization (expiry does not burn the envelope)');
+  if (auth.issuedAtMs > nowMs + clockSkewMs)
+    return refuse('AUTHORIZATION_NOT_YET_VALID',
+      'signing authorization was issued in the future beyond clock skew; refusing');
+  if (!auth.authorizerId || !auth.signature)
+    return refuse('UNSIGNED_AUTHORIZATION',
+      'unsigned authorization is in-process only; a serialized copy does not authorize signing in another process');
+  const body = authorizationBody(auth);
+  if (authorizationDigest(body) !== auth.digest)
+    return refuse('AUTHORIZATION_DIGEST_MISMATCH',
+      'authorization digest does not match its body (tampered after issuance)');
+  for (const s of body.steps)
+    if (s.txFingerprint !== signingTxFingerprint(s, auth.networkPassphrase))
+      return refuse('FINGERPRINT_MISMATCH',
+        'step transaction fingerprint does not recompute from the bound fields (tampered)');
+  const trusted = trustedAuthorizers?.[auth.authorizerId];
+  if (!trusted)
+    return refuse('TRUSTED_AUTHORIZER_NOT_CONFIGURED',
+      `no pinned trusted key for authorizer "${auth.authorizerId}"; a self-embedded key proves nothing (fail-closed)`);
+  const v = verifyOperatorPayload(SIGNING_AUTHORIZATION_DOMAIN,
+    { ...body, digest: auth.digest }, auth.signature, trusted);
+  if (!v.ok)
+    return refuse(v.reason,
+      `authorizer signature does not verify against the pinned key (${v.reason})`);
+  if (keyStatusCheck != null) {
+    if (typeof keyStatusCheck !== 'function')
+      return refuse('AUTHORIZER_KEY_STATUS_UNAVAILABLE',
+        'key status check is malformed (fail-closed); refusing to sign');
+    const refusal = keyStatusRefusal(keyStatusCheck, auth, nowMs);
+    if (refusal) return refuse(refusal.code, refusal.reason);
+  }
+  let step = null;
+  if (xdr != null) {
+    if (typeof xdr !== 'string' || !xdr)
+      return refuse('XDR_REQUIRED', 'xdr is required');
+    const xdrHash = sha256(xdr);
+    step = body.steps.find(s => s.xdrHash === xdrHash) ?? null;
+    if (!step)
+      return refuse('ENVELOPE_NOT_AUTHORIZED',
+        'envelope was not authorized by this authorization (XDR tampered after validation, or a different envelope substituted)');
+    const info = inspectUnsignedXdr(xdr, auth.networkPassphrase);
+    if (!info.ok)
+      return refuse('ENVELOPE_NOT_SIGNABLE', info.error);
+    if (info.txHash !== step.txHash || info.source !== step.signer)
+      return refuse('FINGERPRINT_MISMATCH',
+        'presented envelope does not match the authorized transaction fingerprint (tx hash / signer mismatch under the bound network)');
+    if (info.timeBounds && info.timeBounds.maxTime !== '0'
+        && BigInt(info.timeBounds.maxTime) * 1000n <= BigInt(Math.floor(nowMs)))
+      return refuse('ENVELOPE_EXPIRED',
+        'envelope timebounds have expired; rebuild, never sign stale XDR');
+  }
+  return { ok: true, reason: 'AUTHORIZATION_VERIFIED', authorization: auth,
+    step, nonce: auth.nonce, digest: auth.digest,
+    networkPassphrase: auth.networkPassphrase,
+    authorizerId: auth.authorizerId, expiresAtMs: auth.expiresAtMs };
+}
+
 // Consume the authorization for one exact envelope. Burning happens
 // here, before any wallet call, so concurrent or repeated attempts
 // with the same envelope — under this or a re-issued authorization —
-// are refused. Returns {ok} or {ok:false, reason}.
+// are refused. Returns {ok} or {ok:false, code, reason}.
 //
-// P1-2 shared burn registry: pass `burnRegistry` (duck-typed
-// {burn(key)->bool}; FileSigningBurnRegistry from
-// src/shared-registry.mjs for cross-process persistence) and the
-// burn is recorded there atomically BEFORE the in-process set, so a
-// second signer process sharing the registry file sees the envelope
-// as burned and refuses. Registry conflict (already burned) and
-// registry failure (lock timeout/corrupt file) both refuse — never
-// sign on an unrecorded burn. Without a registry the burn is
-// in-process only (the pre-P1 behaviour, now explicit).
-export function consumeSigningAuthorization(value, { xdr, networkPassphrase = null, burnRegistry = null } = {}) {
+// Scopes, strongest first:
+//  * authorizationRegistry (durable, Fase 4): atomic nonce+fingerprint
+//    consumption across processes. Required for a serialized signed
+//    authorization; also enforced for a live one when supplied (the
+//    authorization must have been registered — an unregistered live
+//    authorization presented with a registry is refused, never
+//    silently downgraded to in-process). Requires trustedAuthorizers
+//    for the serialized path; for the live path the signature/trust
+//    checks run whenever trustedAuthorizers/keyStatusCheck are
+//    supplied, so revocation is honoured in-process too.
+//  * burnRegistry (P1-2 legacy): shared envelope burn, recorded
+//    after the authorization registry when both are supplied. The
+//    two files cannot be updated atomically together; the order is
+//    chosen so every failure direction burns more, never less
+//    (authorization consumed + burn conflict = refused, envelope
+//    dead in the durable registry). Prefer the authorization
+//    registry alone for multi-process signers.
+//  * neither: in-process only (nonce + expiry + envelope burn).
+export function consumeSigningAuthorization(value, {
+    xdr, networkPassphrase = null, burnRegistry = null,
+    authorizationRegistry = null, trustedAuthorizers = null,
+    keyStatusCheck = null, nowMs = Date.now() } = {}) {
   const auth = value?.kind === 'aegis-signing-authorization' ? value : value?.authorization;
   const record = auth ? liveAuthorizations.get(auth) : null;
-  if (!record) {
-    return { ok: false, reason: 'no live signing authorization: a plain {ok:true} verdict, ' +
+  const refuse = (code, reason) => ({ ok: false, code, reason });
+
+  if (!record && authorizationRegistry == null) {
+    return refuse('NO_LIVE_AUTHORIZATION',
+      'no live signing authorization: a plain {ok:true} verdict, ' +
       'a serialized copy, or a gate run in another process does not authorize signing; ' +
-      'run verifyBeforeSigning in this process' };
+      'run verifyBeforeSigning in this process, or present a signed authorization ' +
+      'registered in the durable authorization registry with a pinned authorizer key');
   }
-  if (networkPassphrase && networkPassphrase !== record.networkPassphrase) {
-    return { ok: false, reason: `network mismatch: authorization is for "${record.networkPassphrase}", ` +
-      `wallet is pinned to "${networkPassphrase}"` };
-  }
-  if (typeof xdr !== 'string' || !xdr) return { ok: false, reason: 'xdr is required' };
+  if (typeof xdr !== 'string' || !xdr)
+    return refuse('XDR_REQUIRED', 'xdr is required');
+  if (!Number.isFinite(nowMs))
+    return refuse('MALFORMED_CONSUMPTION',
+      'a finite nowMs is required (expiry cannot be checked against NaN)');
+  // Registry shapes are validated before anything is consumed, so a
+  // malformed second registry cannot burn the first one's state.
+  if (authorizationRegistry != null
+      && typeof authorizationRegistry.consume !== 'function')
+    return refuse('AUTHORIZATION_REGISTRY_MALFORMED',
+      'durable authorization registry is malformed (no consume()); refusing to sign without atomically recorded consumption (fail-closed)');
+  if (burnRegistry != null && typeof burnRegistry.burn !== 'function')
+    return refuse('BURN_REGISTRY_MALFORMED',
+      'shared burn registry is malformed (no burn(key)); refusing to sign without a recorded burn');
   const xdrHash = sha256(xdr);
-  const step = record.byXdrHash.get(xdrHash);
-  if (!step) {
-    return { ok: false, reason: 'envelope was not authorized by this gate verdict ' +
-      '(XDR tampered after validation, or a different envelope substituted)' };
+
+  let step, digest, authNetwork, nonce, authorizerId, expiresAtMs;
+  if (record) {
+    if (networkPassphrase && networkPassphrase !== record.networkPassphrase)
+      return refuse('NETWORK_MISMATCH',
+        `network mismatch: authorization is for "${record.networkPassphrase}", wallet is pinned to "${networkPassphrase}"`);
+    if (nowMs > record.expiresAtMs)
+      return refuse('AUTHORIZATION_EXPIRED',
+        'signing authorization has expired; re-run verifyBeforeSigning for a fresh authorization (expiry does not burn the envelope)');
+    if (record.issuedAtMs > nowMs + 60_000)
+      return refuse('AUTHORIZATION_NOT_YET_VALID',
+        'signing authorization was issued in the future beyond clock skew; refusing');
+    step = record.byXdrHash.get(xdrHash);
+    if (!step)
+      return refuse('ENVELOPE_NOT_AUTHORIZED',
+        'envelope was not authorized by this gate verdict ' +
+        '(XDR tampered after validation, or a different envelope substituted)');
+    ({ digest, nonce, authorizerId, expiresAtMs } = record);
+    authNetwork = record.networkPassphrase;
+    // Caller-configured trust is never bypassed by holding the live
+    // object: unsigned + trust config, or a revoked authorizer key,
+    // refuses even in the issuing process.
+    if (trustedAuthorizers != null || keyStatusCheck != null) {
+      const v = verifySigningAuthorization(auth, { xdr, networkPassphrase,
+        trustedAuthorizers, keyStatusCheck, nowMs });
+      if (!v.ok) return refuse(v.code, v.reason);
+    }
+    if (authorizationRegistry != null && !auth.signature)
+      return refuse('UNSIGNED_AUTHORIZATION',
+        'unsigned authorization cannot be consumed through the durable registry; issue a signed authorization and register it first (fail-closed)');
+  } else {
+    const v = verifySigningAuthorization(auth, { xdr, networkPassphrase,
+      trustedAuthorizers, keyStatusCheck, nowMs });
+    if (!v.ok) return refuse(v.code, v.reason);
+    step = v.step; digest = v.digest; nonce = v.nonce;
+    authorizerId = v.authorizerId; expiresAtMs = v.expiresAtMs;
+    authNetwork = v.networkPassphrase;
   }
-  const burnKey = `${record.networkPassphrase}|${xdrHash}`;
+
+  const burnKey = `${authNetwork}|${xdrHash}`;
   if (consumedEnvelopes.has(burnKey)) {
-    return { ok: false, reason: 'duplicate signing refused: this exact envelope was ' +
-      'already consumed for signing in this process' };
+    return refuse('DUPLICATE_SIGNING',
+      'duplicate signing refused: this exact envelope was already consumed for signing in this process');
   }
+
+  if (authorizationRegistry != null) {
+    let consumed;
+    try {
+      consumed = authorizationRegistry.consume({
+        nonce, txFingerprint: step.txFingerprint, xdrHash,
+        networkPassphrase: authNetwork, digest, nowMs });
+    } catch {
+      return refuse('AUTHORIZATION_REGISTRY_UNAVAILABLE',
+        'durable authorization registry unavailable (lock/corruption); refusing to sign without atomically recorded consumption (fail-closed)');
+    }
+    if (!consumed?.ok) {
+      if (consumed?.reason === 'FINGERPRINT_ALREADY_CONSUMED')
+        consumedEnvelopes.add(burnKey); // align local view with durable truth
+      return refuse(consumed?.reason ?? 'AUTHORIZATION_CONSUMPTION_REFUSED',
+        `durable authorization consumption refused (${consumed?.reason ?? 'unknown'}): ${consumed?.detail ?? 'replay or unregistered authorization'}`);
+    }
+  }
+
   if (burnRegistry != null) {
-    if (typeof burnRegistry.burn !== 'function')
-      return { ok: false, reason: 'shared burn registry is malformed (no burn(key)); refusing to sign without a recorded burn' };
     let burned;
     try { burned = burnRegistry.burn(burnKey); }
     catch {
-      return { ok: false, reason: 'shared burn registry unavailable (lock/corruption); ' +
-        'refusing to sign without a durably recorded burn (fail-closed)' };
+      consumedEnvelopes.add(burnKey);
+      return refuse('BURN_REGISTRY_UNAVAILABLE',
+        'shared burn registry unavailable (lock/corruption); ' +
+        'refusing to sign without a durably recorded burn (fail-closed)');
     }
     if (!burned) {
       consumedEnvelopes.add(burnKey); // align local view with shared truth
-      return { ok: false, reason: 'duplicate signing refused: this exact envelope was ' +
-        'already burned in the shared signing-burn registry (another instance/process consumed it)' };
+      return refuse('DUPLICATE_SIGNING',
+        'duplicate signing refused: this exact envelope was ' +
+        'already burned in the shared signing-burn registry (another instance/process consumed it)');
     }
   }
   consumedEnvelopes.add(burnKey);
-  return { ok: true, step, digest: record.digest, networkPassphrase: record.networkPassphrase,
-    burnScope: burnRegistry ? 'shared-registry' : 'in-process' };
+  return { ok: true, step, digest, nonce, authorizerId, expiresAtMs,
+    txFingerprint: step.txFingerprint, networkPassphrase: authNetwork,
+    burnScope: authorizationRegistry ? 'durable-authorization-registry'
+      : burnRegistry ? 'shared-registry' : 'in-process' };
 }

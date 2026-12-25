@@ -185,7 +185,15 @@ const OPERATOR_ONLY_ACTIONS = new Set(['operator_tops_up_sender_before_retry']);
 export function verifyBeforeSigning(plan, { currentSequences = {}, states = {}, guard = null,
     onchainSettled = [], diag = null, reservationIds = [], confirmations = [],
     expectedNetworkPassphrase = NETWORK, maxFeePerOpStroops = 100,
-    nowSeconds = Math.floor(Date.now() / 1000) } = {}) {
+    nowSeconds = Math.floor(Date.now() / 1000),
+    // Fase 4 durable authorization: signingAuthorizer =
+    // {authorizerId, privateKey} (key held outside the repo) makes the
+    // issued authorization signed/portable; the caller then registers
+    // it in the durable authorization registry for cross-process
+    // consumption. Without it the authorization is in-process only.
+    // authorizationNowMs defaults to the gate clock (nowSeconds).
+    signingAuthorizer = null, authorizationTtlMs = undefined,
+    authorizationNowMs = null } = {}) {
   const seq = validatePlanSequences(plan, currentSequences, diag);
   const sim = simulatePlan(plan, states);
   const blockedSteps = (plan.steps || [])
@@ -251,17 +259,33 @@ export function verifyBeforeSigning(plan, { currentSequences = {}, states = {}, 
   const guardVerdict = guardPlan(plan, onchainSettled, guard, { reservationIds: ids, confirmations });
   const xdrBinding = bindPlanXdr(plan,
     { expectedNetworkPassphrase, maxFeePerOpStroops, nowSeconds });
-  const ok = seq.fresh && sim.safeToSign && guardVerdict.clear && reservations.bound &&
+  let ok = seq.fresh && sim.safeToSign && guardVerdict.clear && reservations.bound &&
     blockedSteps.length === 0 && xdrBinding.bound;
   const reasons = [!seq.fresh && 'stale sequence', blockedSteps.length && 'blocked step without XDR',
     !xdrBinding.bound && 'XDR does not match validated plan (tamper/network/account/sequence/fee/memo binding)',
     !sim.safeToSign && 'simulation unsafe', !guardVerdict.clear && (guardVerdict.needsConfirmation
       ? 'guard warning needs explicit operator confirmation' : 'guard not clear'),
     !reservations.bound && 'plan not reserved'].filter(Boolean);
+  // Authorization issuance failure (bad authorizer config, excessive
+  // TTL) is a DO NOT SIGN verdict, never a throw past the gate and
+  // never an ok verdict without an authorization.
+  let authorization = null;
+  if (ok) {
+    try {
+      authorization = issueSigningAuthorization({
+        binding: xdrBinding, reservationIds: ids,
+        authorizerId: signingAuthorizer?.authorizerId ?? null,
+        authorizerPrivateKey: signingAuthorizer?.privateKey ?? null,
+        issuedAtMs: authorizationNowMs ?? nowSeconds * 1000,
+        ...(authorizationTtlMs != null ? { ttlMs: authorizationTtlMs } : {}),
+      });
+    } catch (e) {
+      ok = false;
+      reasons.push(`signing authorization issuance failed (${e.message})`);
+    }
+  }
   return { ok, sign: ok, sequences: seq, simulation: sim, guard: guardVerdict, blockedSteps, reservations,
-    xdrBinding,
-    authorization: ok
-      ? issueSigningAuthorization({ binding: xdrBinding, reservationIds: ids }) : null,
+    xdrBinding, authorization,
     confirmations: guardVerdict.verdicts.filter(v => v.confirmation)
       .map(v => ({ destination: v.destination, asset: v.asset, amount: v.amount, memo: v.memo, ...v.confirmation })),
     warning: ok ? 'Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, hash, {network}).'
