@@ -125,7 +125,8 @@ if full:
 blind = subprocess.run([sys.executable, str(root / "blind/blind_cases.py")],
                        capture_output=True, text=True, timeout=300,
                        env={**os.environ})
-print(blind.stdout.strip().splitlines()[-2] if blind.stdout.strip() else "blind: no output")
+print(blind.stdout.strip().splitlines()[-2] if blind.stdout.strip()
+      else f"blind: FAILED ({(blind.stderr or '').strip().splitlines()[-1] if (blind.stderr or '').strip() else 'no output'})")
 blind_result = {"exitCode": blind.returncode,
                 "summary": blind.stdout.strip().splitlines()[-2] if blind.stdout.strip() else ""}
 

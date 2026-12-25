@@ -42,7 +42,10 @@ def bundle(receipts):
             "headDigest": prev, "receipts": entries}
 
 def main():
-    seed = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("RIVF_SEED", "20261225"))
+    raw_seed = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("RIVF_SEED", "20261225")
+    # Any seed string works: judges pick words, not just numbers.
+    seed = int(raw_seed) if str(raw_seed).lstrip("-").isdigit() else int.from_bytes(
+        hashlib.sha256(str(raw_seed).encode()).digest()[:8], "big")
     rng = random.Random(seed)
     checks = []
     def check(label, cond):
