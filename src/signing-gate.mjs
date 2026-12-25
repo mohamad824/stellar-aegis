@@ -353,7 +353,17 @@ export function isLiveSigningAuthorization(value) {
 // here, before any wallet call, so concurrent or repeated attempts
 // with the same envelope — under this or a re-issued authorization —
 // are refused. Returns {ok} or {ok:false, reason}.
-export function consumeSigningAuthorization(value, { xdr, networkPassphrase = null } = {}) {
+//
+// P1-2 shared burn registry: pass `burnRegistry` (duck-typed
+// {burn(key)->bool}; FileSigningBurnRegistry from
+// src/shared-registry.mjs for cross-process persistence) and the
+// burn is recorded there atomically BEFORE the in-process set, so a
+// second signer process sharing the registry file sees the envelope
+// as burned and refuses. Registry conflict (already burned) and
+// registry failure (lock timeout/corrupt file) both refuse — never
+// sign on an unrecorded burn. Without a registry the burn is
+// in-process only (the pre-P1 behaviour, now explicit).
+export function consumeSigningAuthorization(value, { xdr, networkPassphrase = null, burnRegistry = null } = {}) {
   const auth = value?.kind === 'aegis-signing-authorization' ? value : value?.authorization;
   const record = auth ? liveAuthorizations.get(auth) : null;
   if (!record) {
@@ -377,6 +387,22 @@ export function consumeSigningAuthorization(value, { xdr, networkPassphrase = nu
     return { ok: false, reason: 'duplicate signing refused: this exact envelope was ' +
       'already consumed for signing in this process' };
   }
+  if (burnRegistry != null) {
+    if (typeof burnRegistry.burn !== 'function')
+      return { ok: false, reason: 'shared burn registry is malformed (no burn(key)); refusing to sign without a recorded burn' };
+    let burned;
+    try { burned = burnRegistry.burn(burnKey); }
+    catch {
+      return { ok: false, reason: 'shared burn registry unavailable (lock/corruption); ' +
+        'refusing to sign without a durably recorded burn (fail-closed)' };
+    }
+    if (!burned) {
+      consumedEnvelopes.add(burnKey); // align local view with shared truth
+      return { ok: false, reason: 'duplicate signing refused: this exact envelope was ' +
+        'already burned in the shared signing-burn registry (another instance/process consumed it)' };
+    }
+  }
   consumedEnvelopes.add(burnKey);
-  return { ok: true, step, digest: record.digest, networkPassphrase: record.networkPassphrase };
+  return { ok: true, step, digest: record.digest, networkPassphrase: record.networkPassphrase,
+    burnScope: burnRegistry ? 'shared-registry' : 'in-process' };
 }

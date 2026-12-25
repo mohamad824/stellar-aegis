@@ -29,7 +29,7 @@ export function assertNoSecret(value, where = 'input') {
 // gate bypass through this adapter. Consumption burns the envelope
 // before the wallet is called, so a wallet failure does not reopen
 // duplicate signing; rebuild with a fresh sequence/reservation.
-export function walletAdapter({ signTransaction, networkPassphrase = NETWORK } = {}) {
+export function walletAdapter({ signTransaction, networkPassphrase = NETWORK, burnRegistry = null } = {}) {
   if (typeof signTransaction !== 'function') throw new Error('walletAdapter: signTransaction function required');
   if (!networkPassphrase) throw new Error('walletAdapter: networkPassphrase pin is required; refusing to default silently at sign time');
   return {
@@ -38,7 +38,7 @@ export function walletAdapter({ signTransaction, networkPassphrase = NETWORK } =
     async signUnsigned({ xdr, gate = null, authorization = null } = {}) {
       assertNoSecret(xdr, 'xdr');
       const consumed = consumeSigningAuthorization(authorization || gate,
-        { xdr, networkPassphrase });
+        { xdr, networkPassphrase, burnRegistry });
       if (!consumed.ok) {
         return { signed: false, label: 'DRAFT — DO NOT SIGN', reason: consumed.reason };
       }

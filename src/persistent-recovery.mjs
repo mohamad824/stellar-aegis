@@ -29,31 +29,13 @@
 // multi-process/multi-host writers use PostgresRecoveryRepository,
 // which serializes with row locks + CAS. This file store is the
 // durable single-operator deployment shape, labelled as such.
-import {
-  existsSync, fsyncSync, mkdirSync, openSync, closeSync,
-  readFileSync, renameSync, writeFileSync,
-} from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import { appendEntry, canonicalJson, verifyChain } from './chain.mjs';
 import { ApprovalReplayRegistry } from './operator-auth.mjs';
+import { atomicWriteJson, withFileLockSync } from './shared-registry.mjs';
 
 export const AUTOPILOT_STATES = ['UNKNOWN', 'CONFIRMED', 'FAILED'];
 const TERMINAL = new Set(['CONFIRMED', 'FAILED']);
-
-function atomicWriteJson(file, doc) {
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = file + '.tmp';
-  const fd = openSync(tmp, 'w', 0o600);
-  try {
-    writeFileSync(fd, JSON.stringify(doc, null, 2));
-    fsyncSync(fd);
-  } finally { closeSync(fd); }
-  renameSync(tmp, file);
-  try { // fsync the directory so the rename itself is durable
-    const dfd = openSync(dirname(file), 'r');
-    try { fsyncSync(dfd); } finally { closeSync(dfd); }
-  } catch { /* best-effort on filesystems that refuse dir fsync */ }
-}
 
 export class PersistentRecoveryAutopilot {
   /**
@@ -205,35 +187,54 @@ const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
  * File-backed approval replay registry: consumed approval nonces
  * survive process restarts, so an approval cannot be replayed after
  * a crash/restart. Atomic writes, 0600, fail-closed on corruption.
+ *
+ * P1-2 extension (shared registry): record()/has() re-read the file
+ * under the cross-process lock (src/shared-registry.mjs), so two
+ * live instances/processes over one file see each other's burns and
+ * can never silently overwrite them — previously each instance kept
+ * its construction-time snapshot and last-writer-won. Same file
+ * format as P0; signing-envelope burns live in the separate
+ * FileSigningBurnRegistry so the two burn kinds cannot be confused.
  */
 export class FileApprovalReplayRegistry {
-  constructor({ file } = {}) {
+  constructor({ file, lockTimeoutMs, staleLockMs } = {}) {
     if (!file) throw new TypeError('FileApprovalReplayRegistry requires a file path');
     this.file = file;
-    this.inner = new ApprovalReplayRegistry();
-    if (existsSync(file)) {
-      let doc;
-      try { doc = JSON.parse(readFileSync(file, 'utf8')); }
-      catch { throw new Error(`approval replay registry unreadable (fail-closed): ${file}`); }
-      if (doc?.format !== 'stellar-praesidium/approval-replay-registry/v1'
-          || !Array.isArray(doc.nonces)
-          || doc.nonces.some(n => typeof n !== 'string'))
-        throw new Error('approval replay registry malformed (fail-closed)');
-      this.inner = new ApprovalReplayRegistry(doc.nonces);
-    } else this.#persist();
+    this.lockOpts = { lockTimeoutMs, staleLockMs };
+    withFileLockSync(file, () => {
+      const nonces = this.#read();
+      if (!existsSync(file)) this.#persist(nonces);
+    }, this.lockOpts);
   }
-  #persist() {
+  #read() {
+    if (!existsSync(this.file)) return [];
+    let doc;
+    try { doc = JSON.parse(readFileSync(this.file, 'utf8')); }
+    catch { throw new Error(`approval replay registry unreadable (fail-closed): ${this.file}`); }
+    if (doc?.format !== 'stellar-praesidium/approval-replay-registry/v1'
+        || !Array.isArray(doc.nonces)
+        || doc.nonces.some(n => typeof n !== 'string'))
+      throw new Error('approval replay registry malformed (fail-closed)');
+    return doc.nonces;
+  }
+  #persist(nonces) {
     atomicWriteJson(this.file, {
       format: 'stellar-praesidium/approval-replay-registry/v1',
-      nonces: this.inner.export(),
+      nonces,
     });
   }
-  has(approval) { return this.inner.has(approval); }
-  /** Record a consumed approval durably. False if already recorded. */
-  record(approval) {
-    if (!this.inner.record(approval)) return false;
-    this.#persist();
-    return true;
+  has(approval) {
+    return new ApprovalReplayRegistry(this.#read()).has(approval);
   }
-  export() { return this.inner.export(); }
+  /** Record a consumed approval durably, serialized across
+   *  processes. False if already recorded (by anyone). */
+  record(approval) {
+    return withFileLockSync(this.file, () => {
+      const inner = new ApprovalReplayRegistry(this.#read());
+      if (!inner.record(approval)) return false;
+      this.#persist(inner.export());
+      return true;
+    }, this.lockOpts);
+  }
+  export() { return this.#read(); }
 }

@@ -14,10 +14,34 @@
 // a request body are refused. Bodies are size-capped; an optional
 // bearer token (opts.apiKey) gates every route except /health — that
 // is a minimal shared-secret check, not production auth (no users,
-// no scopes: put a real gateway in front for multi-tenant use).
+// no scopes).
+//
+// P1-3 tenant isolation (25 Dec 2026): opts.tenants =
+// { tenantId: { apiKey, guard?, rateLimit? } } gives each tenant its
+// own bearer key, its OWN Duplicate Guard state (reservations of one
+// tenant are invisible/unusable to another), and its own rate-limit
+// bucket (429 scope:'tenant'). Tenant identity is derived ONLY from
+// the presented key — a client-supplied X-Tenant-Id that disagrees
+// with the authenticated tenant is refused 403, never honoured.
+// Duplicate keys across tenants, a shared guard with tenants, or
+// apiKey+tenants together throw at construction (ambiguous identity
+// or shared state would silently break isolation). Per-IP limiting
+// in the server remains as an outer layer.
+//
+// P1-4 idempotency enforcement: POST /v1/reserve is the only
+// state-changing route, and it now REQUIRES an Idempotency-Key
+// header (400 IDEMPOTENCY_KEY_REQUIRED without one, fail-closed).
+// Same key + same payload (per tenant identity) replays the stored
+// response with idempotentReplay:true and no second reservation;
+// same key + different payload is 409 IDEMPOTENCY_CONFLICT. Records
+// are in-memory with TTL (opts.idempotency {ttlMs, maxEntries};
+// explicit `idempotency: false` is the documented opt-out for
+// loopback-only development). Read/decision routes do not mutate
+// state and do not require a key.
 // Built-in per-IP rate limiting + security headers + timeouts below.
 import { createServer } from 'node:http';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { canonicalJson } from './chain.mjs';
 import { createStructuredLogger } from './observability.mjs';
 import { preflight, MODULES, TAGLINE } from './aegis.mjs';
 import { validatePaymentInput } from './validate.mjs';
@@ -77,17 +101,65 @@ export function validateApiKey(apiKey) {
 // start without a valid apiKey. Loopback = 127.0.0.0/8, ::1,
 // localhost. Anything else (0.0.0.0, ::, LAN/public hostnames) is
 // exposed and requires auth.
-export function assertRestExposure(host, apiKey) {
+export function assertRestExposure(host, apiKey, tenants = null) {
   const key = validateApiKey(apiKey ?? null);
+  const tenantMap = tenants == null ? null : validateTenants(tenants);
   const h = String(host ?? '').trim().toLowerCase().replace(/^\[|\]$/g, '');
   const loopback = h === 'localhost' || h === '::1'
     || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
-  if (!loopback && !key)
+  if (!loopback && !key && !tenantMap)
     throw new TypeError(
       `refusing to bind REST to non-loopback host "${host}" without `
       + 'an API key (set AEGIS_API_KEY); unauthenticated exposure of '
       + 'state-changing routes is never a silent default');
-  return { host: h, loopback, authenticated: key !== null };
+  return { host: h, loopback,
+    authenticated: key !== null || tenantMap !== null,
+    tenants: tenantMap ? [...tenantMap.keys()] : [] };
+}
+
+function validateRateLimit(rl, where) {
+  if (rl === false) return false;
+  if (!rl || typeof rl !== 'object'
+      || !Number.isSafeInteger(rl.max) || rl.max <= 0
+      || !Number.isSafeInteger(rl.windowMs) || rl.windowMs <= 0)
+    throw new TypeError(`${where} rateLimit must be false or {max, windowMs} positive integers`);
+  return { max: rl.max, windowMs: rl.windowMs };
+}
+
+/**
+ * Validate tenant config (P1-3). Accepts a map
+ * {id: {apiKey, guard?, rateLimit?}} or an array of {id, ...}.
+ * Returns a Map id -> {id, apiKey, guard|null, rateLimit|undefined}.
+ * Throws fail-closed on: empty config, malformed/duplicate id,
+ * invalid key, or the same key bound to two tenants (identity would
+ * be ambiguous — a request could not be attributed to one tenant).
+ */
+export function validateTenants(tenants) {
+  const entries = Array.isArray(tenants)
+    ? tenants.map(t => [t?.id, t])
+    : tenants && typeof tenants === 'object' ? Object.entries(tenants)
+    : null;
+  if (!entries || entries.length === 0)
+    throw new TypeError('tenants must be a non-empty map or array of {id, apiKey}');
+  const map = new Map();
+  const keyOwner = new Map();
+  for (const [id, cfg] of entries) {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(id))
+      throw new TypeError(`tenant id must match [A-Za-z0-9._-]{1,64}: ${String(id)}`);
+    if (map.has(id)) throw new TypeError(`duplicate tenant id: ${id}`);
+    if (!cfg || typeof cfg !== 'object')
+      throw new TypeError(`tenant ${id}: config object with apiKey is required`);
+    const apiKey = validateApiKey(cfg.apiKey ?? null);
+    if (!apiKey)
+      throw new TypeError(`tenant ${id}: apiKey is required (tenants are always authenticated, fail-closed)`);
+    if (keyOwner.has(apiKey))
+      throw new TypeError(`tenants ${keyOwner.get(apiKey)} and ${id} share one API key; tenant identity would be ambiguous, refusing`);
+    keyOwner.set(apiKey, id);
+    map.set(id, { id, apiKey, guard: cfg.guard ?? null,
+      rateLimit: cfg.rateLimit === undefined ? undefined
+        : validateRateLimit(cfg.rateLimit, `tenant ${id}`) });
+  }
+  return map;
 }
 function bearerMatches(auth, apiKey) {
   if (typeof auth !== 'string') return false;
@@ -103,9 +175,46 @@ const planShapeOk = plan => isPlainObject(plan) && Array.isArray(plan.steps)
   && plan.steps.every(s => isPlainObject(s)
     && (s.payments == null || isObjectArray(s.payments)));
 
-export function createRestHandler({ guard, provider, apiKey = null } = {}) {
+const headerOf = (headers, name) => {
+  if (!headers || typeof headers !== 'object') return undefined;
+  for (const [k, v] of Object.entries(headers))
+    if (k.toLowerCase() === name) return v;
+  return undefined;
+};
+
+export function createRestHandler({ guard, provider, apiKey = null,
+  tenants = null, tenantRateLimit = { max: 120, windowMs: 10000 },
+  idempotency = {}, nowMs = () => Date.now() } = {}) {
   apiKey = validateApiKey(apiKey);
-  const g = guard || new DuplicateGuard(new MemoryGuardStore());
+  const tenantMap = tenants == null ? null : validateTenants(tenants);
+  if (tenantMap && apiKey)
+    throw new TypeError('apiKey and tenants are mutually exclusive; ambiguous identity refused');
+  if (tenantMap && guard)
+    throw new TypeError('a shared guard with tenants would break tenant isolation; give each tenant its own guard (or none)');
+  const defaultTenantLimit = tenantRateLimit === false ? false
+    : validateRateLimit(tenantRateLimit, 'tenant');
+  // Each tenant gets isolated guard state unless the operator injects
+  // a per-tenant guard explicitly.
+  if (tenantMap) for (const t of tenantMap.values())
+    t.guard = t.guard || new DuplicateGuard(new MemoryGuardStore());
+  const sharedGuard = guard || new DuplicateGuard(new MemoryGuardStore());
+  const tenantHits = new Map(); // tenantId -> [timestamps]
+  // Idempotency records (P1-4): scope -> {digest, status, body, expiresAtMs}
+  const idemEnabled = idempotency !== false;
+  const idemTtlMs = idempotency?.ttlMs ?? 24 * 60 * 60 * 1000;
+  const idemMax = idempotency?.maxEntries ?? 10000;
+  if (idemEnabled && (!Number.isSafeInteger(idemTtlMs) || idemTtlMs <= 0
+      || !Number.isSafeInteger(idemMax) || idemMax <= 0))
+    throw new TypeError('idempotency must be false or {ttlMs, maxEntries} positive integers');
+  const idemStore = new Map();
+  const doReserve = (body, g) => {
+    if (!planShapeOk(body.plan))
+      return { status: 400, body: { ok: false, error: 'plan with steps[] of step objects (payments[] of payout objects) is required' } };
+    const r = reservePlan(body.plan, g, body.reservedBy || 'operator',
+      { confirmSimilar: body.confirmSimilar === true,
+        confirmedBy: body.confirmedBy || null });
+    return { status: r.reserved ? 200 : 409, body: { ok: r.reserved, ...r } };
+  };
   return async function handleRestRequest({ method, path, body = {}, headers = {} } = {}) {
     const route = `${method} ${path}`;
     const reply = (status, payload) => ({ status, body: payload });
@@ -116,12 +225,48 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
           custody: 'none', keys: 'never enter Aegis',
           execution: 'none — unsigned XDR, human signer outside Aegis; no sign/submit endpoint exists' });
       }
-      if (apiKey) {
-        const hdrs = headers && typeof headers === 'object' ? headers : {};
-        const auth = hdrs.authorization ?? hdrs.Authorization ?? '';
+      // --- authentication + tenant resolution (fail-closed) ---
+      let identity = 'open'; // loopback/no-auth documented mode
+      let tenant = null;
+      const auth = headerOf(headers, 'authorization') ?? '';
+      if (tenantMap) {
+        // Compare against every tenant key (no early exit on match
+        // position); keys are unique per tenant by construction.
+        for (const t of tenantMap.values())
+          if (bearerMatches(auth, t.apiKey)) tenant = t;
+        if (!tenant)
+          return reply(401, { ok: false, code: 'UNAUTHORIZED',
+            error: 'unauthorized' });
+        identity = `tenant:${tenant.id}`;
+        const claimed = headerOf(headers, 'x-tenant-id');
+        if (claimed !== undefined && claimed !== tenant.id)
+          return reply(403, { ok: false, code: 'TENANT_MISMATCH',
+            error: 'X-Tenant-Id does not match the authenticated tenant; tenant identity comes from the API key only' });
+      } else if (apiKey) {
         if (!bearerMatches(auth, apiKey))
           return reply(401, { ok: false, code: 'UNAUTHORIZED',
             error: 'unauthorized' });
+        identity = 'api-key';
+      }
+      const g = tenant ? tenant.guard : sharedGuard;
+      // --- per-tenant rate limit (P1-3): one tenant's burst never
+      // consumes another tenant's bucket. 429 is labelled. ---
+      if (tenant) {
+        const limit = tenant.rateLimit === undefined
+          ? defaultTenantLimit : tenant.rateLimit;
+        if (limit !== false) {
+          const now = nowMs();
+          const hits = (tenantHits.get(tenant.id) ?? [])
+            .filter(t => now - t < limit.windowMs);
+          hits.push(now);
+          tenantHits.set(tenant.id, hits);
+          if (hits.length > limit.max)
+            return reply(429, { ok: false, code: 'RATE_LIMITED',
+              scope: 'tenant', tenant: tenant.id,
+              label: 'TENANT_RATE_LIMITED',
+              retryAfterMs: Math.max(1, limit.windowMs - (now - hits[0])),
+              error: 'tenant rate limit exceeded' });
+        }
       }
       if (!REST_ROUTES.includes(route)) {
         const knownPath = REST_ROUTES.some(r => r.endsWith(` ${path}`));
@@ -133,6 +278,38 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
         return reply(400, { ok: false,
           error: 'request body must be a JSON object' });
       assertNoSecretDeep(body);
+      // --- idempotency enforcement (P1-4) on the mutating route ---
+      if (route === 'POST /v1/reserve' && idemEnabled) {
+        const key = headerOf(headers, 'idempotency-key');
+        if (typeof key !== 'string' || !/^[!-~]{1,200}$/.test(key))
+          return reply(400, { ok: false, code: 'IDEMPOTENCY_KEY_REQUIRED',
+            error: 'POST /v1/reserve is state-changing and requires an Idempotency-Key header (1-200 printable chars); refusing to mutate without one' });
+        const scope = `${identity}|${route}|${key}`;
+        const digest = createHash('sha256')
+          .update(canonicalJson(body)).digest('hex');
+        const now = nowMs();
+        const prior = idemStore.get(scope);
+        if (prior && prior.expiresAtMs > now) {
+          if (prior.digest !== digest)
+            return reply(409, { ok: false, code: 'IDEMPOTENCY_CONFLICT',
+              error: 'Idempotency-Key was already used with a different payload; refusing (use a new key for a new request)' });
+          return reply(prior.status,
+            { ...structuredClone(prior.body), idempotentReplay: true });
+        }
+        const result = doReserve(body, g);
+        if (result.status < 500) {
+          if (idemStore.size >= idemMax) {
+            for (const [k, v] of idemStore)
+              if (v.expiresAtMs <= now) idemStore.delete(k);
+            while (idemStore.size >= idemMax)
+              idemStore.delete(idemStore.keys().next().value);
+          }
+          idemStore.set(scope, { digest, status: result.status,
+            body: structuredClone(result.body),
+            expiresAtMs: now + idemTtlMs });
+        }
+        return reply(result.status, result.body);
+      }
       switch (route) {
         case 'POST /v1/validate': {
           const shape = validatePaymentInput(body, {
@@ -144,13 +321,9 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
           return reply(200, { ok: true, ...pf });
         }
         case 'POST /v1/reserve': {
-          if (!planShapeOk(body.plan)) {
-            return reply(400, { ok: false, error: 'plan with steps[] of step objects (payments[] of payout objects) is required' });
-          }
-          const r = reservePlan(body.plan, g, body.reservedBy || 'operator',
-            { confirmSimilar: body.confirmSimilar === true,
-              confirmedBy: body.confirmedBy || null });
-          return reply(r.reserved ? 200 : 409, { ok: r.reserved, ...r });
+          // Reached only with idempotency explicitly disabled.
+          const result = doReserve(body, g);
+          return reply(result.status, result.body);
         }
         case 'POST /v1/gate': {
           if (!planShapeOk(body.plan)) {
@@ -249,6 +422,7 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
 
 export function createAegisServer(opts = {}) {
   const apiKey = validateApiKey(opts.apiKey ?? null);
+  const tenantMap = opts.tenants == null ? null : validateTenants(opts.tenants);
   const handle = createRestHandler(opts);
   const maxBodyBytes = opts.maxBodyBytes ?? 1024 * 1024;
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0)
@@ -295,24 +469,34 @@ export function createAegisServer(opts = {}) {
         'content-length': Buffer.byteLength(text),
         'x-request-id': requestId,
         ...(status === 401
-          ? { 'www-authenticate': 'Bearer realm="stellar-aegis"' } : {}) });
+          ? { 'www-authenticate': 'Bearer realm="stellar-aegis"' } : {}),
+        ...(status === 429 && Number.isFinite(payload?.retryAfterMs)
+          ? { 'retry-after': String(Math.max(1, Math.ceil(payload.retryAfterMs / 1000))) } : {}) });
       res.end(text);
     };
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
       const authHeaders = req.rawHeaders.filter((h) => h.toLowerCase() === 'authorization').length;
       if (authHeaders > 1) { req.resume(); return send(400, { ok: false, error: 'duplicate authorization header' }); }
+      const idemHeaders = req.rawHeaders.filter((h) => h.toLowerCase() === 'idempotency-key').length;
+      if (idemHeaders > 1) { req.resume(); return send(400, { ok: false, code: 'IDEMPOTENCY_KEY_REQUIRED', error: 'duplicate Idempotency-Key header' }); }
       if (!(req.method === 'GET' && path === '/health')
           && rateLimited(req.socket.remoteAddress ?? 'unknown')) {
         req.resume();
-        return send(429, { ok: false, code: 'RATE_LIMITED', error: 'rate limited' });
+        return send(429, { ok: false, code: 'RATE_LIMITED', scope: 'ip',
+          label: 'IP_RATE_LIMITED', error: 'rate limited' });
       }
       // Authenticate before reading/parsing the body: an unauthenticated
       // caller gets 401 regardless of body size or JSON validity, and
       // cannot make the server buffer/parse attacker bytes first.
-      // (/health stays open by design; the handler re-checks auth.)
-      if (apiKey && !(req.method === 'GET' && path === '/health')
-          && !bearerMatches(req.headers.authorization, apiKey)) {
+      // (/health stays open by design; the handler re-checks auth and
+      // resolves the tenant + per-tenant rate limit.)
+      const authenticated = tenantMap
+        ? [...tenantMap.values()].some(t =>
+            bearerMatches(req.headers.authorization, t.apiKey))
+        : apiKey ? bearerMatches(req.headers.authorization, apiKey) : true;
+      if ((apiKey || tenantMap) && !(req.method === 'GET' && path === '/health')
+          && !authenticated) {
         req.resume();
         return send(401, { ok: false, code: 'UNAUTHORIZED',
           error: 'unauthorized' });

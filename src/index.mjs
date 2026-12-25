@@ -64,5 +64,11 @@ export { measureRecoveryMetrics, computeRecoveryMetrics, runReconciliationBenchm
 export { runDistributed2Sweep, classifyDistributedOutcome, formatDistributed2Markdown, DISTRIBUTED2_OUTCOMES } from './distributed2.mjs';
 export { verifyIndependentBundle, buildExampleBundles, INDEPENDENT_FORMAT } from './independent-verifier.mjs';
 export { checkClaimConsistency, CLAIM_DOCS } from './claim-consistency.mjs';
-export { validateApiKey, assertRestExposure } from './rest.mjs';
+export { validateApiKey, assertRestExposure, validateTenants } from './rest.mjs';
+// P1 dual-Horizon corroboration (two independent ledger sources,
+// disagreement = UNKNOWN/UNVERIFIED, never pick the favourable one).
+export { fetchDualLedgerEvidence, settleWithDualLedgerProof, validateDualSources, DUAL_HORIZON_LABELS } from './dual-horizon.mjs';
+// P1 shared signing-burn registry lives outside this browser-safe
+// entry (Node fs + cross-process lock): src/shared-registry.mjs
+//   (FileSigningBurnRegistry, MemorySigningBurnRegistry).
 export { createStructuredLogger, formatLogLine, attachPoolErrorHandler } from './observability.mjs';

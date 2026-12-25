@@ -294,6 +294,11 @@ declare module 'stellar-aegis' {
   export function fetchLedgerEvidence(hash: string, opts?: AnyRecord): Promise<AnyRecord>;
   export function fetchSettlementProof(payout: Payout, hash: string, fetchFn?: FetchFn, opts?: AnyRecord): Promise<AnyRecord>;
   export function settleWithLedgerProof(guard: DuplicateGuard, reservationId: string, hash: string, opts?: AnyRecord): Promise<AnyRecord>;
+  export function fetchDualLedgerEvidence(hash: string, opts: { sources: Array<{ name?: string; baseUrl: string; fetchFn?: unknown }>; network?: string; fetchFn?: unknown; timeoutMs?: number; nowMs?: number }): Promise<AnyRecord>;
+  export function settleWithDualLedgerProof(guard: DuplicateGuard, reservationId: string, hash: string, opts: AnyRecord): Promise<AnyRecord>;
+  export function validateDualSources(sources: unknown, network?: string): AnyRecord;
+  export const DUAL_HORIZON_LABELS: Readonly<Record<string, string>>;
+  export function validateTenants(tenants: unknown): Map<string, AnyRecord>;
   export const HORIZON_URLS: Record<string, string>;
   export function explorerTxUrl(hash: string, network?: string): string;
   export function fetchHorizonSettlement(reservation: AnyRecord, hash: string, opts?: AnyRecord): Promise<AnyRecord>;
@@ -313,7 +318,7 @@ declare module 'stellar-aegis' {
 
   // Integrations
   export function assertNoSecret(value: unknown, where?: string): void;
-  export function walletAdapter(opts?: { signTransaction?: unknown; networkPassphrase?: string }): AnyRecord;
+  export function walletAdapter(opts?: { signTransaction?: unknown; networkPassphrase?: string; burnRegistry?: { burn(key: string): boolean } | null }): AnyRecord;
   export function sorobanInvocation(input: { contractId: string; method: string; args?: unknown[]; source?: string }): AnyRecord;
   export function x402RequirementToPreflight(req?: AnyRecord): AnyRecord;
   export function x402SettleToRecovery(settle?: AnyRecord): AnyRecord;
@@ -386,7 +391,7 @@ declare module 'stellar-aegis' {
 
   // REST (decision/read only; no sign/submit endpoint)
   export const REST_ROUTES: readonly string[];
-  export function createRestHandler(opts?: { guard?: DuplicateGuard; provider?: unknown; apiKey?: string | null }): (req: { method?: string; path?: string; body?: AnyRecord; headers?: Record<string, string> }) => Promise<{ status: number; body: AnyRecord }>;
+  export function createRestHandler(opts?: { guard?: DuplicateGuard; provider?: unknown; apiKey?: string | null; tenants?: Record<string, { apiKey: string; guard?: DuplicateGuard; rateLimit?: { max: number; windowMs: number } | false }> | Array<{ id: string; apiKey: string }>; tenantRateLimit?: { max: number; windowMs: number } | false; idempotency?: { ttlMs?: number; maxEntries?: number } | false; nowMs?: () => number }): (req: { method?: string; path?: string; body?: AnyRecord; headers?: Record<string, string> }) => Promise<{ status: number; body: AnyRecord }>;
   export function createAegisServer(opts?: AnyRecord): unknown;
 
   // Demo / benchmarks
@@ -400,7 +405,7 @@ declare module 'stellar-aegis' {
   export function inspectUnsignedXdr(xdr: string, networkPassphrase?: string): AnyRecord;
   export function bindPlanXdr(plan: Plan, opts: AnyRecord): AnyRecord;
   export function issueSigningAuthorization(input: { binding: AnyRecord; reservationIds?: string[] }): AnyRecord;
-  export function consumeSigningAuthorization(value: unknown, opts?: { xdr?: string; networkPassphrase?: string | null }): AnyRecord;
+  export function consumeSigningAuthorization(value: unknown, opts?: { xdr?: string; networkPassphrase?: string | null; burnRegistry?: { burn(key: string): boolean } | null }): AnyRecord;
   export function isLiveSigningAuthorization(value: unknown): boolean;
 
   // Assurance / lifecycle / monitor / hash chain
@@ -582,7 +587,7 @@ declare module 'stellar-aegis' {
   export function checkClaimConsistency(docs: Record<string, string>): { ok: boolean; errors: string[]; headlines: AnyRecord };
   /** Throws on a present-but-invalid apiKey instead of disabling auth. */
   export function validateApiKey(apiKey: string | null | undefined): string | null;
-  export function assertRestExposure(host: string, apiKey: string | null | undefined): { host: string; loopback: boolean; authenticated: boolean };
+  export function assertRestExposure(host: string, apiKey: string | null | undefined, tenants?: unknown): { host: string; loopback: boolean; authenticated: boolean; tenants: string[] };
   /** One JSON log line per event; secret-shaped fields redacted. */
   export function createStructuredLogger(write?: (line: string) => void): (fields: AnyRecord) => void;
   export function formatLogLine(fields?: AnyRecord, now?: Date): string;

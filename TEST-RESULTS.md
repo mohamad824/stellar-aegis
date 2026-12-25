@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 958609f
-timestamp: 2026-12-25
-reproduction: npm run validate
-result: JS 318 pass / 0 fail / 18 skipped locally; P0 authenticated surfaces 25 Dec below
+commit: 298c04a
+timestamp: 2026-12-25T04:38:54Z
+reproduction: npm test
+result: JS 333 pass / 0 fail / 18 skipped locally; P1 dual/shared/tenant/idempotency 25 Dec below
 validation: operator-run
 -->
 
@@ -17,9 +17,21 @@ Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.m
 One-command reproduction: `npm run validate` (see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)).
 
-## P0 authenticated surfaces — 25 Dec 2026 (current)
+## P1 dual Horizon / shared burn / tenants / idempotency — 25 Dec 2026 (current)
 
-JS suite: 318 pass / 0 fail / 18 skipped (was 308/0/18; +10 P0
+JS suite: 333 pass / 0 fail / 18 skipped (was 318/0/18 at `298c04a`;
++15 P1 regression tests in
+`test/p1-dual-shared-tenant-idempotency.test.mjs`, all passing).
+Dual-Horizon corroboration (disagreement = UNKNOWN/UNVERIFIED),
+cross-process shared signing-burn registry, REST tenant isolation
+with per-tenant 429, and Idempotency-Key enforcement on
+`POST /v1/reserve`. Full report:
+[docs/P1-DUAL-SHARED-TENANT-IDEMPOTENCY-20261225.md](docs/P1-DUAL-SHARED-TENANT-IDEMPOTENCY-20261225.md).
+Operator-run; pilot 0, independent reviewer 0.
+
+## P0 authenticated surfaces — 25 Dec 2026
+
+JS suite at that checkpoint: 318 pass / 0 fail / 18 skipped (was 308/0/18; +10 P0
 regression tests in `test/p0-authenticated.test.mjs`, all passing).
 Signed Proof Certificate (Ed25519, unsigned issuance refused),
 Authenticated Approval & Policy (signed, bound, expiring,

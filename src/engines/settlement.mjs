@@ -58,10 +58,26 @@ export function verifySettlement(payout, tx, operations, operationIndex = null) 
 // UNKNOWN for settlement purposes: never settle, never reissue.
 export async function fetchLedgerEvidence(hash, {
   network = 'public', fetchFn = fetch, timeoutMs = 8000, nowMs = Date.now(),
-  maxOperationPages = 20,
+  maxOperationPages = 20, baseUrl = null,
 } = {}) {
-  const base = HORIZON_URLS[network];
+  // baseUrl (P1 dual-Horizon): an explicit independent Horizon origin
+  // for the SAME network. https only (http allowed for loopback test
+  // doubles); anything else fails closed instead of fetching evidence
+  // from an arbitrary/plaintext origin. Pagination stays pinned to
+  // this origin below, exactly as for the default base.
+  let base = HORIZON_URLS[network];
   if (!base) return { ok: false, outcome: 'unknown_network', detail: `Unknown network ${network}.` };
+  if (baseUrl != null) {
+    let parsed = null;
+    try { parsed = new URL(String(baseUrl)); } catch { /* rejected below */ }
+    const loopback = parsed && (parsed.hostname === 'localhost'
+      || parsed.hostname === '::1' || /^127\./.test(parsed.hostname));
+    if (!parsed || (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && loopback))
+        || parsed.username || parsed.password || parsed.search || parsed.hash)
+      return { ok: false, outcome: 'invalid_horizon_base',
+        detail: 'Horizon baseUrl must be an https origin (http only for loopback) without credentials/query; refusing.' };
+    base = String(baseUrl).replace(/\/+$/, '');
+  }
   if (!HASH_RE.test(String(hash ?? '').toLowerCase()))
     return { ok: false, outcome: 'malformed_hash', detail: 'Transaction hash must be 64 hex characters.' };
   const wantHash = String(hash).toLowerCase();

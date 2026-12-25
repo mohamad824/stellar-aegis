@@ -75,10 +75,14 @@ test('REST handler: health, validate shape, reserve→gate, recover, reconcile, 
     payments: [{ destination: f.destination, asset, amount: f.amount,
       memo: f.memo, sender: f.source, idempotencyKey: 'rest-1' }] }] };
   const reserved = await handle({ method: 'POST', path: '/v1/reserve',
+    headers: { 'idempotency-key': 'dx-reserve-1' },
     body: { plan, reservedBy: 'rest-test' } });
   assert.equal(reserved.status, 200);
   assert.equal(reserved.body.reservationIds.length, 1);
+  // A NEW idempotency key with the same plan is a new request: the
+  // Duplicate Guard (not idempotency replay) refuses it 409.
   const duplicate = await handle({ method: 'POST', path: '/v1/reserve',
+    headers: { 'idempotency-key': 'dx-reserve-2' },
     body: { plan, reservedBy: 'rest-test' } });
   assert.equal(duplicate.status, 409);
   const states = {
@@ -159,7 +163,7 @@ test('REST errors: internal exception text/stack never reaches the client (CodeQ
     enumerable: true,
     get() { const e = new Error(marker); e.stack = `Error: ${marker}\n at secretFn`; throw e; },
   });
-  const boom = await handle({ method: 'POST', path: '/v1/reserve', body: { plan } });
+  const boom = await handle({ method: 'POST', path: '/v1/reserve', headers: { 'idempotency-key': 'dx-boom-1' }, body: { plan } });
   assert.equal(boom.status, 500);
   assert.equal(boom.body.error, 'internal error');
   assert.ok(!JSON.stringify(boom.body).includes('LEAK-MARKER'));

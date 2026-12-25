@@ -183,20 +183,23 @@ generic 500s (no exception text to client).
 |---|---|---|
 | `GET /health` | Liveness + honest scope (custody/keys/execution statements, route list) | 200; unauthenticated |
 | `POST /v1/validate` | Shape validation + GateCheck preflight (`shapeOnly` supported) | 200 / 400 with errors |
-| `POST /v1/reserve` | Duplicate Guard reservation for `plan.steps[]` | 200 reserved / 409 refused |
+| `POST /v1/reserve` | Duplicate Guard reservation for `plan.steps[]`; **requires `Idempotency-Key` header** (same key+payload replays stored response, same key+different payload 409 `IDEMPOTENCY_CONFLICT`) | 200 reserved / 400 no key / 409 refused or conflict |
 | `POST /v1/gate` | Final gate `verifyBeforeSigning` | 200 with `READY FOR HUMAN SIGNING` or `DRAFT — DO NOT SIGN` |
 | `POST /v1/recover` | Diagnosis → unsigned recovery plan | 200 / 400 (hash-only needs SDK/CLI Horizon read) |
 | `POST /v1/reconcile` | Expected vs on-chain, one-to-one | 200 |
 | `POST /v1/receipt/verify` | Receipt integrity check | 200 / 422 |
 | `POST /v1/settlement/verify` | Ledger-proof settlement check | 200 with `ok: proven` |
 
-Auth: optional shared bearer token (`AEGIS_API_KEY`); **reference-grade,
-not production auth** — no users/scopes/rate limiting; deploy behind a
-real gateway. Known defects: all-interface bind with localhost log line,
-non-constant-time token compare, serialized signing authorization in
-gate responses (audit P0-1/P1-1). The server's guard is in-memory unless
+Auth: optional shared bearer credential (`AEGIS_API_KEY`), or per-tenant
+keys via `createRestHandler({tenants: {id: {apiKey, guard?, rateLimit?}}})`
+— each tenant gets isolated guard state and its own rate-limit bucket
+(labelled 429 `scope:'tenant'`; per-IP limiting remains as an outer
+layer). Tenant identity comes from the key only (`X-Tenant-Id`
+mismatch = 403). Still **reference-grade, not production auth** —
+deploy behind a real gateway. The server's guard is in-memory unless
 the embedder injects one via `createRestHandler({guard, provider,
-apiKey})`.
+apiKey})` (a shared guard with tenants is refused: it would break
+isolation.
 
 ### MCP (`bin/aegis-mcp.mjs`, stdio JSON-RPC, newline-delimited)
 
