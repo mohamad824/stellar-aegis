@@ -1,0 +1,607 @@
+{
+  "schema": "stellar-praesidium/key-rotation-ceremony/v1",
+  "generatedAt": "2026-12-25T06:15:00.701Z",
+  "validation": "operator-run",
+  "independent": false,
+  "pilot": 0,
+  "label": "Operator-run ceremony drill with ephemeral keys; not independent validation, not a production key ceremony (no HSM/multisig/cold custody).",
+  "registryId": "praesidium-key-ceremony-2026-12-25",
+  "pinnedAdminPublicKeyHex": "3095be414a7691691b465136897aa5f4d47a40d281f79b6f5e38cbdc54c5073e",
+  "pinnedAdminNote": "Trustworthy only if pinned out-of-band; inside this file it proves internal consistency only.",
+  "subjects": {
+    "issuer1": {
+      "keyA": "747deaf2824f72e702b4bd5f6478ec0b8dd0b40ef7c95f48826c260f8008fe50",
+      "keyB": "c773cd899ebdb4ad52dddcbc8426c36aa2f15f9ffd2128cc160458eaba5f75fd"
+    },
+    "issuerLegacy": {
+      "key": "021128c759164b824873cb3b75a8106a637232af771f68c02a38ae0d93332d0c"
+    },
+    "evidenceAuthorizer1": {
+      "authorizer1": "GAUO5ZMEPTTGIAS7GWGSITGMSM2ZWBCJ6Q656WKIEWZANEWVGQQDV4F4",
+      "authorizer2": "GDAEWRVAOW3XSERAWWZR6YQGNT5M5XSGIN7RJJCVVLNOO6LXUHRB3LFP"
+    }
+  },
+  "timeline": {
+    "registerMs": 1798179249053,
+    "rotateMs": 1798179284673,
+    "issuerBCompromisedSinceMs": 1798179296616,
+    "authorizer2CompromisedSinceMs": 1798179300691
+  },
+  "headHashes": {
+    "afterRegister": "807b27981fee75d54ff789fd7ae39855f88279ba634a16c47b9195ec0742488c",
+    "afterRotate": "4069137156cd0ae1fc574b77220cbd17b48c4f48c2513bd938329aa4b65b924d",
+    "afterIssuerRevocations": "f7660d1ebcf30c416dc3e6fcfae13087209d39a76af820b62ec6761a9272a310",
+    "final": "4e31e9b70e71279593ef21ad4378b350904f68e78a3faa0bbc39ab5b64c83c0a"
+  },
+  "registry": {
+    "v": 1,
+    "kind": "praesidium-operator-key-registry",
+    "registryId": "praesidium-key-ceremony-2026-12-25",
+    "adminId": "ceremony-admin-ephemeral",
+    "adminPublicKeyHex": "3095be414a7691691b465136897aa5f4d47a40d281f79b6f5e38cbdc54c5073e",
+    "createdAtMs": 1798179249053,
+    "events": [
+      {
+        "seq": 0,
+        "prevHash": "683c65115b369f8109a29d85bee80b26e6028d46b3225f445c4cb939a467db46",
+        "type": "register",
+        "role": "certificate-issuer",
+        "subjectId": "issuer-1",
+        "key": {
+          "kind": "ed25519-hex",
+          "value": "747deaf2824f72e702b4bd5f6478ec0b8dd0b40ef7c95f48826c260f8008fe50",
+          "keyId": "6ff95f33cf6e0bec"
+        },
+        "notBeforeMs": 1798179249053,
+        "proofOfPossession": {
+          "algorithm": "Ed25519",
+          "signatureHex": "c0dbf33e6cac80388650f6b1b3966c9879ade67f5fccb8ded397fcbd8dd0cbd139c268451bc843d7d8650cfdb5c2b18170b9860125db51e14d5069bbeed5f406"
+        },
+        "recordedAtMs": 1798179249053,
+        "hash": "34170e7e82046f8b3f806c16fd1062bf60a229f4b7db532dbc797db2aa5fde4c",
+        "adminSignature": {
+          "algorithm": "Ed25519",
+          "publicKeyHex": "3095be414a7691691b465136897aa5f4d47a40d281f79b6f5e38cbdc54c5073e",
+          "signatureHex": "e347d03d668ea9423db16d71ffab22f22ee5aea09e6e8831be84b61e06536e8e56692956f86516b8b29b9736504e80898cbcf3ff5b6cb11038bbf381bf705608",
+          "keyId": "f3e720b3e75ed94c"
+        }
+      },
+      {
+        "seq": 1,
+        "prevHash": "34170e7e82046f8b3f806c16fd1062bf60a229f4b7db532dbc797db2aa5fde4c",
+        "type": "register",
+        "role": "certificate-issuer",
+        "subjectId": "issuer-legacy",
+        "key": {
+          "kind": "ed25519-hex",
+          "value": "021128c759164b824873cb3b75a8106a637232af771f68c02a38ae0d93332d0c",
+          "keyId": "3463ecdb5698b0cc"
+        },
+        "notBeforeMs": 1798179249063,
+        "proofOfPossession": {
+          "algorithm": "Ed25519",
+          "signatureHex": "33e1bf1fa797dfd8f166793e659bdf4d086998c45230cc1c41b9b435650cb0e7690e7cfbda2be67eb4ef277634e00f0d28830a328993109e62ea6d5e82f7810b"
+        },
+        "recordedAtMs": 1798179249063,
+        "hash": "eb32da004d75e7900f6fe00685fe84790ca7b92a1bdaa829faeaf73f83de3b55",
+        "adminSignature": {
+          "algorithm": "Ed25519",
+          "publicKeyHex": "3095be414a7691691b465136897aa5f4d47a40d281f79b6f5e38cbdc54c5073e",
+          "signatureHex": "5cbc4fdcea856957c3aa13ee44e07010484a20e2e8f949797ba818002a9e204cdf46ed080e1ebc3414f20125824c6676c7f70aa342fb10172cdb192eef164d05",
+          "keyId": "f3e720b3e75ed94c"
+        }
+      },
+      {
+        "seq": 2,
+        "prevHash": "eb32da004d75e7900f6fe00685fe84790ca7b92a1bdaa829faeaf73f83de3b55",
+        "type": "register",
+        "role": "evidence-authorizer",
+        "subjectId": "evidence-authorizer-1",
+        "key": {
+          "kind": "stellar-address",
+          "value": "GAUO5ZMEPTTGIAS7GWGSITGMSM2ZWBCJ6Q656WKIEWZANEWVGQQDV4F4",
+          "keyId": "ddedaa423a2e8050"
+        },
+        "notBeforeMs": 1798179249065,
+        "proofOfPossession": {
+          "algorithm": "Ed25519",
+          "signatureHex": "982c10e46b57d81ba1aa18463959662ad14fa4363c69ba419cb3558dd9f77b707cfcc53ab3878b4e6b0f003e4f41036be7fc523c3266cd8a2fcfa38ee4f9f20b"
+        },
+        "recordedAtMs": 1798179249065,
+        "hash": "807b27981fee75d54ff789fd7ae39855f88279ba634a16c47b9195ec0742488c",
+        "adminSignature": {
+          "algorithm": "Ed25519",
+          "publicKeyHex": "3095be414a7691691b465136897aa5f4d47a40d281f79b6f5e38cbdc54c5073e",
+          "signatureHex": "93324644ee204b973881b8e9ee7ac6557eb7b68986d87a245e8683cf7e4b58c7b1c7fa6253a43eaba57f0f93a28fc6ff3364492d45f2376a71edc24378cbab02",
+          "keyId": "f3e720b3e75ed94c"
+        }
+      },
+      {
+        "seq": 3,
+        "prevHash": "807b27981fee75d54ff789fd7ae39855f88279ba634a16c47b9195ec0742488c",
+        "type": "rotate",
+        "role": "certificate-issuer",
+        "subjectId": "issuer-1",
+        "fromKeyId": "6ff95f33cf6e0bec",
+        "toKey": {
+          "kind": "ed25519-hex",
+          "value": "c773cd899ebdb4ad52dddcbc8426c36aa2f15f9ffd2128cc160458eaba5f75fd",
+          "keyId": "a3bc8542e06969aa"
+        },
+        "effectiveAtMs": 1798179284673,
+        "reason": "ceremony scheduled rotation",
+        "proofOfPossession": {
+          "algorithm": "Ed25519",
+          "signatureHex": "cc9ee33d9bda64a595437388d8a58b4f5ea96c364b298e36a9d5d10eee4c85c2352f556611255fb4184bbbb1b074e0001765b9ba5550150feea2ef220349410a"
+        },
+        "recordedAtMs": 1798179284673,
+        "hash": "bf5e5b8e05bc64ce072c0fb8fd6f1f1b84894866cfd2e13a14e38723d05fb769",
+        "adminSignature": {
+          "algorithm": "Ed25519",
+          "publicKeyHex": "3095be414a7691691b465136897aa5f4d47a40d281f79b6f5e38cbdc54c5073e",
+          "signatureHex": "4e3825a0a2c825a9dc01bdfc49bad976304c66567994b5597dc37f07bc6676760013854063c959aa4e78682d70fc5bf9e7c015c32844dd75f3bd571178811a00",
+          "keyId": "f3e720b3e75ed94c"
+        }
+      },
+      {
+        "seq": 4,
+        "prevHash": "bf5e5b8e05bc64ce072c0fb8fd6f1f1b84894866cfd2e13a14e38723d05fb769",
+        "type": "rotate",
+        "role": "evidence-authorizer",
+        "subjectId": "evidence-authorizer-1",
+        "fromKeyId": "ddedaa423a2e8050",
+        "toKey": {
+          "kind": "stellar-address",
+          "value": "GDAEWRVAOW3XSERAWWZR6YQGNT5M5XSGIN7RJJCVVLNOO6LXUHRB3LFP",
+          "keyId": "57825e6177f06f5d"
+        },
+        "effectiveAtMs": 1798179284760,
+        "reason": "ceremony scheduled rotation",
+        "proofOfPossession": {
+          "algorithm": "Ed25519",
+          "signatureHex": "ce2f0f5184708a6695b897caa78051c0f6a8ef613826d27ce0b6d12b52e4450fd0d47702685b143a5947ae94917ccf2cb5b6e3e733b666627f54ff6c806ad107"
+        },
+        "recordedAtMs": 1798179284760,
+        "hash": "4069137156cd0ae1fc574b77220cbd17b48c4f48c2513bd938329aa4b65b924d",
+        "adminSignature": {
+          "algorithm": "Ed25519",
+          "publicKeyHex": "3095be414a7691691b465136897aa5f4d47a40d281f79b6f5e38cbdc54c5073e",
+          "signatureHex": "2e3eacc494b0b1f9502f8dd63bad924734cc2b9d97bcfe3a3eb91a47892e682c72f8423600c20a430d41810ff7b9a2f7e0a4384b06c8530486f283aa497ffd05",
+          "keyId": "f3e720b3e75ed94c"
+        }
+      },
+      {
+        "seq": 5,
+        "prevHash": "4069137156cd0ae1fc574b77220cbd17b48c4f48c2513bd938329aa4b65b924d",
+        "type": "revoke",
+        "role": "certificate-issuer",
+        "subjectId": "issuer-1",
+        "keyId": "a3bc8542e06969aa",
+        "effectiveAtMs": 1798179296618,
+        "compromisedSinceMs": 1798179296616,
+        "reason": "ceremony drill: issuer B laptop compromise",
+        "recordedAtMs": 1798179296619,
+        "hash": "c9164ba2f195ec7b3467ea40e36662280577e9bde984ad22c3468dfcb9d6bd60",
+        "adminSignature": {
+          "algorithm": "Ed25519",
+          "publicKeyHex": "3095be414a7691691b465136897aa5f4d47a40d281f79b6f5e38cbdc54c5073e",
+          "signatureHex": "6f55d0f6a848b6cbe8cc09a31d3c23890cf549a2676d721623ab15f7e4a908a771c9d798a2c9709450489ffdc9d4671e3e7ea436306c1def485ac0eefec23904",
+          "keyId": "f3e720b3e75ed94c"
+        }
+      },
+      {
+        "seq": 6,
+        "prevHash": "c9164ba2f195ec7b3467ea40e36662280577e9bde984ad22c3468dfcb9d6bd60",
+        "type": "revoke",
+        "role": "certificate-issuer",
+        "subjectId": "issuer-legacy",
+        "keyId": "3463ecdb5698b0cc",
+        "effectiveAtMs": 1798179296621,
+        "compromisedSinceMs": null,
+        "reason": "ceremony drill: compromise window unknown",
+        "recordedAtMs": 1798179296622,
+        "hash": "f7660d1ebcf30c416dc3e6fcfae13087209d39a76af820b62ec6761a9272a310",
+        "adminSignature": {
+          "algorithm": "Ed25519",
+          "publicKeyHex": "3095be414a7691691b465136897aa5f4d47a40d281f79b6f5e38cbdc54c5073e",
+          "signatureHex": "5f3eaf371dd95920eb428d97ec9193985881fe660b211e26f775c54e37e1d64c532a5109dbb8ba45f19ed753900742b7f6b000fc9708ed7a9b3eabaea806a007",
+          "keyId": "f3e720b3e75ed94c"
+        }
+      },
+      {
+        "seq": 7,
+        "prevHash": "f7660d1ebcf30c416dc3e6fcfae13087209d39a76af820b62ec6761a9272a310",
+        "type": "revoke",
+        "role": "evidence-authorizer",
+        "subjectId": "evidence-authorizer-1",
+        "keyId": "57825e6177f06f5d",
+        "effectiveAtMs": 1798179300692,
+        "compromisedSinceMs": 1798179300691,
+        "reason": "ceremony drill: authorizer 2 compromise after last anchor",
+        "recordedAtMs": 1798179300693,
+        "hash": "4e31e9b70e71279593ef21ad4378b350904f68e78a3faa0bbc39ab5b64c83c0a",
+        "adminSignature": {
+          "algorithm": "Ed25519",
+          "publicKeyHex": "3095be414a7691691b465136897aa5f4d47a40d281f79b6f5e38cbdc54c5073e",
+          "signatureHex": "9dd32af176e109b629192157f2c3b36dd4bb00dd90c6dbf5580fda2f52c593f5b5e51d3ae878e37af3e1dd6db3ed0bacb920c1e3944167155e435b163860470c",
+          "keyId": "f3e720b3e75ed94c"
+        }
+      }
+    ]
+  },
+  "certificates": {
+    "certPreRotation": {
+      "v": 2,
+      "certificateId": "66acc772-11ae-469c-a2b4-1e46ea1a4200",
+      "txHash": "dc3e7d5e28a9a59582e5e6ad364343f1565946ecf988368f0905301402ae01eb",
+      "network": "testnet",
+      "ledger": 0,
+      "reservationId": "ceremony-pre-rotation",
+      "asset": "XLM",
+      "amount": "25",
+      "destinationHash": "b29cd529926df72dbc1aa6ebf6a43e7655f52fed5fc7838bc0ed0a6c8c4c1b86",
+      "status": "CONFIRMED",
+      "evidenceHash": "422b715ee77b844f7416a07fbf8ad17902781a96f10d3e8f7880164edec7ff77",
+      "verifiedAtMs": 1798179284670,
+      "expiresAtMs": null,
+      "issuerId": "issuer-1",
+      "digest": "b31d2bad56e7d8e9f9ede23a9d6a5bd3c4eaf67afb43f5d58bf5bcc951d847cd",
+      "signature": {
+        "algorithm": "Ed25519",
+        "publicKeyHex": "747deaf2824f72e702b4bd5f6478ec0b8dd0b40ef7c95f48826c260f8008fe50",
+        "signatureHex": "fcc6032844955bcaf560687afc31b4566ce2f67dd26149fcb290e4936c9e173fab4710c17e1626c8631259a9225da1e1172415695c85c7729617e4affd6b6c01",
+        "keyId": "6ff95f33cf6e0bec"
+      }
+    },
+    "certLegacy": {
+      "v": 2,
+      "certificateId": "43f66c64-3996-4698-83b6-d3a1a27f34d2",
+      "txHash": "145b7bc48a8f9688f46f67ded53d39477e4b87d944ff984d7fee043d9abfb58c",
+      "network": "testnet",
+      "ledger": 0,
+      "reservationId": "ceremony-legacy",
+      "asset": "XLM",
+      "amount": "25",
+      "destinationHash": "b29cd529926df72dbc1aa6ebf6a43e7655f52fed5fc7838bc0ed0a6c8c4c1b86",
+      "status": "CONFIRMED",
+      "evidenceHash": "587860e83a6ba0c3470af57dda96f686a37f7865cf829e7f5469d33468c727c0",
+      "verifiedAtMs": 1798179284672,
+      "expiresAtMs": null,
+      "issuerId": "issuer-legacy",
+      "digest": "e0810c5276b776406de7dea30e45c3008a0b8786d8947586a9f9e33911399b34",
+      "signature": {
+        "algorithm": "Ed25519",
+        "publicKeyHex": "021128c759164b824873cb3b75a8106a637232af771f68c02a38ae0d93332d0c",
+        "signatureHex": "a2b1052d6dd36b4d29e1c8e39bc510ceeae3f3a2503a6e8753988f05551e5ca23cf831473b316bb8bc5941159741e7f4580d23875278aa2a2fb86d36f779420c",
+        "keyId": "3463ecdb5698b0cc"
+      }
+    },
+    "certPostRotationNewKey": {
+      "v": 2,
+      "certificateId": "171b54cf-4c8a-474c-8032-72e2d10cd75c",
+      "txHash": "8a9681397bd2603c3d60d9ddcdac4ae06e2c75e2d51965316e897f1028e7d192",
+      "network": "testnet",
+      "ledger": 0,
+      "reservationId": "ceremony-post-rotation-new-key",
+      "asset": "XLM",
+      "amount": "25",
+      "destinationHash": "b29cd529926df72dbc1aa6ebf6a43e7655f52fed5fc7838bc0ed0a6c8c4c1b86",
+      "status": "CONFIRMED",
+      "evidenceHash": "00d918c1fa9e80d1a0229b574de289c73b2f2e5efda2d5dcdd7ffdbf117c0520",
+      "verifiedAtMs": 1798179296613,
+      "expiresAtMs": null,
+      "issuerId": "issuer-1",
+      "digest": "4aaec040238a8c8f26f4054f164bbfe0c66fc1745a49933ea51affa806485135",
+      "signature": {
+        "algorithm": "Ed25519",
+        "publicKeyHex": "c773cd899ebdb4ad52dddcbc8426c36aa2f15f9ffd2128cc160458eaba5f75fd",
+        "signatureHex": "c337815e2e3c9c56092f4bd153045e0bc64d820e4cc53f0e6187fcceb2d75efd62ba6ac86ed44747757c5898ee0df7e46752ea3986bb8e6e6ade264fc8844201",
+        "keyId": "a3bc8542e06969aa"
+      }
+    },
+    "certPostRotationOldKey": {
+      "v": 2,
+      "certificateId": "e666a64e-0910-4756-a73d-9a0b4bb3d203",
+      "txHash": "ee9b14d80e03522fa2fed32e43d56acbecce8b6061f184e940088322a1961ec5",
+      "network": "testnet",
+      "ledger": 0,
+      "reservationId": "ceremony-post-rotation-old-key",
+      "asset": "XLM",
+      "amount": "25",
+      "destinationHash": "b29cd529926df72dbc1aa6ebf6a43e7655f52fed5fc7838bc0ed0a6c8c4c1b86",
+      "status": "CONFIRMED",
+      "evidenceHash": "a1985a0d1c52b65693bf890853cdba45f506d29509a306c92fa57276f4c7bb02",
+      "verifiedAtMs": 1798179296614,
+      "expiresAtMs": null,
+      "issuerId": "issuer-1",
+      "digest": "e32669ef8b704bbd75793a2dd7147666da1dc9f8a25b76ddec926767c3b37c8a",
+      "signature": {
+        "algorithm": "Ed25519",
+        "publicKeyHex": "747deaf2824f72e702b4bd5f6478ec0b8dd0b40ef7c95f48826c260f8008fe50",
+        "signatureHex": "eeb8767d3da2882dd4e9fe15a4b83584da9659965c274f3be676359ad88e3f509d97d3cf06434aa2ed1ecbeed555cafc781f9f1d4265451b1b3f8ad04b35080d",
+        "keyId": "6ff95f33cf6e0bec"
+      }
+    },
+    "certCompromiseWindow": {
+      "v": 2,
+      "certificateId": "52e00e65-860d-4148-a958-24a246faa347",
+      "txHash": "327d418a885dfaa7526f6c7c56f546761bbd931fa3178ed83ace66376d31207a",
+      "network": "testnet",
+      "ledger": 0,
+      "reservationId": "ceremony-compromise-window",
+      "asset": "XLM",
+      "amount": "25",
+      "destinationHash": "b29cd529926df72dbc1aa6ebf6a43e7655f52fed5fc7838bc0ed0a6c8c4c1b86",
+      "status": "CONFIRMED",
+      "evidenceHash": "7e7d5a27907d70ae59cba33d948b625a50fa32adc3162529159a3a3d2434fe0e",
+      "verifiedAtMs": 1798179296617,
+      "expiresAtMs": null,
+      "issuerId": "issuer-1",
+      "digest": "342c11d527b3f60e15730299330cb11174a4c87744929cfdf6ea78e616a12e89",
+      "signature": {
+        "algorithm": "Ed25519",
+        "publicKeyHex": "c773cd899ebdb4ad52dddcbc8426c36aa2f15f9ffd2128cc160458eaba5f75fd",
+        "signatureHex": "ee1b4324d0f4e11de6b19dae9bf66fce691ce69ea3933a97929f50048191492c6a3fb004c2abbb81bfdc2ef0511247ec6e7b861aa240e43cb4bb7156da00c80d",
+        "keyId": "a3bc8542e06969aa"
+      }
+    },
+    "certUnknownKey": {
+      "v": 2,
+      "certificateId": "a9001a58-aa91-45fb-ad18-18f60248dc09",
+      "txHash": "ac1df05a3b0ff2d51377b95733513a917bba48efb6ba3ea0be3d6f82ee2e281b",
+      "network": "testnet",
+      "ledger": 0,
+      "reservationId": "ceremony-unknown-key",
+      "asset": "XLM",
+      "amount": "25",
+      "destinationHash": "b29cd529926df72dbc1aa6ebf6a43e7655f52fed5fc7838bc0ed0a6c8c4c1b86",
+      "status": "CONFIRMED",
+      "evidenceHash": "090b63e07d3ae15540b36e79a8c7c52f1b1e7c48fa899ca67312e8ec43754ce0",
+      "verifiedAtMs": 1798179296615,
+      "expiresAtMs": null,
+      "issuerId": "issuer-1",
+      "digest": "2a0eb8c668e5fc592b20a474a81fb7dd15c932125f52691a98874fcb4c358d30",
+      "signature": {
+        "algorithm": "Ed25519",
+        "publicKeyHex": "5b83abb95d019e654f313fa6aac9b0a3f5cfe5e5c594bf6978911c68c38c572c",
+        "signatureHex": "367388b1afafcb281060d7b3a046fc01eae25a223c3e60089d55aeea8f25d44b2512542f4ad9ef9e0de9bde86cb34bb2ca1d49ba8cfb67d21821f98ed9b11707",
+        "keyId": "9feda9ab62020827"
+      }
+    }
+  },
+  "anchor": {
+    "network": "testnet",
+    "rpc": "https://soroban-testnet.stellar.org",
+    "horizon": "https://horizon-testnet.stellar.org",
+    "contractId": "CA2SYT4HTAMLXAMDOPMLS46VK7TCHNBWLBXJW36PSAWJNKE5DXK2IP33",
+    "contractExplorer": "https://stellar.expert/explorer/testnet/contract/CA2SYT4HTAMLXAMDOPMLS46VK7TCHNBWLBXJW36PSAWJNKE5DXK2IP33",
+    "admin": "GBQSLKZXC3JHK2GJZ3ZJIPT4OVPI632JEWQNYQMCMO2KGTP6I3IXT3N2",
+    "authorizer1": "GAUO5ZMEPTTGIAS7GWGSITGMSM2ZWBCJ6Q656WKIEWZANEWVGQQDV4F4",
+    "authorizer2": "GDAEWRVAOW3XSERAWWZR6YQGNT5M5XSGIN7RJJCVVLNOO6LXUHRB3LFP",
+    "ephemeralKeys": true,
+    "secretsPrintedOrStored": false,
+    "friendbot": {
+      "admin": "9b0865f3e8d34ac3d161ec00232be2232fa6ffad19268fe19c0eff58b932e976",
+      "authorizer1": "13b4ca647c12cd6a831c7e22a40255d1ed6e024f496423085d81b55c6d9dfead",
+      "authorizer2": "fd4074a75219a6ffde5223091069a0b0ef68660bf259baa91aa5f01f91677cdf"
+    },
+    "wasmHash": "d6035d2d6f8e18131215023ff54343187011bf95d24118b0d8b39f2421336099",
+    "wasmBytes": 9853,
+    "transactions": [
+      {
+        "label": "uploadWasm",
+        "hash": "3b87a12431200722c69df0c29482025072746e3ad736c7b6ed5bb58b49883ed6",
+        "ledger": 6431122,
+        "closedAtMs": 1798179269000,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/3b87a12431200722c69df0c29482025072746e3ad736c7b6ed5bb58b49883ed6"
+      },
+      {
+        "label": "createContract",
+        "hash": "9bae61acd1c0059bcbbba6a3cc56120159414c0e528699b29c5fd5b51ad77782",
+        "ledger": 6431123,
+        "closedAtMs": 1798179274000,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/9bae61acd1c0059bcbbba6a3cc56120159414c0e528699b29c5fd5b51ad77782"
+      },
+      {
+        "label": "rotateAuthorizerTo1",
+        "hash": "f2cabe138100d267fc09f3a51ba38b07b1cc14df0bdc9cf30d1da5ccce4aa242",
+        "ledger": 6431124,
+        "closedAtMs": 1798179279000,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/f2cabe138100d267fc09f3a51ba38b07b1cc14df0bdc9cf30d1da5ccce4aa242"
+      },
+      {
+        "label": "anchorEntry0RegisterHead",
+        "hash": "ddafd4cc54113963f6f8cdf39efe0b6922857b87c3800e9686f7f80118275da7",
+        "ledger": 6431125,
+        "closedAtMs": 1798179284000,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/ddafd4cc54113963f6f8cdf39efe0b6922857b87c3800e9686f7f80118275da7"
+      },
+      {
+        "label": "rotateAuthorizerTo2",
+        "hash": "5dd0693b3de7ed43639f910476005a1cfad68bae95b90690e81f704d8680bc2b",
+        "ledger": 6431126,
+        "closedAtMs": 1798179289000,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/5dd0693b3de7ed43639f910476005a1cfad68bae95b90690e81f704d8680bc2b"
+      },
+      {
+        "label": "anchorEntry1RotateHead",
+        "hash": "9a31c61860f7169c13504296d3bd5086cc0a020e99d41664e2b27e94c3371b77",
+        "ledger": 6431127,
+        "closedAtMs": 1798179294000,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/9a31c61860f7169c13504296d3bd5086cc0a020e99d41664e2b27e94c3371b77"
+      },
+      {
+        "label": "anchorEntry2RevocationHead",
+        "hash": "c21201536e3a9af05d8bf4dcd97e36c725205c0ff0738b2e5742f14c9eb8ea0a",
+        "ledger": 6431128,
+        "closedAtMs": 1798179299000,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/c21201536e3a9af05d8bf4dcd97e36c725205c0ff0738b2e5742f14c9eb8ea0a"
+      }
+    ],
+    "entries": [
+      {
+        "index": 0,
+        "headHash": "807b27981fee75d54ff789fd7ae39855f88279ba634a16c47b9195ec0742488c",
+        "submitter": "GAUO5ZMEPTTGIAS7GWGSITGMSM2ZWBCJ6Q656WKIEWZANEWVGQQDV4F4",
+        "tx": "ddafd4cc54113963f6f8cdf39efe0b6922857b87c3800e9686f7f80118275da7",
+        "ledger": 6431125,
+        "closedAtMs": 1798179284000
+      },
+      {
+        "index": 1,
+        "headHash": "4069137156cd0ae1fc574b77220cbd17b48c4f48c2513bd938329aa4b65b924d",
+        "submitter": "GDAEWRVAOW3XSERAWWZR6YQGNT5M5XSGIN7RJJCVVLNOO6LXUHRB3LFP",
+        "tx": "9a31c61860f7169c13504296d3bd5086cc0a020e99d41664e2b27e94c3371b77",
+        "ledger": 6431127,
+        "closedAtMs": 1798179294000
+      },
+      {
+        "index": 2,
+        "headHash": "f7660d1ebcf30c416dc3e6fcfae13087209d39a76af820b62ec6761a9272a310",
+        "submitter": "GDAEWRVAOW3XSERAWWZR6YQGNT5M5XSGIN7RJJCVVLNOO6LXUHRB3LFP",
+        "tx": "c21201536e3a9af05d8bf4dcd97e36c725205c0ff0738b2e5742f14c9eb8ea0a",
+        "ledger": 6431128,
+        "closedAtMs": 1798179299000
+      }
+    ],
+    "rejectionProofOldAuthorizer": {
+      "method": "rpc-simulation (not submitted)",
+      "expectedErrorCode": 1,
+      "rejected": true,
+      "simulationError": "HostError: Error(Contract, #1)"
+    },
+    "publicReads": {
+      "version": 2,
+      "admin": "GBQSLKZXC3JHK2GJZ3ZJIPT4OVPI632JEWQNYQMCMO2KGTP6I3IXT3N2",
+      "authorizer": "GDAEWRVAOW3XSERAWWZR6YQGNT5M5XSGIN7RJJCVVLNOO6LXUHRB3LFP",
+      "count": "3",
+      "entries": [
+        {
+          "evidence_hash": "807b27981fee75d54ff789fd7ae39855f88279ba634a16c47b9195ec0742488c",
+          "index": "0",
+          "ledger": 6431125,
+          "network": "testnet",
+          "submitter": "GAUO5ZMEPTTGIAS7GWGSITGMSM2ZWBCJ6Q656WKIEWZANEWVGQQDV4F4",
+          "timestamp": "1798179284"
+        },
+        {
+          "evidence_hash": "4069137156cd0ae1fc574b77220cbd17b48c4f48c2513bd938329aa4b65b924d",
+          "index": "1",
+          "ledger": 6431127,
+          "network": "testnet",
+          "submitter": "GDAEWRVAOW3XSERAWWZR6YQGNT5M5XSGIN7RJJCVVLNOO6LXUHRB3LFP",
+          "timestamp": "1798179294"
+        },
+        {
+          "evidence_hash": "f7660d1ebcf30c416dc3e6fcfae13087209d39a76af820b62ec6761a9272a310",
+          "index": "2",
+          "ledger": 6431128,
+          "network": "testnet",
+          "submitter": "GDAEWRVAOW3XSERAWWZR6YQGNT5M5XSGIN7RJJCVVLNOO6LXUHRB3LFP",
+          "timestamp": "1798179299"
+        }
+      ]
+    },
+    "finalHeadAnchored": false,
+    "finalHeadNote": "Final registry head (after authorizer-2 revocation) is not anchored: the revoked key must not anchor its own revocation record. Entry 2 anchors the head after the issuer revocations."
+  },
+  "anchorNote": null,
+  "checks": [
+    {
+      "name": "proof of possession: wrong-signer registration refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "testnet anchor: 3 entries, authorizer reads back as authorizer 2, old authorizer rejected (simulation)",
+      "ok": true,
+      "detail": "contract=CA2SYT4HTAMLXAMDOPMLS46VK7TCHNBWLBXJW36PSAWJNKE5DXK2IP33"
+    },
+    {
+      "name": "registry verifies against pinned admin key",
+      "ok": true,
+      "detail": "KEY_REGISTRY_VERIFIED"
+    },
+    {
+      "name": "unpinned registry fails closed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tampered registry (backdated trust window) fails closed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "anchored head hashes are registry chain events",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "final head hash matches last registry event",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pre-rotation cert still VERIFIED after rotation (superseded-after-issuance)",
+      "ok": true,
+      "detail": "VERIFIED/superseded-after-issuance"
+    },
+    {
+      "name": "old issuer key refused after rotation",
+      "ok": true,
+      "detail": "KEY_SUPERSEDED_AT_ISSUANCE_ROTATED"
+    },
+    {
+      "name": "new issuer key cert (before compromise window) VERIFIED flagged revoked-after-issuance",
+      "ok": true,
+      "detail": "VERIFIED/revoked-after-issuance"
+    },
+    {
+      "name": "cert inside compromise window refused",
+      "ok": true,
+      "detail": "KEY_COMPROMISED_AT_ISSUANCE"
+    },
+    {
+      "name": "legacy cert refused retroactively (window unknown)",
+      "ok": true,
+      "detail": "KEY_REVOKED_RETROACTIVE"
+    },
+    {
+      "name": "unknown issuer key refused",
+      "ok": true,
+      "detail": "KEY_NOT_IN_REGISTRY"
+    },
+    {
+      "name": "authorizer 1 anchor attributed (superseded-after-issuance)",
+      "ok": true,
+      "detail": "true/superseded-after-issuance"
+    },
+    {
+      "name": "authorizer 1 refused after rotation",
+      "ok": true,
+      "detail": "KEY_SUPERSEDED_AT_ISSUANCE_ROTATED"
+    },
+    {
+      "name": "authorizer 2 last anchor attributed flagged revoked-after-issuance",
+      "ok": true,
+      "detail": "true/revoked-after-issuance"
+    },
+    {
+      "name": "authorizer 2 refused inside compromise window",
+      "ok": true,
+      "detail": "KEY_COMPROMISED_AT_ISSUANCE"
+    },
+    {
+      "name": "anchor entries commit the registry head hashes in order",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "anchor submitters match rotated authorizers",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "ok": true
+}

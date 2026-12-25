@@ -32,6 +32,15 @@
 // docs/TWO-RUNNER-CHAOS-20261225.md.)
 // Promotion is manual (pg_ctl promote); no Patroni/etcd/STONITH,
 // no quorum, no production failover automation is claimed.
+// Strengthened 25 Dec 2026 over run 51722520659 (13/13): S3 is now
+// 3 repeated bidirectional partition cycles, S1E/S4E/S5 add
+// application-layer fencing-epoch checks (stale/future writers
+// refused, epoch bumped at promotion, old-primary divergence
+// recorded), and S4 audits a synchronous-acknowledged-writes
+// ledger separately from ambiguous attempts. Failover-back is
+// proven only in the one-host harness (scripts/multihost-chaos.mjs
+// S8): the tunnel topology here is one-directional, so no two-VM
+// failback is claimed.
 //
 // Roles: --role primary | standby | verdict
 // Secret: PRAESIDIUM_CHAOS_PG_PASSWORD (repo secret; DB password
@@ -374,6 +383,35 @@ export function summarizeChecks(checks) {
     failed: failed.map(c => c.name), ok: failed.length === 0 };
 }
 
+// Split-brain fencing epoch (25 Dec 2026 strengthening): a singleton
+// epoch row replicated with the guard schema. Writers present the
+// epoch they believe is current; promotion bumps the epoch on the
+// new primary, so a stale writer (old epoch) is refused even if it
+// can still reach a writable server, and a writer from the future
+// (epoch ahead of the server) is refused rather than trusted. This
+// is application-layer fencing evidence, not STONITH/consensus: an
+// unfenced old primary that never learns the new epoch still holds
+// epoch 1 locally (S5 records that divergence), which is why
+// read-only restart + hba fence + stop remain mandatory.
+export const FENCING_EPOCH_SQL = `
+CREATE TABLE IF NOT EXISTS praesidium_fencing_epoch (
+  id INT PRIMARY KEY CHECK (id = 1),
+  epoch BIGINT NOT NULL CHECK (epoch >= 1)
+);
+INSERT INTO praesidium_fencing_epoch (id, epoch) VALUES (1, 1)
+  ON CONFLICT (id) DO NOTHING;`;
+export function fencingEpochDecision(currentEpoch, presentedEpoch) {
+  const current = Number(currentEpoch), presented = Number(presentedEpoch);
+  if (!Number.isInteger(current) || current < 1
+      || !Number.isInteger(presented) || presented < 1)
+    return { ok: false, reason: 'FENCING_EPOCH_INVALID' };
+  if (presented < current)
+    return { ok: false, reason: 'FENCING_EPOCH_STALE' };
+  if (presented > current)
+    return { ok: false, reason: 'FENCING_EPOCH_FUTURE' };
+  return { ok: true, reason: 'FENCING_EPOCH_CURRENT' };
+}
+
 // Pure verdict over the two evidence documents (unit-testable).
 export function verdictFromEvidence(primary, standby) {
   const checks = [];
@@ -417,6 +455,20 @@ export function verdictFromEvidence(primary, standby) {
     check('lost acknowledged reservations = 0',
       standby.summary?.lostAcked === 0,
       `lostAcked=${standby.summary?.lostAcked}`);
+    check('repeated bidirectional partition cycles >= 3',
+      Number(standby.summary?.partitionCycles) >= 3,
+      `partitionCycles=${standby.summary?.partitionCycles}`);
+    check('lost synchronous-acknowledged writes = 0 (acked ledger)',
+      standby.summary?.lostSyncAcked === 0
+        && (standby.summary?.syncAckedKeys?.length ?? 0) >= 10,
+      `lostSyncAcked=${standby.summary?.lostSyncAcked} ` +
+      `syncAcked=${standby.summary?.syncAckedKeys?.length}`);
+    check('fencing epoch bumped at promotion, stale writer refused',
+      standby.summary?.fencingEpoch?.initial === 1
+        && standby.summary?.fencingEpoch?.afterFailover === 2
+        && standby.summary?.fencingEpoch?.staleRefused === true
+        && standby.summary?.fencingEpoch?.oldPrimaryEpoch === 1,
+      JSON.stringify(standby.summary?.fencingEpoch));
     check('promoted timeline > old primary timeline',
       Number(standby.summary?.newTimeline) >
         Number(standby.summary?.oldTimeline),
@@ -610,6 +662,52 @@ async function reserveOnce(conn, key, { sync = 'remote_apply',
     pool.end().catch(() => {});
   }
 }
+// Reserve only if the presented fencing epoch is current. The epoch
+// row is locked FOR UPDATE on the same connection the guard store
+// then reserves through, so an epoch bump cannot interleave between
+// the check and the insert commit.
+async function reserveWithEpoch(conn, key, { epoch,
+    sync = 'remote_apply', timeoutMs = 20000, label = 'app' } = {}) {
+  const { pg, PostgresGuardStore, AsyncDuplicateGuard } = await loadPg();
+  const pool = new pg.Pool(poolConfig({ ...conn, sync, timeoutMs }));
+  guardPool(pool);
+  let client = null;
+  try {
+    client = await pool.connect();
+    client.on('error', () => {});
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'SELECT epoch FROM praesidium_fencing_epoch WHERE id = 1 ' +
+      'FOR UPDATE');
+    const decision = fencingEpochDecision(rows[0]?.epoch, epoch);
+    if (!decision.ok) {
+      await client.query('ROLLBACK');
+      return { reserved: false, blocked: false, fenced: true,
+        reason: decision.reason, currentEpoch: Number(rows[0]?.epoch) };
+    }
+    const guard = new AsyncDuplicateGuard(
+      new PostgresGuardStore(client));
+    const r = await guard.reserve(
+      { sender: 'G' + 'A'.repeat(55),
+        destination: 'G' + 'B'.repeat(55), asset: 'XLM',
+        amount: '10.0000000', memo: 'physical-multihost-chaos',
+        idempotencyKey: key },
+      label, { binding: { network: 'testnet' } });
+    // The store's own transaction commits the epoch lock + insert.
+    await client.query('COMMIT').catch(() => {});
+    return { reserved: !!r.reserved, blocked: !!r.blocked,
+      fenced: false, reason: decision.reason,
+      currentEpoch: Number(rows[0]?.epoch) };
+  } catch (e) {
+    try { await client?.query('ROLLBACK'); } catch {}
+    return { reserved: false, blocked: false, fenced: false,
+      ambiguous: true,
+      error: String(e?.code || e?.message || e).slice(0, 200) };
+  } finally {
+    client?.release();
+    pool.end().catch(() => {});
+  }
+}
 async function queryOnce(conn, text, params = [], timeoutMs = 10000) {
   const { pg } = await loadPg();
   const pool = new pg.Pool(poolConfig({ ...conn, timeoutMs }));
@@ -749,6 +847,7 @@ password_encryption = 'scram-sha-256'
       timeoutMs: 15000 }));
     guardPool(pool);
     await new PostgresGuardStore(pool).init();
+    await pool.query(FENCING_EPOCH_SQL);
     await pool.end().catch(() => {}); }
   await adminSql('CHECKPOINT');
   ev.check('primary PostgreSQL 16 up (hostssl+SCRAM, schema initialized)',
@@ -1200,6 +1299,13 @@ async function runStandby(args) {
 
   const ackedKeys = new Set();    // acked + verified caught up pre-kill
   const expectedKeys = new Set(); // exactly one row must survive
+  // Acknowledged-writes ledger: only remote_apply acks (the client
+  // was told the standby applied it). Ambiguous/no-ack attempts are
+  // deliberately excluded — they resolve by same-key retry.
+  const syncAckedKeys = new Set();
+  let partitionCycles = 0, lostSyncAcked = 0;
+  const fencingEpoch = { initial: 1, afterFailover: null,
+    staleRefused: false, oldPrimaryEpoch: null };
   let duplicate = 0, lostAcked = 0, oldTimeline = null,
     newTimeline = null, failoverMs = null, pgStarted = false;
   const pgCtl = (ctlArgs, opts) => runCmd(join(bin, 'pg_ctl'),
@@ -1354,13 +1460,39 @@ hot_standby = on
         { sync: 'remote_apply', timeoutMs: 30000, label: 'standby-app' });
       ev.check(`S1 sync reserve ${key} acked (remote_apply)`,
         r.reserved, JSON.stringify(r));
-      if (r.reserved) { ackedKeys.add(key); expectedKeys.add(key); }
+      if (r.reserved) { ackedKeys.add(key); expectedKeys.add(key);
+        syncAckedKeys.add(key); }
       ev.check(`S1 ${key} already applied on standby at ack`,
         (await localRowCount(key)) === 1);
     }
     let r = await reserveOnce(tunnelAppConn, 'phys-sync-1',
       { sync: 'remote_apply', timeoutMs: 30000, label: 'standby-app-B' });
     ev.check('S1 duplicate sync key blocked', !r.reserved && r.blocked,
+      JSON.stringify(r));
+
+    // S1E: fencing epoch — current epoch writes, stale/future refused.
+    r = await reserveWithEpoch(tunnelAppConn, 'phys-epoch-1',
+      { epoch: 1, sync: 'remote_apply', timeoutMs: 30000,
+        label: 'epoch-app' });
+    ev.check('S1E reserve at current fencing epoch 1 acked (sync)',
+      r.reserved && r.currentEpoch === 1, JSON.stringify(r));
+    if (r.reserved) { ackedKeys.add('phys-epoch-1');
+      expectedKeys.add('phys-epoch-1');
+      syncAckedKeys.add('phys-epoch-1'); }
+    r = await reserveWithEpoch(tunnelAppConn, 'phys-epoch-stale',
+      { epoch: 0, sync: 'remote_apply', timeoutMs: 15000,
+        label: 'stale-epoch-app' });
+    ev.check('S1E stale/invalid epoch writer refused, no row created',
+      !r.reserved && r.fenced === true
+        && (await tunnelRowCount('phys-epoch-stale')) === 0,
+      JSON.stringify(r));
+    r = await reserveWithEpoch(tunnelAppConn, 'phys-epoch-future',
+      { epoch: 2, sync: 'remote_apply', timeoutMs: 15000,
+        label: 'future-epoch-app' });
+    ev.check('S1E future epoch writer refused, no row created',
+      !r.reserved && r.fenced === true
+        && r.reason === 'FENCING_EPOCH_FUTURE'
+        && (await tunnelRowCount('phys-epoch-future')) === 0,
       JSON.stringify(r));
 
     // S2: replica lag (replay paused on standby VM).
@@ -1391,56 +1523,81 @@ hot_standby = on
       (await localRowCount('phys-lag-sync')) === 1, JSON.stringify(r));
     await localSnapshot('after-lag');
 
-    // S3: replication+app partition (sever primary TcpProxy).
-    await control('POST', '/partition', { severed: true });
-    r = await reserveOnce(tunnelAppConn, 'phys-part-app',
-      { sync: 'remote_apply', timeoutMs: 5000 });
-    ev.check('S3 app reserve during partition fail-closed (no ack)',
-      !r.reserved, JSON.stringify(r));
-    await waitFor('replication sender gone on primary', async () => {
-      const s = await control('GET', '/status', null, 10000);
-      return (s.replication?.length ?? 0) === 0 ? s : null;
-    }, 60000, 2000).catch(() => null);
-    const partStatus = await control('GET', '/status');
-    ev.snapshot('during-partition', partStatus);
-    ev.check('S3 replication severed both directions ' +
-      '(no sender on primary)', (partStatus.replication?.length ?? 0) === 0,
-      JSON.stringify(partStatus.replication));
-    const probeAsync = await control('POST', '/probe-write',
-      { key: 'phys-part-async', sync: 'local', timeoutMs: 15000 }, 60000);
-    ev.check('S3 primary-local async write acked during partition ' +
-      '(at-risk window, labelled)', probeAsync.result.reserved === true,
-      JSON.stringify(probeAsync.result));
-    await sleep(2000);
-    ev.check('S3 at-risk row absent on standby during partition',
-      (await localRowCount('phys-part-async')) === 0);
-    const probeSync = await control('POST', '/probe-write',
-      { key: 'phys-part-sync', sync: 'remote_apply', timeoutMs: 5000 },
-      60000);
-    ev.check('S3 primary-local sync write fail-closed during partition',
-      probeSync.result.reserved !== true,
-      JSON.stringify(probeSync.result));
-    await control('POST', '/partition', { severed: false });
-    await waitFor('streaming + catch-up after partition heal', async () => {
-      const s = await control('GET', '/status', null, 10000);
-      return s.replication?.some(x => x.state === 'streaming') &&
-        (await localRowCount('phys-part-async')) === 1 &&
-        (await localRowCount('phys-part-sync')) === 1 ? s : null;
-    }, 120000, 2000);
-    ackedKeys.add('phys-part-async');
-    expectedKeys.add('phys-part-async'); expectedKeys.add('phys-part-sync');
-    ev.check('S3 after heal partition keys applied exactly once', true);
-    ev.check('S3 partition app attempt created no row',
-      (await tunnelRowCount('phys-part-app')) === 0);
-    r = await reserveOnce(tunnelAppConn, 'phys-part-app',
-      { sync: 'remote_apply', timeoutMs: 30000 });
-    ev.check('S3 after heal same app key reserves exactly once',
-      r.reserved && (await localRowCount('phys-part-app')) === 1,
-      JSON.stringify(r));
-    if (r.reserved) {
-      ackedKeys.add('phys-part-app'); expectedKeys.add('phys-part-app');
+    // S3: repeated bidirectional partition cycles (25 Dec 2026
+    // strengthening: 3x sever/heal, not one). Each cycle severs the
+    // primary TcpProxy — app->primary and primary->standby
+    // replication both die — then heals and proves exactly-once
+    // catch-up before the next cycle starts.
+    for (let cycle = 1; cycle <= 3; cycle++) {
+      const appKey = `phys-part${cycle}-app`;
+      const asyncKey = `phys-part${cycle}-async`;
+      const syncKey = `phys-part${cycle}-sync`;
+      await control('POST', '/partition', { severed: true });
+      r = await reserveOnce(tunnelAppConn, appKey,
+        { sync: 'remote_apply', timeoutMs: 5000 });
+      ev.check(`S3 cycle ${cycle}: app reserve during partition ` +
+        'fail-closed (no ack)', !r.reserved, JSON.stringify(r));
+      await waitFor('replication sender gone on primary', async () => {
+        const st = await control('GET', '/status', null, 10000);
+        return (st.replication?.length ?? 0) === 0 ? st : null;
+      }, 60000, 2000).catch(() => null);
+      const partStatus = await control('GET', '/status');
+      ev.snapshot(`during-partition-cycle-${cycle}`, partStatus);
+      ev.check(`S3 cycle ${cycle}: replication severed both ` +
+        'directions (no sender on primary)',
+        (partStatus.replication?.length ?? 0) === 0,
+        JSON.stringify(partStatus.replication));
+      const probeAsync = await control('POST', '/probe-write',
+        { key: asyncKey, sync: 'local', timeoutMs: 15000 }, 60000);
+      ev.check(`S3 cycle ${cycle}: primary-local async write acked ` +
+        'during partition (at-risk window, labelled)',
+        probeAsync.result.reserved === true,
+        JSON.stringify(probeAsync.result));
+      await sleep(2000);
+      ev.check(`S3 cycle ${cycle}: at-risk row absent on standby ` +
+        'during partition', (await localRowCount(asyncKey)) === 0);
+      const probeSync = await control('POST', '/probe-write',
+        { key: syncKey, sync: 'remote_apply', timeoutMs: 5000 },
+        60000);
+      ev.check(`S3 cycle ${cycle}: primary-local sync write ` +
+        'fail-closed during partition',
+        probeSync.result.reserved !== true,
+        JSON.stringify(probeSync.result));
+      await control('POST', '/partition', { severed: false });
+      await waitFor('streaming + catch-up after partition heal',
+        async () => {
+          const st = await control('GET', '/status', null, 10000);
+          return st.replication?.some(x => x.state === 'streaming')
+            && (await localRowCount(asyncKey)) === 1
+            && (await localRowCount(syncKey)) === 1 ? st : null;
+        }, 120000, 2000);
+      ackedKeys.add(asyncKey);
+      expectedKeys.add(asyncKey); expectedKeys.add(syncKey);
+      ev.check(`S3 cycle ${cycle}: after heal partition keys ` +
+        'applied exactly once', true);
+      ev.check(`S3 cycle ${cycle}: partition app attempt created ` +
+        'no row', (await tunnelRowCount(appKey)) === 0);
+      r = await reserveOnce(tunnelAppConn, appKey,
+        { sync: 'remote_apply', timeoutMs: 30000 });
+      ev.check(`S3 cycle ${cycle}: after heal same app key ` +
+        'reserves exactly once',
+        r.reserved && (await localRowCount(appKey)) === 1,
+        JSON.stringify(r));
+      if (r.reserved) {
+        ackedKeys.add(appKey); expectedKeys.add(appKey);
+        syncAckedKeys.add(appKey);
+      }
+      const dupCycle = await reserveOnce(tunnelAppConn, asyncKey,
+        { sync: 'remote_apply', timeoutMs: 30000,
+          label: 'post-heal-duplicate-probe' });
+      ev.check(`S3 cycle ${cycle}: duplicate of healed at-risk key ` +
+        'blocked', !dupCycle.reserved && dupCycle.blocked,
+        JSON.stringify(dupCycle));
+      partitionCycles = cycle;
+      await localSnapshot(`after-partition-cycle-${cycle}`);
     }
-    await localSnapshot('after-partition');
+    ev.check('S3 repeated partition cycles completed',
+      partitionCycles === 3, `cycles=${partitionCycles}`);
 
     // S4: pre-crash sync writes, then SIGKILL primary + promote.
     for (const key of ['phys-crash-1', 'phys-crash-2', 'phys-crash-3']) {
@@ -1448,6 +1605,7 @@ hot_standby = on
         { sync: 'remote_apply', timeoutMs: 30000 });
       if (!r.reserved) throw new Error(`pre-crash sync ${key} failed`);
       ackedKeys.add(key); expectedKeys.add(key);
+      syncAckedKeys.add(key);
     }
     ev.check('S4 three sync reservations acked before crash', true);
     const preKillPrimary = await control('GET', '/status');
@@ -1481,6 +1639,13 @@ hot_standby = on
       if ((await localRowCount(key)) !== 1) lostAcked++;
     ev.check('S4 lost acknowledged reservations after failover = 0',
       lostAcked === 0, `lostAcked=${lostAcked}/${expectedKeys.size} keys`);
+    for (const key of syncAckedKeys)
+      if ((await localRowCount(key)) !== 1) lostSyncAcked++;
+    ev.check('S4 lost synchronous-acknowledged writes = 0 ' +
+      '(acked-writes ledger)',
+      lostSyncAcked === 0,
+      `lostSyncAcked=${lostSyncAcked}/${syncAckedKeys.size} ` +
+      `sync-acked keys [${[...syncAckedKeys].join(', ')}]`);
     for (const key of expectedKeys) {
       const d = await reserveOnce(localAppConn, key,
         { sync: 'local', timeoutMs: 15000, label: 'post-failover-app' });
@@ -1493,6 +1658,27 @@ hot_standby = on
     ev.check('S4 new reserve works on promoted standby', r.reserved,
       JSON.stringify(r));
     if (r.reserved) expectedKeys.add('phys-after-failover');
+
+    // S4E: promotion bumps the fencing epoch; stale writers refused.
+    await localAdmin('UPDATE praesidium_fencing_epoch SET epoch = 2 ' +
+      'WHERE id = 1');
+    fencingEpoch.afterFailover = 2;
+    r = await reserveWithEpoch(localAppConn, 'phys-epoch-2',
+      { epoch: 2, sync: 'local', timeoutMs: 15000,
+        label: 'epoch2-app' });
+    ev.check('S4E reserve at bumped fencing epoch 2 acked',
+      r.reserved && r.currentEpoch === 2, JSON.stringify(r));
+    if (r.reserved) expectedKeys.add('phys-epoch-2');
+    r = await reserveWithEpoch(localAppConn, 'phys-epoch-stale-after',
+      { epoch: 1, sync: 'local', timeoutMs: 15000,
+        label: 'stale-epoch1-app' });
+    fencingEpoch.staleRefused = !r.reserved && r.fenced === true
+      && r.reason === 'FENCING_EPOCH_STALE';
+    ev.check('S4E stale epoch-1 writer refused on new primary, ' +
+      'no row created',
+      fencingEpoch.staleRefused
+        && (await localRowCount('phys-epoch-stale-after')) === 0,
+      JSON.stringify(r));
 
     // S5: split-brain probe — old primary restarts fenced.
     const restarted = await control('POST', '/restart-pg',
@@ -1510,6 +1696,15 @@ hot_standby = on
       JSON.stringify(r));
     ev.check('S5 post-failover key absent on old primary',
       (await tunnelRowCount('phys-after-failover')) === 0);
+    const [oldEpochRow] = await queryOnce(tunnelAppConn,
+      'SELECT epoch FROM praesidium_fencing_epoch WHERE id = 1');
+    fencingEpoch.oldPrimaryEpoch = Number(oldEpochRow?.epoch);
+    ev.check('S5 old primary fencing epoch diverged (still 1 vs ' +
+      'new primary 2; epoch alone cannot fence a server that ' +
+      'never learns the bump — read-only/hba/stop still required)',
+      fencingEpoch.oldPrimaryEpoch === 1
+        && fencingEpoch.afterFailover === 2,
+      `oldEpoch=${fencingEpoch.oldPrimaryEpoch}`);
     await control('POST', '/fence-hba', {}, 60000);
     let hbaError = null;
     try { await queryOnce(tunnelAppConn, 'SELECT 1', [], 10000); }
@@ -1540,7 +1735,9 @@ hot_standby = on
     ev.check('standby scenario completed without fatal error', false,
       e?.stack || e);
   }
-  const summary = ev.finish({ duplicate, lostAcked,
+  const summary = ev.finish({ duplicate, lostAcked, lostSyncAcked,
+    partitionCycles, fencingEpoch,
+    syncAckedKeys: [...syncAckedKeys],
     ackedKeys: [...ackedKeys], expectedKeys: [...expectedKeys],
     oldTimeline, newTimeline, failoverMs });
   await control('POST', '/done',

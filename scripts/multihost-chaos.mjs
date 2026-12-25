@@ -13,6 +13,14 @@
 // automation (no Patroni/etcd/STONITH here). See
 // docs/MULTIHOST-CHAOS-20261225.md.
 //
+// S8 (25 Dec 2026) adds failover-back: the promoted standby is
+// rebuilt-standby'd (clean-stop file copy, same base method as S0),
+// synchronous replication re-established, then the promoted primary
+// is SIGKILLed and the rebuilt standby promoted — every
+// acknowledged key must survive the SECOND failover too. One-host
+// label applies to S8 exactly as to S0-S7; two-VM failback is not
+// claimed (the physical harness tunnels are one-directional).
+//
 // Safety assertions: duplicate reservations = 0, lost
 // synchronous-acknowledged reservations = 0, every partition/lag
 // failure is fail-closed (no ack => retry same idempotency key).
@@ -248,7 +256,7 @@ async function main() {
     return s.rec && s.caught ? { p: p.lsn, s: s.lsn } : null;
   };
 
-  let primaryUp = false, standbyUp = false;
+  let primaryUp = false, standbyUp = false, failbackUp = false;
   try {
     // ---- build primary, then standby as a physical copy of the
     // cleanly-stopped cluster (consistent base; pg_basebackup is not
@@ -463,8 +471,92 @@ max_connections = 50
     check('S7 surviving primary: one row per idempotency key, no duplicates',
       audit.rows === audit.keys && audit.rows === 10,
       `rows=${audit.rows} keys=${audit.keys}`);
+
+    // ---- S8 failover-back: rebuild a standby from the promoted
+    // primary, re-establish sync replication, SIGKILL the promoted
+    // primary, promote the rebuilt standby. Acknowledged writes
+    // must survive the second failover with duplicates still 0.
+    const fbPort = await freePort();
+    const fbData = join(work, 'failback-standby');
+    await sql(sPort, 'CHECKPOINT');
+    stopServer(sData, 'fast'); standbyUp = false;
+    mkdirSync(fbData);
+    execFileSync('cp', ['-a', `${sData}/.`, fbData]);
+    for (const f of ['postmaster.pid', 'postmaster.opts'])
+      rmSync(join(fbData, f), { force: true });
+    const fbProxy = await mkProxy(sPort);
+    writeFileSync(join(fbData, 'standby.signal'), '');
+    appendFileSync(join(fbData, 'postgresql.auto.conf'),
+      `primary_conninfo = 'host=127.0.0.1 port=${fbProxy.port} ` +
+      `user=replicator application_name=failback1'\n`);
+    own(fbData); own(sData);
+    startServer(sData, sPort, 'promoted-primary.log'); standbyUp = true;
+    startServer(fbData, fbPort, 'failback-standby.log');
+    failbackUp = true;
+    const fbStreaming = await waitFor('failback standby streaming',
+      async () => {
+        const rows = await sql(sPort,
+          'SELECT state, sync_state FROM pg_stat_replication');
+        return rows.length === 1 && rows[0].state === 'streaming'
+          ? rows[0] : null;
+      });
+    check('S8 failback standby streaming from promoted primary',
+      fbStreaming.state === 'streaming',
+      `state=${fbStreaming.state} sync=${fbStreaming.sync_state}`);
+    // synchronous_standby_names='*' was inherited via ALTER SYSTEM;
+    // a sync reserve must ack only after the failback standby applies.
+    r = await appReserve(appProxyS.port, 'mh-failback-1');
+    check('S8 sync reserve acked with failback standby attached',
+      r.reserved, JSON.stringify(r));
+    check('S8 acked reservation already applied on failback standby',
+      (await rowCount(fbPort, 'mh-failback-1')) === 1);
+    const sPid = Number(readFileSync(join(sData, 'postmaster.pid'),
+      'utf8').split('\n')[0]);
+    const fbT0 = Date.now();
+    process.kill(sPid, 'SIGKILL'); standbyUp = false;
+    await waitFor('promoted primary port dead', async () => {
+      try { await sql(sPort, 'SELECT 1'); return false; }
+      catch { return true; }
+    }, 30000);
+    run(join(bin, 'pg_ctl'), ['-D', fbData, '-w', '-t', '60',
+      'promote']);
+    await waitFor('failback standby promoted out of recovery',
+      async () => (await sql(fbPort,
+        'SELECT pg_is_in_recovery() AS rec'))[0].rec === false);
+    check('S8 failback standby promoted after second SIGKILL',
+      true, `kill-to-promoted ${Date.now() - fbT0}ms (manual ` +
+      'pg_ctl promote, one-host label)');
+    await sql(fbPort,
+      `ALTER SYSTEM SET synchronous_standby_names = ''`);
+    await sql(fbPort, 'SELECT pg_reload_conf()');
+    const appProxyFb = await mkProxy(fbPort);
+    let fbLost = 0, fbDup = 0;
+    const allKeys = ['mh-sync-1', 'mh-lag-1', 'mh-lag-2', 'mh-part-1',
+      'mh-replpart-1', 'mh-replpart-2', ...syncKeys,
+      'mh-after-failover', 'mh-failback-1'];
+    for (const k of allKeys) {
+      if ((await rowCount(fbPort, k)) !== 1) fbLost++;
+      const d = await appReserve(appProxyFb.port, k,
+        { host: 'app-B', sync: 'local' });
+      if (d.reserved) fbDup++;
+    }
+    check('S8 lost acknowledged reservations after failover-back = 0',
+      fbLost === 0, `lost=${fbLost}/${allKeys.length} keys`);
+    check('S8 duplicate reservations allowed after failover-back = 0',
+      fbDup === 0, `dup=${fbDup}/${allKeys.length} keys`);
+    r = await appReserve(appProxyFb.port, 'mh-after-failback',
+      { sync: 'local' });
+    check('S8 new reserve works on failback primary', r.reserved);
+    const [fbAudit] = await sql(fbPort, `
+      SELECT count(*)::int AS rows,
+             count(DISTINCT idempotency_key)::int AS keys
+      FROM settleback_reservations WHERE idempotency_key LIKE 'mh-%'`);
+    check('S8 failback primary: one row per idempotency key',
+      fbAudit.rows === fbAudit.keys && fbAudit.rows === 12,
+      `rows=${fbAudit.rows} keys=${fbAudit.keys}`);
   } finally {
     for (const p of proxies) p.close();
+    if (failbackUp) stopServer(join(work, 'failback-standby'), 'fast');
     if (standbyUp) stopServer(sData, 'fast');
     if (primaryUp) stopServer(pData, 'immediate');
     if (!keep) rmSync(work, { recursive: true, force: true });

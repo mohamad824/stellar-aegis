@@ -28,7 +28,9 @@
     "chaos:multihost": "node scripts/multihost-chaos.mjs",
     "chaos:netns": "node scripts/netns-multihost-chaos.mjs",
     "docs:check": "node scripts/docs-consistency.mjs",
-    "pilot:testnet": "node scripts/testnet-pilot.mjs"
+    "pilot:testnet": "node scripts/testnet-pilot.mjs",
+    "ceremony:key": "node scripts/key-rotation-ceremony.mjs",
+    "ceremony:verify": "node scripts/key-rotation-ceremony.mjs --verify docs/key-ceremony-evidence-20261225.json"
   },
   "engines": {
     "node": ">=22.13.0"

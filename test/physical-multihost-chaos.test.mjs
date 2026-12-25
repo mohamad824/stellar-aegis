@@ -20,7 +20,8 @@ import {
   parseQuickTunnelHostname, isDistinctVm, rendezvousIssueTitle,
   rendezvousBackend, formatRendezvousBody, parseRendezvousBody,
   publishRendezvous, fetchRendezvous, pollRendezvous,
-  closeRendezvous, verdictFromEvidence, TRANSPORT_CLOUDFLARED,
+  closeRendezvous, verdictFromEvidence, fencingEpochDecision,
+  TRANSPORT_CLOUDFLARED,
   TRANSPORT_DIRECT,
 } from '../scripts/physical-multihost-chaos.mjs';
 
@@ -110,6 +111,11 @@ test('isDistinctVm: identical hostname/machine-id still distinct ' +
 function evidence(host, transport = TRANSPORT_CLOUDFLARED) {
   return { transport, host, pgVersion: '16.10',
     summary: { ok: true, failed: [], duplicate: 0, lostAcked: 0,
+      partitionCycles: 3, lostSyncAcked: 0,
+      syncAckedKeys: Array.from({ length: 10 },
+        (_, i) => `phys-acked-${i}`),
+      fencingEpoch: { initial: 1, afterFailover: 2,
+        staleRefused: true, oldPrimaryEpoch: 1 },
       oldTimeline: 1, newTimeline: 2, doneReceived: true,
       standbyOk: true } };
 }
@@ -118,6 +124,35 @@ test('verdict passes with image-baked hostname/machine-id match', () => {
   const v = verdictFromEvidence(evidence(hostA), evidence(hostB));
   assert.equal(v.ok, true, JSON.stringify(v.failed));
 });
+
+test('fencingEpochDecision: current ok, stale/future/invalid refused',
+  () => {
+    assert.deepEqual(fencingEpochDecision(2, 2),
+      { ok: true, reason: 'FENCING_EPOCH_CURRENT' });
+    assert.equal(fencingEpochDecision(2, 1).reason,
+      'FENCING_EPOCH_STALE');
+    assert.equal(fencingEpochDecision(1, 2).reason,
+      'FENCING_EPOCH_FUTURE');
+    assert.equal(fencingEpochDecision(1, 0).ok, false);
+    assert.equal(fencingEpochDecision(null, 1).ok, false);
+    assert.equal(fencingEpochDecision(1, 'x').ok, false);
+  });
+
+test('verdict fails without partition cycles / acked ledger / epoch',
+  () => {
+    const weak = evidence(hostB);
+    weak.summary = { ...weak.summary, partitionCycles: 1 };
+    assert.equal(verdictFromEvidence(evidence(hostA), weak).ok,
+      false);
+    const lostSync = evidence(hostB);
+    lostSync.summary = { ...lostSync.summary, lostSyncAcked: 1 };
+    assert.equal(verdictFromEvidence(evidence(hostA), lostSync).ok,
+      false);
+    const noEpoch = evidence(hostB);
+    noEpoch.summary = { ...noEpoch.summary, fencingEpoch: null };
+    assert.equal(verdictFromEvidence(evidence(hostA), noEpoch).ok,
+      false);
+  });
 
 test('verdict fails on same egress, same boot, or direct smoke ' +
   'transport', () => {
