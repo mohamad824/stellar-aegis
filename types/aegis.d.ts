@@ -183,6 +183,9 @@ declare namespace StellarAegis {
     ledger: number; reservationId: string; asset: string;
     amount: string; destinationHash: string; status: string;
     evidenceHash: string; verifiedAtMs: number; digest: string;
+    issuerId: string; expiresAtMs: number | null;
+    signature: { algorithm: 'Ed25519'; publicKeyHex: string;
+      signatureHex: string; keyId: string };
     [key: string]: unknown;
   }
 }
@@ -456,7 +459,11 @@ declare module 'stellar-aegis' {
     alreadyExecuted?: boolean | null; evidenceValid?: boolean | null;
   }): { decision: Decision; reasons: string[] };
   export function evaluateFirewall(policy: FirewallPolicy, inspection: Inspection, opts?: {
-    recentPayments?: number[]; nowMs?: number; approvals?: string[];
+    recentPayments?: number[]; nowMs?: number; approvals?: AnyRecord[];
+      signedPolicy?: AnyRecord | null;
+      trustedPolicySigners?: Record<string, string> | null;
+      trustedApprovers?: Record<string, string> | null;
+      approvalReplayRegistry?: { has(a: AnyRecord): boolean; record(a: AnyRecord): boolean } | null;
   }): { decision: Decision; reasons: string[] };
   export function detectThreats(events?: StellarAegis.ThreatEvent[]): {
     riskScore: number;
@@ -474,8 +481,12 @@ declare module 'stellar-aegis' {
     txHash: string; network: string; ledger: number;
     reservationId: string; asset: string; amount: string;
     destination: string; status: string; evidenceHash: string;
-  }): StellarAegis.Certificate;
-  export function verifyCertificate(cert: StellarAegis.Certificate | AnyRecord): { result: 'VERIFIED' | 'INVALID'; reasons: string[] };
+    expiresAtMs?: number | null;
+  }, options: { signer: { issuerId: string; privateKey: string | AnyRecord } }): StellarAegis.Certificate;
+  export function verifyCertificate(
+    cert: StellarAegis.Certificate | AnyRecord,
+    options?: { trustedIssuers?: Record<string, string> | null; nowMs?: number }):
+    { result: 'VERIFIED' | 'INVALID'; reasons: string[] };
   export function multiNodeSimulation(opts?: { requests?: number; nodes?: number; partition?: boolean }): Promise<AnyRecord>;
   export function redTeamScenarios(): Array<{ id: string; attack: string; surface: string; expected: string }>;
 
@@ -613,7 +624,11 @@ declare module 'stellar-aegis/top5' {
   }): { decision: Decision; reasons: string[] };
   export function evaluateFirewall(
     policy: FirewallPolicy, inspection: Inspection, opts?: {
-      recentPayments?: number[]; nowMs?: number; approvals?: string[];
+      recentPayments?: number[]; nowMs?: number; approvals?: AnyRecord[];
+      signedPolicy?: AnyRecord | null;
+      trustedPolicySigners?: Record<string, string> | null;
+      trustedApprovers?: Record<string, string> | null;
+      approvalReplayRegistry?: { has(a: AnyRecord): boolean; record(a: AnyRecord): boolean } | null;
     }): { decision: Decision; reasons: string[] };
   export function detectThreats(events?: ThreatEvent[]): {
     riskScore: number;
@@ -635,9 +650,11 @@ declare module 'stellar-aegis/top5' {
     txHash: string; network: string; ledger: number;
     reservationId: string; asset: string; amount: string;
     destination: string; status: string; evidenceHash: string;
-  }): Certificate;
+    expiresAtMs?: number | null;
+  }, options: { signer: { issuerId: string; privateKey: string | AnyRecord } }): Certificate;
   export function verifyCertificate(
-    cert: Certificate | AnyRecord): {
+    cert: Certificate | AnyRecord,
+    options?: { trustedIssuers?: Record<string, string> | null; nowMs?: number }): {
       result: 'VERIFIED' | 'INVALID'; reasons: string[] };
   export function multiNodeSimulation(opts?: {
     requests?: number; nodes?: number; partition?: boolean;

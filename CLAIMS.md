@@ -43,7 +43,7 @@ no independent reviewer yet). JS suite 123 pass / 16 skipped locally at `f6191f9
 
 ## V2 claims (operator-run, 25 Dec 2026)
 
-JS suite: 308 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+JS suite: 318 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 Pilot 0, no independent reviewer, not production-ready — unchanged.
 
 | Claim | Evidence | Limit |
@@ -51,6 +51,7 @@ Pilot 0, no independent reviewer, not production-ready — unchanged.
 | Distributed 2.0: 180 fault runs, invariant gate PASS (RECOVERED 150 / HELD_SAFE 30 / VIOLATION 0, duplicate settlements 0, lost 0/6,300, violations 0) | `src/distributed2.mjs`, `node demo/distributed2-outcomes.mjs`, docs/DISTRIBUTED2-SENTINEL-OUTCOMES.md | Deterministic single-host simulation, logical clock; not multi-host deployment or production proof |
 | Sentinel outcomes: false ALLOW 0/180, attack HOLD 90/90, unassessable held 40/40, benign ALLOW 50/50 (false HOLD 0) | `src/sentinel-outcomes.mjs`, docs/DISTRIBUTED2-SENTINEL-OUTCOMES.md | Synthetic labelled corpus; not field precision/recall. Payroll burst ALLOWs via dispersed-payroll shape exemption; a burst mimicking that shape inside the caps is the declared residual risk |
 | Proof stages: 8-stage package verification; unanchored packages labelled internally-consistent-only, never trusted | `verifyPublicVerificationPackageStaged[Async]` in `src/proof-network.mjs`, `test/distributed2-outcomes-stages.test.mjs` | Digest seal is tamper-evidence, not a signature; anchor is testnet, reference-only unless the anchored hash matches |
+| Authenticated P0: Ed25519-signed proof certificates (unsigned issuance refused, digest-recompute forgery INVALID), signed approvals bound to fingerprint+policy digest with expiry + cross-restart replay registry, signed policies fail-closed, persistent autopilot resumes UNKNOWN without reissue | `src/operator-auth.mjs`, `src/persistent-recovery.mjs`, `test/p0-authenticated.test.mjs` (10 tests), docs/P0-AUTHENTICATED-20261225.md | Operator keys must be held outside the repo and public keys pinned out-of-band; file autopilot is single-writer (PostgreSQL repository for multi-process); pilot 0, no independent reviewer |
 | Negative auth: invalid apiKey throws at construction; malformed/smuggled tokens 401 before body parse | `src/rest.mjs`, `test/negative-auth.test.mjs` | Shared-secret bearer check only; no users/scopes/rate limiting — gateway required for production |
 | Fencing/quorum fail-closed: equal-token restore cannot resurrect a fenced writer; duplicate node ids cannot inflate quorum/acks; ambiguous ledger success flag never settles or reissues | `src/recovery-intelligence.mjs`, regression tests in `test/distributed2-outcomes-stages.test.mjs` | Decision layer only; orchestrator must execute plans and persist fencing state durably |
 | Claim consistency gate: headline counts + honest limits identical across README/CLAIMS/TEST-RESULTS/competitive doc | `src/claim-consistency.mjs`, test in `test/distributed2-outcomes-stages.test.mjs` | Checks stated claims for drift; does not make them true — tests and evidence do that |

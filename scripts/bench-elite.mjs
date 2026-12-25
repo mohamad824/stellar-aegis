@@ -15,6 +15,8 @@ import os from 'node:os';
 import { inspectTransaction, evaluateFirewall, issueCertificate,
   verifyCertificate } from '../src/top5.mjs';
 import { buildUnsigned } from '../src/engines/planner.mjs';
+import { generateOperatorKeyPair, issueApproval, policyDigestOf }
+  from '../src/operator-auth.mjs';
 
 const enc = b => S.StrKey.encodeEd25519PublicKey(Buffer.alloc(32, b));
 const source = enc(11), destination = enc(12);
@@ -31,18 +33,29 @@ const inspection = inspectTransaction(xdr,
 if (!inspection.ok) throw new Error(`bench fixture invalid: ${inspection.findings}`);
 const policy = { destinationAllowlist: [destination],
   assetAllowlist: ['XLM'], maxAmount: 100, requiredApprovals: 1 };
+const operator = generateOperatorKeyPair(); // ephemeral bench key
+const trustedApprovers = { 'bench-operator': operator.publicKeyHex };
+const benchApproval = issueApproval(
+  { approverId: 'bench-operator',
+    subjectFingerprint: inspection.fingerprint,
+    policyDigest: policyDigestOf(policy),
+    expiresAtMs: Date.now() + 3600_000 },
+  { privateKey: operator.privateKeyPem });
 const certificate = issueCertificate({ txHash: inspection.info.hash,
   network: 'testnet', ledger: null, reservationId: 'bench',
   asset: 'XLM', amount: '25', destination,
   status: 'READY_FOR_HUMAN_SIGNING_NOT_SETTLED',
-  evidenceHash: inspection.fingerprint });
+  evidenceHash: inspection.fingerprint },
+  { signer: { issuerId: 'bench-operator',
+    privateKey: operator.privateKeyPem } });
+const trustedIssuers = { 'bench-operator': operator.publicKeyHex };
 
 const WORKLOADS = [
   { name: 'firewall_decision', batch: 2000, batches: 100,
     run: () => evaluateFirewall(policy, inspection,
-      { approvals: ['bench-operator'] }) },
+      { trustedApprovers, approvals: [benchApproval] }) },
   { name: 'certificate_verify', batch: 2000, batches: 100,
-    run: () => verifyCertificate(certificate) },
+    run: () => verifyCertificate(certificate, { trustedIssuers }) },
   { name: 'xdr_inspect', batch: 200, batches: 100,
     run: () => inspectTransaction(xdr,
       { networkPassphrase: S.Networks.TESTNET, intent }) },

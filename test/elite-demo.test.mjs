@@ -30,8 +30,11 @@ test('elite demo: firewall BLOCK -> autopilot repair + approval -> ALLOW -> cert
   assert.equal(r.certificate.status, 'READY_FOR_HUMAN_SIGNING_NOT_SETTLED');
   assert.equal(r.certificate.evidenceHash, r.bundleHead);
   assert.ok(!JSON.stringify(r.certificate).includes(ELITE_FIXTURE.destination));
-  assert.equal(verifyCertificate(r.certificate).result, 'VERIFIED');
-  assert.equal(verifyCertificate({ ...r.certificate, amount: '999' }).result, 'INVALID');
+  assert.equal(verifyCertificate(r.certificate,
+    { trustedIssuers: r.certificateTrustedIssuers }).result, 'VERIFIED');
+  assert.equal(verifyCertificate({ ...r.certificate, amount: '999' },
+    { trustedIssuers: r.certificateTrustedIssuers }).result, 'INVALID');
+  assert.equal(verifyCertificate(r.certificate).result, 'INVALID');
 });
 
 test('elite demo CLI exits 0 and labels simulation vs testnet honestly', () => {

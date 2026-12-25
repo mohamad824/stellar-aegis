@@ -43,6 +43,7 @@ import { evaluateSentinel } from '../src/sentinel.mjs';
 import { RecoveryAutopilot, issueCertificate, verifyCertificate }
   from '../src/top5.mjs';
 import { RecoveryMachine } from '../src/recovery-machine.mjs';
+import { generateOperatorKeyPair } from '../src/operator-auth.mjs';
 import { fetchHorizonSettlement } from '../src/ledger-settlement.mjs';
 import { sealReceipt, verifyReceipt } from '../src/evidence-receipt.mjs';
 import { buildEvidenceBundle, verifyEvidence } from '../src/verifier.mjs';
@@ -398,16 +399,20 @@ function scenario8(ctx) {
   check(registry.verifyAndRegisterProof(proof,
     { expectedBatchRoot: batch.batchRoot }).status === 'REPLAY',
     'second presentation of same proof must be REPLAY');
+  const operator = generateOperatorKeyPair(); // ephemeral demo key
   const cert = issueCertificate({
     txHash: null, network: 'testnet-passphrase-simulated-not-submitted',
     ledger: null, reservationId: ctx.reservation.reservationId,
     asset: f.asset, amount: f.amount, destination: f.destination,
     status: 'READY_FOR_HUMAN_SIGNING_NOT_SETTLED',
     evidenceHash: ctx.bundle.headDigest,
-  });
-  check(verifyCertificate(cert).result === 'VERIFIED',
-    'genuine certificate must verify');
-  check(verifyCertificate({ ...cert, amount: '2500' }).result === 'INVALID',
+  }, { signer: { issuerId: 'judge-demo-operator',
+    privateKey: operator.privateKeyPem } });
+  const trustedIssuers = { 'judge-demo-operator': operator.publicKeyHex };
+  check(verifyCertificate(cert, { trustedIssuers }).result === 'VERIFIED',
+    'genuine signed certificate must verify');
+  check(verifyCertificate({ ...cert, amount: '2500' },
+    { trustedIssuers }).result === 'INVALID',
     'forged certificate must be INVALID');
   return 'receipt=REJECTED bundle=INVALID proof=INVALID proof-replay=REPLAY certificate=INVALID';
 }

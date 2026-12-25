@@ -5,7 +5,7 @@ status: current
 commit: 958609f
 timestamp: 2026-12-25
 reproduction: npm run validate
-result: JS 308 pass / 0 fail / 18 skipped locally; four 25 Dec workstreams below
+result: JS 318 pass / 0 fail / 18 skipped locally; P0 authenticated surfaces 25 Dec below
 validation: operator-run
 -->
 
@@ -17,9 +17,22 @@ Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.m
 One-command reproduction: `npm run validate` (see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)).
 
-## Ultimate testing — 25 Dec 2026 (current)
+## P0 authenticated surfaces — 25 Dec 2026 (current)
 
-JS suite: 308 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI
+JS suite: 318 pass / 0 fail / 18 skipped (was 308/0/18; +10 P0
+regression tests in `test/p0-authenticated.test.mjs`, all passing).
+Signed Proof Certificate (Ed25519, unsigned issuance refused),
+Authenticated Approval & Policy (signed, bound, expiring,
+replay-checked across restarts; signed policies fail closed), and
+Persistent Recovery Autopilot (atomic hash-chained state file,
+UNKNOWN resumes without reissue, tamper fails closed). Full report:
+[docs/P0-AUTHENTICATED-20261225.md](docs/P0-AUTHENTICATED-20261225.md).
+Operator-run; pilot 0, independent reviewer 0.
+
+## Ultimate testing — 25 Dec 2026
+
+JS suite at that checkpoint: 308 pass / 0 fail / 18 skipped
+(PostgreSQL suites run in CI
 against a real server). Pilot 0, no independent reviewer, not
 production-ready.
 

@@ -6,6 +6,9 @@
 import * as S from '@stellar/stellar-sdk';
 import { createHash, randomUUID } from 'node:crypto';
 import { canonicalJson } from './chain.mjs';
+import { issueSignedCertificate, verifySignedCertificate,
+  verifyApproval, verifySignedPolicy, policyDigestOf }
+  from './operator-auth.mjs';
 
 const sha256 = s => createHash('sha256').update(s).digest('hex');
 export const DECISIONS = ['ALLOW', 'DENY', 'HOLD', 'UNKNOWN', 'REAPPROVAL_REQUIRED'];
@@ -72,22 +75,45 @@ export function transactionFingerprint(info, networkPassphrase) {
 }
 
 /** Pre-signing gate: deterministic ALLOW/DENY/HOLD/UNKNOWN/REAPPROVAL. */
-export function preSigningDecision({ inspection, policy = null, alreadyExecuted = null, evidenceValid = null } = {}) {
+export function preSigningDecision({ inspection, policy = null, alreadyExecuted = null, evidenceValid = null, firewallOptions = {} } = {}) {
   if (!inspection || inspection.decision === 'UNKNOWN') return { decision: 'UNKNOWN', reasons: inspection?.findings || ['MISSING_INSPECTION'] };
   if (inspection.findings?.length) return { decision: 'DENY', reasons: inspection.findings };
   if (alreadyExecuted == null || evidenceValid == null) return { decision: 'UNKNOWN', reasons: ['MISSING_EXECUTION_OR_EVIDENCE_STATE'] };
   if (alreadyExecuted) return { decision: 'DENY', reasons: ['ALREADY_EXECUTED_REPLAY'] };
   if (!evidenceValid) return { decision: 'HOLD', reasons: ['EVIDENCE_INVALID'] };
   if (policy) {
-    const r = evaluateFirewall(policy, inspection);
+    const r = evaluateFirewall(policy, inspection, firewallOptions);
     if (r.decision !== 'ALLOW') return r;
   }
   return { decision: 'ALLOW', reasons: ['INTENT_MATCHES_POLICY_AND_EVIDENCE'] };
 }
 
-/** Payment Firewall: allowlists, limits, velocity, reapproval. */
-export function evaluateFirewall(policy, inspection, { recentPayments = [], nowMs = Date.now(), approvals = [] } = {}) {
+/** Payment Firewall: allowlists, limits, velocity, reapproval.
+ * Authenticated surfaces (P0-2): when `signedPolicy` is supplied it
+ * must verify against pinned `trustedPolicySigners` or the decision
+ * is DENY (never fall back to an unverified policy body). Approvals
+ * counted toward `requiredApprovals` must be Ed25519-signed approval
+ * objects (issueApproval) bound to this inspection fingerprint and
+ * the policy digest, verified against pinned `trustedApprovers`,
+ * unexpired and unreplayed; plain strings count for nothing. When
+ * approvals are required but no trusted approvers are configured the
+ * firewall fails closed with REAPPROVAL_REQUIRED. Consumed approval
+ * nonces are recorded in `approvalReplayRegistry` when supplied. */
+export function evaluateFirewall(policy, inspection,
+  { recentPayments = [], nowMs = Date.now(), approvals = [],
+    signedPolicy = null, trustedPolicySigners = null,
+    trustedApprovers = null, approvalReplayRegistry = null } = {}) {
+  if (signedPolicy) {
+    const v = verifySignedPolicy(signedPolicy,
+      { trustedPolicySigners, nowMs });
+    if (!v.ok) return { decision: v.reason === 'SIGNED_POLICY_EXPIRED'
+      ? 'REAPPROVAL_REQUIRED' : 'DENY', reasons: [v.reason] };
+    policy = v.policy;
+  }
+  if (!policy || typeof policy !== 'object')
+    return { decision: 'DENY', reasons: ['MISSING_POLICY'] };
   const reasons = [];
+  let consumedApprovals = [];
   const pays = inspection.info.operations.filter(o => o.destination);
   for (const o of pays) {
     if (policy.destinationAllowlist && !policy.destinationAllowlist.includes(o.destination)) reasons.push('DESTINATION_NOT_ALLOWLISTED');
@@ -99,9 +125,41 @@ export function evaluateFirewall(policy, inspection, { recentPayments = [], nowM
     if (recentPayments.filter(t => nowMs - t < windowMs).length >= count) reasons.push('VELOCITY_LIMIT');
   }
   if (policy.validUntilMs && nowMs > policy.validUntilMs) return { decision: 'REAPPROVAL_REQUIRED', reasons: ['POLICY_EXPIRED'] };
-  if (policy.requiredApprovals && new Set(approvals).size < policy.requiredApprovals)
-    return { decision: 'REAPPROVAL_REQUIRED', reasons: [`APPROVALS_${new Set(approvals).size}_OF_${policy.requiredApprovals}`] };
+  // Hard violations deny outright; approvals never mask them and a
+  // missing approval never softens a DENY into REAPPROVAL_REQUIRED.
   if (reasons.length) return { decision: policy.holdOnViolation ? 'HOLD' : 'DENY', reasons };
+  if (policy.requiredApprovals) {
+    if (!trustedApprovers || !Object.keys(trustedApprovers).length)
+      return { decision: 'REAPPROVAL_REQUIRED',
+        reasons: ['TRUSTED_APPROVERS_NOT_CONFIGURED'] };
+    const digest = policyDigestOf(policy);
+    const validApprovers = new Set();
+    const approvalReasons = [];
+    const consumed = [];
+    for (const approval of approvals) {
+      const v = verifyApproval(approval,
+        { trustedApprovers, subjectFingerprint: inspection.fingerprint,
+          policyDigest: digest, nowMs,
+          replayRegistry: approvalReplayRegistry });
+      if (!v.ok) { approvalReasons.push(v.reason); continue; }
+      if (validApprovers.has(v.approverId)) {
+        approvalReasons.push('DUPLICATE_APPROVER'); continue;
+      }
+      validApprovers.add(v.approverId);
+      consumed.push(approval);
+    }
+    if (validApprovers.size < policy.requiredApprovals)
+      return { decision: 'REAPPROVAL_REQUIRED',
+        reasons: [`APPROVALS_${validApprovers.size}_OF_${policy.requiredApprovals}`,
+          ...approvalReasons] };
+    consumedApprovals = consumed;
+  }
+  // Only burn nonces once the approval quorum is actually relied
+  // upon (final ALLOW); a rejected attempt must not consume a
+  // genuine approval.
+  if (approvalReplayRegistry && consumedApprovals)
+    for (const approval of consumedApprovals)
+      approvalReplayRegistry.record(approval);
   return { decision: 'ALLOW', reasons: ['POLICY_OK'] };
 }
 
@@ -176,30 +234,35 @@ export class RecoveryAutopilot {
   async reconcile(id) {
     const c = this.cases.get(id);
     if (!c) return { state: 'UNKNOWN', action: 'ESCALATE', reasons: ['UNKNOWN_CASE'] };
+    // Terminal outcomes are idempotent: no re-lookup, no duplicate
+    // audit entry. Durable cross-restart state: PersistentRecovery-
+    // Autopilot in src/persistent-recovery.mjs.
+    if (c.outcome && c.state !== 'UNKNOWN')
+      return { ...c.outcome, idempotentReplay: true };
     let rec = null;
     try { rec = await this.lookup(c.payment.hash); } catch { rec = null; }
     let out;
     if (!rec) out = { state: 'UNKNOWN', action: 'WAIT_NO_RETRY', reasons: ['LEDGER_EVIDENCE_UNAVAILABLE'] };
     else if (rec.successful) out = { state: 'CONFIRMED', action: 'SETTLE_VERIFIED', reasons: ['LEDGER_CONFIRMED'] };
     else out = { state: 'FAILED', action: 'DIAGNOSE_THEN_REPAIR', reasons: ['LEDGER_FAILED'] };
-    c.state = out.state;
+    c.state = out.state; c.outcome = out;
     this.audit.push({ id, atMs: Date.now(), ...out });
     return out;
   }
 }
 
-/** Proof-of-Payment Certificate: portable, privacy-preserving. */
-export function issueCertificate({ txHash, network, ledger, reservationId, asset, amount, destination, status, evidenceHash }) {
-  const body = { v: 1, certificateId: randomUUID(), txHash, network, ledger, reservationId,
-    asset, amount, destinationHash: sha256(destination || ''), status, evidenceHash,
-    verifiedAtMs: Date.now() };
-  return { ...body, digest: sha256(canonicalJson(body)) };
+/** Proof-of-Payment Certificate: portable, privacy-preserving, and
+ * Ed25519-SIGNED (P0-1). issueCertificate requires signer
+ * {issuerId, privateKey} held outside the repo — the previous
+ * digest-only certificate was forgeable by recomputing the digest,
+ * so unsigned issuance is refused. verifyCertificate requires the
+ * pinned trusted issuer key; without it the result is INVALID
+ * (fail-closed), never VERIFIED on a self-embedded key. */
+export function issueCertificate(fields, options = {}) {
+  return issueSignedCertificate(fields, options);
 }
-export function verifyCertificate(cert) {
-  if (!cert?.digest) return { result: 'INVALID', reasons: ['MISSING_DIGEST'] };
-  const { digest, ...body } = cert;
-  const ok = sha256(canonicalJson(body)) === digest;
-  return { result: ok ? 'VERIFIED' : 'INVALID', reasons: [ok ? 'DIGEST_MATCHES' : 'TAMPERED'] };
+export function verifyCertificate(cert, options = {}) {
+  return verifySignedCertificate(cert, options);
 }
 
 /**

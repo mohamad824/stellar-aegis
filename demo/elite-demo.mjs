@@ -25,6 +25,8 @@ import { buildUnsigned } from '../src/engines/planner.mjs';
 import { DuplicateGuard, MemoryGuardStore } from '../src/engines/guard.mjs';
 import { sealReceipt } from '../src/evidence-receipt.mjs';
 import { buildEvidenceBundle, verifyEvidence } from '../src/verifier.mjs';
+import { generateOperatorKeyPair, issueApproval, signPolicy,
+  policyDigestOf } from '../src/operator-auth.mjs';
 
 const enc = b => S.StrKey.encodeEd25519PublicKey(Buffer.alloc(32, b));
 export const ELITE_FIXTURE = Object.freeze({
@@ -52,6 +54,14 @@ export async function runEliteDemo({ log = () => {} } = {}) {
     allowedOperationTypes: ['payment'] };
   const policy = { destinationAllowlist: [f.destination],
     assetAllowlist: ['XLM'], maxAmount: 100, requiredApprovals: 1 };
+  // Ephemeral demo operator key (generated in-process, never stored;
+  // production keys live outside the repo). It signs the policy, the
+  // approval, and the certificate; only its public key is exposed.
+  const operator = generateOperatorKeyPair();
+  const trustedApprovers = { 'demo-operator': operator.publicKeyHex };
+  const signedPolicy = signPolicy(policy,
+    { signerId: 'demo-operator', privateKey: operator.privateKeyPem,
+      expiresAtMs: Date.now() + 3600_000 });
   const buildPayment = destination => buildUnsigned({
     source: f.source, sequence: f.sequence, memo: f.memo,
     networkPassphrase: f.networkPassphrase,
@@ -75,7 +85,8 @@ export async function runEliteDemo({ log = () => {} } = {}) {
   check(substituted.findings.includes('DESTINATION_SUBSTITUTION'),
     'substituted envelope must be flagged DESTINATION_SUBSTITUTION');
   const firewallBlock = evaluateFirewall(policy, substituted,
-    { approvals: ['demo-operator'] });
+    { signedPolicy, trustedPolicySigners: trustedApprovers,
+      trustedApprovers, approvals: [] });
   check(firewallBlock.decision === 'DENY',
     `firewall must DENY substituted destination, got ${firewallBlock.decision}`);
   const gateBlock = preSigningDecision({ inspection: substituted,
@@ -123,14 +134,20 @@ export async function runEliteDemo({ log = () => {} } = {}) {
   const repaired = inspectTransaction(repairedXdr,
     { networkPassphrase: f.networkPassphrase, intent });
   check(repaired.ok, 'repaired envelope must match intent');
-  const withoutApproval = evaluateFirewall(policy, repaired, { approvals: [] });
+  const withoutApproval = evaluateFirewall(policy, repaired,
+    { signedPolicy, trustedPolicySigners: trustedApprovers,
+      trustedApprovers, approvals: [] });
   check(withoutApproval.decision === 'REAPPROVAL_REQUIRED',
     `no approval must mean REAPPROVAL_REQUIRED, got ${withoutApproval.decision}`);
-  const approval = { approver: 'demo-operator',
-    approvedAtMs: Date.now(), scope: 'elite-demo repaired payment only',
-    simulated: true };
+  const approval = issueApproval(
+    { approverId: 'demo-operator',
+      subjectFingerprint: repaired.fingerprint,
+      policyDigest: policyDigestOf(policy),
+      expiresAtMs: Date.now() + 600_000 },
+    { privateKey: operator.privateKeyPem });
   const firewallAllow = evaluateFirewall(policy, repaired,
-    { approvals: [approval.approver] });
+    { signedPolicy, trustedPolicySigners: trustedApprovers,
+      trustedApprovers, approvals: [approval] });
   check(firewallAllow.decision === 'ALLOW',
     `approved repaired payment must ALLOW, got ${firewallAllow.decision}`);
   const gateAllow = preSigningDecision({ inspection: repaired,
@@ -139,7 +156,7 @@ export async function runEliteDemo({ log = () => {} } = {}) {
     alreadyExecuted: false, evidenceValid: true });
   check(gateAllow.decision === 'ALLOW', 'pre-signing gate must ALLOW repaired payment');
   step('approval_and_revalidation',
-    `without approval: REAPPROVAL_REQUIRED; explicit approval by ${approval.approver} (simulated) -> firewall ALLOW + gate ALLOW; still unsigned, human signer is outside Aegis`,
+    `without approval: REAPPROVAL_REQUIRED; Ed25519-signed approval by ${approval.approverId} (ephemeral demo key) -> firewall ALLOW + gate ALLOW; still unsigned, human signer is outside Aegis`,
     { withoutApproval: withoutApproval.decision,
       firewall: firewallAllow.decision, gate: gateAllow.decision });
 
@@ -185,7 +202,10 @@ export async function runEliteDemo({ log = () => {} } = {}) {
     asset: f.asset, amount: f.amount, destination: f.destination,
     status: 'READY_FOR_HUMAN_SIGNING_NOT_SETTLED',
     evidenceHash: bundle.headDigest,
-  });
+  }, { signer: { issuerId: 'demo-operator',
+    privateKey: operator.privateKeyPem } });
+  const certificateTrustedIssuers =
+    { 'demo-operator': operator.publicKeyHex };
   check(!JSON.stringify(certificate).includes(f.destination),
     'certificate must hash the destination, not embed it');
   step('certificate',
@@ -199,14 +219,16 @@ export async function runEliteDemo({ log = () => {} } = {}) {
       expectedNetwork: 'testnet' });
   check(bundleVerdict.status === 'VERIFIED',
     `independent verifier must VERIFY bundle, got ${bundleVerdict.status}: ${bundleVerdict.errors}`);
-  const certVerdict = verifyCertificate(certificate);
+  const certVerdict = verifyCertificate(certificate,
+    { trustedIssuers: certificateTrustedIssuers });
   check(certVerdict.result === 'VERIFIED', 'certificate must verify');
   step('independent_verifier',
     `bundle VERIFIED against anchored head; certificate VERIFIED; disclaimer: ${bundleVerdict.disclaimer}`,
     { bundleStatus: bundleVerdict.status, certStatus: certVerdict.result });
 
   // 9. Tamper is rejected on both surfaces.
-  const tamperedCert = verifyCertificate({ ...certificate, amount: '2500' });
+  const tamperedCert = verifyCertificate({ ...certificate, amount: '2500' },
+    { trustedIssuers: certificateTrustedIssuers });
   check(tamperedCert.result === 'INVALID', 'tampered certificate must be INVALID');
   const tamperedBundle = structuredClone(bundle);
   tamperedBundle.receipts[0].receipt.amount = '2500.0000000';
@@ -223,7 +245,8 @@ export async function runEliteDemo({ log = () => {} } = {}) {
     simulated: true, live: false, networkContacted: false,
     signed: false, submitted: false, settled: false,
     networkLabel: 'testnet passphrase, offline simulation — not a testnet transaction',
-    steps, certificate, bundleHead: bundle.headDigest,
+    steps, certificate, certificateTrustedIssuers,
+    bundleHead: bundle.headDigest,
     reservationId: reservation.reservationId,
     honestLimit: 'Simulation proves the three signature controls compose and fail closed; '
       + 'it does not prove a payment. Real testnet evidence: docs/TESTNET-EVIDENCE-10.json. '

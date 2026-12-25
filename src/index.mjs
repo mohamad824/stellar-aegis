@@ -42,6 +42,12 @@ export { verifyEvidence, buildEvidenceBundle, VERIFIER_STATUSES } from './verifi
 export { aggregateRisk } from './assurance.mjs';
 export { sha256Hex } from './sha256.mjs';
 export { inspectTransaction, transactionFingerprint, preSigningDecision, evaluateFirewall, detectThreats, RecoveryAutopilot, issueCertificate, verifyCertificate, multiNodeSimulation, redTeamScenarios, DECISIONS } from './top5.mjs';
+// P0 authenticated surfaces: Ed25519-signed certificates, approvals,
+// policies (keys held outside the repo; verification pins public keys).
+export { generateOperatorKeyPair, ed25519PublicKeyHex, operatorPrivateKeyFromEnv, signOperatorPayload, verifyOperatorPayload, issueSignedCertificate, verifySignedCertificate, issueApproval, verifyApproval, ApprovalReplayRegistry, signPolicy, verifySignedPolicy, policyDigestOf } from './operator-auth.mjs';
+// Persistent Recovery Autopilot + file replay registry live outside
+// this entry (Node fs): src/persistent-recovery.mjs
+//   (PersistentRecoveryAutopilot, FileApprovalReplayRegistry).
 // Elite engineering: Sentinel, Proof Network (Merkle), Recovery Intelligence, fault injection.
 export { Sentinel, evaluateSentinel, explainSentinel, SENTINEL_DECISIONS, SENTINEL_RULES } from './sentinel.mjs';
 export { buildProofBatch, getProof, verifyProof, exportProofBatch, importAndVerifyProof, ProofNetworkRegistry, PROOF_STATUSES } from './proof-network.mjs';

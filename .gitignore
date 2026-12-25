@@ -7,3 +7,8 @@ rust/fuzz/target/
 rust/fuzz/corpus/
 rust/fuzz/artifacts/
 rust/mutants.out/
+
+# Operator signing keys never enter the repo
+*.pem
+*.key
+operator-keys/

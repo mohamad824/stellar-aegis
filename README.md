@@ -62,7 +62,7 @@ Account/Horizon evidence there is labelled **local simulation**
 submitted, or settled on any network); the real testnet
 counterparts (S1, S4/S10, S6/S7, S3) are referenced, not contacted:
 `docs/TESTNET-EVIDENCE-10.json` (a slow Horizon in live paths degrades
-to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 308 pass / 0 fail / 18 skipped
+to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 318 pass / 0 fail / 18 skipped
 (PostgreSQL suites skip locally without a server and run in CI).
 
 `npm run judge` (`scripts/judge-60.mjs`) runs the 9-scenario judge
@@ -200,6 +200,35 @@ node bin/aegis.mjs recover <txHash>
 node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
 ```
 
+## Authenticated P0 surfaces (25 Dec 2026)
+
+Three gaps closed with real Ed25519 cryptography (`src/operator-auth.mjs`,
+`src/persistent-recovery.mjs`; regression suite
+`test/p0-authenticated.test.mjs`, 10 tests; report
+[docs/P0-AUTHENTICATED-20261225.md](docs/P0-AUTHENTICATED-20261225.md)):
+
+- **Signed Proof Certificate:** certificates are Ed25519-signed by an
+  issuer key held **outside the repo** (vault/env; `*.pem`/`*.key`
+  gitignored, no default key). The previous digest-only certificate was
+  forgeable by recomputing the digest — unsigned issuance is now refused
+  and unsigned certificates verify INVALID. Verification is independent
+  (certificate + pinned issuer public key) and fails closed without
+  pinned trust.
+- **Authenticated Approval & Policy:** firewall approvals must be
+  Ed25519-signed, bound to the transaction fingerprint + policy digest,
+  expiring, and replay-checked (file-backed nonce registry survives
+  restarts); plain-string approvals count for nothing. Policies can be
+  signed (`signPolicy`); an edited/forged/expired signed policy fails
+  closed, never falls back to the unverified body.
+- **Persistent Recovery Autopilot:** `PersistentRecoveryAutopilot`
+  persists UNKNOWN cases to an atomic, hash-chain-audited state file;
+  after a restart, pending cases resume as UNKNOWN/WAIT_NO_RETRY (no
+  reissue path exists), terminal outcomes replay idempotently without
+  re-querying the ledger, and tampered state fails closed. Single-writer
+  file; multi-process writers use `PostgresRecoveryRepository`.
+
+Operator-run only: pilot 0, independent reviewer 0, not production-ready.
+
 ## Roadmap P0–P3 (24 Dec 2026)
 
 - **P0 security:** final gate fails closed on missing sequence metadata;
@@ -235,7 +264,7 @@ node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results: JS suite: 308 pass / 0 fail / 18 skipped
+  Latest operator-run results: JS suite: 318 pass / 0 fail / 18 skipped
   locally (PostgreSQL suites skip without a server; see
   TEST-RESULTS.md), Rust kernel 58/58 (57/57 at `f6191f9`), fmt/clippy clean;
   PostgreSQL

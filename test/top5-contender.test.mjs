@@ -4,6 +4,8 @@ import * as S from '@stellar/stellar-sdk';
 import { inspectTransaction, preSigningDecision, evaluateFirewall, detectThreats,
   RecoveryAutopilot, issueCertificate, verifyCertificate, multiNodeSimulation,
   redTeamScenarios } from '../src/top5.mjs';
+import { generateOperatorKeyPair, issueApproval, policyDigestOf }
+  from '../src/operator-auth.mjs';
 
 function makeTx({ amount = '1.5', memo = 'hi' } = {}) {
   const kp = S.Keypair.random(), dst = S.Keypair.random();
@@ -42,7 +44,16 @@ test('firewall allowlist, velocity, approvals', () => {
   const ins = inspectTransaction(xdr, { networkPassphrase: S.Networks.TESTNET });
   assert.equal(evaluateFirewall({ destinationAllowlist: [dst] }, ins).decision, 'ALLOW');
   assert.equal(evaluateFirewall({ destinationAllowlist: [] }, ins).decision, 'DENY');
-  assert.equal(evaluateFirewall({ requiredApprovals: 2 }, ins, { approvals: ['a'] }).decision, 'REAPPROVAL_REQUIRED');
+  // Plain-string approvals count for nothing (P0-2): only Ed25519-
+  // signed approvals bound to fingerprint + policy digest count.
+  assert.equal(evaluateFirewall({ requiredApprovals: 2 }, ins, { approvals: ['a', 'b'] }).decision, 'REAPPROVAL_REQUIRED');
+  const op = generateOperatorKeyPair();
+  const pol = { requiredApprovals: 1 };
+  const approval = issueApproval({ approverId: 'op',
+    subjectFingerprint: ins.fingerprint, policyDigest: policyDigestOf(pol),
+    expiresAtMs: Date.now() + 60000 }, { privateKey: op.privateKeyPem });
+  assert.equal(evaluateFirewall(pol, ins,
+    { trustedApprovers: { op: op.publicKeyHex }, approvals: [approval] }).decision, 'ALLOW');
   assert.equal(evaluateFirewall({ velocityLimit: { count: 1, windowMs: 60000 } }, ins,
     { recentPayments: [Date.now()] }).decision, 'DENY');
 });
@@ -63,11 +74,15 @@ test('autopilot never blind-retries UNKNOWN', async () => {
   assert.equal((await ap2.reconcile('c2')).state, 'CONFIRMED');
 });
 
-test('certificate tamper detected, destination hashed', () => {
+test('signed certificate tamper detected, destination hashed', () => {
+  const op = generateOperatorKeyPair();
   const c = issueCertificate({ txHash: 'h', network: 'testnet', ledger: 1, reservationId: 'r',
-    asset: 'XLM', amount: '1', destination: 'GABC', status: 'CONFIRMED', evidenceHash: 'e' });
-  assert.equal(verifyCertificate(c).result, 'VERIFIED');
-  assert.equal(verifyCertificate({ ...c, amount: '999' }).result, 'INVALID');
+    asset: 'XLM', amount: '1', destination: 'GABC', status: 'CONFIRMED', evidenceHash: 'e' },
+    { signer: { issuerId: 'op', privateKey: op.privateKeyPem } });
+  const trustedIssuers = { op: op.publicKeyHex };
+  assert.equal(verifyCertificate(c, { trustedIssuers }).result, 'VERIFIED');
+  assert.equal(verifyCertificate({ ...c, amount: '999' }, { trustedIssuers }).result, 'INVALID');
+  assert.equal(verifyCertificate(c).result, 'INVALID'); // no pinned trust: fail-closed
   assert.ok(!JSON.stringify(c).includes('GABC'));
 });
 
