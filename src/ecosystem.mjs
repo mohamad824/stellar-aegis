@@ -341,7 +341,9 @@ export class ExecutionAuthorizationGate {
 // 6. External infrastructure adapter: SDP-shaped instructions/events.
 // Optional and non-invasive: Praesidium observes and assures; SDP (or
 // any payment system) keeps bulk processing, channel accounts, retry,
-// and submission. NOT tested against an actual SDP environment.
+// and submission. Deployment-tested operator-run locally against SDP
+// 7.2.0 on testnet 25 Dec 2026 (docs/SDP-LIVE-DEPLOYMENT-20261225.md);
+// not a third-party tenant, not production.
 //
 // Field mapping verified 25 Dec 2026 against the upstream SDP backend
 // source (stellar/stellar-disbursement-platform-backend @ 1766011,
@@ -353,9 +355,10 @@ export class ExecutionAuthorizationGate {
 // shape (distributionAccount/receiver/asset-string) that real SDP
 // never emits; mapSdpPayment accepts the real shape first and keeps
 // the flat shape only as a documented fallback for local fixtures.
-// Schema-verified is still NOT deployment-tested: no direct
-// integration claim until scripts/sdp-live-smoke.mjs runs green
-// against a real SDP tenant.
+// Schema-verified against upstream source AND deployment-tested
+// operator-run locally (SDP 7.2.0, testnet, ledger 6434451,
+// scripts/sdp-live-smoke.mjs Horizon-verified 1/1). Still not a
+// third-party tenant or production integration claim.
 export const SDP_PAYMENT_STATUSES = Object.freeze([
   'DRAFT', 'READY', 'PENDING', 'PAUSED', 'SUCCESS', 'FAILED', 'CANCELED']);
 export function mapSdpPayment(sdpPayment = {}, context = {}) {

@@ -1,0 +1,114 @@
+{
+  "program": "stellar-praesidium top5 validation",
+  "validation": "operator-run",
+  "pilot": 0,
+  "independentReviewer": 0,
+  "generatedAt": "2026-12-25T11:58:03.092Z",
+  "summary": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0
+  },
+  "scenarios": [
+    {
+      "id": 1,
+      "name": "real Stellar testnet transaction",
+      "kind": "real-testnet-evidence",
+      "expected": "recorded SDP payment hash successful on Horizon testnet",
+      "actual": "{\"hash\":\"b39c8a7417170bceb92d8ca52a28583f35fba8d62af8f8d8af2bc249fece05c5\",\"found\":true,\"successful\":true,\"ledger\":6434451}",
+      "status": "PASS",
+      "txHash": "b39c8a7417170bceb92d8ca52a28583f35fba8d62af8f8d8af2bc249fece05c5",
+      "ledger": 6434451,
+      "network": "testnet"
+    },
+    {
+      "id": 2,
+      "name": "failed payment",
+      "kind": "simulation",
+      "expected": "FAILED_ON_LEDGER",
+      "actual": "FAILED_ON_LEDGER",
+      "status": "PASS"
+    },
+    {
+      "id": 3,
+      "name": "duplicate payment attempt",
+      "kind": "integration",
+      "expected": "first reserved, duplicate refused",
+      "actual": "first=true duplicate=false/duplicate_instruction",
+      "status": "PASS"
+    },
+    {
+      "id": 4,
+      "name": "UNKNOWN outcome",
+      "kind": "simulation",
+      "expected": "UNRESOLVED_UNKNOWN, no blind retry",
+      "actual": "UNRESOLVED_UNKNOWN",
+      "status": "PASS"
+    },
+    {
+      "id": 5,
+      "name": "delayed ledger visibility",
+      "kind": "simulation",
+      "expected": "absent unresolved, present SETTLED_VERIFIED",
+      "actual": "MISSING_EVIDENCE -> SETTLED_VERIFIED",
+      "status": "PASS"
+    },
+    {
+      "id": 6,
+      "name": "conflicting evidence source",
+      "kind": "simulation",
+      "expected": "mismatch detected, not settled",
+      "actual": "INCORRECT_AMOUNT",
+      "status": "PASS"
+    },
+    {
+      "id": 7,
+      "name": "tampered receipt",
+      "kind": "integration",
+      "expected": "INVALID; no-ledger UNVERIFIED",
+      "actual": "INVALID/UNVERIFIED",
+      "status": "PASS"
+    },
+    {
+      "id": 8,
+      "name": "restart recovery",
+      "kind": "integration",
+      "expected": "reservation survives restart, duplicate refused",
+      "actual": "first=true afterRestart=false",
+      "status": "PASS"
+    },
+    {
+      "id": 9,
+      "name": "concurrent payment requests",
+      "kind": "integration",
+      "expected": "exactly 1 of 32 wins",
+      "actual": "1 winner(s)",
+      "status": "PASS"
+    },
+    {
+      "id": 10,
+      "name": "database interruption",
+      "kind": "integration",
+      "expected": "fail closed, never reserved",
+      "actual": "REFUSED",
+      "status": "PASS"
+    },
+    {
+      "id": 11,
+      "name": "unauthorized execution attempt",
+      "kind": "integration",
+      "expected": "policy DENY",
+      "actual": "DENY",
+      "status": "PASS"
+    },
+    {
+      "id": 12,
+      "name": "expired authorization and replay",
+      "kind": "integration",
+      "expected": "expired refused; replay refused",
+      "actual": "expired=false consumed=true replay=false",
+      "status": "PASS"
+    }
+  ],
+  "reproduction": "npm run validate:top5"
+}

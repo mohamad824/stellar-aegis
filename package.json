@@ -44,7 +44,8 @@
     "sdp:smoke": "node scripts/sdp-live-smoke.mjs",
     "wtp:analyze": "node scripts/wtp-analyze.mjs",
     "readiness:gate": "node scripts/readiness-gate.mjs",
-    "demo:core": "node scripts/core-workflow-demo.mjs"
+    "demo:core": "node scripts/core-workflow-demo.mjs",
+    "validate:top5": "node scripts/top5-validation.mjs"
   },
   "engines": {
     "node": ">=22.13.0"
