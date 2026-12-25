@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 2c23fd5
+commit: 3ebeb92
 timestamp: 2026-12-25T05:13:09Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
-result: clean clone at 2c23fd5 exit 0 throughout; JS 336 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
+result: operator key rotation/revocation registry on top of 3ebeb92; JS 344 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -17,7 +17,32 @@ Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.m
 One-command reproduction: `npm run validate` (see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)).
 
-## Synchronization + clean-clone validation at `2c23fd5` — 25 Dec 2026 (current)
+## Operator key rotation/revocation + reviewer package — 25 Dec 2026 (current)
+
+JS suite: **344 pass / 0 fail / 18 skipped** (was 336/0/18 at
+`3ebeb92`; +8 regression tests in
+`test/operator-key-rotation.test.mjs`, all passing). New
+`src/operator-key-registry.mjs`: append-only hash-chained registry
+signed by a pinned admin key covering Signed Proof Certificate
+issuers and Evidence Registry authorizers — register/rotate require
+proof of possession, rotation preserves pre-rotation documents and
+refuses post-rotation use of the old key, revocation refuses the
+compromise window (fully retroactive when unknown), tampered or
+unpinned registries fail closed; file-backed variant with the
+shared cross-process lock. Reviewer package refreshed:
+INDEPENDENT-VALIDATION.md (key-registry section, publication
+checklist), REVIEWER-RESULT-TEMPLATE.md (current counts +
+publication checklist), `npm run validate` now starts with
+`judge:path` and states current expected counts. README honest-
+limits burn-registry line corrected (shared burn registry exists;
+authorization remains in-process). Verified this run, operator-run:
+`npm test` 344/0/18 exit 0, `npm run judge:path` 4/4 PASS,
+`npm run demo` exit 0, `npm run docs:check` 0 failed. Physical
+two-VM chaos remains run 51722520659 (13/13) with its stated
+anti-affinity limit — no stronger multi-host claim. Pilot 0,
+independent reviewer 0; no real rotation ceremony run yet.
+
+## Synchronization + clean-clone validation at `2c23fd5` — 25 Dec 2026
 
 JS suite: 336 pass / 0 fail / 18 skipped. This entry synchronizes
 this report to commit `2c23fd5` ("P0: sync independent-validation

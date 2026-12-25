@@ -293,8 +293,13 @@ the Rust Duplicate Guard has a PostgreSQL transactional store
 (feature `postgres`) integration-tested in CI — multi-client
 simulation on one server, not production multi-server deployment.
 Praesidium Execute is unsigned handoff only — Praesidium does not execute payments
-itself. Signing authorization and the duplicate-signing burn are
-in-process only; out-of-band signing bypassing Praesidium cannot be prevented
+itself. The one-time signing authorization is in-process only (a
+serialized verdict never authorizes signing elsewhere); the
+duplicate-signing burn can be shared across processes on one
+host/shared filesystem via the lockfile burn registry
+(`src/shared-registry.mjs`, fail-closed), but multi-host signers
+still need a transactional store behind the same interface.
+Out-of-band signing bypassing Praesidium cannot be prevented
 (no custody). See CLAIMS.md, SECURITY.md and THREAT-MODEL.md.
 
 ## TOP5 upgrade (24 Dec 2026)

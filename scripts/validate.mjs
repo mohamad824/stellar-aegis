@@ -11,8 +11,9 @@ const run = (label, cmd) => {
 };
 const commit = (() => { try { return execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim(); } catch { return 'unknown'; } })();
 const results = [
-  run('JS suite (expect 124 pass / 0 fail / 16 skipped without AEGIS_PG_URL)', 'npm test'),
-  run('Rust kernel (expect 57 pass / 0 fail)', 'cargo test --manifest-path rust/Cargo.toml'),
+  run('Judge path (expect 4/4 PASS: success, duplicate rejected, UNKNOWN investigated, recovery repaired)', 'npm run judge:path'),
+  run('JS suite (expect 344 pass / 0 fail / 18 skipped without AEGIS_PG_URL; PostgreSQL suites run in CI)', 'npm test'),
+  run('Rust kernel (expect 62 pass / 0 fail)', 'cargo test --manifest-path rust/Cargo.toml'),
   run('Evidence verifier on sample bundle', 'node bin/aegis-verify.mjs docs/TESTNET-EVIDENCE-10.json'),
   run('Demo (simulated, nothing signed/submitted)', 'node bin/aegis.mjs demo'),
 ];

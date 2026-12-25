@@ -45,6 +45,10 @@ export { inspectTransaction, transactionFingerprint, preSigningDecision, evaluat
 // P0 authenticated surfaces: Ed25519-signed certificates, approvals,
 // policies (keys held outside the repo; verification pins public keys).
 export { generateOperatorKeyPair, ed25519PublicKeyHex, operatorPrivateKeyFromEnv, signOperatorPayload, verifyOperatorPayload, issueSignedCertificate, verifySignedCertificate, issueApproval, verifyApproval, ApprovalReplayRegistry, signPolicy, verifySignedPolicy, policyDigestOf } from './operator-auth.mjs';
+// Operator key rotation/revocation registry (certificate issuer +
+// evidence authorizer lifecycle; file-backed variant lives in
+// src/operator-key-registry.mjs alongside these).
+export { KEY_ROLES, KEY_REGISTRY_DOMAIN, KEY_POSSESSION_DOMAIN, operatorKeyId, keyPossessionPayload, proveKeyPossession, createOperatorKeyRegistry, registerOperatorKey, rotateOperatorKey, revokeOperatorKey, verifyOperatorKeyRegistry, operatorKeyStatusAt, verifyCertificateWithKeyRegistry, verifyAuthorizerAnchor } from './operator-key-registry.mjs';
 // Persistent Recovery Autopilot + file replay registry live outside
 // this entry (Node fs): src/persistent-recovery.mjs
 //   (PersistentRecoveryAutopilot, FileApprovalReplayRegistry).

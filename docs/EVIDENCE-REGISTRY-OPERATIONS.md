@@ -185,6 +185,18 @@ the TTL window, and include "days until archival" in monitoring.
 
 ## 5. Rotation
 
+Every rotation/revocation below must also be recorded in the
+operator key registry (`src/operator-key-registry.mjs`,
+`test/operator-key-rotation.test.mjs`) in the same ceremony: the
+contract enforces who may append on-chain, but off-chain verifiers
+attribute historical anchors to the authorizer trusted at anchor
+time via `verifyAuthorizerAnchor` against that signed, hash-chained
+registry. The same registry covers Signed Proof Certificate issuer
+keys (`verifyCertificateWithKeyRegistry`). The registry admin key
+needs the same cold custody as the contract admin (§1); no real
+rotation ceremony has been run yet — mechanism and tests are
+operator-run, pilot/reviewer 0.
+
 ### 5.1 Scheduled rotation
 
 - **Authorizer:** rotate at least quarterly, on any operator

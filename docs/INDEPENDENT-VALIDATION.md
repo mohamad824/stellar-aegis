@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: f051500
+commit: 3ebeb92
 timestamp: 2026-12-25T05:03:24Z
 reproduction: npm ci && npm run judge:path && npm test (full: npm run validate)
-result: JS 336 pass / 0 fail / 18 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
+result: JS 344 pass / 0 fail / 18 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
 validation: operator-run
 -->
 
@@ -46,7 +46,7 @@ hardening evidence), [ADVERSARIAL-VALIDATION.md](ADVERSARIAL-VALIDATION.md)
 [../SECURITY.md](../SECURITY.md), [../ARCHITECTURE.md](../ARCHITECTURE.md),
 [../THREAT-MODEL.md](../THREAT-MODEL.md),
 [../TEST-RESULTS.md](../TEST-RESULTS.md) (latest operator-run results
-at `f051500`: JS **336 pass / 0 fail / 18 skipped** locally —
+at the current revision: JS **344 pass / 0 fail / 18 skipped** locally —
 PostgreSQL suites skip without a server and run in CI — Rust 62/62,
 PostgreSQL JS 16/16 + Rust 15/15 against a real server, parity
 10,000 shared vectors plus a 100,000-vector differential run with
@@ -113,9 +113,28 @@ pilot, an audit, or production traffic. JS suite grew 308 → 336
   verdict 13/13, duplicate=0, lostAcked=0. **Limit:** GitHub does not
   guarantee chassis/AZ anti-affinity; this proves the invariants
   across two VMs, not a production deployment.
+- **Operator key rotation/revocation registry**
+  (`src/operator-key-registry.mjs`, +8 regression tests, JS
+  336 → 344): append-only hash-chained event log signed by a pinned
+  registry admin key, covering Signed Proof Certificate issuers
+  (Ed25519 hex) and Evidence Registry authorizers (Stellar G...
+  address). Registration/rotation require proof of possession by
+  the new key; rotation keeps pre-rotation documents valid and
+  refuses post-rotation use of the old key; revocation refuses
+  documents from the compromise window (fully retroactive when the
+  window is unknown); tampered/unpinned registries fail closed.
+  `verifyCertificateWithKeyRegistry` and `verifyAuthorizerAnchor`
+  are the verifier entry points. Limits: document timestamps are
+  issuer-asserted (a compromised key can backdate into its trusted
+  window — revocation bounds exposure, it does not erase it), the
+  registry admin key is the root of trust and needs cold custody,
+  and the registry does not itself call the on-chain
+  `rotate_authorizer` — record that contract call here in the same
+  ceremony. No operator has run a real rotation ceremony yet;
+  this is mechanism + tests, operator-run.
 
-Residual limits, stated plainly: no operator key rotation/revocation
-registry yet; burn registry is one host/shared filesystem;
+Residual limits, stated plainly: burn registry is one host/shared
+filesystem;
 dual-Horizon corroborates indexers, not consensus, and its tests use
 mock sources; benchmark fixtures are synthetic; pilot/reviewer/
 traction remain 0.
@@ -252,8 +271,7 @@ npm ci                        # once, after clone (JS dependencies only)
 npm run judge:path            # 4 stages; exit 0 only if 4/4 PASS
 npm run judge                 # 60-second path; 8 PASS + 1 UNVERIFIED anchor
 
-# --- JavaScript suite (336 pass / 0 fail / 18 skipped locally at
-#     f051500; the 18 PostgreSQL suites skip without a server and
+# --- JavaScript suite (344 pass / 0 fail / 18 skipped locally; the 18 PostgreSQL suites skip without a server and
 #     run in CI — a local skip is not a pass, see notes below) ---
 npm test
 
@@ -307,7 +325,7 @@ shows:
 | Check | Expected |
 |---|---|
 | `npm run judge:path` | 4/4 PASS, exit 0 (offline, local simulation labelled) |
-| `npm test` | 336 pass, 0 fail, 18 skipped locally (PostgreSQL suites; they run in CI) |
+| `npm test` | 344 pass, 0 fail, 18 skipped locally (PostgreSQL suites; they run in CI) |
 | `cargo test` (no features) | 62 pass, 0 fail (incl. parity marker `PARITY VECTORS EXECUTED: 10000 cases`) |
 | `cargo test --features postgres` with `AEGIS_PG_URL` | above + PostgreSQL integration tests pass (Rust 15/15, JS 16/16 in CI), with `PG ... EXECUTED` lines in `--nocapture` output |
 | `cargo fmt --check`, `clippy -D warnings`, `cargo doc` with `RUSTDOCFLAGS=-D warnings` | clean, no output |
@@ -505,6 +523,19 @@ Publish, anywhere public and linkable:
 4. Your verdict in your own words. "Reproduced, claims hold within
    stated limits" and "could not reproduce X" are both successful
    validations of this package's purpose.
+
+Publication checklist (also in
+[REVIEWER-RESULT-TEMPLATE.md](REVIEWER-RESULT-TEMPLATE.md), which is
+the fill-in form for exactly this):
+
+- [ ] Name/handle, date, and relationship to the author disclosed
+      (including any payment, either way)
+- [ ] Exact commit, environment versions, exact commands
+- [ ] Unedited full outputs, failures and skips labelled as such
+- [ ] `validation-report.json` from `npm run validate` attached/linked
+- [ ] §6 expectations marked held / not held, deviations quoted
+- [ ] Additional attacks tried and their outcomes
+- [ ] Verdict in your own words; link sent to the repository
 
 Until such a report exists, the correct summary of Stellar Praesidium
 remains: **operator-verified, pilot 0, no independent reviewer, no
