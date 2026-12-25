@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: dea2816
+commit: e34bf11
 timestamp: 2026-12-25T10:40:00Z
 reproduction: npm run demo:core && npm test
-result: synchronized to anchor dea2816; JS 418 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor e34bf11; JS 421 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -38,7 +38,8 @@ Network Merkle batches (receipt aggregation), Recovery Intelligence
 market-fit 500-seller simulation, pilot/WTP/readiness instruments.
 
 ## C. EXPERIMENTAL (optional adapters, not product identity)
-SDP adapter (schema-verified upstream, NOT deployment-tested),
+SDP adapter (deployment-tested vs real SDP 7.2.0 testnet tenant,
+operator-run local, 25 Dec 2026; not third-party/production),
 x402 adapter (mapping-only), MPP adapter (mapping-only), Soroban
 evidence anchor (testnet), Freighter path (not physical-wallet tested).
 

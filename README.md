@@ -33,10 +33,10 @@ Market fit: [docs/MARKET-FIT.md](docs/MARKET-FIT.md)
 
 <!-- docs-consistency: v1
 status: current
-commit: dea2816
+commit: e34bf11
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor dea2816; JS 418 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor e34bf11; JS 421 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -88,9 +88,14 @@ facilitators — policy-as-code, cross-system idempotency, independent
 reconciliation, verifiable receipts, and an execution authorization
 gate, without recreating bulk processing, RPC, wallet infrastructure,
 submission, or SDP retry/channel-account management. The SDP adapter
-is mapping-and-local-engine, not tested against an actual SDP
-deployment. See [docs/ECOSYSTEM-COMPATIBILITY.md](docs/ECOSYSTEM-COMPATIBILITY.md)
-and `npm run compare:ecosystem`.
+was tested against an actual SDP 7.2.0 deployment on testnet
+(operator-run local, 25 Dec 2026: real disbursement paid, SUCCESS
+at ledger 6434451, smoke mapped 1/1 with Horizon verification; not
+a third-party tenant, not production). See
+[docs/SDP-LIVE-DEPLOYMENT-20261225.md](docs/SDP-LIVE-DEPLOYMENT-20261225.md),
+[docs/ECOSYSTEM-COMPATIBILITY.md](docs/ECOSYSTEM-COMPATIBILITY.md),
+[docs/MODULE-MAP.md](docs/MODULE-MAP.md) (one architecture map),
+[docs/INDEX.md](docs/INDEX.md), and `npm run compare:ecosystem`.
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium
 Demo60: https://mohamad824.github.io/stellar-praesidium/ · Evidence: https://mohamad824.github.io/stellar-praesidium/evidence.html
@@ -120,7 +125,7 @@ Account/Horizon evidence there is labelled **local simulation**
 submitted, or settled on any network); the real testnet
 counterparts (S1, S4/S10, S6/S7, S3) are referenced, not contacted:
 `docs/TESTNET-EVIDENCE-10.json` (a slow Horizon in live paths degrades
-to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 418 pass / 0 fail / 18 skipped
+to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 421 pass / 0 fail / 18 skipped
 (PostgreSQL suites skip locally without a server and run in CI).
 
 `npm run judge` (`scripts/judge-60.mjs`) runs the 9-scenario judge
@@ -374,7 +379,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results: JS suite: 418 pass / 0 fail / 18 skipped
+  Latest operator-run results: JS suite: 421 pass / 0 fail / 18 skipped
   locally (PostgreSQL suites skip without a server; see
   TEST-RESULTS.md), Rust kernel 62/62 (57/57 at `f6191f9` is historical), fmt/clippy clean;
   PostgreSQL
@@ -382,7 +387,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   (TEST-RESULTS.md). Reviewer package ready for an independent
   party — one command after clone + `npm ci`:
   `AEGIS_REVIEWER="<your name/handle>" npm run validate` (expected:
-  judge:path 4/4 PASS, JS suite: 418 pass / 0 fail / 18 skipped,
+  judge:path 4/4 PASS, JS suite: 421 pass / 0 fail / 18 skipped,
   Rust 62 pass / 0 fail, exit 0, `validation-report.json` written);
   fill in docs/REVIEWER-RESULT-TEMPLATE.md and follow its
   publication checklist, pass or fail. Independent reviewer
@@ -396,7 +401,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   batch/webhook mapping, MCP server
   (`bin/aegis-mcp.mjs`). All unsigned handoffs; Praesidium never signs/submits.
 
-Final competition hardening at anchor `dea2816` (operator-run): durable
+Final competition hardening at anchor `e34bf11` (operator-run): durable
 signing authorization registry (above), pilot onboarding with structured
 feedback + operator-reported integration-time measurement (pilot 0, no
 feedback or timing data yet — docs/PILOT-KIT.md), and an MPP/x402 audit
@@ -404,7 +409,7 @@ classifying both adapters mapping-only with fixture E2E composition
 (simulation-only; no facilitator/peer interop claimed). Canonical
 workflow: VALIDATE → AUTHORIZE → EXECUTE (unsigned handoff) →
 MONITOR/RECONCILE → RECOVER → VERIFY. Evidence numbers: JS suite:
-418 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail, Rust↔JS parity
+421 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail, Rust↔JS parity
 10,000 vectors, PostgreSQL races 8/32/100/200 clients in CI.
 
 ## Relation to the two submitted entries

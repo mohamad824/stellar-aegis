@@ -2,16 +2,21 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: b296bb5
+commit: e34bf11
 timestamp: 2026-12-25T10:30:00Z
 reproduction: npm ci && node --test test/ecosystem.test.mjs test/score95-blockers.test.mjs && node scripts/sdp-live-smoke.mjs
-result: SDP adapter field mapping verified against upstream SDP source schema backend@1766011; live smoke NOT RUN against real tenant; pilot 0, independent reviewer 0
+result: SDP adapter tested against actual SDP 7.2.0 testnet deployment 25 Dec 2026 (operator-run local); payment SUCCESS ledger 6434451; smoke mapped 1/1 ledgerVerified 1/1; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
-Status: **optional adapter, mapping-and-local-engine, field mapping
-verified against upstream SDP source schema; NOT tested against an
-actual SDP deployment. No direct-integration claim is made.**
+Status: **optional adapter, mapping-and-local-engine, tested
+against an actual SDP deployment** — SDP 7.2.0 run operator-local
+on testnet 25 Dec 2026 (official image binary extracted without a
+Docker daemon + embedded PostgreSQL; tenant provisioned, real
+disbursement paid 1 XLM, SUCCESS at ledger 6434451, Praesidium
+smoke mapped 1/1 with Horizon ledger verification). Not a
+third-party tenant, not production. Full record:
+[SDP-LIVE-DEPLOYMENT-20261225.md](SDP-LIVE-DEPLOYMENT-20261225.md).
 
 Correction found 25 Dec 2026: the first adapter assumed a flat
 invented shape (`distributionAccount`, `receiver`, asset string)
@@ -37,14 +42,14 @@ SUCCESS with one still requires ledger verification.
 3. `reconcileAndReceipt(instruction, ledgerEvidence)` — independent
    reconciliation plus a verifiable receipt.
 
-## Path to a real deployment test
+## Reproduce against a real deployment
 
-Local SDP deployment assessed 25 Dec 2026: SDP requires Docker
-v20.10+ (or Kubernetes/Helm) and 4GB+ RAM; the current VM has
-neither Docker/Go nor the free RAM, so no local deployment was
-faked. On any suitable host: run SDP's testnet setup wizard
-(`make setup` in the SDP backend repo), create a tenant and a
-disbursement, then:
+SDP's documented path is Docker v20.10+ (or Kubernetes/Helm) and
+4GB+ RAM. The 25 Dec 2026 run used a lighter feasible path on a
+VM without Docker/Go: official image layers extracted via the
+registry API, static binary run directly, embedded PostgreSQL —
+see the deployment record above. On any SDP tenant (yours or a
+partner's), with a read token:
 
 ```
 SDP_BASE_URL=https://your-sdp.example SDP_API_TOKEN=... \
@@ -52,8 +57,8 @@ SDP_BASE_URL=https://your-sdp.example SDP_API_TOKEN=... \
 ```
 
 The smoke is read-only (lists payments, maps them through the
-adapter) and exits 2 NOT RUN without `SDP_BASE_URL`. Only a green
-run against a real tenant upgrades the label above.
+adapter, verifies every SDP SUCCESS hash against Horizon) and
+exits 2 NOT RUN without `SDP_BASE_URL`.
 
 SDP internals are not modified. SDP keeps disbursement creation,
 channel accounts, retry, and submission.

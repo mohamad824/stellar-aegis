@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: dea2816
+commit: e34bf11
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && ./verify.sh && npm test
-result: synchronized to anchor dea2816; JS 418 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, BUIDL not submitted
+result: synchronized to anchor e34bf11; JS 421 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, BUIDL not submitted
 validation: operator-run
 -->
 
@@ -19,14 +19,14 @@ Before (22952bd): closed loop, Rust kernel, RIVF verifier, live testnet
 demo, operator-100 evidence — but no operator CSV import, no signed
 webhook delivery, no MPP adapter, competitive analysis was 8 lines, and
 the five differentiators were not stated in one judge-readable report.
-After (through anchor `dea2816`): `src/operator.mjs` (RFC4180 CSV,
+After (through anchor `e34bf11`): `src/operator.mjs` (RFC4180 CSV,
 explainable SAFE/WARNING/BLOCKED/UNVERIFIED batch risk, HMAC webhooks
 with replay window and bounded retry, 100-row sample), operator CSV
 journey CLI, durable signing authorization registry, pilot feedback +
 operator-reported integration-time kit (pilot 0, no data yet), and an
 MPP/x402 audit classifying both adapters mapping-only (fixture E2E
 simulation-only; no wire protocol, facilitator client, or peer
-interop), this report set. JS suite: 418 pass / 0 fail / 18 skipped
+interop), this report set. JS suite: 421 pass / 0 fail / 18 skipped
 (PostgreSQL in CI); Rust 62 pass / 0 fail.
 
 ## Five differentiators (shipped, evidence-linked)
