@@ -1,10 +1,19 @@
 # Demo — Stellar Praesidium
 
+<!-- docs-consistency: v1
+status: current
+commit: 4fbcdfa
+timestamp: 2026-12-25T05:27:51Z
+reproduction: npm run judge:path && npm run demo && node scripts/docs-consistency.mjs
+result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+validation: operator-run
+-->
+
 **Secure Every Payment. Recover Every Failure.**
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
-JS suite: 336 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+JS suite: 344 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 
 Judge one-pager: [`docs/JUDGE-BRIEFING.md`](docs/JUDGE-BRIEFING.md).
 Video held by Zul; everything below is runnable without it.

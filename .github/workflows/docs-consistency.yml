@@ -13,13 +13,20 @@ jobs:
         with:
           persist-credentials: false
           # Full history: the gate checks each report's commit is an
-          # ancestor of HEAD, which a shallow clone cannot prove.
+          # ancestor of HEAD and derives the anchor (latest product
+          # commit) the living sync docs must cite; a shallow clone
+          # can prove neither and the gate fails closed.
           fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '22.13.0'
+      - name: Full history present (anchor derivation needs it)
+        run: test "$(git rev-parse --is-shallow-repository)" = "false"
       # No npm ci: the gate and its tests use only the Node stdlib.
-      - name: Gate unit tests (fixtures)
+      - name: Gate unit tests (fixtures, incl. stale-sync class)
         run: node --test test/docs-consistency.test.mjs
-      - name: Documentation Consistency Gate
+      # Includes the living sync set: header commit must equal the
+      # anchor product commit, JS counts must equal the canonical
+      # count, burn claim must be cross-process one-host form.
+      - name: Documentation Consistency Gate (incl. living sync set)
         run: node scripts/docs-consistency.mjs

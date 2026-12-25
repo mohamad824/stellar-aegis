@@ -2,8 +2,8 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 3ebeb92
-timestamp: 2026-12-25T05:03:24Z
+commit: 4fbcdfa
+timestamp: 2026-12-25T05:27:51Z
 reproduction: npm ci && npm run judge:path && npm test (full: npm run validate)
 result: JS 344 pass / 0 fail / 18 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
 validation: operator-run
@@ -66,8 +66,9 @@ uncertain is never confirmed (`src/engines/submission-state.mjs`,
 **Security boundary — read this before trusting the gate.** The
 one-time signing authorization is **in-process only**: it binds one
 validated envelope inside the process that ran the gate, and the
-shared signing-burn registry extends duplicate-signing refusal across
-processes on one host/shared filesystem. The human operator and
+shared signing-burn registry extends duplicate-signing refusal
+cross-process on one host/shared filesystem — one host only, not
+multi-host. The human operator and
 their signer live **outside Praesidium** and are not controlled by
 this application: an operator who signs a DRAFT, signs out-of-band,
 or reissues manually bypasses every control here. Praesidium's duty

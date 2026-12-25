@@ -1,5 +1,14 @@
 # STELLAR PRAESIDIUM
 
+<!-- docs-consistency: v1
+status: current
+commit: 4fbcdfa
+timestamp: 2026-12-25T05:27:51Z
+reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
+result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+validation: operator-run
+-->
+
 **Payment Assurance Infrastructure**
 
 **Secure Every Payment. Recover Every Failure.**
@@ -62,7 +71,7 @@ Account/Horizon evidence there is labelled **local simulation**
 submitted, or settled on any network); the real testnet
 counterparts (S1, S4/S10, S6/S7, S3) are referenced, not contacted:
 `docs/TESTNET-EVIDENCE-10.json` (a slow Horizon in live paths degrades
-to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 336 pass / 0 fail / 18 skipped
+to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 344 pass / 0 fail / 18 skipped
 (PostgreSQL suites skip locally without a server and run in CI).
 
 `npm run judge` (`scripts/judge-60.mjs`) runs the 9-scenario judge
@@ -264,9 +273,9 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results: JS suite: 336 pass / 0 fail / 18 skipped
+  Latest operator-run results: JS suite: 344 pass / 0 fail / 18 skipped
   locally (PostgreSQL suites skip without a server; see
-  TEST-RESULTS.md), Rust kernel 58/58 (57/57 at `f6191f9`), fmt/clippy clean;
+  TEST-RESULTS.md), Rust kernel 62/62 (57/57 at `f6191f9` is historical), fmt/clippy clean;
   PostgreSQL
   suites (JS 16/16 + Rust 15/15) run in CI against a real server
   (TEST-RESULTS.md). One-command reproduction: `npm run validate`.
@@ -295,10 +304,11 @@ simulation on one server, not production multi-server deployment.
 Praesidium Execute is unsigned handoff only — Praesidium does not execute payments
 itself. The one-time signing authorization is in-process only (a
 serialized verdict never authorizes signing elsewhere); the
-duplicate-signing burn can be shared across processes on one
+duplicate-signing burn is shared cross-process on one
 host/shared filesystem via the lockfile burn registry
-(`src/shared-registry.mjs`, fail-closed), but multi-host signers
-still need a transactional store behind the same interface.
+(`src/shared-registry.mjs`, fail-closed) when that registry is
+supplied; it is not multi-host — multi-host signers still need a
+transactional store behind the same interface.
 Out-of-band signing bypassing Praesidium cannot be prevented
 (no custody). See CLAIMS.md, SECURITY.md and THREAT-MODEL.md.
 

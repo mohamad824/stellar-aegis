@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 3ebeb92
-timestamp: 2026-12-25T05:13:09Z
+commit: 4fbcdfa
+timestamp: 2026-12-25T05:27:51Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
-result: operator key rotation/revocation registry on top of 3ebeb92; JS 344 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
+result: synchronized to anchor 4fbcdfa (operator key rotation/revocation registry + reviewer package); JS 344 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -19,7 +19,7 @@ One-command reproduction: `npm run validate` (see
 
 ## Operator key rotation/revocation + reviewer package — 25 Dec 2026 (current)
 
-JS suite: **344 pass / 0 fail / 18 skipped** (was 336/0/18 at
+JS suite: 344 pass / 0 fail / 18 skipped (was 336/0/18 at
 `3ebeb92`; +8 regression tests in
 `test/operator-key-rotation.test.mjs`, all passing). New
 `src/operator-key-registry.mjs`: append-only hash-chained registry

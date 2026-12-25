@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkReport, parseHeader, runGate } from '../scripts/docs-consistency.mjs';
+import { ROOT_REPORTS, checkReport, checkSyncDoc, isAnchorPath, parseHeader, runGate } from '../scripts/docs-consistency.mjs';
 
 const NOW = new Date('2026-12-25T12:00:00Z');
 
@@ -19,17 +19,39 @@ function fixtureRepo(t) {
   git('config', 'user.email', 'fixture@example.invalid');
   git('config', 'user.name', 'fixture');
   mkdirSync(join(root, 'docs'));
-  writeFileSync(join(root, 'seed.txt'), 'seed\n');
+  mkdirSync(join(root, 'src'));
+  mkdirSync(join(root, 'scripts'));
+  writeFileSync(join(root, 'src', 'seed.mjs'), 'export {};\n');
+  writeFileSync(join(root, 'scripts', 'validate.mjs'),
+    "// expect 10 pass / 0 fail\n");
   git('add', '.');
-  git('commit', '-qm', 'seed');
+  // Anchor product commit: states the canonical JS count.
+  git('commit', '-qm', 'seed product (JS 10)');
   const sha = git('rev-parse', 'HEAD');
   // Root reports the gate always expects; give them valid headers.
-  for (const name of ['ARCHITECTURE-REVIEW.md', 'AUDIT-BASELINE.md',
-    'COMPETITIVE-ADVANTAGE.md', 'COMPETITIVE-ANALYSIS.md',
-    'SECURITY-GAP-ANALYSIS.md', 'TOP-5-READINESS-REPORT.md',
-    'TEST-RESULTS.md']) {
+  for (const name of ROOT_REPORTS) {
     writeFileSync(join(root, name), header({ commit: sha }));
   }
+  // Living sync docs must cite the anchor, state the canonical
+  // count, keep pilot/reviewer limits, and (where they claim it)
+  // state the cross-process one-host burn registry form.
+  const burn = 'Duplicate-signing burn shared cross-process on one host / shared filesystem via the locked file registry; signing authorization remains in-process; not multi-host. Pilot 0, no independent reviewer.';
+  const syncBody = (extra = '') => header({
+    commit: sha, result: 'JS 10 pass / 0 fail / 0 skipped; pilot 0, independent reviewer 0',
+  }) + `JS suite: 10 pass / 0 fail / 0 skipped. Pilot 0, no independent reviewer. ${extra}\n`;
+  for (const name of ['TEST-RESULTS.md', 'DEMO.md']) {
+    writeFileSync(join(root, name), syncBody());
+  }
+  for (const name of ['SECURITY.md', 'CLAIMS.md', 'README.md']) {
+    writeFileSync(join(root, name), syncBody(burn));
+  }
+  writeFileSync(join(root, 'docs', 'INDEPENDENT-VALIDATION.md'), syncBody(burn));
+  writeFileSync(join(root, 'docs', 'JUDGE-BRIEFING.md'), syncBody());
+  writeFileSync(join(root, 'docs', 'INDEPENDENT-VALIDATION.json'), JSON.stringify({
+    testResults: { finalCommit: sha.slice(0, 7),
+      suites: [{ name: 'js-all', passed: 10 }] },
+    limits: [burn],
+  }));
   return { root, sha };
 }
 
@@ -93,6 +115,39 @@ test('historical report is exempt from age but needs a reason', (t) => {
 });
 
 test('commit that is not an ancestor of HEAD is rejected', (t) => {
+  // Living-sync stale class (25 Dec 2026): header cites an older
+  // ancestor while the body claims newer results, count drifted,
+  // burn claim foregrounded as in-process. Ancestor-only checks
+  // passed this; sync checks must not.
+  const anchor = { sha: '4fbcdfab2c9649a2c89543bb2fa0021a38d25408', subject: 'product (JS 344)' };
+  const stale = checkSyncDoc(
+    { file: 'CLAIMS.md', countScope: 'all', burn: true },
+    header({ commit: '3ebeb92', result: 'JS 336 pass / 0 fail; pilot 0, reviewer 0' })
+      + 'JS suite: 336 pass / 0 fail / 18 skipped. Pilot 0, no independent reviewer. '
+      + 'The duplicate-signing burn is in-process by default.\n',
+    { anchor, canonical: 344 });
+  assert.match(stale.join(' '), /stale sync metadata: header commit 3ebeb92 != anchor 4fbcdfa/);
+  assert.match(stale.join(' '), /header result JS 336 pass != canonical JS 344/);
+  assert.match(stale.join(' '), /stale JS headline/);
+  assert.match(stale.join(' '), /stale burn claim/);
+  const fresh = checkSyncDoc(
+    { file: 'CLAIMS.md', countScope: 'all', burn: true },
+    header({ commit: '4fbcdfa', result: 'JS 344 pass / 0 fail; pilot 0, reviewer 0' })
+      + 'JS suite: 344 pass / 0 fail / 18 skipped. Pilot 0, no independent reviewer. '
+      + 'Duplicate-signing burn shared cross-process on one host / shared filesystem '
+      + 'via the locked file registry; signing authorization remains in-process; not multi-host.\n',
+    { anchor, canonical: 344 });
+  assert.deepEqual(fresh, []);
+  // Docs-only and gate-tooling commits do not move the anchor;
+  // product paths do. This is what lets a docs sync commit citing
+  // the previous product commit stay green after HEAD moves.
+  assert.equal(isAnchorPath('TEST-RESULTS.md'), false);
+  assert.equal(isAnchorPath('docs/INDEPENDENT-VALIDATION.md'), false);
+  assert.equal(isAnchorPath('scripts/docs-consistency.mjs'), false);
+  assert.equal(isAnchorPath('test/docs-consistency.test.mjs'), false);
+  assert.equal(isAnchorPath('src/operator-key-registry.mjs'), true);
+  assert.equal(isAnchorPath('test/operator-key-rotation.test.mjs'), true);
+  assert.equal(isAnchorPath('scripts/validate.mjs'), true);
   const { summary, results } = gate(t, {
     'BOGUS-REPORT.md': header({ commit: 'deadbee' }),
   });
@@ -125,9 +180,9 @@ test('report-like document may not dodge with n/a; reference doc may', (t) => {
 
 test('exemption list entry is validated like a header', (t) => {
   const { root, sha } = fixtureRepo(t);
-  writeFileSync(join(root, 'TEST-RESULTS.md'), '# Test results\n\nNo header.\n');
+  writeFileSync(join(root, 'ARCHITECTURE-REVIEW.md'), '# Review\n\nNo header.\n');
   const exemptions = {
-    'TEST-RESULTS.md': {
+    'ARCHITECTURE-REVIEW.md': {
       status: 'historical', commit: sha, timestamp: '2020-01-01',
       reproduction: 'npm test', result: '10 pass / 0 fail',
       validation: 'operator-run',
@@ -135,10 +190,10 @@ test('exemption list entry is validated like a header', (t) => {
     },
   };
   const ok = runGate({ root, now: NOW, exemptions });
-  assert.equal(ok.results.find((r) => r.file === 'TEST-RESULTS.md').outcome, 'exempt');
-  exemptions['TEST-RESULTS.md'].commit = 'deadbee';
+  assert.equal(ok.results.find((r) => r.file === 'ARCHITECTURE-REVIEW.md').outcome, 'exempt');
+  exemptions['ARCHITECTURE-REVIEW.md'].commit = 'deadbee';
   const bad = runGate({ root, now: NOW, exemptions });
-  assert.equal(bad.results.find((r) => r.file === 'TEST-RESULTS.md').outcome, 'fail');
+  assert.equal(bad.results.find((r) => r.file === 'ARCHITECTURE-REVIEW.md').outcome, 'fail');
 });
 
 test('parseHeader rejects unknown/duplicate fields; checkReport rejects bad enums', () => {

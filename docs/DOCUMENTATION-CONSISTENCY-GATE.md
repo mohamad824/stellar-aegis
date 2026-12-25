@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 958609f
-timestamp: 2026-12-25
+commit: 4fbcdfa
+timestamp: 2026-12-25T05:27:51Z
 reproduction: node scripts/docs-consistency.mjs && node --test test/docs-consistency.test.mjs
-result: gate results recorded below at introduction; CI re-runs on every push/PR
+result: living sync set enforced against anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -20,10 +20,14 @@ Scope: every `docs/*.md` plus the root report list in
 `scripts/docs-consistency.mjs` (`ARCHITECTURE-REVIEW.md`,
 `AUDIT-BASELINE.md`, `COMPETITIVE-ADVANTAGE.md`,
 `COMPETITIVE-ANALYSIS.md`, `SECURITY-GAP-ANALYSIS.md`,
-`TOP-5-READINESS-REPORT.md`, `TEST-RESULTS.md`). Living root
-reference files (README, CLAIMS, ARCHITECTURE, SECURITY,
-THREAT-MODEL, DEMO, DEPLOYMENT, LIMITATIONS) are out of scope: they
-are not run reports and carry their own currency discipline.
+`TOP-5-READINESS-REPORT.md`, `TEST-RESULTS.md`, and the living
+sync set below: `SECURITY.md`, `CLAIMS.md`, `README.md`,
+`DEMO.md`). Other living root reference files (ARCHITECTURE,
+THREAT-MODEL, DEPLOYMENT, LIMITATIONS) remain out of scope: they
+are not run reports and state no current test count. (SECURITY/
+CLAIMS/README/DEMO were out of scope at introduction; that is
+exactly how they drifted a stage behind while the gate stayed
+green — see "Living sync set".)
 
 Each in-scope file must carry, within its first 80 lines:
 
@@ -80,6 +84,75 @@ The gate exits 1 when any in-scope report:
 
 `historical` reports are exempt from rule 3 only. Their commit is
 still ancestry-checked: dated evidence is kept, bogus evidence is not.
+
+## Living sync set (anti-stale, added 25 Dec 2026)
+
+The ancestor rule above was not enough. At `4fbcdfa` the
+TEST-RESULTS and INDEPENDENT-VALIDATION headers still cited
+`3ebeb92` while their bodies claimed that commit's JS 344
+results, SECURITY/CLAIMS still described `2c23fd5` / JS 336, the
+CLAIMS burn claim foregrounded "in-process by default", and this
+gate was green: a cited ancestor is not necessarily the latest
+content commit, and stated counts were never compared.
+
+The living sync set (`SYNC_DOCS` in the script: TEST-RESULTS,
+docs/INDEPENDENT-VALIDATION, SECURITY, CLAIMS, README, DEMO,
+docs/JUDGE-BRIEFING, plus the machine-readable
+docs/INDEPENDENT-VALIDATION.json) must now describe the
+**anchor**: the newest commit reachable from HEAD that touches
+product paths (`src/`, `rust/`, `contracts/`, `bin/`, `demo/`,
+`ts/`, `types/`, `test/` except this gate's fixture test,
+`scripts/` except this gate, `package*.json`, the demo HTML
+pages). Documentation-only commits and gate-tooling commits
+(this script, its fixture test, its workflow) do not move the
+anchor. That asymmetry is the design: a docs-sync commit citing
+the previous product commit stays valid after it lands and HEAD
+moves past it, so the rule is satisfiable; the next product
+commit moves the anchor and turns the gate red until a follow-up
+sync commit re-cites it. A product commit cannot self-certify
+in its own diff — docs in that diff citing its parent while
+claiming its results are precisely the stale state rejected
+here. Product first, docs sync second.
+
+Checked per sync doc: header `status: current` and
+`commit: <anchor>`; any body "synchronized … to `<sha>`" names
+the anchor; the JS pass count equals the canonical count, taken
+from the anchor subject `(JS N)` and/or the expected count in
+`scripts/validate.mjs` (both present must agree, neither present
+fails closed); header result and current headline(s) state that
+count (TEST-RESULTS/INDEPENDENT-VALIDATION: first headline only,
+later sections are dated history and are not rewritten; the
+other sync docs: every JS headline); the JSON companion agrees
+on `finalCommit` and `js-all` passed. Burn claims must state the
+shipped form — duplicate-signing burn shared cross-process on
+one host / shared filesystem via the locked file registry when
+supplied, not multi-host, signing authorization itself
+in-process — and stale foregrounding ("burn is in-process by
+default" as the headline claim) is rejected. Pilot 0 and no
+independent reviewer must remain stated. Dated historical
+reports and hash-chained evidence are untouched by these rules;
+stage reports (P0/P1/P2) keep citing their stage commits.
+
+Known limit, stated plainly: the canonical count is an author
+assertion tied to the anchor (subject/validate expectation),
+cross-checked for agreement across every living surface; the
+gate does not re-run the suite to recount it (CI's test job
+does run the suite). Changing this gate's fixture-test *count*
+changes the suite count and must be treated as a product change
+(new anchor subject + docs sync); the anchor exclusion for the
+fixture test covers assert-level edits only.
+
+Verified at introduction of the sync rules (25 Dec 2026,
+anchor `4fbcdfa`, JS 344): the strengthened gate **failed** on
+the pre-sync tree (`checked=76 passed=19 exempt=49 failed=8` —
+TEST-RESULTS/INDEPENDENT-VALIDATION/JUDGE-BRIEFING header
+`3ebeb92`/`badabf6` != anchor, SECURITY/CLAIMS/README/DEMO
+headerless with JS 336 headlines and stale burn/status lines,
+JSON `finalCommit f051500` / passed 336), and passes after the
+sync commit that cites `4fbcdfa`. Fixture tests cover the stale
+class directly (old-ancestor header + drifted count + stale
+burn phrasing rejected; anchor-citing form accepted) inside the
+existing 8 test cases, so the suite count itself stays 344.
 
 ## Historical exemption list
 

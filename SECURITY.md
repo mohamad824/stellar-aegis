@@ -1,5 +1,14 @@
 # Security — Stellar Praesidium
 
+<!-- docs-consistency: v1
+status: current
+commit: 4fbcdfa
+timestamp: 2026-12-25T05:27:51Z
+reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
+result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
+validation: operator-run
+-->
+
 **Payment Assurance Infrastructure — Secure Every Payment. Recover Every Failure.**
 
 GateCheck + SettleBack = Stellar Praesidium. Praesidium Validate (GateCheck
@@ -7,7 +16,7 @@ engine) → Praesidium Execute (unsigned handoff) → Praesidium Recover
 (SettleBack engine) → Praesidium Verify (cryptographic evidence).
 
 Status, stated plainly (synchronized 25 Dec 2026 to commit
-`2c23fd5`): **no security audit, no independent reviewer, no
+`4fbcdfa`): **no security audit, no independent reviewer, no
 independent validation, customer pilot 0, traction 0, not
 production-ready.** Current tested surfaces include the P0
 authenticated surfaces (Ed25519-signed proof certificates,
@@ -15,11 +24,15 @@ authenticated approval/policy, persistent recovery autopilot), the
 P1 surfaces (dual-Horizon corroboration, shared signing-burn
 registry, REST tenant isolation, Idempotency-Key enforcement), the
 P2 critical-path benchmarks and 60-second demo flow (operator-run,
-synthetic fixtures — not a production SLO), and one physical
-two-VM chaos PASS (run 51722520659, limits below). Clean-clone
-validation at `2c23fd5` is operator-run: JS 336 pass / 0 fail /
-18 skipped, Rust 62/0, judge:path 4/4, judge 8 PASS /
-1 UNVERIFIED / 0 FAIL, all exit 0 (TEST-RESULTS.md). This document describes the security design and its
+synthetic fixtures — not a production SLO), the operator key
+rotation/revocation registry (`src/operator-key-registry.mjs`,
+append-only hash-chained, pinned admin key; no real rotation
+ceremony run yet), and one physical two-VM chaos PASS
+(run 51722520659, limits below). Current anchor `4fbcdfa`
+operator-run: JS suite: 344 pass / 0 fail / 18 skipped,
+Rust 62/0, judge:path 4/4, judge 8 PASS / 1 UNVERIFIED / 0 FAIL
+(TEST-RESULTS.md; the earlier clean-clone run at `2c23fd5` was
+336/0/18 and is recorded there as history). This document describes the security design and its
 tested controls so a reviewer can attack it; it is not an audit
 result. See [CLAIMS.md](CLAIMS.md) for every claim mapped to evidence
 and its limit, [THREAT-MODEL.md](THREAT-MODEL.md) for adversaries and
@@ -112,13 +125,14 @@ Honest limits (signing boundary): the one-time **authorization** is
 in-process only — object identity in the gate's process; a signer in
 another process must re-run the gate there, and a serialized verdict
 never authorizes signing anywhere. The envelope **burn** is
-in-process by default; with the P1 shared registry
-(`src/shared-registry.mjs`, `FileSigningBurnRegistry`) the burn is
-recorded under a cross-process file lock on one host / shared
-filesystem (atomic O_EXCL + rename, not NFS) before the wallet call,
-so a second process on that host refuses the same envelope, and a
-registry conflict or failure refuses signing (fail closed). It is
-not a multi-host registry — multi-host needs a transactional store
+shared cross-process on one host / shared filesystem when the P1
+shared registry (`src/shared-registry.mjs`,
+`FileSigningBurnRegistry`) is supplied: the burn is recorded under
+a cross-process file lock (atomic O_EXCL + rename, not NFS) before
+the wallet call, so a second process on that host refuses the same
+envelope, and a registry conflict or failure refuses signing
+(fail closed). Without a supplied registry the burn scope is the
+single process. It is not a multi-host registry — multi-host needs a transactional store
 behind the same interface. Neither mechanism can stop an operator
 who signs the same envelope directly in a wallet, bypassing
 Praesidium entirely. Stellar sequence numbers make

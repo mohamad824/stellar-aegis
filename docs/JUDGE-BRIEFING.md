@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: badabf6
-timestamp: 2026-12-25T03:19:24Z
+commit: 4fbcdfa
+timestamp: 2026-12-25T05:27:51Z
 reproduction: npm run judge:path (plus paths in body)
-result: n/a — living one-page briefing, no measured result claimed here
+result: synchronized to anchor 4fbcdfa; JS 344 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -17,7 +17,7 @@ keys, never signs, never submits, never custodies.**
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
-JS suite: 336 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+JS suite: 344 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 
 ## Run this first (< 3 minutes)
 

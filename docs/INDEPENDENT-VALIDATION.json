@@ -18,7 +18,7 @@
     "test/signing-and-recovery-states.test.mjs"
    ],
    "id": "execute-handoff",
-   "limit": "Unsigned handoff only; Praesidium never signs/submits/holds keys; authorization in-process"
+   "limit": "Unsigned handoff only; Praesidium never signs/submits/holds keys; signing authorization in-process; duplicate-signing burn shared cross-process on one host/shared filesystem via the locked file registry when supplied, not multi-host"
   },
   {
    "claim": "Per-operation diagnosis + staged repair verification + explicit submission states + one-to-one reconciliation",
@@ -168,7 +168,7 @@
    "src/integrations.mjs"
   ],
   "limits": [
-   "authorization/burn registry is in-process; a signer in another process must re-run the gate there",
+   "signing authorization is in-process (a signer in another process must re-run the gate there); duplicate-signing burn is shared cross-process on one host/shared filesystem via the locked file registry when supplied, not multi-host",
    "out-of-band signing bypassing Praesidium cannot be prevented (no custody); on-chain sequence consumption is the backstop",
    "Rust kernel does not parse XDR; XDR byte binding is JS transport verification \u2014 do not sign on a kernel verdict alone"
   ],
@@ -178,8 +178,8 @@
  },
  "testResults": {
   "ciMainRun": "https://github.com/mohamad824/stellar-praesidium/actions/runs/51727036204",
-  "finalCommit": "f051500",
-  "historicalStages": "JS123/Rust57 at f6191f9; JS251 at independent adversarial; JS308 pre-P0; JS318 P0; JS333 P1; JS336 P2 f051500",
+  "finalCommit": "4fbcdfa",
+  "historicalStages": "JS123/Rust57 at f6191f9; JS251 at independent adversarial; JS308 pre-P0; JS318 P0; JS333 P1; JS336 P2 f051500; JS344 at anchor 4fbcdfa",
   "independentValidation": false,
   "operatorRun": true,
   "runAt": "2026-12-25",
@@ -189,7 +189,7 @@
     "failed": 0,
     "name": "js-all",
     "note": "18 PostgreSQL tests skip without a server locally; run in CI",
-    "passed": 336,
+    "passed": 344,
     "skipped": 18
    },
    {
