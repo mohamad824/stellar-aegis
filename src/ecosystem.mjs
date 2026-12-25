@@ -8,11 +8,12 @@
 // verifiable receipts, an execution authorization gate, and external
 // infrastructure adapters (SDP-shaped events included).
 //
-// Honest boundary: the SDP adapter below maps SDP-shaped payment
-// instructions/events into Praesidium engines. It has NOT been tested
-// against an actual SDP deployment, so no direct-integration claim is
-// made. Comparative results are labelled simulation of a
-// submission-only baseline model, not measurements of SDP itself.
+// Honest boundary: the SDP adapter maps real SDP payment JSON into
+// Praesidium engines and was exercised against an operator-run local
+// SDP 7.2.0 testnet deployment (docs/SDP-LIVE-DEPLOYMENT-20261225.md);
+// that is not a third-party tenant or production integration claim.
+// Comparative results are labelled simulation of a submission-only
+// baseline model, not measurements of SDP itself.
 import { canonicalJson } from './chain.mjs';
 import { sha256Hex } from './sha256.mjs';
 import { DuplicateGuard, payoutDigest } from './engines/guard.mjs';
@@ -31,15 +32,19 @@ export const ECOSYSTEM_POSITIONING = Object.freeze({
 const digest = (domain, value) =>
   sha256Hex(`stellar-praesidium/${domain}/v1\n` + canonicalJson(value));
 const isStr = v => typeof v === 'string' && v.length > 0;
-const amountOk = v => /^\d+(\.\d{1,7})?$/.test(String(v ?? ''))
-  && Number(v) > 0;
-// Exact stroops for comparisons; null when unparsable (fail closed).
+// Stellar amounts are int64 stroops; anything above the int64 max
+// can never settle and must fail closed here, not only under a
+// policy cap (differential-verification finding, 26 Dec 2026).
+export const MAX_STROOPS = 9223372036854775807n;
 export function stroopsOf(amount) {
   const s = String(amount ?? '');
   if (!/^\d+(\.\d{1,7})?$/.test(s)) return null;
   const [whole, frac = ''] = s.split('.');
-  return BigInt(whole) * 10_000_000n + BigInt((frac + '0000000').slice(0, 7));
+  const stroops = BigInt(whole) * 10_000_000n
+    + BigInt((frac + '0000000').slice(0, 7));
+  return stroops > MAX_STROOPS ? null : stroops;
 }
+const amountOk = v => { const s = stroopsOf(v); return s != null && s > 0n; };
 
 // ---------------------------------------------------------------------
 // Payment instruction identity. A duplicate *business instruction*

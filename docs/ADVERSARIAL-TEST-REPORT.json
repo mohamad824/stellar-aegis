@@ -1,0 +1,454 @@
+{
+  "kind": "stellar-praesidium/adversarial-exceptional/v1",
+  "label": "LOCAL INTEGRATION/SIMULATION (real production engines on this host; fixture Horizon evidence where labelled SIMULATION; nothing signed, submitted, or settled; no testnet/production claim)",
+  "ok": true,
+  "classes": [
+    {
+      "id": "duplicate-payment",
+      "name": "Duplicate payment",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "first reservation succeeds",
+          "pass": true
+        },
+        {
+          "name": "identical replay blocked",
+          "pass": true
+        },
+        {
+          "name": "replay after verified settlement still blocked",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "replayOutcome": "duplicate_instruction"
+      }
+    },
+    {
+      "id": "authorization-replay",
+      "name": "Authorization replay",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "gate authorization consumes once",
+          "pass": true
+        },
+        {
+          "name": "gate replay refused",
+          "pass": true
+        },
+        {
+          "name": "signed approval verifies once",
+          "pass": true
+        },
+        {
+          "name": "signed approval replay refused",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "gateReplay": "replay_or_unknown",
+        "approvalReplay": "APPROVAL_REPLAYED"
+      }
+    },
+    {
+      "id": "expired-authorization",
+      "name": "Expired authorization",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "gate refuses after expiry",
+          "pass": true
+        },
+        {
+          "name": "signed approval refuses after expiry",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "gate": "expired",
+        "approval": "APPROVAL_EXPIRED"
+      }
+    },
+    {
+      "id": "xdr-tx-substitution",
+      "name": "XDR / transaction substitution (fingerprint mismatch)",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "assurance flags XDR hash mismatch as WILL_FAIL",
+          "pass": true
+        },
+        {
+          "name": "authorization bound to original fingerprint refuses swapped tx",
+          "pass": true
+        },
+        {
+          "name": "plan digest changes when envelope bytes change",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "verdict": "WILL_FAIL",
+        "consume": "binding_mismatch"
+      }
+    },
+    {
+      "id": "destination-substitution",
+      "name": "Destination substitution",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "settlement to attacker destination refused",
+          "pass": true
+        },
+        {
+          "name": "reservation untouched after refused settlement",
+          "pass": true
+        },
+        {
+          "name": "reconciliation names INCORRECT_DESTINATION",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "settleOutcome": "no_matching_operation",
+        "reconcile": "INCORRECT_DESTINATION"
+      }
+    },
+    {
+      "id": "asset-substitution",
+      "name": "Asset substitution",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "settlement in substituted asset refused",
+          "pass": true
+        },
+        {
+          "name": "reconciliation names INCORRECT_ASSET",
+          "pass": true
+        },
+        {
+          "name": "look-alike issuer asset is RISKY, never GO",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "settleOutcome": "no_matching_operation",
+        "reconcile": "INCORRECT_ASSET",
+        "lookAlike": "RISKY"
+      }
+    },
+    {
+      "id": "amount-manipulation",
+      "name": "Amount manipulation",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "inflated-amount settlement refused",
+          "pass": true
+        },
+        {
+          "name": "one-stroop-off settlement refused (stroop-exact)",
+          "pass": true
+        },
+        {
+          "name": "reconciliation names INCORRECT_AMOUNT",
+          "pass": true
+        },
+        {
+          "name": "policy denies amount above cap",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "inflated": "no_matching_operation",
+        "oneStroop": "no_matching_operation",
+        "reconcile": "INCORRECT_AMOUNT"
+      }
+    },
+    {
+      "id": "concurrent-consumption",
+      "name": "Concurrent authorization consumption (race)",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "exactly 1 of 64 concurrent consumes wins",
+          "pass": true
+        },
+        {
+          "name": "exactly 1 of 64 concurrent reservations wins",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "consumeWinners": 1,
+        "reserveWinners": 1,
+        "note": "single-process race; cross-process arbiter is the store unique constraint / file lock"
+      }
+    },
+    {
+      "id": "store-interruption",
+      "name": "Database/store interruption (fail-closed)",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "store throw reserves nothing, fails closed",
+          "pass": true
+        },
+        {
+          "name": "malformed binding refused fail-closed",
+          "pass": true
+        },
+        {
+          "name": "store without atomic settleVerified cannot settle",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "outcome": "store_unavailable"
+      }
+    },
+    {
+      "id": "crash-restart-recovery",
+      "name": "Crash during reservation + recovery after restart",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "reservation made before crash",
+          "pass": true
+        },
+        {
+          "name": "duplicate still blocked after restart",
+          "pass": true
+        },
+        {
+          "name": "reservation recovered from persistent store",
+          "pass": true
+        },
+        {
+          "name": "verified settlement applies after restart",
+          "pass": true
+        },
+        {
+          "name": "settled record still blocks after second restart",
+          "pass": true
+        },
+        {
+          "name": "settled record can never be released",
+          "pass": true
+        },
+        {
+          "name": "approval nonce burn survives restart",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "settleOutcome": "settled",
+        "store": "single-host JSON file store in temp dir"
+      }
+    },
+    {
+      "id": "horizon-evidence-conflict",
+      "name": "Malicious/inconsistent Horizon evidence",
+      "label": "SIMULATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "conflicting sources -> UNKNOWN/UNVERIFIED, no winner picked",
+          "pass": true
+        },
+        {
+          "name": "one source down -> UNKNOWN, no single-source fallback",
+          "pass": true
+        },
+        {
+          "name": "same origin twice is not corroboration",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "conflict": "source_disagreement",
+        "differingFields": [
+          "operations"
+        ],
+        "oneDown": "source_unavailable"
+      }
+    },
+    {
+      "id": "forged-tampered-receipt",
+      "name": "Forged/tampered receipt",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "genuine receipt verifies",
+          "pass": true
+        },
+        {
+          "name": "tampered amount rejected",
+          "pass": true
+        },
+        {
+          "name": "re-sealed forgery fails against published digest",
+          "pass": true
+        },
+        {
+          "name": "receipt replay rejected by registry",
+          "pass": true
+        },
+        {
+          "name": "ecosystem receipt tamper -> integrity INVALID",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "tampered": "receipt integrity digest mismatch (tampered or unsealed)",
+        "forged": "receipt digest does not match the expected published digest"
+      }
+    },
+    {
+      "id": "key-rotation-revocation",
+      "name": "Key rotation/revocation edge",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "pre-rotation certificate still verifies",
+          "pass": true
+        },
+        {
+          "name": "old key refused for post-rotation issuance",
+          "pass": true
+        },
+        {
+          "name": "new key verifies after rotation",
+          "pass": true
+        },
+        {
+          "name": "certificate issued after compromise instant refused",
+          "pass": true
+        },
+        {
+          "name": "certificate issued before compromise flagged, not erased",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "oldKey": [
+          "KEY_SUPERSEDED_AT_ISSUANCE_ROTATED"
+        ],
+        "afterCompromise": [
+          "KEY_COMPROMISED_AT_ISSUANCE"
+        ],
+        "beforeCompromiseKeyStatus": "revoked-after-issuance"
+      }
+    },
+    {
+      "id": "missing-idempotency-key",
+      "name": "Missing idempotency key",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "instruction without key is not well-formed",
+          "pass": true
+        },
+        {
+          "name": "policy DENYs missing-key instruction",
+          "pass": true
+        },
+        {
+          "name": "cross-system guard refuses to reserve it",
+          "pass": true
+        },
+        {
+          "name": "assurance is RISKY (NO_IDEMPOTENCY_KEY), never GO",
+          "pass": true
+        },
+        {
+          "name": "similar payout without key held for confirmation",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "policy": "DENY",
+        "verdict": "RISKY"
+      }
+    },
+    {
+      "id": "cross-system-inconsistency",
+      "name": "Cross-system state inconsistency",
+      "label": "LOCAL INTEGRATION",
+      "result": "PASS",
+      "checks": [
+        {
+          "name": "SDP SUCCESS without tx hash is UNVERIFIED, not settled",
+          "pass": true
+        },
+        {
+          "name": "unknown SDP status is UNVERIFIED, never blind-retried",
+          "pass": true
+        },
+        {
+          "name": "second tx hash for one instruction escalated",
+          "pass": true
+        },
+        {
+          "name": "two settled operations for one instruction flagged",
+          "pass": true
+        },
+        {
+          "name": "receipt integrity alone never proves settlement",
+          "pass": true
+        },
+        {
+          "name": "UNKNOWN cannot transition back to DRAFT/reissue",
+          "pass": true
+        }
+      ],
+      "evidence": {
+        "sdp": "UNVERIFIED",
+        "reconcile": "DUPLICATE_PAYOUT"
+      }
+    }
+  ],
+  "property": {
+    "label": "LOCAL INTEGRATION",
+    "seed": 2654435769,
+    "cases": 500,
+    "rejected": 500,
+    "reservationUntouched": true,
+    "pass": true,
+    "detail": "500/500 seeded amount/destination mutations rejected (fingerprint differs + settlement refused)"
+  },
+  "fuzz": {
+    "label": "LOCAL INTEGRATION",
+    "corpusSize": 16,
+    "attempts": 112,
+    "crashes": 0,
+    "permissive": 0,
+    "pass": true,
+    "detail": "112 malformed-input attempts over 16 corpus entries: 0 crashes, 0 permissive verdicts"
+  },
+  "summary": {
+    "classesPassed": 15,
+    "classesTotal": 15,
+    "propertyPass": true,
+    "fuzzPass": true
+  },
+  "pilot": 0,
+  "independentReviewer": 0
+}

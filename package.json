@@ -51,7 +51,11 @@
     "demo:a-g": "node scripts/demo-a-g.mjs",
     "bench:critical": "node scripts/benchmark-critical.mjs",
     "validate:independent": "node scripts/independent-validation.mjs",
-    "reliability:distributed": "node scripts/distributed-reliability.mjs"
+    "reliability:distributed": "node scripts/distributed-reliability.mjs",
+    "bench:scale": "node scripts/benchmark-scale.mjs",
+    "verify:differential": "node scripts/differential-verification.mjs",
+    "adversarial:exceptional": "node scripts/adversarial-exceptional.mjs",
+    "demo:60-7": "node scripts/demo-60-7.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

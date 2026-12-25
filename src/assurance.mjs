@@ -47,6 +47,12 @@ export function assetIntelligence(assetLabel, { knownIssuers = {}, issuerAccount
 //   knownIssuers, duplicate:{seen:boolean}, suspiciousDestination:boolean}
 // account shape: {exists,sequence,balanceXlm,subentryCount,balances:{label:{balance,limit,authorized}}}
 export function validateAssurance(input = {}, evidence = {}, { nowMs = Date.now(), maxEvidenceAgeMs = 60000 } = {}) {
+  // Fail closed on malformed callers: null/non-object input or
+  // evidence is treated as empty, yielding UNVERIFIED/WILL_FAIL
+  // findings below instead of throwing (adversarial fuzz finding,
+  // 26 Dec 2026).
+  if (!input || typeof input !== 'object') input = {};
+  if (!evidence || typeof evidence !== 'object') evidence = {};
   const findings = [];
   const add = (code, severity, detail, remediation) => findings.push({ code, severity, detail, remediation });
   const fetchedAtMs = evidence.fetchedAtMs ?? null;

@@ -1,0 +1,326 @@
+{
+  "kind": "stellar-praesidium/performance-benchmark/v1",
+  "evidenceType": "SIMULATION",
+  "disclaimer": "Baseline is mapSdpPayment+classifySdpOutcome only — a simulation of mapping/classification cost, NOT a measurement of a real SDP deployment and no claim about SDP performance or weaknesses. Ledger evidence is synthetic; no network was used. The delta is the local CPU cost of the Praesidium assurance layer (policy, idempotency reserve, reconciliation, receipt issue/verify) on the recorded environment.",
+  "workload": "deterministic SDP-shaped payments (mulberry32 seed by size): 90% SUCCESS with tx id, 5% PENDING, 5% FAILED; amounts <=1000 USDC, 7-decimal precision",
+  "targetInstructionsPerSizePerPath": 10000,
+  "environment": {
+    "commit": "752e457",
+    "node": "v24.22.1",
+    "platform": "linux/x64",
+    "cpu": "AMD EPYC 9D25 126-Core Processor",
+    "cpuCount": 4,
+    "totalMemBytes": 8386314240,
+    "timestamp": "2026-12-25T20:23:05.602Z",
+    "reproductionCommand": "npm run bench:scale -- --json"
+  },
+  "results": [
+    {
+      "workloadSize": 1,
+      "baseline": {
+        "workloadSize": 1,
+        "repetitions": 10000,
+        "processed": 10000,
+        "errors": 0,
+        "errorRate": 0,
+        "duplicatesBlocked": 0,
+        "outcomes": {
+          "SETTLED_CLAIMED_BY_SDP": 10000
+        },
+        "elapsedMs": 9.625,
+        "throughputPerSec": 1038988.3,
+        "perInstructionMs": {
+          "p50": 0.000241,
+          "p95": 0.000681,
+          "p99": 0.001392,
+          "samples": 10000,
+          "method": "batch timing: full-pass duration / workload size, one sample per repetition"
+        },
+        "rssDeltaBytes": 262144,
+        "heapUsedDeltaBytes": 6309360,
+        "memoryNote": "process RSS/heapUsed change across the measured repetitions; includes V8 heap retention (gc forced only when node runs with --expose-gc), so it overstates live-set growth"
+      },
+      "praesidium": {
+        "workloadSize": 1,
+        "repetitions": 10000,
+        "processed": 10000,
+        "errors": 0,
+        "errorRate": 0,
+        "duplicatesBlocked": 0,
+        "outcomes": {
+          "SETTLED_VERIFIED": 10000
+        },
+        "elapsedMs": 1584.184,
+        "throughputPerSec": 6312.4,
+        "perInstructionMs": {
+          "p50": 0.132118,
+          "p95": 0.229805,
+          "p99": 0.542805,
+          "samples": 10000,
+          "method": "batch timing: full-pass duration / workload size, one sample per repetition"
+        },
+        "rssDeltaBytes": 42999808,
+        "heapUsedDeltaBytes": 22881080,
+        "memoryNote": "process RSS/heapUsed change across the measured repetitions; includes V8 heap retention (gc forced only when node runs with --expose-gc), so it overstates live-set growth"
+      },
+      "recovery": {
+        "workloadSize": 1,
+        "unknownCount": 1,
+        "resolvedSettledVerified": 1,
+        "unknownReconcileMs": 0.112,
+        "resolutionReconcileMs": 0.024,
+        "totalRecoveryMs": 0.136,
+        "perInstructionRecoveryMs": 0.135593,
+        "note": "local reconcile cost only; excludes Horizon/RPC fetch latency"
+      }
+    },
+    {
+      "workloadSize": 10,
+      "baseline": {
+        "workloadSize": 10,
+        "repetitions": 1000,
+        "processed": 10000,
+        "errors": 0,
+        "errorRate": 0,
+        "duplicatesBlocked": 0,
+        "outcomes": {
+          "SETTLED_CLAIMED_BY_SDP": 10000
+        },
+        "elapsedMs": 3.683,
+        "throughputPerSec": 2715440.3,
+        "perInstructionMs": {
+          "p50": 0.000379,
+          "p95": 0.000434,
+          "p99": 0.000597,
+          "samples": 1000,
+          "method": "batch timing: full-pass duration / workload size, one sample per repetition"
+        },
+        "rssDeltaBytes": 262144,
+        "heapUsedDeltaBytes": 3050040,
+        "memoryNote": "process RSS/heapUsed change across the measured repetitions; includes V8 heap retention (gc forced only when node runs with --expose-gc), so it overstates live-set growth"
+      },
+      "praesidium": {
+        "workloadSize": 10,
+        "repetitions": 1000,
+        "processed": 10000,
+        "errors": 0,
+        "errorRate": 0,
+        "duplicatesBlocked": 0,
+        "outcomes": {
+          "SETTLED_VERIFIED": 10000
+        },
+        "elapsedMs": 1618.618,
+        "throughputPerSec": 6178.1,
+        "perInstructionMs": {
+          "p50": 0.135868,
+          "p95": 0.215301,
+          "p99": 0.395748,
+          "samples": 1000,
+          "method": "batch timing: full-pass duration / workload size, one sample per repetition"
+        },
+        "rssDeltaBytes": -122880,
+        "heapUsedDeltaBytes": 15401576,
+        "memoryNote": "process RSS/heapUsed change across the measured repetitions; includes V8 heap retention (gc forced only when node runs with --expose-gc), so it overstates live-set growth"
+      },
+      "recovery": {
+        "workloadSize": 10,
+        "unknownCount": 10,
+        "resolvedSettledVerified": 10,
+        "unknownReconcileMs": 0.038,
+        "resolutionReconcileMs": 0.028,
+        "totalRecoveryMs": 0.066,
+        "perInstructionRecoveryMs": 0.006582,
+        "note": "local reconcile cost only; excludes Horizon/RPC fetch latency"
+      }
+    },
+    {
+      "workloadSize": 100,
+      "baseline": {
+        "workloadSize": 100,
+        "repetitions": 100,
+        "processed": 10000,
+        "errors": 0,
+        "errorRate": 0,
+        "duplicatesBlocked": 0,
+        "outcomes": {
+          "SETTLED_CLAIMED_BY_SDP": 9000,
+          "IN_FLIGHT_OR_UNKNOWN": 500,
+          "FAILED": 500
+        },
+        "elapsedMs": 1.751,
+        "throughputPerSec": 5711492,
+        "perInstructionMs": {
+          "p50": 0.000133,
+          "p95": 0.000294,
+          "p99": 0.000515,
+          "samples": 100,
+          "method": "batch timing: full-pass duration / workload size, one sample per repetition"
+        },
+        "rssDeltaBytes": 0,
+        "heapUsedDeltaBytes": 2293376,
+        "memoryNote": "process RSS/heapUsed change across the measured repetitions; includes V8 heap retention (gc forced only when node runs with --expose-gc), so it overstates live-set growth"
+      },
+      "praesidium": {
+        "workloadSize": 100,
+        "repetitions": 100,
+        "processed": 10000,
+        "errors": 0,
+        "errorRate": 0,
+        "duplicatesBlocked": 0,
+        "outcomes": {
+          "SETTLED_VERIFIED": 9000,
+          "UNRESOLVED_UNKNOWN": 500,
+          "FAILED_ON_LEDGER": 500
+        },
+        "elapsedMs": 1601.88,
+        "throughputPerSec": 6242.7,
+        "perInstructionMs": {
+          "p50": 0.146482,
+          "p95": 0.23161,
+          "p99": 0.413933,
+          "samples": 100,
+          "method": "batch timing: full-pass duration / workload size, one sample per repetition"
+        },
+        "rssDeltaBytes": 655360,
+        "heapUsedDeltaBytes": 13194600,
+        "memoryNote": "process RSS/heapUsed change across the measured repetitions; includes V8 heap retention (gc forced only when node runs with --expose-gc), so it overstates live-set growth"
+      },
+      "recovery": {
+        "workloadSize": 100,
+        "unknownCount": 100,
+        "resolvedSettledVerified": 100,
+        "unknownReconcileMs": 0.134,
+        "resolutionReconcileMs": 0.24,
+        "totalRecoveryMs": 0.374,
+        "perInstructionRecoveryMs": 0.003744,
+        "note": "local reconcile cost only; excludes Horizon/RPC fetch latency"
+      }
+    },
+    {
+      "workloadSize": 500,
+      "baseline": {
+        "workloadSize": 500,
+        "repetitions": 20,
+        "processed": 10000,
+        "errors": 0,
+        "errorRate": 0,
+        "duplicatesBlocked": 0,
+        "outcomes": {
+          "SETTLED_CLAIMED_BY_SDP": 9000,
+          "IN_FLIGHT_OR_UNKNOWN": 500,
+          "FAILED": 500
+        },
+        "elapsedMs": 1.389,
+        "throughputPerSec": 7198004.1,
+        "perInstructionMs": {
+          "p50": 0.00012,
+          "p95": 0.000213,
+          "p99": 0.000241,
+          "samples": 20,
+          "method": "batch timing: full-pass duration / workload size, one sample per repetition"
+        },
+        "rssDeltaBytes": 0,
+        "heapUsedDeltaBytes": 3068256,
+        "memoryNote": "process RSS/heapUsed change across the measured repetitions; includes V8 heap retention (gc forced only when node runs with --expose-gc), so it overstates live-set growth"
+      },
+      "praesidium": {
+        "workloadSize": 500,
+        "repetitions": 20,
+        "processed": 10000,
+        "errors": 0,
+        "errorRate": 0,
+        "duplicatesBlocked": 0,
+        "outcomes": {
+          "SETTLED_VERIFIED": 9000,
+          "UNRESOLVED_UNKNOWN": 500,
+          "FAILED_ON_LEDGER": 500
+        },
+        "elapsedMs": 1676.929,
+        "throughputPerSec": 5963.3,
+        "perInstructionMs": {
+          "p50": 0.153724,
+          "p95": 0.212427,
+          "p99": 0.260418,
+          "samples": 20,
+          "method": "batch timing: full-pass duration / workload size, one sample per repetition"
+        },
+        "rssDeltaBytes": 5689344,
+        "heapUsedDeltaBytes": 21710056,
+        "memoryNote": "process RSS/heapUsed change across the measured repetitions; includes V8 heap retention (gc forced only when node runs with --expose-gc), so it overstates live-set growth"
+      },
+      "recovery": {
+        "workloadSize": 500,
+        "unknownCount": 500,
+        "resolvedSettledVerified": 500,
+        "unknownReconcileMs": 0.409,
+        "resolutionReconcileMs": 5.898,
+        "totalRecoveryMs": 6.307,
+        "perInstructionRecoveryMs": 0.012615,
+        "note": "local reconcile cost only; excludes Horizon/RPC fetch latency"
+      }
+    },
+    {
+      "workloadSize": 1000,
+      "baseline": {
+        "workloadSize": 1000,
+        "repetitions": 10,
+        "processed": 10000,
+        "errors": 0,
+        "errorRate": 0,
+        "duplicatesBlocked": 0,
+        "outcomes": {
+          "SETTLED_CLAIMED_BY_SDP": 9000,
+          "IN_FLIGHT_OR_UNKNOWN": 500,
+          "FAILED": 500
+        },
+        "elapsedMs": 2.891,
+        "throughputPerSec": 3458763.1,
+        "perInstructionMs": {
+          "p50": 0.000256,
+          "p95": 0.000466,
+          "p99": 0.000466,
+          "samples": 10,
+          "method": "batch timing: full-pass duration / workload size, one sample per repetition"
+        },
+        "rssDeltaBytes": 1048576,
+        "heapUsedDeltaBytes": 3067992,
+        "memoryNote": "process RSS/heapUsed change across the measured repetitions; includes V8 heap retention (gc forced only when node runs with --expose-gc), so it overstates live-set growth"
+      },
+      "praesidium": {
+        "workloadSize": 1000,
+        "repetitions": 10,
+        "processed": 10000,
+        "errors": 0,
+        "errorRate": 0,
+        "duplicatesBlocked": 0,
+        "outcomes": {
+          "SETTLED_VERIFIED": 9000,
+          "UNRESOLVED_UNKNOWN": 500,
+          "FAILED_ON_LEDGER": 500
+        },
+        "elapsedMs": 1556.459,
+        "throughputPerSec": 6424.8,
+        "perInstructionMs": {
+          "p50": 0.149854,
+          "p95": 0.178544,
+          "p99": 0.178544,
+          "samples": 10,
+          "method": "batch timing: full-pass duration / workload size, one sample per repetition"
+        },
+        "rssDeltaBytes": 74055680,
+        "heapUsedDeltaBytes": 20635888,
+        "memoryNote": "process RSS/heapUsed change across the measured repetitions; includes V8 heap retention (gc forced only when node runs with --expose-gc), so it overstates live-set growth"
+      },
+      "recovery": {
+        "workloadSize": 1000,
+        "unknownCount": 1000,
+        "resolvedSettledVerified": 1000,
+        "unknownReconcileMs": 0.486,
+        "resolutionReconcileMs": 2.529,
+        "totalRecoveryMs": 3.015,
+        "perInstructionRecoveryMs": 0.003015,
+        "note": "local reconcile cost only; excludes Horizon/RPC fetch latency"
+      }
+    }
+  ]
+}

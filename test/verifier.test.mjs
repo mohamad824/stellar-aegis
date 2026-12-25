@@ -137,3 +137,17 @@ test('verifier parity hardening: empty/future/backwards/missing-head bundles nev
   const badHash = bundle([receipt({ transactionHash: 'not-a-hash' })]);
   assert.equal(verifyEvidence(badHash, { nowMs: NOW }).status, 'INVALID');
 });
+
+test('verifier: headDigest mismatch alone is INVALID (mutation survivor regression)', () => {
+  // Mutation run 26 Dec 2026: removing the headDigest check in
+  // src/verifier.mjs survived because the only mismatch test used a
+  // sample bundle that failed for other reasons too. This bundle is
+  // otherwise valid, so the head check is the sole failure cause.
+  const b = bundle();
+  assert.notEqual(verifyEvidence(b, { nowMs: NOW }).status, 'INVALID');
+  const tampered = { ...b, headDigest: 'e'.repeat(64) };
+  const r = verifyEvidence(tampered, { nowMs: NOW });
+  assert.equal(r.status, 'INVALID');
+  assert.ok(r.errors.some(e => /headDigest mismatch/.test(e)),
+    `expected headDigest mismatch error, got ${JSON.stringify(r.errors)}`);
+});

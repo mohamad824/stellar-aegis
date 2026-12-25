@@ -1,0 +1,795 @@
+{
+  "kind": "stellar-praesidium/differential-verification/v1",
+  "evidenceType": "DIFFERENTIAL",
+  "disclaimer": "SDK vectors and fixture expectations are independent of the ecosystem implementation; the Python verifier format does not match the ecosystem receipt format (NOT_COMPARABLE, not PASS); testnet read-back is REAL TESTNET only when --testnet is passed and Horizon answers.",
+  "environment": {
+    "commit": "752e457",
+    "node": "v24.22.1",
+    "stellarSdk": "17.4.0",
+    "timestamp": "2026-12-25T20:22:56.185Z",
+    "reproductionCommand": "npm run verify:differential -- --json"
+  },
+  "sections": {
+    "sdkVsPraesidium": {
+      "vectors": [
+        {
+          "id": "amount-one",
+          "kind": "amount",
+          "input": "1",
+          "sdk": {
+            "accept": true,
+            "stroops": "10000000"
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "10000000"
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree; stroops agree (10000000)"
+        },
+        {
+          "id": "amount-one-stroop",
+          "kind": "amount",
+          "input": "0.0000001",
+          "sdk": {
+            "accept": true,
+            "stroops": "1"
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "1"
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree; stroops agree (1)"
+        },
+        {
+          "id": "amount-seven-decimals",
+          "kind": "amount",
+          "input": "25.0000001",
+          "sdk": {
+            "accept": true,
+            "stroops": "250000001"
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "250000001"
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree; stroops agree (250000001)"
+        },
+        {
+          "id": "amount-leading-zeros",
+          "kind": "amount",
+          "input": "01.50",
+          "sdk": {
+            "accept": true,
+            "stroops": "15000000"
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "15000000"
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree; stroops agree (15000000)"
+        },
+        {
+          "id": "amount-int64-max",
+          "kind": "amount",
+          "input": "922337203685.4775807",
+          "sdk": {
+            "accept": true,
+            "stroops": "9223372036854775807"
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "9223372036854775807"
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree; stroops agree (9223372036854775807)"
+        },
+        {
+          "id": "amount-zero",
+          "kind": "amount",
+          "input": "0",
+          "sdk": {
+            "accept": false,
+            "error": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": "0"
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "amount-zero-decimal",
+          "kind": "amount",
+          "input": "0.0000000",
+          "sdk": {
+            "accept": false,
+            "error": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": "0"
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "amount-eight-decimals",
+          "kind": "amount",
+          "input": "1.00000001",
+          "sdk": {
+            "accept": false,
+            "error": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": null
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "amount-negative",
+          "kind": "amount",
+          "input": "-5",
+          "sdk": {
+            "accept": false,
+            "error": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": null
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "amount-alpha",
+          "kind": "amount",
+          "input": "abc",
+          "sdk": {
+            "accept": false,
+            "error": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": null
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "amount-empty",
+          "kind": "amount",
+          "input": "",
+          "sdk": {
+            "accept": false,
+            "error": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": null
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "amount-thousands-separator",
+          "kind": "amount",
+          "input": "1,000",
+          "sdk": {
+            "accept": false,
+            "error": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": null
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "amount-nan",
+          "kind": "amount",
+          "input": "NaN",
+          "sdk": {
+            "accept": false,
+            "error": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": null
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "amount-infinity",
+          "kind": "amount",
+          "input": "Infinity",
+          "sdk": {
+            "accept": false,
+            "error": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": null
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "amount-scientific",
+          "kind": "amount",
+          "input": "1e3",
+          "sdk": {
+            "accept": true,
+            "stroops": "10000000000"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": null
+          },
+          "result": "MISMATCH",
+          "detail": "SDK accepts, Praesidium rejects",
+          "classification": "expected-divergence",
+          "rationale": "Praesidium accepts only canonical decimal amounts (digits, optional 1-7 decimal places) and fails closed; the SDK amount parser (BigNumber) also accepts this form. Stricter acceptance is the safe direction."
+        },
+        {
+          "id": "amount-leading-space",
+          "kind": "amount",
+          "input": " 1",
+          "sdk": {
+            "accept": true,
+            "stroops": "10000000"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": null
+          },
+          "result": "MISMATCH",
+          "detail": "SDK accepts, Praesidium rejects",
+          "classification": "expected-divergence",
+          "rationale": "Praesidium accepts only canonical decimal amounts (digits, optional 1-7 decimal places) and fails closed; the SDK amount parser (BigNumber) also accepts this form. Stricter acceptance is the safe direction."
+        },
+        {
+          "id": "amount-trailing-space",
+          "kind": "amount",
+          "input": "1 ",
+          "sdk": {
+            "accept": true,
+            "stroops": "10000000"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": null
+          },
+          "result": "MISMATCH",
+          "detail": "SDK accepts, Praesidium rejects",
+          "classification": "expected-divergence",
+          "rationale": "Praesidium accepts only canonical decimal amounts (digits, optional 1-7 decimal places) and fails closed; the SDK amount parser (BigNumber) also accepts this form. Stricter acceptance is the safe direction."
+        },
+        {
+          "id": "amount-plus-sign",
+          "kind": "amount",
+          "input": "+1",
+          "sdk": {
+            "accept": true,
+            "stroops": "10000000"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": null
+          },
+          "result": "MISMATCH",
+          "detail": "SDK accepts, Praesidium rejects",
+          "classification": "expected-divergence",
+          "rationale": "Praesidium accepts only canonical decimal amounts (digits, optional 1-7 decimal places) and fails closed; the SDK amount parser (BigNumber) also accepts this form. Stricter acceptance is the safe direction."
+        },
+        {
+          "id": "amount-int64-overflow-1-stroop",
+          "kind": "amount",
+          "input": "922337203685.4775808",
+          "sdk": {
+            "accept": false,
+            "error": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": null
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "amount-int64-overflow-huge",
+          "kind": "amount",
+          "input": "99999999999999999999",
+          "sdk": {
+            "accept": false,
+            "error": "amount argument must be of type String, represent a positive number and have at most 7 digits after the decimal"
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": null
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "address-valid",
+          "kind": "address",
+          "input": "GDAGQY6OKO2N4MQ7JC7ZT7MOV3MFZ6GZZMFEK6WQNKRTNZGIYYGQEDXM",
+          "sdk": {
+            "accept": true,
+            "med25519": false,
+            "secretSeed": false
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "250000000"
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "address-checksum-corrupt",
+          "kind": "address",
+          "input": "GDAGQY6OKO2N4MQ7JC7ZT7MOV3MFZ6GZZMFEK6WQNKRTNZGIYYGQEDXA",
+          "sdk": {
+            "accept": false,
+            "med25519": false,
+            "secretSeed": false
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "250000000"
+          },
+          "result": "MISMATCH",
+          "detail": "SDK rejects, Praesidium accepts",
+          "classification": "expected-divergence",
+          "rationale": "Ecosystem layer (normalize/policy) treats destination/asset as opaque identity strings; StrKey checksum validation lives in preflight (src/validate.mjs) and sentinel/signing-gate checks, not in ecosystem.mjs. Deployments must run preflight before signing; the ecosystem layer alone does not reject a malformed address."
+        },
+        {
+          "id": "address-short-label",
+          "kind": "address",
+          "input": "GSELLER",
+          "sdk": {
+            "accept": false,
+            "med25519": false,
+            "secretSeed": false
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "250000000"
+          },
+          "result": "MISMATCH",
+          "detail": "SDK rejects, Praesidium accepts",
+          "classification": "expected-divergence",
+          "rationale": "Ecosystem layer (normalize/policy) treats destination/asset as opaque identity strings; StrKey checksum validation lives in preflight (src/validate.mjs) and sentinel/signing-gate checks, not in ecosystem.mjs. Deployments must run preflight before signing; the ecosystem layer alone does not reject a malformed address."
+        },
+        {
+          "id": "address-lowercase",
+          "kind": "address",
+          "input": "gdagqy6oko2n4mq7jc7zt7mov3mfz6gzzmfek6wqnkrtnzgiyygqedxm",
+          "sdk": {
+            "accept": false,
+            "med25519": false,
+            "secretSeed": false
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "250000000"
+          },
+          "result": "MISMATCH",
+          "detail": "SDK rejects, Praesidium accepts",
+          "classification": "expected-divergence",
+          "rationale": "Ecosystem layer (normalize/policy) treats destination/asset as opaque identity strings; StrKey checksum validation lives in preflight (src/validate.mjs) and sentinel/signing-gate checks, not in ecosystem.mjs. Deployments must run preflight before signing; the ecosystem layer alone does not reject a malformed address."
+        },
+        {
+          "id": "address-muxed",
+          "kind": "address",
+          "input": "MCNGFZ54XEKMNU3LSFKWEX2TMTRJ54DUT3QJRVXVFYPJ2I3MU53QUBYHA4DQOBYHA56OM",
+          "sdk": {
+            "accept": false,
+            "med25519": true,
+            "secretSeed": false
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "250000000"
+          },
+          "result": "MISMATCH",
+          "detail": "SDK rejects, Praesidium accepts",
+          "classification": "expected-divergence",
+          "rationale": "Muxed (M...) destinations are legitimate Stellar destinations; SDK isValidEd25519PublicKey rejects them while isValidMed25519PublicKey accepts. Praesidium treats the destination as an opaque string, so it accepts."
+        },
+        {
+          "id": "address-secret-seed",
+          "kind": "address",
+          "input": "S...(redacted deterministic test seed)",
+          "sdk": {
+            "accept": false,
+            "med25519": false,
+            "secretSeed": true
+          },
+          "praesidium": {
+            "accept": false,
+            "threw": "instruction destination: secret key refused — keys never enter Aegis",
+            "stroops": "250000000"
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "address-empty",
+          "kind": "address",
+          "input": "",
+          "sdk": {
+            "accept": false,
+            "med25519": false,
+            "secretSeed": false
+          },
+          "praesidium": {
+            "accept": false,
+            "wellFormed": false,
+            "policyDecision": "DENY",
+            "stroops": "250000000"
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "asset-valid",
+          "kind": "asset",
+          "input": "USDC:GCZHCMLJONE24YAEZSPBB3BNTZPO6S4DQIM6XGOBDJEAQ436FFWDHXOU",
+          "sdk": {
+            "accept": true
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "250000000"
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "asset-native",
+          "kind": "asset",
+          "input": "XLM",
+          "sdk": {
+            "accept": true
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "250000000"
+          },
+          "result": "MATCH",
+          "detail": "accept/reject verdicts agree"
+        },
+        {
+          "id": "asset-issuer-invalid",
+          "kind": "asset",
+          "input": "USDC:GISSUER",
+          "sdk": {
+            "accept": false,
+            "error": "Issuer is invalid"
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "250000000"
+          },
+          "result": "MISMATCH",
+          "detail": "SDK rejects, Praesidium accepts",
+          "classification": "expected-divergence",
+          "rationale": "Ecosystem layer (normalize/policy) treats destination/asset as opaque identity strings; StrKey checksum validation lives in preflight (src/validate.mjs) and sentinel/signing-gate checks, not in ecosystem.mjs. Deployments must run preflight before signing; the ecosystem layer alone does not reject a malformed address."
+        },
+        {
+          "id": "asset-code-too-long",
+          "kind": "asset",
+          "input": "TOOLONGCODE123:GCZHCMLJONE24YAEZSPBB3BNTZPO6S4DQIM6XGOBDJEAQ436FFWDHXOU",
+          "sdk": {
+            "accept": false,
+            "error": "Asset code is invalid (maximum alphanumeric, 12 characters at max)"
+          },
+          "praesidium": {
+            "accept": true,
+            "wellFormed": true,
+            "policyDecision": "ALLOW",
+            "stroops": "250000000"
+          },
+          "result": "MISMATCH",
+          "detail": "SDK rejects, Praesidium accepts",
+          "classification": "expected-divergence",
+          "rationale": "Ecosystem layer (normalize/policy) treats destination/asset as opaque identity strings; StrKey checksum validation lives in preflight (src/validate.mjs) and sentinel/signing-gate checks, not in ecosystem.mjs. Deployments must run preflight before signing; the ecosystem layer alone does not reject a malformed address."
+        }
+      ]
+    },
+    "reconciliationFixture": {
+      "cases": [
+        {
+          "id": "recon-settled-exact",
+          "expected": "SETTLED_VERIFIED",
+          "actual": "SETTLED_VERIFIED",
+          "result": "MATCH",
+          "detail": "Settled in ledger 6434451 tx aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa."
+        },
+        {
+          "id": "recon-settled-amount-format",
+          "expected": "SETTLED_VERIFIED",
+          "actual": "SETTLED_VERIFIED",
+          "result": "MATCH",
+          "detail": "Settled in ledger 6434451 tx aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa."
+        },
+        {
+          "id": "recon-duplicate-payout",
+          "expected": "DUPLICATE_PAYOUT",
+          "actual": "DUPLICATE_PAYOUT",
+          "result": "MATCH",
+          "detail": "2 successful ledger operations for one instruction."
+        },
+        {
+          "id": "recon-wrong-destination",
+          "expected": "INCORRECT_DESTINATION",
+          "actual": "INCORRECT_DESTINATION",
+          "result": "MATCH",
+          "detail": "Ledger destination GBG5BPT4XXQBQWI3RFFNZYQGOJJIREPBMMB2M23BSHJMSDL2HBHWUAL3 != instructed GDAGQY6OKO2N4MQ7JC7ZT7MOV3MFZ6GZZMFEK6WQNKRTNZGIYYGQEDXM."
+        },
+        {
+          "id": "recon-wrong-asset",
+          "expected": "INCORRECT_ASSET",
+          "actual": "INCORRECT_ASSET",
+          "result": "MATCH",
+          "detail": "Ledger asset XLM != instructed USDC:GCZHCMLJONE24YAEZSPBB3BNTZPO6S4DQIM6XGOBDJEAQ436FFWDHXOU."
+        },
+        {
+          "id": "recon-wrong-amount-one-stroop",
+          "expected": "INCORRECT_AMOUNT",
+          "actual": "INCORRECT_AMOUNT",
+          "result": "MATCH",
+          "detail": "Ledger amount 25.0000001 != instructed 25 (stroop-exact)."
+        },
+        {
+          "id": "recon-wrong-amount-unparsable",
+          "expected": "INCORRECT_AMOUNT",
+          "actual": "INCORRECT_AMOUNT",
+          "result": "MATCH",
+          "detail": "Ledger amount abc != instructed 25 (stroop-exact)."
+        },
+        {
+          "id": "recon-failed",
+          "expected": "FAILED_ON_LEDGER",
+          "actual": "FAILED_ON_LEDGER",
+          "result": "MATCH",
+          "detail": "Authoritative evidence shows a failed transaction; diagnose before any retry."
+        },
+        {
+          "id": "recon-unknown-only",
+          "expected": "UNRESOLVED_UNKNOWN",
+          "actual": "UNRESOLVED_UNKNOWN",
+          "result": "MATCH",
+          "detail": "Outcome unknown; investigate by hash, never blindly resubmit."
+        },
+        {
+          "id": "recon-missing-evidence",
+          "expected": "MISSING_EVIDENCE",
+          "actual": "MISSING_EVIDENCE",
+          "result": "MATCH",
+          "detail": "No authoritative ledger evidence found (may be outside RPC retention; use archival/indexer source)."
+        },
+        {
+          "id": "recon-failed-then-settled",
+          "expected": "SETTLED_VERIFIED",
+          "actual": "SETTLED_VERIFIED",
+          "result": "MATCH",
+          "detail": "Settled in ledger 6434451 tx aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa."
+        },
+        {
+          "id": "recon-unknown-and-failed",
+          "expected": "FAILED_ON_LEDGER",
+          "actual": "FAILED_ON_LEDGER",
+          "result": "MATCH",
+          "detail": "Authoritative evidence shows a failed transaction; diagnose before any retry."
+        },
+        {
+          "id": "recon-keyed-by-idempotency-key",
+          "expected": "SETTLED_VERIFIED",
+          "actual": "SETTLED_VERIFIED",
+          "result": "MATCH",
+          "detail": "Settled in ledger 6434451 tx aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa."
+        },
+        {
+          "id": "recon-evidence-for-other-instruction",
+          "expected": "MISSING_EVIDENCE",
+          "actual": "MISSING_EVIDENCE",
+          "result": "MATCH",
+          "detail": "No authoritative ledger evidence found (may be outside RPC retention; use archival/indexer source)."
+        }
+      ]
+    },
+    "pythonVerifier": {
+      "id": "python-verifier-receipt-format",
+      "status": "NOT_COMPARABLE",
+      "receiptFormat": "stellar-praesidium/verifiable-receipt/v1",
+      "pythonVerifierFormat": "stellar-aegis/payment-receipt/v1",
+      "pythonKnowsEcosystemFormat": false,
+      "pythonAvailable": true,
+      "pythonExitCode": 1,
+      "pythonOutput": "{\n  \"status\": \"INVALID\",\n  \"ok\": false,\n  \"detail\": \"receipt identity fields must be non-empty strings\",\n  \"disclaimer\": \"Internal receipt/chain/certificate integrity only \\u2014 NOT proof of payment. Verify each ledger hash independently on Horizon/explorer. A fully rewritten bundle is only caught against an externally anchored head/count.\"\n}",
+      "pythonError": null,
+      "jsVerifyIntact": {
+        "integrity": "VERIFIED",
+        "settlement": "VERIFIED",
+        "detail": "Ledger 6434451 tx dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd matches the instructed payment."
+      },
+      "jsVerifyTampered": {
+        "integrity": "INVALID",
+        "settlement": "UNVERIFIED",
+        "detail": "Receipt tampered or corrupted; integrity digest mismatch."
+      },
+      "classification": "not-comparable",
+      "rationale": "Python verifier implements stellar-aegis/payment-receipt/v1 (length-prefixed canonical fields); ecosystem receipt is stellar-praesidium/verifiable-receipt/v1 (canonical-JSON digest). No shared format exists to compare; recorded NOT_COMPARABLE instead of claiming cross-verification."
+    },
+    "testnetReadBack": {
+      "id": "sdp-testnet-readback",
+      "label": "REAL TESTNET",
+      "txHash": "b39c8a7417170bceb92d8ca52a28583f35fba8d62af8f8d8af2bc249fece05c5",
+      "expectedLedger": 6434451,
+      "source": "docs/SDP-LIVE-DEPLOYMENT-20261225.md",
+      "status": "PASS",
+      "horizonSuccessful": true,
+      "horizonLedger": 6434451,
+      "detail": "Horizon testnet confirms successful tx at the documented ledger."
+    }
+  },
+  "mismatches": [
+    {
+      "id": "amount-scientific",
+      "section": "sdk-vs-praesidium",
+      "classification": "expected-divergence",
+      "detail": "SDK accepts, Praesidium rejects",
+      "rationale": "Praesidium accepts only canonical decimal amounts (digits, optional 1-7 decimal places) and fails closed; the SDK amount parser (BigNumber) also accepts this form. Stricter acceptance is the safe direction."
+    },
+    {
+      "id": "amount-leading-space",
+      "section": "sdk-vs-praesidium",
+      "classification": "expected-divergence",
+      "detail": "SDK accepts, Praesidium rejects",
+      "rationale": "Praesidium accepts only canonical decimal amounts (digits, optional 1-7 decimal places) and fails closed; the SDK amount parser (BigNumber) also accepts this form. Stricter acceptance is the safe direction."
+    },
+    {
+      "id": "amount-trailing-space",
+      "section": "sdk-vs-praesidium",
+      "classification": "expected-divergence",
+      "detail": "SDK accepts, Praesidium rejects",
+      "rationale": "Praesidium accepts only canonical decimal amounts (digits, optional 1-7 decimal places) and fails closed; the SDK amount parser (BigNumber) also accepts this form. Stricter acceptance is the safe direction."
+    },
+    {
+      "id": "amount-plus-sign",
+      "section": "sdk-vs-praesidium",
+      "classification": "expected-divergence",
+      "detail": "SDK accepts, Praesidium rejects",
+      "rationale": "Praesidium accepts only canonical decimal amounts (digits, optional 1-7 decimal places) and fails closed; the SDK amount parser (BigNumber) also accepts this form. Stricter acceptance is the safe direction."
+    },
+    {
+      "id": "address-checksum-corrupt",
+      "section": "sdk-vs-praesidium",
+      "classification": "expected-divergence",
+      "detail": "SDK rejects, Praesidium accepts",
+      "rationale": "Ecosystem layer (normalize/policy) treats destination/asset as opaque identity strings; StrKey checksum validation lives in preflight (src/validate.mjs) and sentinel/signing-gate checks, not in ecosystem.mjs. Deployments must run preflight before signing; the ecosystem layer alone does not reject a malformed address."
+    },
+    {
+      "id": "address-short-label",
+      "section": "sdk-vs-praesidium",
+      "classification": "expected-divergence",
+      "detail": "SDK rejects, Praesidium accepts",
+      "rationale": "Ecosystem layer (normalize/policy) treats destination/asset as opaque identity strings; StrKey checksum validation lives in preflight (src/validate.mjs) and sentinel/signing-gate checks, not in ecosystem.mjs. Deployments must run preflight before signing; the ecosystem layer alone does not reject a malformed address."
+    },
+    {
+      "id": "address-lowercase",
+      "section": "sdk-vs-praesidium",
+      "classification": "expected-divergence",
+      "detail": "SDK rejects, Praesidium accepts",
+      "rationale": "Ecosystem layer (normalize/policy) treats destination/asset as opaque identity strings; StrKey checksum validation lives in preflight (src/validate.mjs) and sentinel/signing-gate checks, not in ecosystem.mjs. Deployments must run preflight before signing; the ecosystem layer alone does not reject a malformed address."
+    },
+    {
+      "id": "address-muxed",
+      "section": "sdk-vs-praesidium",
+      "classification": "expected-divergence",
+      "detail": "SDK rejects, Praesidium accepts",
+      "rationale": "Muxed (M...) destinations are legitimate Stellar destinations; SDK isValidEd25519PublicKey rejects them while isValidMed25519PublicKey accepts. Praesidium treats the destination as an opaque string, so it accepts."
+    },
+    {
+      "id": "asset-issuer-invalid",
+      "section": "sdk-vs-praesidium",
+      "classification": "expected-divergence",
+      "detail": "SDK rejects, Praesidium accepts",
+      "rationale": "Ecosystem layer (normalize/policy) treats destination/asset as opaque identity strings; StrKey checksum validation lives in preflight (src/validate.mjs) and sentinel/signing-gate checks, not in ecosystem.mjs. Deployments must run preflight before signing; the ecosystem layer alone does not reject a malformed address."
+    },
+    {
+      "id": "asset-code-too-long",
+      "section": "sdk-vs-praesidium",
+      "classification": "expected-divergence",
+      "detail": "SDK rejects, Praesidium accepts",
+      "rationale": "Ecosystem layer (normalize/policy) treats destination/asset as opaque identity strings; StrKey checksum validation lives in preflight (src/validate.mjs) and sentinel/signing-gate checks, not in ecosystem.mjs. Deployments must run preflight before signing; the ecosystem layer alone does not reject a malformed address."
+    },
+    {
+      "id": "python-verifier-receipt-format",
+      "section": "python-verifier",
+      "classification": "not-comparable",
+      "detail": "status NOT_COMPARABLE (stellar-praesidium/verifiable-receipt/v1 vs stellar-aegis/payment-receipt/v1)",
+      "rationale": "Python verifier implements stellar-aegis/payment-receipt/v1 (length-prefixed canonical fields); ecosystem receipt is stellar-praesidium/verifiable-receipt/v1 (canonical-JSON digest). No shared format exists to compare; recorded NOT_COMPARABLE instead of claiming cross-verification."
+    }
+  ],
+  "summary": {
+    "totalVectors": 45,
+    "matches": 35,
+    "mismatches": 11,
+    "byClassification": {
+      "expected-divergence": 10,
+      "not-comparable": 1
+    },
+    "unclassified": 0
+  },
+  "verdict": "PASS"
+}

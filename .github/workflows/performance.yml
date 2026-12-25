@@ -20,3 +20,6 @@ jobs:
       # so shared-runner variance cannot redden main CI.
       - run: npm run bench:check
       - run: npm run bench:v2
+      # Scale benchmark 1..1000, SDP-baseline(sim) vs SDP+Praesidium
+      # same workload; artifact validated as parseable JSON.
+      - run: npm run bench:scale -- --json > /tmp/bench-scale.json && node -e "JSON.parse(require('fs').readFileSync('/tmp/bench-scale.json','utf8')); console.log('bench:scale artifact OK')"

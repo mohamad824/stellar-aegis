@@ -30,3 +30,14 @@ docs/DISTRIBUTED-RELIABILITY.json.
 
 Reports: docs/PHYSICAL-MULTIHOST-CHAOS-20261225.md, docs/MULTIHOST-CHAOS-20261225.md, docs/TWO-RUNNER-CHAOS-20261225.md, docs/POSTGRESQL-CHAOS-REPORT.md, docs/DISTRIBUTED2-SENTINEL-OUTCOMES.md. Pilot 0, independent reviewer 0,
 not production-ready.
+
+## Technically-exceptional addendum (26 Dec 2026, operator-run)
+- Concurrent consumption/reservation: exactly 1/64 winners
+  (LOCAL INTEGRATION, single-process; cross-process arbiter remains
+  store unique constraint/file lock — `npm run adversarial:exceptional`).
+- Store interruption fail-closed; crash-restart with file store:
+  duplicate still blocked and authorization nonce burn survives
+  restart (LOCAL INTEGRATION).
+- Unchanged limits: production multi-host not proven, chassis/AZ
+  anti-affinity not guaranteed, async-replication failover can lose
+  a committed reservation, pilot 0, reviewer 0.
