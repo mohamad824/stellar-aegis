@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 37d7dbf
+commit: 7d00174
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 37d7dbf; JS 421 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, not production-ready
+result: synchronized to anchor 7d00174; JS 422 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, not production-ready
 validation: operator-run
 -->
 
@@ -24,7 +24,7 @@ GateCheck + SettleBack = Stellar Praesidium
 | Rust main engine | Verdict, reservation, final gate, diagnosis/recovery decision, fee-bump pricing decided in Rust | `cargo test` 62/62 at `2c23fd5` clean clone (57/57 at `f6191f9`) + PostgreSQL suites JS 16/16 / Rust 15/15 in CI, CI rust-kernel job | JS layer remains Horizon/XDR transport; kernel decision core in-memory; shared-host safety via the PostgreSQL transactional store above; production multi-host deployment not proven |
 | No custody, no keys, no execution | No signing code in product path | Code inspection; receipt states it | Signer is outside Praesidium |
 
-Known gaps, stated plainly (synchronized 25 Dec 2026 to `37d7dbf`):
+Known gaps, stated plainly (synchronized 25 Dec 2026 to `7d00174`):
 customer pilot 0 (highest impact), no independent reviewer, no
 independent validation, no security audit, traction 0 stars / 0 forks,
 not production-ready. Physical multi-host evidence is one operator-run
@@ -39,7 +39,7 @@ signed authorization in the durable signing authorization registry
 one host/shared filesystem, not multi-host; a serialized token alone
 never authorizes signing; the shared signing-burn registry is
 single-host/shared-filesystem.
-Current anchor `37d7dbf` is operator-run (JS suite: 421 pass / 0 fail / 18 skipped; earlier clean-clone reproduction at `2c23fd5` was JS 336/0/18,
+Current anchor `7d00174` is operator-run (JS suite: 422 pass / 0 fail / 18 skipped; earlier clean-clone reproduction at `2c23fd5` was JS 336/0/18,
 Rust 62/0, judge:path 4/4, judge 8 PASS / 1 UNVERIFIED / 0 FAIL, all
 exit 0 — TEST-RESULTS.md), not independent validation.
 
@@ -47,7 +47,7 @@ Final hardening evidence: rust/tests/final_hardening.rs + test/final-hardening.t
 docs/INDEPENDENT-VALIDATION.md (reviewer packages: threat model,
 assumptions, exact reproduce commands, expected results, limitations,
 failed/skipped, production risks, async-replication data-loss window;
-no independent reviewer yet). JS suite: 421 pass / 0 fail / 18 skipped locally at anchor `37d7dbf` operator-run (18 PostgreSQL tests skip without a server and run in CI; 336/0/18 at `2c23fd5` clean clone and 123/16 at `f6191f9` are historical). Latest operator-run results in TEST-RESULTS.md; machine-readable report docs/INDEPENDENT-VALIDATION.json; SECURITY.md / ARCHITECTURE.md / THREAT-MODEL.md at repo root. The Rust core has zero mandatory external dependencies; PostgreSQL is an optional feature with additional dependencies.
+no independent reviewer yet). JS suite: 422 pass / 0 fail / 18 skipped locally at anchor `7d00174` operator-run (18 PostgreSQL tests skip without a server and run in CI; 336/0/18 at `2c23fd5` clean clone and 123/16 at `f6191f9` are historical). Latest operator-run results in TEST-RESULTS.md; machine-readable report docs/INDEPENDENT-VALIDATION.json; SECURITY.md / ARCHITECTURE.md / THREAT-MODEL.md at repo root. The Rust core has zero mandatory external dependencies; PostgreSQL is an optional feature with additional dependencies.
 | TOP5 assurance + Monitor | Deterministic verdict incl. UNVERIFIED, lifecycle, polling monitor | src/assurance.mjs, test/top5-assurance.test.mjs | Polling not real-time; GO not a guarantee |
 | P0-A ledger settlement | Settle only on Horizon evidence bound to reservation | src/ledger-settlement.mjs + testnet S1/S2/S5 hashes in docs/TESTNET-EVIDENCE.json | Horizon trusted; compare independent mirror |
 | P0-B restart recovery | Persisted machine, UNKNOWN fail-closed, reissue once | src/recovery-machine.mjs + restart test | File persistence + PostgreSQL-backed recovery repository (src/stores/postgres-recovery.mjs) |
@@ -66,7 +66,7 @@ no independent reviewer yet). JS suite: 421 pass / 0 fail / 18 skipped locally a
 
 ## V2 claims (operator-run, 25 Dec 2026)
 
-JS suite at the V2 stage: 336/0/18 (PostgreSQL suites run in CI); current headline is the synchronized 421 pass / 0 fail / 18 skipped above.
+JS suite at the V2 stage: 336/0/18 (PostgreSQL suites run in CI); current headline is the synchronized 422 pass / 0 fail / 18 skipped above.
 Pilot 0, no independent reviewer, not production-ready — unchanged.
 
 | Claim | Evidence | Limit |
@@ -87,4 +87,4 @@ Pilot 0, no independent reviewer, not production-ready — unchanged.
 | Clean-clone synchronization at `2c23fd5`: fresh clone, `npm ci`, `npm run judge:path` 4/4, `npm run judge` 8 PASS / 1 UNVERIFIED / 0 FAIL, `npm test` 336/0/18, `cargo test` 62/0 — every step exit 0 | TEST-RESULTS.md "Synchronization + clean-clone validation at `2c23fd5`" | Operator-run on the operator's VM; UNVERIFIED judge scenario is not a pass; not independent validation; pilot 0, reviewer 0 |
 
 | Ecosystem-native assurance layer at `0224292`: policy-as-code, cross-system idempotency, independent reconciliation, verifiable receipts, execution authorization gate, SDP-shaped adapter | `src/ecosystem.mjs`, `test/ecosystem.test.mjs` (13 tests), `scripts/comparative-validation.mjs`, docs/ECOSYSTEM-COMPATIBILITY.md, docs/SDP-INTEGRATION.md, docs/COMPARATIVE-VALIDATION.md | SDP adapter tested against actual SDP 7.2.0 testnet deployment 25 Dec 2026 (operator-run local, payment SUCCESS ledger 6434451, smoke mapped 1/1 ledgerVerified 1/1; docs/SDP-LIVE-DEPLOYMENT-20261225.md) — not a third-party tenant, not production; comparative validation is simulation of a submission-only baseline model, not a measurement of SDP; pilot 0, no independent reviewer |
-| Final competition hardening (earlier stage, counts synchronized to current anchor): durable signing authorization registry; pilot feedback + operator-reported integration-time kit; MPP/x402 audit + fixture E2E | `src/shared-registry.mjs`, `src/signing-gate.mjs`, `test/signing-authorization-durable.test.mjs`, `docs/PILOT-KIT.md`, `docs/MPP-X402-AUDIT-20261225.md`, `test/pilot-mpp-x402-e2e.test.mjs` | Pilot 0, no feedback/timing data; MPP/x402 mapping-only (no wire protocol, facilitator client, or peer interop; fixture E2E simulation-only); JS suite: 421 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail, parity 10,000, PostgreSQL races 8/32/100/200 in CI; no independent reviewer, not production-ready |
+| Final competition hardening (earlier stage, counts synchronized to current anchor): durable signing authorization registry; pilot feedback + operator-reported integration-time kit; MPP/x402 audit + fixture E2E | `src/shared-registry.mjs`, `src/signing-gate.mjs`, `test/signing-authorization-durable.test.mjs`, `docs/PILOT-KIT.md`, `docs/MPP-X402-AUDIT-20261225.md`, `test/pilot-mpp-x402-e2e.test.mjs` | Pilot 0, no feedback/timing data; MPP/x402 mapping-only (no wire protocol, facilitator client, or peer interop; fixture E2E simulation-only); JS suite: 422 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail, parity 10,000, PostgreSQL races 8/32/100/200 in CI; no independent reviewer, not production-ready |
