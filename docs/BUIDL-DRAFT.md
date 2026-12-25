@@ -1,5 +1,14 @@
 # BUIDL draft — STELLAR PRAESIDIUM (NOT submitted)
 
+<!-- docs-consistency: v1
+status: current
+commit: 2480274
+timestamp: 2026-12-25T01:40:23Z
+reproduction: n/a — living reference document; currency checked by node scripts/docs-consistency.mjs
+result: n/a — living reference document, no measured result claimed here
+validation: operator-run
+-->
+
 Name: Stellar Praesidium
 Tagline: Secure Every Payment. Recover Every Failure.
 Positioning: Payment Assurance Infrastructure

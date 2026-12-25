@@ -1,5 +1,15 @@
 # Stellar Praesidium — Security Hardening Acceptance (24 Dec 2026)
 
+<!-- docs-consistency: v1
+status: historical
+commit: 2480274
+timestamp: 2026-12-24
+reproduction: commands/evidence recorded in body; no single reproduction command stated
+result: actual results recorded in body at stated commit/date; gate does not re-run
+validation: operator-run
+historical-reason: dated report (2026-12-24); kept as evidence, superseded by later reports where applicable
+-->
+
 Operator-run verification; not independent validation, not a customer
 pilot, not production multi-host proof.
 

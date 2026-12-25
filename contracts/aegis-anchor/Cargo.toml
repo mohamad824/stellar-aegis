@@ -1,8 +1,8 @@
 [package]
 name = "aegis-anchor"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Stellar Praesidium evidence-hash anchor (Soroban, testnet)"
+description = "Stellar Praesidium Continuous Evidence Registry (Soroban, testnet)"
 license = "MIT"
 
 [lib]

@@ -1,0 +1,38 @@
+name: Multihost Chaos
+# Two real PostgreSQL server processes (primary + streaming standby)
+# plus app-host child processes on ONE CI runner, TCP proxies
+# injecting partitions. Not physical multi-host; see
+# docs/MULTIHOST-CHAOS-20261225.md for scope and limits.
+on:
+  workflow_dispatch:
+  schedule: [{ cron: '23 5 * * 1' }]
+permissions: { contents: read }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with: { node-version: '24', cache: npm, cache-dependency-path: package-lock.json }
+      - name: Install PostgreSQL server binaries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-16
+          ls /usr/lib/postgresql/16/bin/initdb
+      - run: npm ci
+      - name: Multihost chaos (partition, lag, crash, failover, split-brain)
+        env:
+          PRAESIDIUM_MULTIHOST_REQUIRE: '1'
+        run: |
+          node scripts/multihost-chaos.mjs --out multihost-summary.json \
+            2>&1 | tee /tmp/multihost-chaos.log
+          grep -Fq 'MULTIHOST-CHAOS PASS' /tmp/multihost-chaos.log
+          grep -Fq 'duplicate reservations allowed after failover = 0' /tmp/multihost-chaos.log
+          grep -Fq 'lost acknowledged reservations after failover = 0' /tmp/multihost-chaos.log
+      - name: Chaos test wrapper (helpers + full run)
+        env:
+          PRAESIDIUM_MULTIHOST: '1'
+          PRAESIDIUM_MULTIHOST_REQUIRE: '1'
+        run: node --test test/multihost-chaos.test.mjs

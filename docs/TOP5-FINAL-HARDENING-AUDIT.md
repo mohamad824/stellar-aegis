@@ -1,5 +1,15 @@
 # Top-5 final hardening — baseline audit (Fase 1)
 
+<!-- docs-consistency: v1
+status: historical
+commit: 4ee8998
+timestamp: 2026-12-24
+reproduction: npm test
+result: baseline audit findings recorded in body; operator-run, pilot 0
+validation: operator-run
+historical-reason: dated report (2026-12-24); kept as evidence, superseded by later reports where applicable
+-->
+
 Date: 24 Dec 2026. Branch: `top5-final-hardening` (from `4ee8998`).
 Operator-run audit, not independent validation; pilot 0.
 

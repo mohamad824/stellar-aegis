@@ -1,5 +1,15 @@
 # Ultimate security / supply-chain tooling — run record (25 Dec 2026)
 
+<!-- docs-consistency: v1
+status: historical
+commit: 291a3b8
+timestamp: 2026-12-25
+reproduction: cargo update
+result: scanner and localhost pen-test run record in body (25 Dec 2026)
+validation: operator-run
+historical-reason: dated report (2026-12-25); kept as evidence, superseded by later reports where applicable
+-->
+
 One bounded pass with real prebuilt scanners plus a localhost REST
 pen-test, run 2026-12-25 ~00:09–00:29 UTC against HEAD `291a3b8`
 plus the then-uncommitted working tree of parallel agents. Files

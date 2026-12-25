@@ -1,5 +1,15 @@
 # Go / Python Evaluation — Stellar Praesidium (25 Dec 2026, base `f63df66`)
 
+<!-- docs-consistency: v1
+status: historical
+commit: f63df66
+timestamp: 2026-12-25
+reproduction: evaluation recorded in body; no run to reproduce
+result: decision: Python yes (read-only verification tooling only), Go no without measured reason
+validation: operator-run
+historical-reason: dated report (2026-12-25); kept as evidence, superseded by later reports where applicable
+-->
+
 Question: should Praesidium add Go and/or Python implementations?
 Decision: **Python yes, as read-only verification tooling only
 (`tools/verify_evidence.py`). Go no — not without a measured reason.**

@@ -1,0 +1,1046 @@
+{
+  "pilot": "Stellar Praesidium — real payment pilot, TESTNET, operator-run",
+  "runId": "my2elm55",
+  "startedAt": "2026-12-25T03:01:04.985Z",
+  "finishedAt": "2026-12-25T03:02:14.701Z",
+  "network": "testnet",
+  "horizon": "https://horizon-testnet.stellar.org",
+  "operator": "project operator (this script). NO external operator/customer exists; external pilot count remains 0. This proves the flow on a real ledger, not adoption.",
+  "secrets": "disposable keypairs generated in memory, never printed or stored, dead at process exit",
+  "accounts": {
+    "sender": {
+      "publicKey": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+      "friendbotHash": "2e30ea8d4c4824c6cb882ccc574e6156ddf8a9f8a39c9e2b130a29ec2dfbd7a1",
+      "friendbotLedger": null,
+      "xlmAfterFunding": 10000
+    },
+    "destination": {
+      "publicKey": "GCCIIGWE7YYQUSVGVQLV4GVKVSK6PWG5BQX5TNA3A4GMKMKJEWDYYFLB",
+      "friendbotHash": "893ed02f4176b7b211070ca28b95dc28446179d387873ef51e5e0304cca799c3",
+      "friendbotLedger": null,
+      "xlmAfterFunding": 10000
+    },
+    "issuer (PRST test asset)": {
+      "publicKey": "GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5",
+      "friendbotHash": "35374a2867eceafaa433af729fd73b3db0723d7e9bd678ec34b40fa414b544b2",
+      "friendbotLedger": null,
+      "xlmAfterFunding": 10000
+    },
+    "destination without trustline": {
+      "publicKey": "GDOHJWA4UVHL6D7YVH64OQXP3XAM3SUZ7CLQUUONBN5IEHVF5437KJUM",
+      "friendbotHash": "961bc568434065e2caf8007a10d3a9f04d2e62c73f8f09143132e12f2800bb70",
+      "friendbotLedger": null,
+      "xlmAfterFunding": 10000
+    }
+  },
+  "setup": [
+    {
+      "name": "sender adds PRST trustline (operator setup)",
+      "hash": "f399b96532d7f33ce18d5a28dbceab8d26c415ff14d0f6f1057b844fa3beb152",
+      "submitHttpStatus": 200,
+      "horizon": {
+        "hash": "f399b96532d7f33ce18d5a28dbceab8d26c415ff14d0f6f1057b844fa3beb152",
+        "found": true,
+        "httpStatus": 200,
+        "successful": true,
+        "ledger": 6428807,
+        "createdAt": "2026-12-25T03:01:34Z",
+        "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+        "memo": "pr-setup-my2elm55",
+        "memoType": "text",
+        "feeChargedStroops": "100",
+        "operationCount": 1,
+        "operations": [
+          {
+            "type": "change_trust",
+            "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+            "asset": "PRST:GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5",
+            "limit": "922337203685.4775807"
+          }
+        ],
+        "horizon": "https://horizon-testnet.stellar.org/transactions/f399b96532d7f33ce18d5a28dbceab8d26c415ff14d0f6f1057b844fa3beb152",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/f399b96532d7f33ce18d5a28dbceab8d26c415ff14d0f6f1057b844fa3beb152"
+      }
+    },
+    {
+      "name": "issuer pays sender 100 PRST (operator setup)",
+      "hash": "37274b5bd110f847b82823f4a3034f2b6e8308b5adb5116dd0390e4dac4c10a7",
+      "submitHttpStatus": 200,
+      "horizon": {
+        "hash": "37274b5bd110f847b82823f4a3034f2b6e8308b5adb5116dd0390e4dac4c10a7",
+        "found": true,
+        "httpStatus": 200,
+        "successful": true,
+        "ledger": 6428808,
+        "createdAt": "2026-12-25T03:01:39Z",
+        "source": "GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5",
+        "memo": "pr-setup-my2elm55",
+        "memoType": "text",
+        "feeChargedStroops": "100",
+        "operationCount": 1,
+        "operations": [
+          {
+            "type": "payment",
+            "source": "GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5",
+            "to": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+            "amount": "100.0000000",
+            "asset": "PRST:GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5"
+          }
+        ],
+        "horizon": "https://horizon-testnet.stellar.org/transactions/37274b5bd110f847b82823f4a3034f2b6e8308b5adb5116dd0390e4dac4c10a7",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/37274b5bd110f847b82823f4a3034f2b6e8308b5adb5116dd0390e4dac4c10a7"
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S1",
+      "name": "happy path: validate->reserve->gate->sign->submit->settlement verification",
+      "payout": {
+        "sender": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+        "destination": "GCCIIGWE7YYQUSVGVQLV4GVKVSK6PWG5BQX5TNA3A4GMKMKJEWDYYFLB",
+        "asset": "XLM",
+        "amount": "5",
+        "memo": "pr-s1-my2elm55",
+        "idempotencyKey": "pilot-20261225-s1-my2elm55"
+      },
+      "validation": {
+        "shape": {
+          "ok": true,
+          "errors": []
+        },
+        "preflight": {
+          "verdict": "GO",
+          "status": "GO",
+          "findingCodes": [
+            "native_payment",
+            "signer_threshold_met",
+            "sender_funded"
+          ],
+          "goIsNotGuarantee": true,
+          "repairActions": null
+        }
+      },
+      "reservation": {
+        "reserved": true,
+        "reservationIds": [
+          "7f413a27-c81b-4f5f-a70c-5fad92d2ef88"
+        ],
+        "detail": "Reserved 1 payout(s). Verify with these reservationIds, sign, then markSettledVerified(reservationId, ledgerEvidence) per payout."
+      },
+      "gate": {
+        "ok": true,
+        "warning": "Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, hash, {network}).",
+        "simulation": [
+          {
+            "step": 1,
+            "action": "sender_reissues_payments",
+            "predicted": "success"
+          }
+        ],
+        "reservationsBound": true,
+        "xdrBound": true,
+        "xdrErrors": [],
+        "authorizationIssued": true,
+        "authorizationDigest": "c4db13dbea9157351fc5f2ebc5202dc1ab89cc2438b1f2f0f2a35fa6c6ad4f54"
+      },
+      "walletSigning": {
+        "signed": true,
+        "step": 1,
+        "authorizationDigest": "c4db13dbea9157351fc5f2ebc5202dc1ab89cc2438b1f2f0f2a35fa6c6ad4f54",
+        "reason": null
+      },
+      "hash": "b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec",
+      "submission": {
+        "httpStatus": 200,
+        "hash": "b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec",
+        "ledger": 6428809,
+        "successful": true,
+        "resultCodes": null
+      },
+      "tracker": {
+        "finalState": "CONFIRMED",
+        "audit": [
+          {
+            "from": null,
+            "to": "NOT_SUBMITTED",
+            "accepted": true,
+            "reason": "tracker created; nothing submitted"
+          },
+          {
+            "from": "NOT_SUBMITTED",
+            "to": "SUBMITTED",
+            "accepted": true,
+            "reason": "submission recorded; outcome not yet known"
+          },
+          {
+            "from": "SUBMITTED",
+            "to": "CONFIRMED",
+            "accepted": true,
+            "reason": "payout proven from ledger: successful tx + matching payment operation #0"
+          },
+          {
+            "from": "CONFIRMED",
+            "to": "CONFIRMED",
+            "accepted": false,
+            "reason": "duplicate submission refused: already CONFIRMED; one payout, one submission"
+          }
+        ]
+      },
+      "horizonIndependent": {
+        "hash": "b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec",
+        "found": true,
+        "httpStatus": 200,
+        "successful": true,
+        "ledger": 6428809,
+        "createdAt": "2026-12-25T03:01:44Z",
+        "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+        "memo": "pr-s1-my2elm55",
+        "memoType": "text",
+        "feeChargedStroops": "100",
+        "operationCount": 1,
+        "operations": [
+          {
+            "type": "payment",
+            "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+            "to": "GCCIIGWE7YYQUSVGVQLV4GVKVSK6PWG5BQX5TNA3A4GMKMKJEWDYYFLB",
+            "amount": "5.0000000",
+            "asset": "XLM"
+          }
+        ],
+        "horizon": "https://horizon-testnet.stellar.org/transactions/b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec"
+      },
+      "productSettlementProof": {
+        "settled": true,
+        "outcome": "proven",
+        "binding": {
+          "reservationId": "7f413a27-c81b-4f5f-a70c-5fad92d2ef88",
+          "hash": "b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec",
+          "ledger": 6428809,
+          "operationIndex": 0,
+          "sender": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+          "destination": "GCCIIGWE7YYQUSVGVQLV4GVKVSK6PWG5BQX5TNA3A4GMKMKJEWDYYFLB",
+          "asset": "XLM",
+          "amount": "5",
+          "memo": "pr-s1-my2elm55",
+          "network": "testnet",
+          "evidenceDigest": "56e38885be6cc47741a59401f8d2a44daa14c39f4b718b59ff0684cc84b2456e",
+          "explorer": "https://stellar.expert/explorer/testnet/tx/b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec",
+          "horizon": "https://horizon-testnet.stellar.org/transactions/b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec"
+        }
+      },
+      "reservationSettlement": {
+        "settled": true,
+        "outcome": "settled",
+        "binding": {
+          "reservationId": "7f413a27-c81b-4f5f-a70c-5fad92d2ef88",
+          "hash": "b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec",
+          "ledger": 6428809,
+          "operationIndex": 0,
+          "network": "testnet",
+          "evidenceDigest": "5f269c2f2fc4803f693bdbfeff9972b55e3c19ea8d183de8bc9c3cfad5d4864b",
+          "explorer": "https://stellar.expert/explorer/testnet/tx/b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec"
+        }
+      },
+      "ledgerMemoCount": {
+        "memo": "pr-s1-my2elm55",
+        "totalTransactionsWithMemo": 1,
+        "successfulTransactionsWithMemo": 1,
+        "failedTransactionsWithMemo": 0,
+        "hashes": [
+          "b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec"
+        ]
+      }
+    },
+    {
+      "id": "S3",
+      "name": "duplicate delivery attempt (same idempotency key) rejected; exactly one payment on ledger",
+      "idempotencyKey": "pilot-20261225-s1-my2elm55",
+      "memo": "pr-s1-my2elm55",
+      "duplicateReserveAttempt": {
+        "reserved": false,
+        "detail": "Reservation refused for GCCIIGWE7YYQUSVGVQLV4GVKVSK6PWG5BQX5TNA3A4GMKMKJEWDYYFLB (Already settled (tx b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec) under this idempotency key; sending again would double-pay.); rolled back 0 reservation(s) from this call.",
+        "verdictDetail": "Already settled (tx b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec) under this idempotency key; sending again would double-pay."
+      },
+      "duplicateSubmissionAttempt": {
+        "ok": false,
+        "state": "CONFIRMED",
+        "reason": "duplicate submission refused: already CONFIRMED; one payout, one submission"
+      },
+      "ledgerMemoCount": {
+        "memo": "pr-s1-my2elm55",
+        "totalTransactionsWithMemo": 1,
+        "successfulTransactionsWithMemo": 1,
+        "failedTransactionsWithMemo": 0,
+        "hashes": [
+          "b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec"
+        ]
+      },
+      "originalHash": "b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec",
+      "originalLedger": 6428809
+    },
+    {
+      "id": "S2",
+      "name": "timeout/lost response simulation: submit, discard response, UNKNOWN, investigate by hash, no reissue",
+      "simulationLabel": "response discarded after a real submit; not a real network timeout",
+      "payout": {
+        "sender": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+        "destination": "GCCIIGWE7YYQUSVGVQLV4GVKVSK6PWG5BQX5TNA3A4GMKMKJEWDYYFLB",
+        "asset": "XLM",
+        "amount": "3",
+        "memo": "pr-s2-my2elm55",
+        "idempotencyKey": "pilot-20261225-s2-my2elm55"
+      },
+      "validation": {
+        "shape": {
+          "ok": true,
+          "errors": []
+        },
+        "preflight": {
+          "verdict": "GO",
+          "status": "GO",
+          "findingCodes": [
+            "native_payment",
+            "signer_threshold_met",
+            "sender_funded"
+          ],
+          "goIsNotGuarantee": true,
+          "repairActions": null
+        }
+      },
+      "reservation": {
+        "reserved": true,
+        "reservationIds": [
+          "4871cd7a-1e56-46bf-b44f-9e1cbe56ffc6"
+        ],
+        "detail": "Reserved 1 payout(s). Verify with these reservationIds, sign, then markSettledVerified(reservationId, ledgerEvidence) per payout."
+      },
+      "gate": {
+        "ok": true,
+        "warning": "Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, hash, {network}).",
+        "simulation": [
+          {
+            "step": 1,
+            "action": "sender_reissues_payments",
+            "predicted": "success"
+          }
+        ],
+        "reservationsBound": true,
+        "xdrBound": true,
+        "xdrErrors": [],
+        "authorizationIssued": true,
+        "authorizationDigest": "30dfbcf57a6596eae55968ea335d3558b616817af20ae55c554a262bc6883d9d"
+      },
+      "walletSigning": {
+        "signed": true,
+        "step": 1,
+        "authorizationDigest": "30dfbcf57a6596eae55968ea335d3558b616817af20ae55c554a262bc6883d9d",
+        "reason": null
+      },
+      "hash": "164354bec59edf3ece69472b1cf2134b42f49acd2ac758d324ee81bf7963e531",
+      "submission": {
+        "responseDiscarded": true
+      },
+      "unknownClassification": {
+        "state": "UNKNOWN",
+        "safeToRetry": false,
+        "reason": "ledger lookup errored/timed out after submission; the transaction may have landed"
+      },
+      "reissueAttempted": false,
+      "tracker": {
+        "finalState": "CONFIRMED",
+        "audit": [
+          {
+            "from": null,
+            "to": "NOT_SUBMITTED",
+            "accepted": true,
+            "reason": "tracker created; nothing submitted"
+          },
+          {
+            "from": "NOT_SUBMITTED",
+            "to": "SUBMITTED",
+            "accepted": true,
+            "reason": "submission recorded; outcome not yet known"
+          },
+          {
+            "from": "SUBMITTED",
+            "to": "UNKNOWN",
+            "accepted": true,
+            "reason": "submission response lost (simulated: response discarded after submit)"
+          },
+          {
+            "from": "UNKNOWN",
+            "to": "CONFIRMED",
+            "accepted": true,
+            "reason": "payout proven from ledger: successful tx + matching payment operation #0"
+          }
+        ]
+      },
+      "horizonIndependent": {
+        "hash": "164354bec59edf3ece69472b1cf2134b42f49acd2ac758d324ee81bf7963e531",
+        "found": true,
+        "httpStatus": 200,
+        "successful": true,
+        "ledger": 6428810,
+        "createdAt": "2026-12-25T03:01:49Z",
+        "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+        "memo": "pr-s2-my2elm55",
+        "memoType": "text",
+        "feeChargedStroops": "100",
+        "operationCount": 1,
+        "operations": [
+          {
+            "type": "payment",
+            "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+            "to": "GCCIIGWE7YYQUSVGVQLV4GVKVSK6PWG5BQX5TNA3A4GMKMKJEWDYYFLB",
+            "amount": "3.0000000",
+            "asset": "XLM"
+          }
+        ],
+        "horizon": "https://horizon-testnet.stellar.org/transactions/164354bec59edf3ece69472b1cf2134b42f49acd2ac758d324ee81bf7963e531",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/164354bec59edf3ece69472b1cf2134b42f49acd2ac758d324ee81bf7963e531"
+      },
+      "reservationSettlement": {
+        "settled": true,
+        "outcome": "settled",
+        "binding": {
+          "reservationId": "4871cd7a-1e56-46bf-b44f-9e1cbe56ffc6",
+          "hash": "164354bec59edf3ece69472b1cf2134b42f49acd2ac758d324ee81bf7963e531",
+          "ledger": 6428810,
+          "operationIndex": 0,
+          "network": "testnet",
+          "evidenceDigest": "8dcf75759b65b9c05ffbc634f2a1509c759b28b2587bd93dadcecd34f748b5df",
+          "explorer": "https://stellar.expert/explorer/testnet/tx/164354bec59edf3ece69472b1cf2134b42f49acd2ac758d324ee81bf7963e531"
+        }
+      },
+      "ledgerMemoCount": {
+        "memo": "pr-s2-my2elm55",
+        "totalTransactionsWithMemo": 1,
+        "successfulTransactionsWithMemo": 1,
+        "failedTransactionsWithMemo": 0,
+        "hashes": [
+          "164354bec59edf3ece69472b1cf2134b42f49acd2ac758d324ee81bf7963e531"
+        ]
+      }
+    },
+    {
+      "id": "S4",
+      "name": "UNKNOWN outcome recovery after operator restart (fresh process, journal + guard file only)",
+      "simulationLabel": "restart simulated by a fresh child process; guard store is single-host file store",
+      "payout": {
+        "sender": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+        "destination": "GCCIIGWE7YYQUSVGVQLV4GVKVSK6PWG5BQX5TNA3A4GMKMKJEWDYYFLB",
+        "asset": "XLM",
+        "amount": "2",
+        "memo": "pr-s4-my2elm55",
+        "idempotencyKey": "pilot-20261225-s4-my2elm55"
+      },
+      "validation": {
+        "shape": {
+          "ok": true,
+          "errors": []
+        },
+        "preflight": {
+          "verdict": "GO",
+          "status": "GO",
+          "findingCodes": [
+            "native_payment",
+            "signer_threshold_met",
+            "sender_funded"
+          ],
+          "goIsNotGuarantee": true,
+          "repairActions": null
+        }
+      },
+      "reservation": {
+        "reserved": true,
+        "reservationIds": [
+          "daa9cb49-45d1-4d0a-bce7-d3400441f862"
+        ],
+        "detail": "Reserved 1 payout(s). Verify with these reservationIds, sign, then markSettledVerified(reservationId, ledgerEvidence) per payout."
+      },
+      "gate": {
+        "ok": true,
+        "warning": "Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, hash, {network}).",
+        "simulation": [
+          {
+            "step": 1,
+            "action": "sender_reissues_payments",
+            "predicted": "success"
+          }
+        ],
+        "reservationsBound": true,
+        "xdrBound": true,
+        "xdrErrors": [],
+        "authorizationIssued": true,
+        "authorizationDigest": "55b641609036c8ccdd32212c1cd2e4d9c71258e14a0cb6062d50c339526a9ac8"
+      },
+      "walletSigning": {
+        "signed": true,
+        "step": 1,
+        "authorizationDigest": "55b641609036c8ccdd32212c1cd2e4d9c71258e14a0cb6062d50c339526a9ac8",
+        "reason": null
+      },
+      "hash": "599d61e93c1ca80137d52a6164fc860e301cc3ecb266c5643d5602a6379395fe",
+      "submission": {
+        "responseDiscarded": true
+      },
+      "recoveryProcess": {
+        "process": "fresh child process (no secrets, no signing, no submission)",
+        "unknownClassification": {
+          "state": "UNKNOWN",
+          "safeToRetry": false,
+          "reason": "ledger lookup errored/timed out after submission; the transaction may have landed"
+        },
+        "horizonLookup": {
+          "httpStatus": 200,
+          "hash": "599d61e93c1ca80137d52a6164fc860e301cc3ecb266c5643d5602a6379395fe",
+          "ledger": 6428811,
+          "successful": true,
+          "memo": "pr-s4-my2elm55",
+          "operations": 1
+        },
+        "tracker": {
+          "finalState": "CONFIRMED",
+          "confirm": {
+            "ok": true,
+            "state": "CONFIRMED",
+            "reason": "payout proven from ledger: successful tx + matching payment operation #0"
+          },
+          "audit": [
+            {
+              "from": null,
+              "to": "NOT_SUBMITTED",
+              "accepted": true,
+              "reason": "tracker created; nothing submitted"
+            },
+            {
+              "from": "NOT_SUBMITTED",
+              "to": "SUBMITTED",
+              "accepted": true,
+              "reason": "submission recorded; outcome not yet known"
+            },
+            {
+              "from": "SUBMITTED",
+              "to": "UNKNOWN",
+              "accepted": true,
+              "reason": "operator process restarted; submission response never recorded"
+            },
+            {
+              "from": "UNKNOWN",
+              "to": "CONFIRMED",
+              "accepted": true,
+              "reason": "payout proven from ledger: successful tx + matching payment operation #0"
+            }
+          ]
+        },
+        "reservationBefore": {
+          "reservationId": "daa9cb49-45d1-4d0a-bce7-d3400441f862",
+          "status": "reserved"
+        },
+        "settlement": {
+          "settled": true,
+          "outcome": "settled",
+          "hash": "599d61e93c1ca80137d52a6164fc860e301cc3ecb266c5643d5602a6379395fe",
+          "ledger": 6428811,
+          "operationIndex": 0
+        },
+        "duplicateReserveAttempt": {
+          "reserved": false,
+          "blocked": true,
+          "detail": "Already settled (tx 599d61e93c1ca80137d52a6164fc860e301cc3ecb266c5643d5602a6379395fe) under this idempotency key; sending again would double-pay."
+        }
+      },
+      "horizonIndependent": {
+        "hash": "599d61e93c1ca80137d52a6164fc860e301cc3ecb266c5643d5602a6379395fe",
+        "found": true,
+        "httpStatus": 200,
+        "successful": true,
+        "ledger": 6428811,
+        "createdAt": "2026-12-25T03:01:54Z",
+        "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+        "memo": "pr-s4-my2elm55",
+        "memoType": "text",
+        "feeChargedStroops": "100",
+        "operationCount": 1,
+        "operations": [
+          {
+            "type": "payment",
+            "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+            "to": "GCCIIGWE7YYQUSVGVQLV4GVKVSK6PWG5BQX5TNA3A4GMKMKJEWDYYFLB",
+            "amount": "2.0000000",
+            "asset": "XLM"
+          }
+        ],
+        "horizon": "https://horizon-testnet.stellar.org/transactions/599d61e93c1ca80137d52a6164fc860e301cc3ecb266c5643d5602a6379395fe",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/599d61e93c1ca80137d52a6164fc860e301cc3ecb266c5643d5602a6379395fe"
+      },
+      "ledgerMemoCount": {
+        "memo": "pr-s4-my2elm55",
+        "totalTransactionsWithMemo": 1,
+        "successfulTransactionsWithMemo": 1,
+        "failedTransactionsWithMemo": 0,
+        "hashes": [
+          "599d61e93c1ca80137d52a6164fc860e301cc3ecb266c5643d5602a6379395fe"
+        ]
+      }
+    },
+    {
+      "id": "S5",
+      "name": "failed payment (missing trustline) -> diagnosis -> recovery plan -> corrected payment settles",
+      "payout": {
+        "sender": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+        "destination": "GDOHJWA4UVHL6D7YVH64OQXP3XAM3SUZ7CLQUUONBN5IEHVF5437KJUM",
+        "asset": "PRST:GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5",
+        "amount": "10",
+        "memo": "pr-s5-my2elm55",
+        "idempotencyKey": "pilot-20261225-s5-my2elm55"
+      },
+      "validation": {
+        "shape": {
+          "ok": true,
+          "errors": []
+        },
+        "preflight": {
+          "verdict": "WILL FAIL",
+          "status": "WILL_FAIL",
+          "findingCodes": [
+            "op_no_trust",
+            "signer_threshold_met",
+            "sender_funded"
+          ],
+          "goIsNotGuarantee": true,
+          "repairActions": [
+            "change_trust",
+            "payment",
+            "claimable_fallback"
+          ]
+        }
+      },
+      "originalReservation": {
+        "reserved": true,
+        "reservationIds": [
+          "40a06b1c-eb47-45a7-ad39-e2e91594e50c"
+        ],
+        "detail": "Reserved 1 payout(s). Verify with these reservationIds, sign, then markSettledVerified(reservationId, ledgerEvidence) per payout."
+      },
+      "originalGate": {
+        "ok": false,
+        "warning": "DO NOT SIGN: simulation unsafe.",
+        "simulation": [
+          {
+            "step": 1,
+            "action": "sender_reissues_payments",
+            "predicted": "would_fail_atomically"
+          }
+        ],
+        "reservationsBound": true,
+        "xdrBound": true,
+        "xdrErrors": [],
+        "authorizationIssued": false,
+        "authorizationDigest": null
+      },
+      "walletRefusal": {
+        "signed": false,
+        "label": "DRAFT — DO NOT SIGN",
+        "reason": "no live signing authorization: a plain {ok:true} verdict, a serialized copy, or a gate run in another process does not authorize signing; run verifyBeforeSigning in this process"
+      },
+      "faultInjection": "operator deliberately bypassed the DO NOT SIGN gate with the disposable testnet key to create a real on-chain failure; labeled bypass, not a product path",
+      "failedTx": {
+        "hash": "e26bdc500b1870521027872c4cc3fbea0c13ac09b9045ef25cad3dc929cd0ae6",
+        "submission": {
+          "httpStatus": 400,
+          "hash": null,
+          "ledger": null,
+          "successful": null,
+          "resultCodes": {
+            "transaction": "tx_failed",
+            "operations": [
+              "op_no_trust"
+            ]
+          }
+        },
+        "horizonIndependent": {
+          "hash": "e26bdc500b1870521027872c4cc3fbea0c13ac09b9045ef25cad3dc929cd0ae6",
+          "found": true,
+          "httpStatus": 200,
+          "successful": false,
+          "ledger": 6428813,
+          "createdAt": "2026-12-25T03:02:04Z",
+          "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+          "memo": "pr-s5-my2elm55",
+          "memoType": "text",
+          "feeChargedStroops": "100",
+          "operationCount": 1,
+          "operations": [
+            {
+              "type": "payment",
+              "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+              "to": "GDOHJWA4UVHL6D7YVH64OQXP3XAM3SUZ7CLQUUONBN5IEHVF5437KJUM",
+              "amount": "10.0000000",
+              "asset": "PRST:GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5"
+            }
+          ],
+          "horizon": "https://horizon-testnet.stellar.org/transactions/e26bdc500b1870521027872c4cc3fbea0c13ac09b9045ef25cad3dc929cd0ae6",
+          "explorer": "https://stellar.expert/explorer/testnet/tx/e26bdc500b1870521027872c4cc3fbea0c13ac09b9045ef25cad3dc929cd0ae6"
+        }
+      },
+      "tracker": {
+        "finalState": "FAILED",
+        "audit": [
+          {
+            "from": null,
+            "to": "NOT_SUBMITTED",
+            "accepted": true,
+            "reason": "tracker created; nothing submitted"
+          },
+          {
+            "from": "NOT_SUBMITTED",
+            "to": "SUBMITTED",
+            "accepted": true,
+            "reason": "submission recorded; outcome not yet known"
+          },
+          {
+            "from": "SUBMITTED",
+            "to": "FAILED",
+            "accepted": true,
+            "reason": "failed on-chain in ledger 6428813; no funds moved by this transaction"
+          }
+        ]
+      },
+      "diagnosis": {
+        "verdict": "failed",
+        "failureClasses": {
+          "op_no_trust": 1
+        },
+        "operations": [
+          {
+            "index": 0,
+            "type": "payment",
+            "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+            "destination": "GDOHJWA4UVHL6D7YVH64OQXP3XAM3SUZ7CLQUUONBN5IEHVF5437KJUM",
+            "asset": "PRST:GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5",
+            "amount": "10.0000000",
+            "resultCode": "paymentNoTrust",
+            "class": "op_no_trust",
+            "explanation": "Destination has no trustline for this asset, so the payment cannot land. Funds never left the sender; the whole transaction failed atomically."
+          }
+        ],
+        "findings": []
+      },
+      "recoveryPlan": {
+        "generatedFrom": "mainnet Horizon read-only diagnosis",
+        "custody": "none — SettleBack never holds keys and never submits; each XDR is unsigned and must be reviewed + signed by the named signer",
+        "steps": [
+          {
+            "step": 1,
+            "action": "recipient_adds_trustline",
+            "signer": "GDOHJWA4UVHL6D7YVH64OQXP3XAM3SUZ7CLQUUONBN5IEHVF5437KJUM",
+            "signerRole": "recipient",
+            "asset": "PRST:GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5",
+            "payments": null,
+            "sequenceUsed": "27611507227361280",
+            "hasUnsignedXdr": true,
+            "requiresHumanApproval": true,
+            "why": "GDOHJWA4UVHL6D7YVH64OQXP3XAM3SUZ7CLQUUONBN5IEHVF5437KJUM must add a trustline for PRST:GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5 before the payment can land. Only the recipient can sign this."
+          },
+          {
+            "step": 2,
+            "action": "sender_reissues_payments",
+            "signer": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+            "signerRole": "sender/operator",
+            "asset": null,
+            "payments": [
+              {
+                "destination": "GDOHJWA4UVHL6D7YVH64OQXP3XAM3SUZ7CLQUUONBN5IEHVF5437KJUM",
+                "asset": "PRST:GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5",
+                "amount": "10.0000000",
+                "memo": "pr-s5-my2elm55",
+                "sender": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+                "idempotencyKey": "pilot-20261225-s5-my2elm55"
+              }
+            ],
+            "sequenceUsed": "27611494342459397",
+            "hasUnsignedXdr": true,
+            "requiresHumanApproval": true,
+            "why": "Re-issues 1 payment(s) from the failed transaction (0 healthy-but-rolled-back, 1 previously failed (allowlisted classes only)) after recipient prerequisites above are signed. Original memo preserved. Verify no duplicate settlement in reconciliation before signing."
+          }
+        ]
+      },
+      "releaseOriginalReservation": {
+        "reservationId": "40a06b1c-eb47-45a7-ad39-e2e91594e50c",
+        "digest": "4802d25cd45b49631d02be11f350e3cc2dbd8d5cb08b3cfc17b0de12ebd6c723",
+        "released": true
+      },
+      "correctedReservation": {
+        "reserved": true,
+        "reservationIds": [
+          "60740a9f-a5bd-4164-89b8-74d17c4cda9f"
+        ],
+        "detail": "Reserved 1 payout(s). Verify with these reservationIds, sign, then markSettledVerified(reservationId, ledgerEvidence) per payout."
+      },
+      "correctedGate": {
+        "ok": true,
+        "warning": "Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, hash, {network}).",
+        "simulation": [
+          {
+            "step": 1,
+            "action": "recipient_adds_trustline",
+            "predicted": "success"
+          },
+          {
+            "step": 2,
+            "action": "sender_reissues_payments",
+            "predicted": "success"
+          }
+        ],
+        "reservationsBound": true,
+        "xdrBound": true,
+        "xdrErrors": [],
+        "authorizationIssued": true,
+        "authorizationDigest": "c2daa5d97d7b713f97930525624ead29cd367df3d787bcf8c8af6ac657bdbac7"
+      },
+      "trustlineTx": {
+        "hash": "7f3652cec8e270bde00d214e49e10041d265c656c7dbfb5787abca5a2c962c12",
+        "submission": {
+          "httpStatus": 200,
+          "hash": "7f3652cec8e270bde00d214e49e10041d265c656c7dbfb5787abca5a2c962c12",
+          "ledger": 6428814,
+          "successful": true,
+          "resultCodes": null
+        },
+        "horizonIndependent": {
+          "hash": "7f3652cec8e270bde00d214e49e10041d265c656c7dbfb5787abca5a2c962c12",
+          "found": true,
+          "httpStatus": 200,
+          "successful": true,
+          "ledger": 6428814,
+          "createdAt": "2026-12-25T03:02:09Z",
+          "source": "GDOHJWA4UVHL6D7YVH64OQXP3XAM3SUZ7CLQUUONBN5IEHVF5437KJUM",
+          "memo": null,
+          "memoType": "none",
+          "feeChargedStroops": "100",
+          "operationCount": 1,
+          "operations": [
+            {
+              "type": "change_trust",
+              "source": "GDOHJWA4UVHL6D7YVH64OQXP3XAM3SUZ7CLQUUONBN5IEHVF5437KJUM",
+              "asset": "PRST:GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5",
+              "limit": "922337203685.4775807"
+            }
+          ],
+          "horizon": "https://horizon-testnet.stellar.org/transactions/7f3652cec8e270bde00d214e49e10041d265c656c7dbfb5787abca5a2c962c12",
+          "explorer": "https://stellar.expert/explorer/testnet/tx/7f3652cec8e270bde00d214e49e10041d265c656c7dbfb5787abca5a2c962c12"
+        }
+      },
+      "correctedTx": {
+        "hash": "f4d2d8e57f7ad13f4aae0b508a72c1f54961b7bfdc1861f87c22c0ac6764f2bc",
+        "submission": {
+          "httpStatus": 200,
+          "hash": "f4d2d8e57f7ad13f4aae0b508a72c1f54961b7bfdc1861f87c22c0ac6764f2bc",
+          "ledger": 6428815,
+          "successful": true,
+          "resultCodes": null
+        },
+        "horizonIndependent": {
+          "hash": "f4d2d8e57f7ad13f4aae0b508a72c1f54961b7bfdc1861f87c22c0ac6764f2bc",
+          "found": true,
+          "httpStatus": 200,
+          "successful": true,
+          "ledger": 6428815,
+          "createdAt": "2026-12-25T03:02:14Z",
+          "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+          "memo": "pr-s5-my2elm55",
+          "memoType": "text",
+          "feeChargedStroops": "100",
+          "operationCount": 1,
+          "operations": [
+            {
+              "type": "payment",
+              "source": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB",
+              "to": "GDOHJWA4UVHL6D7YVH64OQXP3XAM3SUZ7CLQUUONBN5IEHVF5437KJUM",
+              "amount": "10.0000000",
+              "asset": "PRST:GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5"
+            }
+          ],
+          "horizon": "https://horizon-testnet.stellar.org/transactions/f4d2d8e57f7ad13f4aae0b508a72c1f54961b7bfdc1861f87c22c0ac6764f2bc",
+          "explorer": "https://stellar.expert/explorer/testnet/tx/f4d2d8e57f7ad13f4aae0b508a72c1f54961b7bfdc1861f87c22c0ac6764f2bc"
+        }
+      },
+      "reservationSettlement": {
+        "settled": true,
+        "outcome": "settled",
+        "binding": {
+          "reservationId": "60740a9f-a5bd-4164-89b8-74d17c4cda9f",
+          "hash": "f4d2d8e57f7ad13f4aae0b508a72c1f54961b7bfdc1861f87c22c0ac6764f2bc",
+          "ledger": 6428815,
+          "operationIndex": 0,
+          "network": "testnet",
+          "evidenceDigest": "effaf6cd4c1b0c40011c97b1a9e81172541713e06c1900e64ee590a55c8908b7",
+          "explorer": "https://stellar.expert/explorer/testnet/tx/f4d2d8e57f7ad13f4aae0b508a72c1f54961b7bfdc1861f87c22c0ac6764f2bc"
+        }
+      },
+      "destinationPrstBalanceAfter": 10,
+      "ledgerMemoCount": {
+        "memo": "pr-s5-my2elm55",
+        "totalTransactionsWithMemo": 2,
+        "successfulTransactionsWithMemo": 1,
+        "failedTransactionsWithMemo": 1,
+        "hashes": [
+          "f4d2d8e57f7ad13f4aae0b508a72c1f54961b7bfdc1861f87c22c0ac6764f2bc",
+          "e26bdc500b1870521027872c4cc3fbea0c13ac09b9045ef25cad3dc929cd0ae6"
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "name": "friendbot funded sender",
+      "ok": true,
+      "detail": "GDXND5CJ3ATYL2CQPMK45B22JJ2UX6IKNEH4K3B7ZNIBE344MILMOXXB xlm=10000"
+    },
+    {
+      "name": "friendbot funded destination",
+      "ok": true,
+      "detail": "GCCIIGWE7YYQUSVGVQLV4GVKVSK6PWG5BQX5TNA3A4GMKMKJEWDYYFLB xlm=10000"
+    },
+    {
+      "name": "friendbot funded issuer (PRST test asset)",
+      "ok": true,
+      "detail": "GC6QHPNENDRFZAIKLMX7SJHISNBLX5DXUJHAXBTLERXAIT6VVUXVSZU5 xlm=10000"
+    },
+    {
+      "name": "friendbot funded destination without trustline",
+      "ok": true,
+      "detail": "GDOHJWA4UVHL6D7YVH64OQXP3XAM3SUZ7CLQUUONBN5IEHVF5437KJUM xlm=10000"
+    },
+    {
+      "name": "setup trustline settled",
+      "ok": true,
+      "detail": "hash=f399b96532d7f33ce18d5a28dbceab8d26c415ff14d0f6f1057b844fa3beb152 ledger=6428807"
+    },
+    {
+      "name": "setup PRST funding settled",
+      "ok": true,
+      "detail": "hash=37274b5bd110f847b82823f4a3034f2b6e8308b5adb5116dd0390e4dac4c10a7 ledger=6428808 senderPRST=100"
+    },
+    {
+      "name": "S1 preflight GO",
+      "ok": true,
+      "detail": "[\"native_payment\",\"signer_threshold_met\",\"sender_funded\"]"
+    },
+    {
+      "name": "S1 reserved + gate READY + wallet signed",
+      "ok": true,
+      "detail": "reservation=7f413a27-c81b-4f5f-a70c-5fad92d2ef88"
+    },
+    {
+      "name": "S1 settled on ledger + reservation settled from Horizon evidence",
+      "ok": true,
+      "detail": "hash=b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec ledger=6428809"
+    },
+    {
+      "name": "S3 duplicate reserve under same idempotency key rejected",
+      "ok": true,
+      "detail": "Reservation refused for GCCIIGWE7YYQUSVGVQLV4GVKVSK6PWG5BQX5TNA3A4GMKMKJEWDYYFLB (Already settled (tx b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec) under this idempotency key; sending again would double-pay.); rolled back 0 reservation(s) from this call."
+    },
+    {
+      "name": "S3 duplicate submission refused by tracker",
+      "ok": true,
+      "detail": "duplicate submission refused: already CONFIRMED; one payout, one submission"
+    },
+    {
+      "name": "S3 exactly one payment on ledger for S1 memo/key",
+      "ok": true,
+      "detail": "{\"memo\":\"pr-s1-my2elm55\",\"totalTransactionsWithMemo\":1,\"successfulTransactionsWithMemo\":1,\"failedTransactionsWithMemo\":0,\"hashes\":[\"b0224993e248605cd3565128d4dcc439a7b853ef05500fda83ed82c8f471bcec\"]}"
+    },
+    {
+      "name": "S2 preflight GO + gate READY + signed",
+      "ok": true,
+      "detail": "hash=164354bec59edf3ece69472b1cf2134b42f49acd2ac758d324ee81bf7963e531"
+    },
+    {
+      "name": "S2 UNKNOWN after lost response, never safe to reissue",
+      "ok": true,
+      "detail": "ledger lookup errored/timed out after submission; the transaction may have landed"
+    },
+    {
+      "name": "S2 recovered UNKNOWN->CONFIRMED by hash investigation, settled, no duplicate",
+      "ok": true,
+      "detail": "hash=164354bec59edf3ece69472b1cf2134b42f49acd2ac758d324ee81bf7963e531 ledger=6428810 memoCount={\"memo\":\"pr-s2-my2elm55\",\"totalTransactionsWithMemo\":1,\"successfulTransactionsWithMemo\":1,\"failedTransactionsWithMemo\":0,\"hashes\":[\"164354bec59edf3ece69472b1cf2134b42f49acd2ac758d324ee81bf7963e531\"]}"
+    },
+    {
+      "name": "S4 preflight GO + gate READY + signed",
+      "ok": true,
+      "detail": "hash=599d61e93c1ca80137d52a6164fc860e301cc3ecb266c5643d5602a6379395fe"
+    },
+    {
+      "name": "S4 fresh-process UNKNOWN recovery confirmed + settled + duplicate refused",
+      "ok": true,
+      "detail": "hash=599d61e93c1ca80137d52a6164fc860e301cc3ecb266c5643d5602a6379395fe ledger=6428811"
+    },
+    {
+      "name": "S5 preflight predicts WILL FAIL (missing trustline)",
+      "ok": true,
+      "detail": "[\"op_no_trust\",\"signer_threshold_met\",\"sender_funded\"]"
+    },
+    {
+      "name": "S5 final gate DO NOT SIGN + wallet adapter refuses",
+      "ok": true,
+      "detail": "simulation=[{\"step\":1,\"action\":\"sender_reissues_payments\",\"predicted\":\"would_fail_atomically\"}]"
+    },
+    {
+      "name": "S5 payment failed on-chain with op_no_trust, tracker FAILED (safe to plan recovery)",
+      "ok": true,
+      "detail": "hash=e26bdc500b1870521027872c4cc3fbea0c13ac09b9045ef25cad3dc929cd0ae6 ledger=6428813 resultCodes={\"transaction\":\"tx_failed\",\"operations\":[\"op_no_trust\"]}"
+    },
+    {
+      "name": "S5 recovery plan: recipient trustline step + sender reissue step, both with XDR",
+      "ok": true,
+      "detail": "recipient_adds_trustline,sender_reissues_payments"
+    },
+    {
+      "name": "S5 corrected plan reserved (same key, after FAILED proof + release) + gate READY",
+      "ok": true,
+      "detail": "old=40a06b1c-eb47-45a7-ad39-e2e91594e50c new=60740a9f-a5bd-4164-89b8-74d17c4cda9f gate=Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, hash, {network})."
+    },
+    {
+      "name": "S5 recovery step 1 trustline settled",
+      "ok": true,
+      "detail": "hash=7f3652cec8e270bde00d214e49e10041d265c656c7dbfb5787abca5a2c962c12 ledger=6428814"
+    },
+    {
+      "name": "S5 corrected payment settles exactly once (1 failed + 1 successful tx with memo)",
+      "ok": true,
+      "detail": "hash=f4d2d8e57f7ad13f4aae0b508a72c1f54961b7bfdc1861f87c22c0ac6764f2bc ledger=6428815 destPRST=10"
+    }
+  ],
+  "limits": [
+    "Operator-run only: no external operator, customer, or adoption is proven; external pilot count remains 0. Not production-ready, not mainnet.",
+    "Testnet only: friendbot XLM and PRST have no value; fees, congestion, and fee-market behavior are not representative of mainnet.",
+    "Lost-response scenarios are simulations: the submit request really lands and only the response is discarded (S2), and restart is a fresh child process reading the journal + single-host guard file (S4) — not a real network timeout, host crash, or multi-host failover.",
+    "Duplicate protection depends on a persisted guard store and a stable idempotency key. This run uses the single-host FileGuardStore; an in-memory guard would lose reservations on restart, and multi-host use needs the transactional (SQLite/Postgres) store, not proven here.",
+    "Mainnet-pinned helpers: src/horizon.mjs (HORIZON/NETWORK, fetchTx, fetchAccountStates) cannot read testnet, so the operator script reads testnet Horizon directly. diagnoseTx parses the envelope under the PUBLIC passphrase (operations/memo unaffected; hash taken from Horizon record) and recoveryPlan.generatedFrom still says \"mainnet Horizon read-only diagnosis\" for a testnet plan — recorded verbatim in S5 evidence.",
+    "Fresh payments must reuse action sender_reissues_payments to be simulated by the final gate; other payment actions are predicted operator_action. Recovery-plan reissue payments carry no sender/idempotencyKey and needed explicit operator enrichment before reserve/gate (XDR bytes unchanged).",
+    "Simulator cannot authorize issuer-as-sender issued-asset payments (predicts op_underfunded; see limitProbes), so setup funding is plain operator txs outside the gate.",
+    "Release-after-FAILED is an operator decision taken only after ledger proof of failure; releasing a reservation whose outcome is UNKNOWN would reopen double-pay risk and is never done here.",
+    "One run, five scenarios, small amounts, one Horizon instance as settlement-evidence source (explorer links recorded for human cross-check). No muxed accounts, path payments, claimable balances, AUTH_REQUIRED assets, multi-op batches, or fee bumps were exercised.",
+    "Preflight GO is not a guarantee (product label); S5 shows preflight + gate correctly predicting/refusing a payment the operator then fault-injected anyway."
+  ],
+  "limitProbes": [
+    {
+      "name": "simulator issuer-as-sender issued-asset payment",
+      "safeToSign": false,
+      "predicted": "op_underfunded",
+      "note": "issuer needs no balance of its own asset on Stellar, but simulatePlan predicts op_underfunded, so the final gate cannot authorize an issuer-originated payment. Pilot therefore funds a non-issuer sender. Synthetic probe, no tx."
+    }
+  ],
+  "guardAndJournalFilesDeleted": true,
+  "verdict": "PASS",
+  "checksSummary": {
+    "total": 24,
+    "passed": 24,
+    "failed": []
+  }
+}

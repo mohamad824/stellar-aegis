@@ -1,5 +1,15 @@
 # Blind validation — 2026-12-25
 
+<!-- docs-consistency: v1
+status: historical
+commit: 711efa269ab13307d296be83577ca15750a12910
+timestamp: 2026-12-25
+reproduction: git clone --depth 1 https://github.com/mohamad824/stellar-aegis
+result: blind operator-run findings recorded in body; not external review
+validation: operator-run
+historical-reason: dated report (2026-12-25); kept as evidence, superseded by later reports where applicable
+-->
+
 **Blind operator-run, not external independent reviewer.** Run by the
 project operator's agent from a clean clone, without reading README,
 CLAIMS, TEST-RESULTS, INDEPENDENT-VALIDATION, or other claims/results

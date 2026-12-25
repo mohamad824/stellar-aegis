@@ -1,5 +1,15 @@
 # Benchmarks — Stellar Praesidium (JS layer)
 
+<!-- docs-consistency: v1
+status: historical
+commit: 2480274
+timestamp: 2026-12-24T12:33:45.210Z
+reproduction: node bin/aegis.mjs benchmark
+result: benchmark table in body from run at stated timestamp
+validation: operator-run
+historical-reason: benchmark snapshot from actual run at stated timestamp; regenerate with reproduction command
+-->
+
 Generated: 2026-12-24T12:33:45.210Z · `node bin/aegis.mjs benchmark`
 
 ## Environment

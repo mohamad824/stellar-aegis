@@ -1,5 +1,15 @@
 # TOP5 Gap Analysis — Stellar Praesidium (24 Dec 2026, baseline 8707b8b)
 
+<!-- docs-consistency: v1
+status: historical
+commit: 8707b8b
+timestamp: 2026-12-24
+reproduction: npm test
+result: actual results recorded in body at stated commit/date; gate does not re-run
+validation: operator-run
+historical-reason: dated report (2026-12-24); kept as evidence, superseded by later reports where applicable
+-->
+
 Baseline verified before changes: JS 67/67 (`npm test`), Rust 43/43
 (`cargo test`), CI green at HEAD. Pitch: **Secure Every Payment. Recover
 Every Failure.** Payment Assurance Infrastructure. GateCheck + SettleBack

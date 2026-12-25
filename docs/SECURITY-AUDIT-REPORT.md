@@ -1,5 +1,15 @@
 # Security audit — Stellar Praesidium real independent validation (25 Dec 2026)
 
+<!-- docs-consistency: v1
+status: historical
+commit: d1e2371c87805589075c0bbd09c30c0c7ccad641
+timestamp: 2026-12-25
+reproduction: clean-clone probe run at baseline commit; matrix/commands recorded in body
+result: probe A-E: 16 PASS, 5 INFO, 8 FINDING, 2 FAIL; confirmed findings fixed, regression 5/5 (body)
+validation: operator-run
+historical-reason: dated operator-run validation report (25 Dec 2026, baseline d1e2371); kept as evidence, superseded by later reports
+-->
+
 Baseline commit `d1e2371c87805589075c0bbd09c30c0c7ccad641`, clean clones in /tmp,
 Node v24.22.1, npm 10.9.4, cargo/rustc 1.100.1, Linux x86_64, no Docker.
 Reviewers were separate operator-run agents, NOT external reviewers; pilot 0.

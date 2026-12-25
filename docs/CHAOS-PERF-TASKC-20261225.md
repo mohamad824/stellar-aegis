@@ -1,5 +1,15 @@
 # Task C — chaos / DB integrity / testnet 15 / performance / frontend / observability
 
+<!-- docs-consistency: v1
+status: historical
+commit: 291a3b8
+timestamp: 2026-12-25
+reproduction: npm test
+result: chaos/DB/testnet/perf results recorded in body (25 Dec 2026 run)
+validation: operator-run
+historical-reason: dated report (2026-12-25); kept as evidence, superseded by later reports where applicable
+-->
+
 Operator-run, 25 Dec 2026, base commit `291a3b8`. Pilot 0, no independent
 reviewer, not production-ready — unchanged. Nothing signed or submitted;
 no mainnet, no video, no BUIDL work in this task. Working tree also carried

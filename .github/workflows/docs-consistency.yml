@@ -1,0 +1,25 @@
+name: Docs Consistency
+on: [push, pull_request]
+# Least privilege: read-only, like ci.yml. Actions pinned to the same
+# immutable SHAs as ci.yml (actions/checkout v6.1.0, setup-node v6.5.0).
+permissions:
+  contents: read
+jobs:
+  docs-consistency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          # Full history: the gate checks each report's commit is an
+          # ancestor of HEAD, which a shallow clone cannot prove.
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22.13.0'
+      # No npm ci: the gate and its tests use only the Node stdlib.
+      - name: Gate unit tests (fixtures)
+        run: node --test test/docs-consistency.test.mjs
+      - name: Documentation Consistency Gate
+        run: node scripts/docs-consistency.mjs

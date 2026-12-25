@@ -5,7 +5,13 @@
 # (simulation only) and compares against the pinned reference below.
 #
 # Usage:
-#   scripts/verify-testnet-anchor.sh [--json] [--offline]
+#   scripts/verify-testnet-anchor.sh [--json] [--offline] [--registry]
+#
+# Default mode verifies the pinned v1 anchor below. --registry instead
+# verifies the Continuous Evidence Registry (aegis-anchor v2) deployment
+# recorded in docs/evidence-registry-testnet.json: both entries, the
+# admin->authorizer rotation, public reads, and simulation-only
+# rejection proofs (old authorizer / duplicates / non-admin rotation).
 #
 # Exit codes:
 #   0  VERIFIED   live RPC/Horizon data matches the reference exactly
@@ -23,10 +29,12 @@ cd "$ROOT" || exit 2
 
 JSON=0
 OFFLINE=0
+REGISTRY=0
 for arg in "$@"; do
   case "$arg" in
     --json) JSON=1 ;;
     --offline) OFFLINE=1 ;;
+    --registry) REGISTRY=1 ;;
     -h|--help)
       sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
@@ -47,9 +55,193 @@ if [ ! -d node_modules/@stellar/stellar-sdk ]; then
   exit 2
 fi
 
-AEGIS_JSON="$JSON" AEGIS_OFFLINE="$OFFLINE" node --input-type=module <<'NODE'
+AEGIS_JSON="$JSON" AEGIS_OFFLINE="$OFFLINE" AEGIS_REGISTRY="$REGISTRY" node --input-type=module <<'NODE'
 import { readFileSync } from 'node:fs';
 import * as S from '@stellar/stellar-sdk';
+
+
+// ---- Continuous Evidence Registry (v2) mode: --registry ----
+if (process.env.AEGIS_REGISTRY === '1') {
+  const { createHash } = await import('node:crypto');
+  const rpcUrl = process.env.AEGIS_RPC_URL || 'https://soroban-testnet.stellar.org';
+  const horizonUrl = (process.env.AEGIS_HORIZON_URL
+    || 'https://horizon-testnet.stellar.org').replace(/\/$/, '');
+  const timeoutMs = Number(process.env.AEGIS_TIMEOUT_MS || 15000);
+  const json = process.env.AEGIS_JSON === '1';
+  const offline = process.env.AEGIS_OFFLINE === '1';
+  const checks = [];
+  let reg = null;
+  const report = (status, extra = {}) => {
+    const out = {
+      status, mode: 'continuous-evidence-registry', network: 'testnet',
+      contractId: reg?.contractId ?? null, admin: reg?.admin ?? null,
+      authorizerAfterRotation: reg?.authorizerAfterRotation ?? null,
+      rpcUrl, horizonUrl, checks, signed: false, submitted: false, ...extra,
+    };
+    if (json) {
+      console.log(JSON.stringify(out, null, 2));
+    } else {
+      console.log(`Stellar Praesidium Continuous Evidence Registry verification: ${status}`);
+      if (reg) {
+        console.log(`  contract   ${reg.contractId}`);
+        console.log(`  admin      ${reg.admin}`);
+        console.log(`  authorizer ${reg.authorizerAfterRotation} (after rotation)`);
+        for (const e of reg.entries) {
+          console.log(`  entry ${e.index}    ${e.evidenceHash} tx ${e.tx} ledger ${e.ledger}`);
+        }
+      }
+      for (const c of checks) console.log(`  [${c.ok ? 'ok' : 'FAIL'}] ${c.name} — ${c.detail}`);
+      if (extra.detail) console.log(`  ${extra.detail}`);
+      if (reg) console.log(`  explorer   https://stellar.expert/explorer/testnet/contract/${reg.contractId}`);
+      console.log('  Read-only: nothing was signed or submitted. Testnet only; '
+        + 'an anchor proves commitment, not correctness of the evidence.');
+    }
+  };
+  const check = (name, ok, detail) => {
+    checks.push({ name, ok: ok === true, detail });
+    if (ok !== true) {
+      const e = new Error(`MISMATCH ${name}: ${detail}`);
+      e.mismatch = true;
+      throw e;
+    }
+  };
+  const withTimeout = (promise, label) => Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(
+      () => reject(new Error(`${label} timeout after ${timeoutMs}ms`)), timeoutMs)),
+  ]);
+  try {
+    reg = JSON.parse(readFileSync('docs/evidence-registry-testnet.json', 'utf8'));
+    check('registry record shape',
+      reg.network === 'testnet' && reg.contractVersion === 2
+        && Array.isArray(reg.entries) && reg.entries.length === 2
+        && reg.entries[0].submitter === reg.admin
+        && reg.entries[1].submitter === reg.authorizerAfterRotation
+        && reg.admin !== reg.authorizerAfterRotation,
+      `contract=${reg.contractId} entries=${reg.entries?.length}`);
+    if (offline) {
+      report('UNVERIFIED', {
+        detail: 'offline mode: local registry record checked only; '
+          + 'NOT verified against testnet in this run',
+      });
+      process.exit(2);
+    }
+    // Horizon: every submitted transaction.
+    const txExpect = [
+      ['uploadWasm', reg.admin], ['createContract', reg.admin],
+      ['anchorEntry0', reg.admin], ['rotateAuthorizer', reg.admin],
+      ['anchorEntry1', reg.authorizerAfterRotation],
+    ];
+    for (const [label, source] of txExpect) {
+      const ref = reg.transactions[label];
+      const res = await fetch(`${horizonUrl}/transactions/${ref.hash}`,
+        { signal: AbortSignal.timeout(timeoutMs) });
+      if (!res.ok) throw new Error(`Horizon HTTP ${res.status} for ${label}`);
+      const tx = await res.json();
+      check(`horizon ${label}`,
+        tx.hash === ref.hash && tx.successful === true
+          && tx.ledger === ref.ledger && tx.source_account === source,
+        `successful=${tx.successful} ledger=${tx.ledger} source=${tx.source_account}`);
+    }
+    // RPC: network identity + public reads (simulation only).
+    const server = new S.rpc.Server(rpcUrl,
+      { allowHttp: rpcUrl.startsWith('http://') });
+    const net = await withTimeout(server.getNetwork(), 'RPC getNetwork');
+    check('rpc network passphrase', net.passphrase === S.Networks.TESTNET,
+      `passphrase=${net.passphrase} protocol=${net.protocolVersion}`);
+    const health = await withTimeout(server.getHealth(), 'RPC getHealth');
+    check('rpc health', health.status === 'healthy',
+      `status=${health.status} latestLedger=${health.latestLedger}`);
+    const contract = new S.Contract(reg.contractId);
+    const accounts = {};
+    const simulate = async (source, method, args) => {
+      accounts[source] ??= await withTimeout(server.getAccount(source), 'RPC getAccount');
+      const tx = new S.TransactionBuilder(accounts[source],
+        { fee: '100000', networkPassphrase: S.Networks.TESTNET })
+        .addOperation(contract.call(method, ...args))
+        .setTimeout(60).build();
+      return withTimeout(server.simulateTransaction(tx), `RPC simulate ${method}`);
+    };
+    const read = async (method, args = []) => {
+      const sim = await simulate(reg.admin, method, args);
+      if (sim.error) throw new Error(`RPC simulate ${method}: ${sim.error}`);
+      return S.scValToNative(sim.result.retval);
+    };
+    const hashArg = (hex) => S.xdr.ScVal.scvBytes(Buffer.from(hex, 'hex'));
+    const version = await read('version');
+    check('contract version()', version === 2, `version=${version}`);
+    const admin = await read('admin');
+    check('contract admin()', admin === reg.admin, `admin=${admin}`);
+    const authorizer = await read('authorizer');
+    check('contract authorizer() after rotation',
+      authorizer === reg.authorizerAfterRotation, `authorizer=${authorizer}`);
+    const submitter = await read('submitter');
+    check('contract submitter() legacy alias', submitter === authorizer,
+      `submitter=${submitter}`);
+    const count = Number(await read('count'));
+    check('contract count()', count >= 2, `count=${count}`);
+    for (const entry of reg.entries) {
+      const record = await read('get', [hashArg(entry.evidenceHash)]);
+      const recordHash = record
+        ? Buffer.from(record.evidence_hash).toString('hex') : null;
+      check(`contract get(entry ${entry.index})`,
+        recordHash === entry.evidenceHash
+          && Number(record.index) === Number(entry.index)
+          && record.ledger === entry.ledger
+          && record.network === entry.networkContext
+          && record.submitter === entry.submitter,
+        `hash=${recordHash} index=${record?.index} ledger=${record?.ledger} `
+          + `submitter=${record?.submitter}`);
+      const byIndex = await read('get_by_index',
+        [S.nativeToScVal(Number(entry.index), { type: 'u64' })]);
+      check(`contract get_by_index(${entry.index})`,
+        byIndex !== null
+          && Buffer.from(byIndex.evidence_hash).toString('hex') === entry.evidenceHash,
+        `hash=${byIndex ? Buffer.from(byIndex.evidence_hash).toString('hex') : null}`);
+      const has = await read('has', [hashArg(entry.evidenceHash)]);
+      check(`contract has(entry ${entry.index})`, has === true, `has=${has}`);
+    }
+    // Rejection proofs — simulation only, never sent.
+    const freshHash = createHash('sha256')
+      .update('stellar-praesidium/continuous-evidence-registry/v2:'
+        + `${reg.entries[0].evidenceHash}:rejection-probe-never-anchored`)
+      .digest('hex');
+    const anchorArgs = (who, hex) => [
+      new S.Address(who).toScVal(), hashArg(hex),
+      S.nativeToScVal(reg.entries[0].networkContext, { type: 'symbol' }),
+    ];
+    const rejected = async (name, source, method, args, code) => {
+      const sim = await simulate(source, method, args);
+      check(name,
+        typeof sim.error === 'string' && sim.error.includes(`Contract, #${code}`),
+        `simulation error=${sim.error ?? 'none'} (expected code ${code})`);
+    };
+    await rejected('old authorizer rejected (simulation)', reg.admin,
+      'anchor', anchorArgs(reg.admin, freshHash), 1);
+    await rejected('duplicate entry 0 rejected (simulation)',
+      reg.authorizerAfterRotation, 'anchor',
+      anchorArgs(reg.authorizerAfterRotation, reg.entries[0].evidenceHash), 2);
+    await rejected('duplicate entry 1 rejected (simulation)',
+      reg.authorizerAfterRotation, 'anchor',
+      anchorArgs(reg.authorizerAfterRotation, reg.entries[1].evidenceHash), 2);
+    await rejected('non-admin rotation rejected (simulation)',
+      reg.authorizerAfterRotation, 'rotate_authorizer',
+      [new S.Address(reg.authorizerAfterRotation).toScVal(),
+        new S.Address(reg.admin).toScVal()], 1);
+    report('VERIFIED', { count, latestLedger: health.latestLedger });
+    process.exit(0);
+  } catch (e) {
+    if (e.mismatch) {
+      report('MISMATCH', { detail: e.message });
+      process.exit(1);
+    }
+    report('UNVERIFIED', {
+      detail: `registry check failed (${String(e.message).slice(0, 200)}); `
+        + 'do not cite the registry as verified from this run',
+    });
+    process.exit(2);
+  }
+}
 
 // Pinned reference: the real deployment recorded in
 // docs/TESTNET-DEPLOYMENT.md / docs/SOROBAN-ANCHOR.md.

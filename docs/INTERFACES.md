@@ -1,5 +1,14 @@
 # Interfaces — Stellar Praesidium
 
+<!-- docs-consistency: v1
+status: current
+commit: 2480274
+timestamp: 2026-12-25T01:40:23Z
+reproduction: npm run typecheck (interface inventory in body)
+result: n/a — living interface inventory, no measured result claimed here
+validation: operator-run
+-->
+
 **Payment Assurance Infrastructure. Secure Every Payment. Recover Every
 Failure.** GateCheck + SettleBack = Stellar Praesidium.
 

@@ -1,4 +1,14 @@
 # Demo script 3–5 min — Stellar Praesidium (video held by Zul; script only)
+
+<!-- docs-consistency: v1
+status: current
+commit: 2480274
+timestamp: 2026-12-25T01:40:23Z
+reproduction: n/a — living reference document; currency checked by node scripts/docs-consistency.mjs
+result: n/a — living reference document, no measured result claimed here
+validation: operator-run
+-->
+
 **Secure Every Payment. Recover Every Failure.**
 
 ## 0:00–0:30 Problem / vulnerability / difference

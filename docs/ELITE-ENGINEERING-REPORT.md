@@ -1,5 +1,15 @@
 # Elite Engineering Report — Stellar Praesidium
 
+<!-- docs-consistency: v1
+status: historical
+commit: b3be64f
+timestamp: 2026-12-25
+reproduction: npm test
+result: implemented items and verification recorded in body (base b3be64f)
+validation: operator-run
+historical-reason: dated report (2026-12-25); kept as evidence, superseded by later reports where applicable
+-->
+
 **Payment Assurance Infrastructure. Secure Every Payment. Recover Every
 Failure.** GateCheck + SettleBack = Stellar Praesidium.
 

@@ -1,0 +1,203 @@
+{
+  "schema": "stellar-praesidium/continuous-evidence-registry-testnet/v1",
+  "network": "testnet",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "horizon": "https://horizon-testnet.stellar.org",
+  "deployedAt": "2026-12-25T03:00:59.766Z",
+  "contractVersion": 2,
+  "contractId": "CDDVQY3WGY6JFXFZIO6BYKL4J4AFJK2KMYANQCJNUF27WCUONSUOZLD7",
+  "contractExplorer": "https://stellar.expert/explorer/testnet/contract/CDDVQY3WGY6JFXFZIO6BYKL4J4AFJK2KMYANQCJNUF27WCUONSUOZLD7",
+  "admin": "GCM6TANALRJGBUGXNVU2ZFHSYB5YPN2QWFRWKNOJTTDIX5IZU3SIVO2W",
+  "initialAuthorizer": "GCM6TANALRJGBUGXNVU2ZFHSYB5YPN2QWFRWKNOJTTDIX5IZU3SIVO2W",
+  "authorizerAfterRotation": "GAJUQ44VGTQE2VBEHZOTJMKIFAR53YKUDW3CKWN2TGKJC4PCIN55HRVE",
+  "ephemeralAdmin": true,
+  "ephemeralAuthorizerAfterRotation": true,
+  "secretsPrintedOrStored": false,
+  "friendbot": {
+    "adminTx": "8e8c2764fa1a5131279e07d021b2b02ff01a810850b2c079e2297d09caca8498",
+    "authorizerTx": "00f986567f5c15f60c4110fce3fc4d81995cde2cf271b0f47144260a672aae33"
+  },
+  "wasmPath": "contracts/aegis-anchor/target/wasm32v1-none/release/aegis_anchor.wasm",
+  "wasmBytes": 9853,
+  "wasmHash": "d6035d2d6f8e18131215023ff54343187011bf95d24118b0d8b39f2421336099",
+  "transactions": {
+    "uploadWasm": {
+      "hash": "6f61b66b020df5350820530cdba871c3519f553147340243edde5e1ab418f0c3",
+      "ledger": 6428795,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/6f61b66b020df5350820530cdba871c3519f553147340243edde5e1ab418f0c3",
+      "horizon": "https://horizon-testnet.stellar.org/transactions/6f61b66b020df5350820530cdba871c3519f553147340243edde5e1ab418f0c3"
+    },
+    "createContract": {
+      "hash": "f9e0f41385d86febb28f76feaf410d4e0367b8bdb2c15a4d32901009e26cacab",
+      "ledger": 6428796,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/f9e0f41385d86febb28f76feaf410d4e0367b8bdb2c15a4d32901009e26cacab",
+      "horizon": "https://horizon-testnet.stellar.org/transactions/f9e0f41385d86febb28f76feaf410d4e0367b8bdb2c15a4d32901009e26cacab"
+    },
+    "anchorEntry0": {
+      "hash": "6ce51a48d9dc4980a645d23b25836e710b95b42eca01363642234fa6afc4b096",
+      "ledger": 6428797,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/6ce51a48d9dc4980a645d23b25836e710b95b42eca01363642234fa6afc4b096",
+      "horizon": "https://horizon-testnet.stellar.org/transactions/6ce51a48d9dc4980a645d23b25836e710b95b42eca01363642234fa6afc4b096"
+    },
+    "rotateAuthorizer": {
+      "hash": "138e5f969979cb79713c63a740fc588ae5d74035c5c79089105368d45e14b68b",
+      "ledger": 6428798,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/138e5f969979cb79713c63a740fc588ae5d74035c5c79089105368d45e14b68b",
+      "horizon": "https://horizon-testnet.stellar.org/transactions/138e5f969979cb79713c63a740fc588ae5d74035c5c79089105368d45e14b68b"
+    },
+    "anchorEntry1": {
+      "hash": "abe97ce37a39f253a46b2e56ed32b53dd65a571b75c7ffb1b6a61b8d16ca5549",
+      "ledger": 6428799,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/abe97ce37a39f253a46b2e56ed32b53dd65a571b75c7ffb1b6a61b8d16ca5549",
+      "horizon": "https://horizon-testnet.stellar.org/transactions/abe97ce37a39f253a46b2e56ed32b53dd65a571b75c7ffb1b6a61b8d16ca5549"
+    }
+  },
+  "entries": [
+    {
+      "index": "0",
+      "evidenceHash": "39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467",
+      "evidenceSource": "docs/TESTNET-EVIDENCE-10.json chain.head",
+      "networkContext": "testnet",
+      "submitter": "GCM6TANALRJGBUGXNVU2ZFHSYB5YPN2QWFRWKNOJTTDIX5IZU3SIVO2W",
+      "tx": "6ce51a48d9dc4980a645d23b25836e710b95b42eca01363642234fa6afc4b096",
+      "ledger": 6428797,
+      "recordFromTx": {
+        "evidence_hash": "39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467",
+        "index": "0",
+        "ledger": 6428797,
+        "network": "testnet",
+        "submitter": "GCM6TANALRJGBUGXNVU2ZFHSYB5YPN2QWFRWKNOJTTDIX5IZU3SIVO2W",
+        "timestamp": "1798167644"
+      },
+      "verifiedRecord": {
+        "evidence_hash": "39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467",
+        "index": "0",
+        "ledger": 6428797,
+        "network": "testnet",
+        "submitter": "GCM6TANALRJGBUGXNVU2ZFHSYB5YPN2QWFRWKNOJTTDIX5IZU3SIVO2W",
+        "timestamp": "1798167644"
+      }
+    },
+    {
+      "index": "1",
+      "evidenceHash": "618a1d098cd769e0678d8d76bce64c6dcfa6e6728c1bcd52e1c0b2eff5d5ea96",
+      "evidenceSource": "sha256(\"stellar-praesidium/continuous-evidence-registry/v2:<entry0Hash>:entry-1\") — registry-continuity test entry, not new evidence",
+      "networkContext": "testnet",
+      "submitter": "GAJUQ44VGTQE2VBEHZOTJMKIFAR53YKUDW3CKWN2TGKJC4PCIN55HRVE",
+      "tx": "abe97ce37a39f253a46b2e56ed32b53dd65a571b75c7ffb1b6a61b8d16ca5549",
+      "ledger": 6428799,
+      "recordFromTx": {
+        "evidence_hash": "618a1d098cd769e0678d8d76bce64c6dcfa6e6728c1bcd52e1c0b2eff5d5ea96",
+        "index": "1",
+        "ledger": 6428799,
+        "network": "testnet",
+        "submitter": "GAJUQ44VGTQE2VBEHZOTJMKIFAR53YKUDW3CKWN2TGKJC4PCIN55HRVE",
+        "timestamp": "1798167654"
+      },
+      "verifiedRecord": {
+        "evidence_hash": "618a1d098cd769e0678d8d76bce64c6dcfa6e6728c1bcd52e1c0b2eff5d5ea96",
+        "index": "1",
+        "ledger": 6428799,
+        "network": "testnet",
+        "submitter": "GAJUQ44VGTQE2VBEHZOTJMKIFAR53YKUDW3CKWN2TGKJC4PCIN55HRVE",
+        "timestamp": "1798167654"
+      }
+    }
+  ],
+  "publicReads": {
+    "version": 2,
+    "admin": "GCM6TANALRJGBUGXNVU2ZFHSYB5YPN2QWFRWKNOJTTDIX5IZU3SIVO2W",
+    "authorizer": "GAJUQ44VGTQE2VBEHZOTJMKIFAR53YKUDW3CKWN2TGKJC4PCIN55HRVE",
+    "submitterLegacyAlias": "GAJUQ44VGTQE2VBEHZOTJMKIFAR53YKUDW3CKWN2TGKJC4PCIN55HRVE",
+    "count": "2",
+    "getByIndex0": {
+      "evidence_hash": "39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467",
+      "index": "0",
+      "ledger": 6428797,
+      "network": "testnet",
+      "submitter": "GCM6TANALRJGBUGXNVU2ZFHSYB5YPN2QWFRWKNOJTTDIX5IZU3SIVO2W",
+      "timestamp": "1798167644"
+    },
+    "getByIndex1": {
+      "evidence_hash": "618a1d098cd769e0678d8d76bce64c6dcfa6e6728c1bcd52e1c0b2eff5d5ea96",
+      "index": "1",
+      "ledger": 6428799,
+      "network": "testnet",
+      "submitter": "GAJUQ44VGTQE2VBEHZOTJMKIFAR53YKUDW3CKWN2TGKJC4PCIN55HRVE",
+      "timestamp": "1798167654"
+    },
+    "getByIndex2PastEnd": null,
+    "hasEntry0": true,
+    "hasEntry1": true
+  },
+  "rejectionProofs": {
+    "oldAuthorizerAnchorsFreshHash": {
+      "method": "rpc-simulation (not submitted)",
+      "expectedErrorCode": 1,
+      "rejected": true,
+      "simulationError": "HostError: Error(Contract, #1)"
+    },
+    "duplicateEntry0ByNewAuthorizer": {
+      "method": "rpc-simulation (not submitted)",
+      "expectedErrorCode": 2,
+      "rejected": true,
+      "simulationError": "HostError: Error(Contract, #2)"
+    },
+    "duplicateEntry1ByNewAuthorizer": {
+      "method": "rpc-simulation (not submitted)",
+      "expectedErrorCode": 2,
+      "rejected": true,
+      "simulationError": "HostError: Error(Contract, #2)"
+    },
+    "nonAdminRotatesAuthorizer": {
+      "method": "rpc-simulation (not submitted)",
+      "expectedErrorCode": 1,
+      "rejected": true,
+      "simulationError": "HostError: Error(Contract, #1)"
+    }
+  },
+  "horizonChecks": [
+    {
+      "label": "uploadWasm",
+      "hash": "6f61b66b020df5350820530cdba871c3519f553147340243edde5e1ab418f0c3",
+      "ledger": 6428795,
+      "successful": true,
+      "sourceAccount": "GCM6TANALRJGBUGXNVU2ZFHSYB5YPN2QWFRWKNOJTTDIX5IZU3SIVO2W",
+      "matchesRpc": true
+    },
+    {
+      "label": "createContract",
+      "hash": "f9e0f41385d86febb28f76feaf410d4e0367b8bdb2c15a4d32901009e26cacab",
+      "ledger": 6428796,
+      "successful": true,
+      "sourceAccount": "GCM6TANALRJGBUGXNVU2ZFHSYB5YPN2QWFRWKNOJTTDIX5IZU3SIVO2W",
+      "matchesRpc": true
+    },
+    {
+      "label": "anchorEntry0",
+      "hash": "6ce51a48d9dc4980a645d23b25836e710b95b42eca01363642234fa6afc4b096",
+      "ledger": 6428797,
+      "successful": true,
+      "sourceAccount": "GCM6TANALRJGBUGXNVU2ZFHSYB5YPN2QWFRWKNOJTTDIX5IZU3SIVO2W",
+      "matchesRpc": true
+    },
+    {
+      "label": "rotateAuthorizer",
+      "hash": "138e5f969979cb79713c63a740fc588ae5d74035c5c79089105368d45e14b68b",
+      "ledger": 6428798,
+      "successful": true,
+      "sourceAccount": "GCM6TANALRJGBUGXNVU2ZFHSYB5YPN2QWFRWKNOJTTDIX5IZU3SIVO2W",
+      "matchesRpc": true
+    },
+    {
+      "label": "anchorEntry1",
+      "hash": "abe97ce37a39f253a46b2e56ed32b53dd65a571b75c7ffb1b6a61b8d16ca5549",
+      "ledger": 6428799,
+      "successful": true,
+      "sourceAccount": "GAJUQ44VGTQE2VBEHZOTJMKIFAR53YKUDW3CKWN2TGKJC4PCIN55HRVE",
+      "matchesRpc": true
+    }
+  ],
+  "verified": true,
+  "notes": "Testnet only. Admin and rotated-to authorizer keys were ephemeral (Friendbot-funded, in-memory only, discarded at process exit) unless AEGIS_ANCHOR_SECRET supplied the admin. Anchoring proves commitment of a hash at a ledger, not correctness of evidence."
+}

@@ -20,7 +20,10 @@
     "verify:testnet-anchor": "bash scripts/verify-testnet-anchor.sh",
     "deploy:testnet": "bash scripts/deploy-testnet.sh",
     "outcomes": "node demo/distributed2-outcomes.mjs",
-    "bench:v2": "node demo/bench-v2.mjs"
+    "bench:v2": "node demo/bench-v2.mjs",
+    "chaos:multihost": "node scripts/multihost-chaos.mjs",
+    "docs:check": "node scripts/docs-consistency.mjs",
+    "pilot:testnet": "node scripts/testnet-pilot.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

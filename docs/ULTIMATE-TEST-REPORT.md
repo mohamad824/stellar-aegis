@@ -1,5 +1,15 @@
 # Ultimate Adversarial Testing — Evidence Package (2026-12-25)
 
+<!-- docs-consistency: v1
+status: historical
+commit: 291a3b81249223580a3146b4cfda9703fdbdf971
+timestamp: 2026-12-25
+reproduction: commands recorded in body and detail docs (TOOLS.md, ULTIMATE-SECURITY-TOOLS.md, CHAOS-PERF-TASKC-20261225.md)
+result: JS 266 pass / 0 fail / 16 skipped final; detail results in body
+validation: operator-run
+historical-reason: dated report (2026-12-25); kept as evidence, superseded by later reports where applicable
+-->
+
 Base commit `291a3b81249223580a3146b4cfda9703fdbdf971`; environment: Linux x86_64, 4 vCPU, 7.8 GiB shared VM, Node 24.22.1, cargo/rustc 1.100.1. Detail: `docs/TOOLS.md`, `docs/ULTIMATE-SECURITY-TOOLS.md`, `docs/CHAOS-PERF-TASKC-20261225.md`. Machine-readable: `docs/MACHINE-READABLE-RESULTS.json`.
 
 ## Results (actual runs)

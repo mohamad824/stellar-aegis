@@ -1,5 +1,14 @@
 # Testnet deployment — Soroban evidence anchor
 
+<!-- docs-consistency: v1
+status: current
+commit: 2480274
+timestamp: 2026-12-25T01:40:23Z
+reproduction: deployment, invocation and verification steps recorded in body
+result: Soroban evidence anchor deployed on Stellar testnet only (body); not mainnet
+validation: operator-run
+-->
+
 Stellar Praesidium anchors one evidence hash in a small Soroban contract on
 **Stellar testnet only** (not mainnet): first-write-wins, one authorized
 submitter, duplicate hashes rejected. Source:

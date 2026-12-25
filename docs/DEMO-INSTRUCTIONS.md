@@ -1,5 +1,14 @@
 # Demo instructions — Stellar Praesidium (no video; held by Zul)
 
+<!-- docs-consistency: v1
+status: current
+commit: 2480274
+timestamp: 2026-12-25T01:40:23Z
+reproduction: python3 -m http.server (serve repo root; steps in body)
+result: n/a — living instructions, no measured result claimed here
+validation: operator-run
+-->
+
 **Secure Every Payment. Recover Every Failure.**
 
 ## 60-second judge path (browser, no install)

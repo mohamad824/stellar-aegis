@@ -1,4 +1,15 @@
 # Benchmarks TOP5 — Rust vs JS, identical inputs (24 Dec 2026)
+
+<!-- docs-consistency: v1
+status: historical
+commit: 902e935
+timestamp: 2026-12-24
+reproduction: node demo/bench.mjs
+result: Rust vs JS benchmark table in body (24 Dec 2026 run)
+validation: operator-run
+historical-reason: benchmark snapshot from actual run at stated timestamp; regenerate with reproduction command
+-->
+
 Hardware: AMD EPYC 9D25 (4 cores visible), Node v24.22.1, cargo 1.100.1
 (release). Commands: `node demo/bench.mjs`,
 `cargo run --release --manifest-path rust/Cargo.toml --bin bench`.

@@ -1,5 +1,14 @@
 # Soroban evidence anchor — Stellar Praesidium (testnet)
 
+<!-- docs-consistency: v1
+status: current
+commit: 2480274
+timestamp: 2026-12-25T01:40:23Z
+reproduction: deploy/anchor script and verification steps in body; evidence docs/TESTNET-EVIDENCE-10.json
+result: testnet anchor live; deployment/invocation/verification recorded in body
+validation: operator-run
+-->
+
 A small Soroban contract that anchors an Praesidium evidence hash on-chain:
 first-write-wins, one authorized submitter, duplicate hashes rejected.
 Source: [`contracts/aegis-anchor/`](../contracts/aegis-anchor/) (Rust,

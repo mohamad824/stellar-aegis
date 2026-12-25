@@ -1,5 +1,14 @@
 # Independent validation — Stellar Praesidium
 
+<!-- docs-consistency: v1
+status: current
+commit: 2480274
+timestamp: 2026-12-25T01:40:23Z
+reproduction: reviewer package commands in body; start: npm run validate
+result: package for outside reviewer; no independent reproduction published yet
+validation: operator-run
+-->
+
 **Payment Assurance Infrastructure — Secure Every Payment. Recover Every Failure.**
 
 This document is the package an outside reviewer needs to reproduce,

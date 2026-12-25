@@ -1,5 +1,14 @@
 # Independent reviewer result — template
 
+<!-- docs-consistency: v1
+status: current
+commit: 2480274
+timestamp: 2026-12-25T01:40:23Z
+reproduction: npm run validate (reviewer fills this template)
+result: template only — no independent reviewer result published yet (25 Dec 2026)
+validation: operator-run
+-->
+
 **Status: no independent reviewer has published a reproduction yet
 (25 Dec 2026).** This template is how that changes. Operator-run
 results in TEST-RESULTS.md are not independent validation.

@@ -1,5 +1,15 @@
 # Stellar Praesidium — Final Security & Production Hardening
 
+<!-- docs-consistency: v1
+status: historical
+commit: 2480274
+timestamp: 2026-12-24
+reproduction: verification commands and evidence recorded in body
+result: hardening evidence recorded in body; not independent validation or audit
+validation: operator-run
+historical-reason: dated report (2026-12-24); kept as evidence, superseded by later reports where applicable
+-->
+
 **Payment Assurance Infrastructure — Secure Every Payment. Recover Every Failure.**
 
 Operator-run engineering evidence, 24 Dec 2026. Not independent

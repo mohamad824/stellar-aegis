@@ -1,5 +1,15 @@
 # Adversarial validation — operator-run, NOT independent review
 
+<!-- docs-consistency: v1
+status: historical
+commit: 39e09f4
+timestamp: 2026-12-24
+reproduction: adversarial checks recorded in body (24 Dec 2026 run)
+result: operator-run adversarial validation results in body; not independent review
+validation: operator-run
+historical-reason: dated report (2026-12-24); kept as evidence, superseded by later reports where applicable
+-->
+
 Run 24 Dec 2026 by the project operator (Critical Fix 5). This is not
 independent reviewer validation and not a customer pilot; both remain
 absent and are stated as such everywhere.

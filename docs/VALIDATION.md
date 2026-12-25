@@ -1,5 +1,14 @@
 # Independent validation package — Stellar Praesidium
 
+<!-- docs-consistency: v1
+status: current
+commit: 2480274
+timestamp: 2026-12-25T01:40:23Z
+reproduction: npm install && npm test; cargo test --manifest-path rust/Cargo.toml
+result: no independent reviewer, pilot, validation or audit yet (stated in body)
+validation: operator-run
+-->
+
 **Secure Every Payment. Recover Every Failure.**
 
 Status, stated plainly: **no independent reviewer yet, no customer pilot,

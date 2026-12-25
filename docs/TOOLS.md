@@ -1,5 +1,15 @@
 # Rust testing tools — VM + CI (25 Dec 2026)
 
+<!-- docs-consistency: v1
+status: historical
+commit: 958609f
+timestamp: 2026-12-25
+reproduction: cargo nextest run --manifest-path rust/Cargo.toml
+result: six Rust testing tools installed/wired into CI; caveats in body
+validation: operator-run
+historical-reason: dated report (2026-12-25); kept as evidence, superseded by later reports where applicable
+-->
+
 All six requested tools were installed on the VM as prebuilt
 binaries (no source compilation) and are wired into CI via
 `taiki-e/install-action` (pinned SHA, same as the existing

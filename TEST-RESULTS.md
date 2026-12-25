@@ -1,5 +1,14 @@
 # Test results — Stellar Praesidium
 
+<!-- docs-consistency: v1
+status: current
+commit: 958609f
+timestamp: 2026-12-25
+reproduction: npm run validate
+result: JS 292 pass / 0 fail / 17 skipped locally; four 25 Dec workstreams below
+validation: operator-run
+-->
+
 Operator-run results, **not independent validation**: no independent
 reviewer, no security audit, customer pilot 0 (25 Dec 2026).
 Machine-readable companion:
@@ -10,7 +19,7 @@ One-command reproduction: `npm run validate` (see
 
 ## Ultimate testing — 25 Dec 2026 (current)
 
-JS suite: 281 pass / 0 fail / 16 skipped (PostgreSQL suites run in CI
+JS suite: 292 pass / 0 fail / 17 skipped (PostgreSQL suites run in CI
 against a real server). Pilot 0, no independent reviewer, not
 production-ready.
 
@@ -365,3 +374,10 @@ no independent reviewer.
 - **Bounds:** one PostgreSQL server simulation (not multi-host/
   failover); testnet only, ephemeral accounts; pilot 0; no
   independent reviewer/audit; not production-ready.
+
+## Four workstreams — 25 Dec 2026 (operator-run)
+
+1. **Multi-host chaos** (`node scripts/multihost-chaos.mjs`, docs/MULTIHOST-CHAOS-20261225.md): 30/30 PASS — partition, replica lag, primary SIGKILL + promote, split-brain fencing; duplicate=0, lost-sync-acked=0. Two PostgreSQL processes on ONE host — not physical multi-host.
+2. **Continuous Evidence Registry** (docs/CONTINUOUS-EVIDENCE-REGISTRY.md): aegis-anchor v2 contract tests 12/12; testnet contract CDDVQY3WGY6JFXFZIO6BYKL4J4AFJK2KMYANQCJNUF27WCUONSUOZLD7, rotation + append + public reads verified, old-authorizer/duplicate rejected (simulation). Proof instance frozen (ephemeral secrets discarded).
+3. **Documentation Consistency Gate** (`node scripts/docs-consistency.mjs`, CI workflow): every report carries SHA/timestamp/reproduction/result/operator-run status; stale current reports rejected.
+4. **Testnet payment pilot** (`node scripts/testnet-pilot.mjs`, docs/TESTNET-PILOT-20261225.md): PASS 24/24 — happy path, duplicate rejected (exactly one payment), lost-response UNKNOWN investigated by hash, fresh-process UNKNOWN recovery, missing-trustline failure -> recovery -> corrected payment settled. Operator-run; external pilot count remains 0.

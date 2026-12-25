@@ -1,5 +1,14 @@
 # Judge briefing — Stellar Praesidium (one page)
 
+<!-- docs-consistency: v1
+status: current
+commit: 2480274
+timestamp: 2026-12-25T01:40:23Z
+reproduction: node bin/aegis.mjs verify docs/TESTNET-EVIDENCE-10.json (plus paths in body)
+result: n/a — living one-page briefing, no measured result claimed here
+validation: operator-run
+-->
+
 **Secure Every Payment. Recover Every Failure.** Payment assurance
 beside the signer: validate before signing, reserve exactly-once, hand
 off unsigned XDR only, recover uncertain outcomes from ledger proof —

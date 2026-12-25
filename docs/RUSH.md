@@ -1,5 +1,15 @@
 # Rush investigation (24 Dec 2026)
 
+<!-- docs-consistency: v1
+status: historical
+commit: 2480274
+timestamp: 2026-12-24
+reproduction: investigation recorded in body; no run to reproduce
+result: no framework/SDK/official tool named Rush found in Stellar ecosystem (body)
+validation: operator-run
+historical-reason: dated report (2026-12-24); kept as evidence, superseded by later reports where applicable
+-->
+
 Zul asked to use Rush as the main engine. Verified findings:
 
 - No framework, SDK, or official tool named "Rush" exists in the Stellar

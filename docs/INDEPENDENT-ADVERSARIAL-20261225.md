@@ -1,5 +1,15 @@
 # Independent adversarial testing — 25 Dec 2026
 
+<!-- docs-consistency: v1
+status: historical
+commit: 9a3a38797d05ec468dbb0595b6ba1830c21d7f4d
+timestamp: 2026-12-25
+reproduction: npm ci && npm test
+result: adversarial findings recorded in body; operator-run, not external audit
+validation: operator-run
+historical-reason: dated report (2026-12-25); kept as evidence, superseded by later reports where applicable
+-->
+
 Reviewer-run from a clean clone, without trusting documentation or CI.
 Baseline recorded before any source change. This is an operator-run
 adversarial review by a separate agent, **not** an external audit:

@@ -1,5 +1,14 @@
 # Competitive Differentiation V2 — Stellar Praesidium (Full Orbit)
 
+<!-- docs-consistency: v1
+status: current
+commit: 958609f
+timestamp: 2026-12-25T01:55:00Z
+reproduction: field sampling in COMPETITIVE-ANALYSIS.md (23 Dec 2026); outcomes via node demo/distributed2-outcomes.mjs
+result: category comparison recorded in body; no competitor capability invented
+validation: operator-run
+-->
+
 Honest comparison against competitor **categories** from the field
 sampling already in this repo. No competitor capability is invented:
 where the sampling did not assess a named project, this document says

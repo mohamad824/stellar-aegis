@@ -1,4 +1,15 @@
 # Security test results — Stellar Praesidium (24 Dec 2026)
+
+<!-- docs-consistency: v1
+status: historical
+commit: 2480274
+timestamp: 2026-12-24
+reproduction: tests named in body; run npm test at stated date
+result: confirmed defects and fixes table in body; operator-run, not an audit
+validation: operator-run
+historical-reason: dated report (2026-12-24); kept as evidence, superseded by later reports where applicable
+-->
+
 Operator-run, not an independent audit. Pilot 0, no independent reviewer.
 
 ## Confirmed & fixed in this upgrade
