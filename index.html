@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Stellar Praesidium — Payment Assurance Infrastructure. Secure Every Payment. Recover Every Failure. Validate, reserve exactly-once, recover UNKNOWN from ledger proof, verify evidence. No custody, no keys, never signs or submits.">
+<meta name="description" content="Never Lose Track of a Stellar Payment. Payment assurance infrastructure that prevents unsafe payouts, resolves uncertain outcomes, and proves settlement.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230b1020%27/%3E%3Cpath d=%27M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4z%27 fill=%27%236ee7a0%27/%3E%3C/svg%3E">
-<title>Stellar Praesidium — Secure Every Payment. Recover Every Failure.</title>
+<title>Stellar Praesidium — Never Lose Track of a Stellar Payment</title>
 <style>
 :root{--bg:#070b18;--card:#111833;--card2:#0d142c;--line:#27336b;--fg:#e9edfb;--mut:#9aa7cc;--acc:#6ee7a0;--acc2:#8ab4ff;--warn:#ffd166;--bad:#ff7b7b}
 *{box-sizing:border-box}
@@ -85,21 +85,42 @@ footer{margin-top:40px;color:var(--mut);font-size:13.5px;line-height:1.7;border-
  <path d="M24 44l10 10 18-20" fill="none" stroke="url(#g)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 <div>
-<h1>Stellar <span class="grad">Praesidium</span></h1>
-<p class="tag">Secure Every Payment. Recover Every Failure.</p>
-<p class="lede"><b>Payment Assurance Infrastructure</b> — GateCheck + SettleBack = Stellar Praesidium.
-Praesidium sits beside your signer: it validates before signing, reserves
-exactly-once so a payout can never go twice, hands off <b>unsigned XDR only</b>,
-recovers uncertain outcomes from ledger proof instead of blind-retrying, and
-seals evidence anyone can verify. <b>No custody, no keys, never signs, never submits.</b></p>
+<h1>Never Lose Track of a <span class="grad">Stellar Payment</span></h1>
+<p class="tag">Stellar Praesidium — Secure Every Payment. Recover Every Failure.</p>
+<p class="lede"><b>Payment assurance infrastructure that prevents unsafe payouts,
+resolves uncertain outcomes, and proves settlement.</b> Built for payroll, remittance,
+marketplace, and batch payout operators on Stellar: validate recipients before signing,
+stop duplicate payout attempts, recover UNKNOWN outcomes from ledger proof instead of
+blind-retrying, and verify settlement with evidence anyone can check.
+<b>No custody, no keys, never signs, never submits.</b></p>
+<div class="grid" aria-label="Three primary benefits">
+<div class="card"><span class="k">Benefit 1</span><h3>Prevent duplicate payout attempts</h3><p>Idempotency-bound reservations stop the same payout going twice.</p></div>
+<div class="card"><span class="k">Benefit 2</span><h3>Recover uncertain outcomes</h3><p>UNKNOWN is investigated by transaction hash — never blindly resubmitted.</p></div>
+<div class="card"><span class="k">Benefit 3</span><h3>Verify settlement</h3><p>Ledger-backed receipts verify offline, without trusting our backend.</p></div>
+</div>
 <div class="chips">
 <span class="chip"><span class="dot">●</span> Version <b>0.2.0</b></span>
-<span class="chip">JS suite: <b>365 pass / 0 fail / 18 skipped</b> (PostgreSQL suites run in CI)</span>
+<span class="chip">JS suite: <b>397 pass / 0 fail / 18 skipped</b> (PostgreSQL suites run in CI)</span>
 <span class="chip">Judge path <b>4/4</b> · judge demo <b>9 scenarios</b></span>
 <span class="chip">Pilot <b>0</b> · independent reviewer <b>0</b> · traction <b>0/0</b></span>
 <span class="chip"><a href="https://github.com/mohamad824/stellar-praesidium">GitHub repo</a></span>
 </div>
 </div></header>
+
+<h2>500-payment payout, in plain business language</h2>
+<p class="sub"><b>SIMULATED scenario</b> (deterministic, reproducible with
+<code>npm run demo:market-fit</code>): a business pays 500 marketplace sellers
+10 USDC each. Real testnet evidence is separate: <code>npm run operator:100</code>
+and the live demo. Prevented, attempted, failed, and confirmed are never mixed.</p>
+<div class="grid" aria-label="500 payment dashboard">
+<div class="card"><span class="k">Batch</span><h3>5,000 USDC · 500 recipients</h3><p>Ready 495 · Blocked before signing 5</p></div>
+<div class="card"><span class="k">Protected</span><h3>1 duplicate rejected</h3><p>3 missing trustlines and 2 insufficient-balance payouts stopped before signing.</p></div>
+<div class="card"><span class="k">Outcome</span><h3>492 confirmed · 2 failed · 1 UNKNOWN</h3><p>One UNKNOWN recovered by hash; one still awaits ledger proof. No blind retry.</p></div>
+<div class="card"><span class="k">Reconciliation</span><h3>500 accounted for</h3><p>492 + 2 + 1 = 495 attempted; 5 prevented; 500 total.</p></div>
+</div>
+<p class="flow-note">Workflow: <b>VALIDATE → EXECUTE → RECOVER → VERIFY</b>.
+Developer quickstart (10 minutes): <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/DEVELOPER-QUICKSTART.md">docs/DEVELOPER-QUICKSTART.md</a> ·
+Market-fit report: <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/FINAL-MARKET-FIT-REPORT.md">docs/FINAL-MARKET-FIT-REPORT.md</a></p>
 
 <h2>The 60-second judge flow — live engine, in your browser</h2>
 <p class="sub">One click runs the whole closed loop through the production modules

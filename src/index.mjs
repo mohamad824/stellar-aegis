@@ -82,3 +82,5 @@ export { fetchDualLedgerEvidence, settleWithDualLedgerProof, validateDualSources
 //    MemorySigningAuthorizationRegistry).
 export { createStructuredLogger, formatLogLine, attachPoolErrorHandler } from './observability.mjs';
 export { OPERATOR_RISK_CLASSES, parsePayoutCsv, classifyOperatorBatch, signWebhookPayload, verifyWebhookSignature, deliverWebhook, samplePayoutCsv } from './operator.mjs';
+
+export { MARKET_FIT_POSITIONING, buildMarketFitDemo, formatMarketFitDemo } from './market-fit.mjs';
