@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 4054d63
+commit: 7666097
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run judge:path && npm test (full: npm run validate)
-result: JS 422 pass / 0 fail / 18 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
+result: JS 430 pass / 0 fail / 18 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
 validation: operator-run
 -->
 

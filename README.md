@@ -14,7 +14,7 @@ risk. Secondary markets: payroll, remittance, and batch disbursement.
 2. **Recover uncertain transaction outcomes** — UNKNOWN investigated by hash, never blindly resubmitted.
 3. **Verify settlement with ledger-backed evidence** anyone can check offline.
 
-500-payment demo (SIMULATED): `npm run demo:market-fit` · Real testnet: `npm run operator:100` · Quickstart: [docs/DEVELOPER-QUICKSTART.md](docs/DEVELOPER-QUICKSTART.md) · Positioning: [docs/PRODUCT-POSITIONING.md](docs/PRODUCT-POSITIONING.md) · Market-fit: [docs/FINAL-MARKET-FIT-REPORT.md](docs/FINAL-MARKET-FIT-REPORT.md)
+500-payment demo (SIMULATED): `npm run demo:market-fit` · Real testnet: `npm run operator:100` · Quickstart: [docs/DEVELOPER-QUICKSTART.md](docs/DEVELOPER-QUICKSTART.md) · Positioning: [docs/PRODUCT-POSITIONING.md](docs/PRODUCT-POSITIONING.md) · Market-fit: [docs/FINAL-MARKET-FIT.md](docs/FINAL-MARKET-FIT.md) · SDP: [docs/SDP-REAL-INTEGRATION-REPORT.md](docs/SDP-REAL-INTEGRATION-REPORT.md) · Pilot: [docs/EXTERNAL-OPERATOR-PILOT.md](docs/EXTERNAL-OPERATOR-PILOT.md) · Judge: [docs/JUDGE-60-SECOND-DEMO.md](docs/JUDGE-60-SECOND-DEMO.md) · Reproduce: [docs/FINAL-REPRODUCIBILITY-REPORT.md](docs/FINAL-REPRODUCIBILITY-REPORT.md)
 
 Pilot 0, independent reviewer 0 — market demand is not yet customer-proven.
 
@@ -70,10 +70,10 @@ Market fit: [docs/MARKET-FIT.md](docs/MARKET-FIT.md)
 
 <!-- docs-consistency: v1
 status: current
-commit: 4054d63
+commit: 7666097
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 4054d63; JS 422 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 7666097; JS 430 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -162,7 +162,7 @@ Account/Horizon evidence there is labelled **local simulation**
 submitted, or settled on any network); the real testnet
 counterparts (S1, S4/S10, S6/S7, S3) are referenced, not contacted:
 `docs/TESTNET-EVIDENCE-10.json` (a slow Horizon in live paths degrades
-to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 422 pass / 0 fail / 18 skipped
+to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 430 pass / 0 fail / 18 skipped
 (PostgreSQL suites skip locally without a server and run in CI).
 
 `npm run judge` (`scripts/judge-60.mjs`) runs the 9-scenario judge
@@ -416,7 +416,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results: JS suite: 422 pass / 0 fail / 18 skipped
+  Latest operator-run results: JS suite: 430 pass / 0 fail / 18 skipped
   locally (PostgreSQL suites skip without a server; see
   TEST-RESULTS.md), Rust kernel 62/62 (57/57 at `f6191f9` is historical), fmt/clippy clean;
   PostgreSQL
@@ -424,7 +424,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   (TEST-RESULTS.md). Reviewer package ready for an independent
   party — one command after clone + `npm ci`:
   `AEGIS_REVIEWER="<your name/handle>" npm run validate` (expected:
-  judge:path 4/4 PASS, JS suite: 422 pass / 0 fail / 18 skipped,
+  judge:path 4/4 PASS, JS suite: 430 pass / 0 fail / 18 skipped,
   Rust 62 pass / 0 fail, exit 0, `validation-report.json` written);
   fill in docs/REVIEWER-RESULT-TEMPLATE.md and follow its
   publication checklist, pass or fail. Independent reviewer
@@ -446,7 +446,7 @@ classifying both adapters mapping-only with fixture E2E composition
 (simulation-only; no facilitator/peer interop claimed). Canonical
 workflow: VALIDATE → AUTHORIZE → EXECUTE (unsigned handoff) →
 MONITOR/RECONCILE → RECOVER → VERIFY. Evidence numbers: JS suite:
-422 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail, Rust↔JS parity
+430 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail, Rust↔JS parity
 10,000 vectors, PostgreSQL races 8/32/100/200 clients in CI.
 
 ## Relation to the two submitted entries
