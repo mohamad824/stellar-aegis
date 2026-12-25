@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 1c32d35
-timestamp: 2026-12-25T09:07:43Z
+commit: 38e950c
+timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run demo:market-fit && npm run judge:path
-result: market-fit transformation at anchor 1c32d35; JS 397 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
+result: market-fit transformation at anchor 38e950c; JS 400 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
 validation: operator-run
 -->
 
@@ -19,6 +19,11 @@ Status: template only — **zero interviews conducted.**
 6. Which failures do you discover only after submission (trustline, balance)?
 7. What would a tool have to prove before it sits beside your signer?
 8. What would make you stop using it immediately?
+9. Marketplace-specific: how do seller payout disputes ("I was not
+   paid") reach you, and what proof ends the dispute today?
+10. If a payout layer sat beside your signer and only validated,
+    reserved, recovered, and proved — what would it have to cost or
+    save per payout run to be worth integrating?
 
 Do not pitch during questions 1–6. Record verbatim incidents, frequency,
 cost, and current workaround. No testimonial may be quoted without consent.

@@ -2,14 +2,14 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 1c32d35
-timestamp: 2026-12-25T09:07:43Z
+commit: 38e950c
+timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run demo:market-fit && npm run judge:path
-result: market-fit transformation at anchor 1c32d35; JS 397 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
+result: market-fit transformation at anchor 38e950c; JS 400 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
 validation: operator-run
 -->
 
-**Never Lose Track of a Stellar Payment.**
+**Never Lose Track of a Stellar Payout.**
 
 Prevent unsafe payouts, reduce duplicate payment risk, resolve uncertain
 transaction outcomes, and independently verify settlement.

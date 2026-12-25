@@ -2,24 +2,25 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 1c32d35
-timestamp: 2026-12-25T09:07:43Z
+commit: 38e950c
+timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run demo:market-fit && npm run judge:path
-result: market-fit transformation at anchor 1c32d35; JS 397 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
+result: market-fit transformation at anchor 38e950c; JS 400 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
 validation: operator-run
 -->
 
-**Headline:** Never Lose Track of a Stellar Payment.
+**Headline:** Never Lose Track of a Stellar Payout.
 
 **Category:** Payment Assurance Infrastructure for Stellar.
 
-**Subtitle:** Payment assurance infrastructure that prevents unsafe payouts,
-resolves uncertain outcomes, and proves settlement.
+**Subtitle:** Prevent duplicate marketplace payouts, resolve uncertain payment
+outcomes, and verify every settlement with ledger-backed evidence.
 
 **Tagline retained:** Secure Every Payment. Recover Every Failure.
 
-**Who:** developers and operators building payroll payout systems, remittance
-platforms, marketplace payouts, and batch payment infrastructure on Stellar.
+**Who (primary):** marketplace payout operators using Stellar.
+**Secondary:** payroll providers, remittance platforms, and batch
+disbursement infrastructure.
 
 **What:** pre-signing validation, duplicate-payout protection, UNKNOWN recovery
 from ledger evidence, and independently verifiable settlement receipts.

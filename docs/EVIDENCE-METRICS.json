@@ -1,0 +1,40 @@
+{
+  "kind": "stellar-praesidium/evidence-metrics/v1",
+  "generatedBy": "node scripts/evidence-metrics.mjs",
+  "anchorCommit": "38e950c",
+  "validation": "operator-run",
+  "pilot": 0,
+  "independentReviewer": 0,
+  "categories": {
+    "unitAndIntegration": {
+      "jsSuite": {
+        "pass": 400,
+        "fail": 0,
+        "skipped": 18,
+        "note": "skipped = PostgreSQL suites without a local server; they run in CI"
+      },
+      "rustKernel": {
+        "pass": 62,
+        "fail": 0
+      },
+      "rustJsParityVectors": 10000,
+      "differentialVectors": 100000
+    },
+    "simulation": {
+      "marketFitDemo": "500 marketplace sellers / 5,000 USDC, SIMULATED, npm run demo:market-fit",
+      "adversarialSuites": "10/10 suites, 79 checks (independent-validation/)",
+      "blindCases": "80/80 per seed"
+    },
+    "testnet": {
+      "operator100": "100/100 settled exactly once, docs/OPERATOR-100-TESTNET-20261225.md",
+      "sorobanAnchor": "Evidence Registry live on Stellar Testnet, verify:registry VERIFIED",
+      "multiVmChaos": "two GitHub Actions VMs, duplicate=0, lostAcked=0; anti-affinity not guaranteed, not production HA"
+    },
+    "mainnet": {
+      "evidence": "read-only pain evidence only (docs/PAIN-EVIDENCE.md); no mainnet payment submitted"
+    },
+    "independentValidation": {
+      "status": "PARTIALLY VALIDATED; external reviewer 0; RIVF package reproducible by anyone, operator-run results only"
+    }
+  }
+}

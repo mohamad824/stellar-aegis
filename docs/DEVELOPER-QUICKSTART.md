@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 1c32d35
-timestamp: 2026-12-25T09:07:43Z
+commit: 38e950c
+timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run demo:market-fit && npm run judge:path
-result: market-fit transformation at anchor 1c32d35; JS 397 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
+result: market-fit transformation at anchor 38e950c; JS 400 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
 validation: operator-run
 -->
 
@@ -50,3 +50,21 @@ authorizer public keys out-of-band. Testnet only today; not production-ready.
 - `parsePayoutCsv: missing required column` — add `destination,amount` header.
 - All rows UNVERIFIED — supply Horizon evidence or run the operator journey online.
 - Judge path slow — use `npm run judge -- --offline`.
+
+## Where Praesidium integrates (no Rust knowledge required)
+
+Praesidium sits **beside** your existing stack, between payout intent
+and your signer: your system emits a CSV/API batch → Praesidium
+validates recipients, reserves each payout idempotently, and returns
+unsigned XDR → **your** wallet/signer (Freighter, SDP, hardware key)
+approves and submits → Praesidium reconciles ledger outcomes,
+investigates UNKNOWN by hash, and exports verifiable receipts. It
+complements SDP, wallets, Horizon/RPC, and x402/MPP facilitators; it
+replaces none of them and never holds keys or custody.
+
+Operator responsibilities that remain yours: funding the payout
+account, keeping signing keys outside Praesidium, approving every
+signature, deciding on escalated UNKNOWN/failed payouts, and pinning
+issuer/authorizer public keys out-of-band. Settlement is verified
+from ledger evidence (successful transaction + matching operation +
+bound operation index), never from a bare hash or a receipt alone.
