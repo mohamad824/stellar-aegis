@@ -160,6 +160,8 @@ const evidenceByDestination = {};
 for (const dest of new Set(rows.map(r => r.destination))) {
   const a = await account(dest);
   evidenceByDestination[dest] = { exists: a.exists, balances: a.balances,
+    trustline: a.exists && (a.balances || []).some(b =>
+      b.asset_code === 'PILOT' && b.asset_issuer === issuer.publicKey()),
     fetchedAtMs: Date.now() };
 }
 const classified = classifyOperatorBatch(rows, { evidenceByDestination });
