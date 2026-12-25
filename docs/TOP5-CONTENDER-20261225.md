@@ -1,6 +1,6 @@
 <!-- docs-consistency: v1
 status: current
-commit: 7d00174
+commit: 4054d63
 timestamp: 2026-12-25T11:59:54Z
 reproduction: npm ci && npm run validate:top5 && npm run demo:core && npm run judge:path
 result: 12-scenario validation 12/12 PASS operator-run; JS 422 pass / 0 fail / 18 skipped; pilot 0, independent reviewer 0

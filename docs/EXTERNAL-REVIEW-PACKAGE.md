@@ -1,6 +1,6 @@
 <!-- docs-consistency: v1
 status: current
-commit: 7d00174
+commit: 4054d63
 timestamp: 2026-12-25T11:59:54Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && cd stellar-praesidium && ./verify.sh
 result: review package index; JS 422 pass / 0 fail / 18 skipped operator-run; independent reviewer 0, no audit claimed
@@ -18,7 +18,7 @@ runs it and publishes their own result. Reviewer count today: **0**.
 ```bash
 git clone https://github.com/mohamad824/stellar-praesidium
 cd stellar-praesidium
-git checkout 7d00174
+git checkout 4054d63
 ./verify.sh            # Python-stdlib only: adversarial 10/10, blind 80/80
 npm ci
 npm run validate:top5  # 12 scenarios, machine-readable JSON, 12/12
