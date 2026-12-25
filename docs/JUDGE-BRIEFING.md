@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 666511d
-timestamp: 2026-12-25T06:12:21Z
+commit: 5529e69
+timestamp: 2026-12-25T08:49:58Z
 reproduction: npm run judge:path (plus paths in body)
-result: synchronized to anchor 666511d; JS 365 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 5529e69; JS 391 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -17,7 +17,14 @@ keys, never signs, never submits, never custodies.**
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
-JS suite: 365 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+JS suite: 391 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+Rust 62 pass / 0 fail; Rust↔JS parity 10,000 vectors; PostgreSQL races
+8/32/100/200 clients in CI. Anchor `5529e69`. Canonical workflow:
+VALIDATE → AUTHORIZE → EXECUTE (unsigned handoff) → MONITOR/RECONCILE →
+RECOVER → VERIFY. Pilot kit now carries structured feedback +
+operator-reported integration-time measurement (pilot 0, no data yet);
+MPP/x402 adapters are mapping-only (audit + fixture E2E,
+simulation-only; no facilitator/peer interop claimed).
 
 ## Run this first (< 3 minutes)
 
@@ -95,8 +102,12 @@ Real testnet counterparts (10 scenarios, hash-chained, anchored):
   verdict 16/16, duplicate=0, lostAcked=0/18,
   lostSyncAcked=0/10; chassis/AZ anti-affinity not
   guaranteed), not a production multi-server deployment.
-- **Security boundary.** Signing authorization is in-process only
-  (a serialized verdict never authorizes signing elsewhere); the
+- **Security boundary.** Unsigned authorization is in-process only;
+  a signed authorization registered in the durable signing
+  authorization registry (pinned authorizer key, nonce + expiry) may
+  be consumed exactly once cross-process on one host/shared
+  filesystem, not multi-host; a serialized token alone never
+  authorizes signing; the
   duplicate-signing burn is shared cross-process on one
   host/shared filesystem via the locked file registry when
   supplied, not multi-host. Dual-Horizon: two distinct-origin

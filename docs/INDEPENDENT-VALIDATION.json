@@ -18,7 +18,7 @@
     "test/signing-and-recovery-states.test.mjs"
    ],
    "id": "execute-handoff",
-   "limit": "Unsigned handoff only; Praesidium never signs/submits/holds keys; signing authorization in-process; duplicate-signing burn shared cross-process on one host/shared filesystem via the locked file registry when supplied, not multi-host"
+   "limit": "Unsigned handoff only; Praesidium never signs/submits/holds keys; unsigned authorization is in-process only; signed authorization in the durable signing authorization registry (pinned authorizer key) consumable exactly once cross-process on one host/shared filesystem, not multi-host; a serialized token alone never authorizes signing; duplicate-signing burn shared cross-process on one host/shared filesystem via the locked file registry when supplied, not multi-host"
   },
   {
    "claim": "Per-operation diagnosis + staged repair verification + explicit submission states + one-to-one reconciliation",
@@ -79,7 +79,7 @@
   "testResults": "TEST-RESULTS.md",
   "threatModel": "THREAT-MODEL.md"
  },
- "generatedAt": "2026-12-25T13:12:34+07:00",
+ "generatedAt": "2026-12-25T08:50:13Z",
  "generatedBy": "project operator (NOT an independent reviewer)",
  "honestStatus": {
   "customerPilot": 0,
@@ -98,7 +98,7 @@
  "knownLimitations": [
   "customer pilot 0; no independent reviewer/validation/audit; traction 0",
   "two-VM chaos proven (run 51739053477, verdict 16/16) but GitHub gives no chassis/AZ anti-affinity guarantee; not production multi-host deployment",
-  "signing authorization is in-process only; shared burn registry is one host/shared filesystem; operator/signer outside Praesidium is not controlled by the application and out-of-band signing cannot be prevented",
+  "unsigned authorization is in-process only; signed authorization in the durable signing authorization registry (pinned authorizer key, nonce + expiry) consumable exactly once cross-process on one host/shared filesystem, not multi-host; a serialized token alone never authorizes signing; shared burn registry is one host/shared filesystem; operator/signer outside Praesidium is not controlled by the application and out-of-band signing cannot be prevented",
   "Rust kernel does not parse XDR; JS XDR binding required before signing",
   "receipt integrity is tamper-evidence; proof certificates are Ed25519-signed with pinned issuer (unsigned issuance refused)",
   "without a stable idempotency key, duplicate protection degrades to similarity warning + operator confirmation",
@@ -106,7 +106,7 @@
   "dual-Horizon: two distinct-origin sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED, no single-source fallback, corroborates the indexer view not consensus, mock sources in tests, live dual-source run recorded operator-run"
  ],
  "product": {
-  "currentCommit": "666511d",
+  "currentCommit": "5529e69",
   "modules": [
    "Praesidium Validate (GateCheck engine)",
    "Praesidium Execute (unsigned handoff; never signs/submits, no custody, no keys)",
@@ -159,7 +159,7 @@
   "customerPilot": 0,
   "expectedOutput": [
    "judge:path 4/4 PASS",
-   "JS suite: 344 pass / 0 fail / 18 skipped without AEGIS_PG_URL",
+   "JS suite: 391 pass / 0 fail / 18 skipped without AEGIS_PG_URL",
    "Rust 62 pass / 0 fail",
    "evidence verifier PASS",
    "demo PASS (simulated)",
@@ -203,9 +203,9 @@
    "src/integrations.mjs"
   ],
   "limits": [
-   "signing authorization is in-process (a signer in another process must re-run the gate there); duplicate-signing burn is shared cross-process on one host/shared filesystem via the locked file registry when supplied, not multi-host",
+   "unsigned authorization is in-process only; signed authorization in the durable signing authorization registry (pinned authorizer key) consumable exactly once cross-process on one host/shared filesystem, not multi-host; a serialized token alone never authorizes signing; duplicate-signing burn is shared cross-process on one host/shared filesystem via the locked file registry when supplied, not multi-host",
    "out-of-band signing bypassing Praesidium cannot be prevented (no custody); on-chain sequence consumption is the backstop",
-   "Rust kernel does not parse XDR; XDR byte binding is JS transport verification \u2014 do not sign on a kernel verdict alone"
+   "Rust kernel does not parse XDR; XDR byte binding is JS transport verification — do not sign on a kernel verdict alone"
   ],
   "tests": [
    "test/signing-and-recovery-states.test.mjs"
@@ -213,8 +213,8 @@
  },
  "testResults": {
   "ciMainRun": "https://github.com/mohamad824/stellar-praesidium/actions/runs/51727036204",
-  "finalCommit": "666511d",
-  "historicalStages": "JS123/Rust57 at f6191f9; JS251 at independent adversarial; JS308 pre-P0; JS318 P0; JS333 P1; JS336 P2 f051500; JS344 at anchor 4fbcdfa",
+  "finalCommit": "5529e69",
+  "historicalStages": "JS123/Rust57 at f6191f9; JS251 at independent adversarial; JS308 pre-P0; JS318 P0; JS333 P1; JS336 P2 f051500; JS344 at anchor 4fbcdfa; JS365 at 666511d; JS391 at anchor 5529e69 (current)",
   "independentValidation": false,
   "operatorRun": true,
   "runAt": "2026-12-25",
@@ -224,7 +224,7 @@
     "failed": 0,
     "name": "js-all",
     "note": "18 PostgreSQL tests skip without a server locally; run in CI",
-    "passed": 365,
+    "passed": 391,
     "skipped": 18
    },
    {

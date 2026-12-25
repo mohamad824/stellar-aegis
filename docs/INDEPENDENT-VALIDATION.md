@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 666511d
-timestamp: 2026-12-25T06:12:21Z
+commit: 5529e69
+timestamp: 2026-12-25T08:49:58Z
 reproduction: npm ci && npm run judge:path && npm test (full: npm run validate)
-result: JS 365 pass / 0 fail / 18 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
+result: JS 391 pass / 0 fail / 18 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
 validation: operator-run
 -->
 
@@ -57,7 +57,7 @@ git clone https://github.com/mohamad824/stellar-praesidium && cd stellar-praesid
 ```
 
 Expected output: `PASS` for judge:path (4/4 PASS), JS suite
-(365 pass / 0 fail / 18 skipped without a PostgreSQL server), Rust
+(391 pass / 0 fail / 18 skipped without a PostgreSQL server), Rust
 kernel (62 pass / 0 fail), evidence verifier, and demo; exit 0;
 `validation-report.json` written with the exact commit. Then fill
 in [REVIEWER-RESULT-TEMPLATE.md](REVIEWER-RESULT-TEMPLATE.md) and
@@ -73,7 +73,7 @@ hardening evidence), [ADVERSARIAL-VALIDATION.md](ADVERSARIAL-VALIDATION.md)
 [../SECURITY.md](../SECURITY.md), [../ARCHITECTURE.md](../ARCHITECTURE.md),
 [../THREAT-MODEL.md](../THREAT-MODEL.md),
 [../TEST-RESULTS.md](../TEST-RESULTS.md) (latest operator-run results
-at the current revision: JS **365 pass / 0 fail / 18 skipped** locally —
+at the current revision: JS **391 pass / 0 fail / 18 skipped** locally —
 PostgreSQL suites skip without a server and run in CI — Rust 62/62,
 PostgreSQL JS 16/16 + Rust 15/15 against a real server, parity
 10,000 shared vectors plus a 100,000-vector differential run with
@@ -82,8 +82,12 @@ and the machine-readable report
 [INDEPENDENT-VALIDATION.json](INDEPENDENT-VALIDATION.json) (schema,
 controls, states, test counts, reproduce commands, limitations).
 Signing security: the final gate binds XDR bytes to the validated
-plan under a pinned network and issues a one-time in-process signing
-authorization; tamper, forged/serialized verdicts and duplicate
+plan under a pinned network and issues a one-time signing
+authorization (unsigned authorization is in-process only; signed
+authorization in the durable signing authorization registry, pinned
+authorizer key, consumable exactly once cross-process on one
+host/shared filesystem, not multi-host; a serialized token alone
+never authorizes signing); tamper, forged/serialized verdicts and duplicate
 signing are refused (`src/signing-gate.mjs`,
 `test/signing-and-recovery-states.test.mjs`). Submission states are
 explicit (NOT_SUBMITTED/SUBMITTED/PENDING/CONFIRMED/FAILED/UNKNOWN);
@@ -91,8 +95,12 @@ uncertain is never confirmed (`src/engines/submission-state.mjs`,
 `rust/src/submission.rs`).
 
 **Security boundary — read this before trusting the gate.** The
-one-time signing authorization is **in-process only**: it binds one
-validated envelope inside the process that ran the gate, and the
+unsigned authorization is **in-process only**: it binds one
+validated envelope inside the process that ran the gate. A signed
+authorization registered in the durable signing authorization
+registry (pinned authorizer key, nonce + expiry) may be consumed
+exactly once cross-process on one host/shared filesystem, not
+multi-host; a serialized token alone never authorizes signing. The
 shared signing-burn registry extends duplicate-signing refusal
 cross-process on one host/shared filesystem — one host only, not
 multi-host. The human operator and
@@ -166,8 +174,10 @@ pilot, an audit, or production traffic. JS suite grew 308 → 336
   drill, not a production ceremony, operator-run.
 
 Residual limits, stated plainly: burn registry is one host/shared
-filesystem, not multi-host; signing authorization is in-process
-only and a serialized verdict never authorizes signing elsewhere;
+filesystem, not multi-host; unsigned authorization is in-process
+only, signed authorization requires the durable signing authorization
+registry (pinned authorizer key, one host/shared filesystem, not
+multi-host), and a serialized token alone never authorizes signing;
 dual-Horizon corroborates the indexer view, not consensus, its
 tests use mock sources, live dual-source run recorded operator-run
 (docs/DUAL-HORIZON-LIVE-20261225.md);
@@ -305,7 +315,7 @@ npm ci                        # once, after clone (JS dependencies only)
 npm run judge:path            # 4 stages; exit 0 only if 4/4 PASS
 npm run judge                 # 60-second path; 8 PASS + 1 UNVERIFIED anchor
 
-# --- JavaScript suite (365 pass / 0 fail / 18 skipped locally; the 18 PostgreSQL suites skip without a server and
+# --- JavaScript suite (391 pass / 0 fail / 18 skipped locally; the 18 PostgreSQL suites skip without a server and
 #     run in CI — a local skip is not a pass, see notes below) ---
 npm test
 
@@ -359,7 +369,7 @@ shows:
 | Check | Expected |
 |---|---|
 | `npm run judge:path` | 4/4 PASS, exit 0 (offline, local simulation labelled) |
-| `npm test` | 365 pass, 0 fail, 18 skipped locally (PostgreSQL suites; they run in CI) |
+| `npm test` | 391 pass, 0 fail, 18 skipped locally (PostgreSQL suites; they run in CI) |
 | `cargo test` (no features) | 62 pass, 0 fail (incl. parity marker `PARITY VECTORS EXECUTED: 10000 cases`) |
 | `cargo test --features postgres` with `AEGIS_PG_URL` | above + PostgreSQL integration tests pass (Rust 15/15, JS 16/16 in CI), with `PG ... EXECUTED` lines in `--nocapture` output |
 | `cargo fmt --check`, `clippy -D warnings`, `cargo doc` with `RUSTDOCFLAGS=-D warnings` | clean, no output |

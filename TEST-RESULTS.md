@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 666511d
-timestamp: 2026-12-25T06:12:21Z
+commit: 5529e69
+timestamp: 2026-12-25T08:49:58Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
-result: synchronized to anchor 666511d (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 365 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
+result: synchronized to anchor 5529e69 (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 391 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -15,12 +15,39 @@ Machine-readable companion:
 [docs/INDEPENDENT-VALIDATION.json](docs/INDEPENDENT-VALIDATION.json).
 Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.md).
 One-command reproduction: `npm run validate` (expected judge:path
-4/4 PASS, JS suite: 365 pass / 0 fail / 18 skipped, Rust 62 pass /
+4/4 PASS, JS suite: 391 pass / 0 fail / 18 skipped, Rust 62 pass /
 0 fail, exit 0, `validation-report.json` written; see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)
 and its publication checklist).
 
-## Live dual-Horizon + judge testnet E2E — 25 Dec 2026 (current)
+## Final competition hardening at `5529e69` — 25 Dec 2026 (current)
+
+Current headline, operator-run, pilot 0, independent reviewer 0:
+JS suite: 391 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail
+(re-run during this docs sync: `npm test` 409 tests, 391 pass / 0
+fail / 18 skipped; `cargo test --manifest-path rust/Cargo.toml`
+62 pass / 0 fail). Anchor `5529e69` ("Final competition hardening:
+durable signing authorization registry, pilot feedback/timing,
+MPP/x402 audit+E2E (JS 391)") adds, over `666511d` (JS 365,
+historical): (1) durable signing authorization registry —
+unsigned authorization is in-process only; a signed authorization
+(pinned authorizer key, nonce + expiry) registered in
+`FileSigningAuthorizationRegistry` may be consumed exactly once
+cross-process on one host/shared filesystem, not multi-host; a
+serialized token alone never authorizes signing; replay, expiry,
+revocation and registry corruption fail closed
+(`test/signing-authorization-durable.test.mjs`). (2) Pilot kit
+structured feedback + operator-reported integration-time
+measurement — pilot 0, no feedback or timing data exists yet
+(docs/PILOT-KIT.md). (3) MPP/x402 audit + fixture E2E — both
+adapters mapping-only, no wire protocol, facilitator client, or
+peer interop; fixture E2E is simulation-only
+(docs/MPP-X402-AUDIT-20261225.md). Unchanged evidence: Rust↔JS
+parity 10,000 vectors, PostgreSQL races 8/32/100/200 clients in
+CI, dual-Horizon and two-VM limits in the historical sections
+below. Video held by Zul; BUIDL not submitted.
+
+## Live dual-Horizon + judge testnet E2E — 25 Dec 2026 (historical, superseded by the 5529e69 section above; counts below are that stage's)
 
 Operator-run; pilot 0, independent reviewer 0. JS suite: 365 pass /
 0 fail / 18 skipped (+3 evidence-guard tests in
@@ -40,9 +67,9 @@ every stage settled only on dual-source proof, and
 hashes from both testnet sources PASS
 (docs/JUDGE-TESTNET-E2E-20261225.md). Video held; BUIDL untouched.
 
-## Operator key rotation/revocation + reviewer package — 25 Dec 2026 (current)
+## Operator key rotation/revocation + reviewer package — 25 Dec 2026 (historical, superseded by the 5529e69 section above; counts below are that stage's)
 
-JS suite: 365 pass / 0 fail / 18 skipped (was 336/0/18 at
+JS suite: 391 pass / 0 fail / 18 skipped (was 336/0/18 at
 `3ebeb92`; +8 regression tests in
 `test/operator-key-rotation.test.mjs`, all passing). New
 `src/operator-key-registry.mjs`: append-only hash-chained registry

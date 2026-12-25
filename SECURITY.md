@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 666511d
-timestamp: 2026-12-25T06:12:06Z
+commit: 5529e69
+timestamp: 2026-12-25T08:49:58Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 666511d; JS 365 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
+result: synchronized to anchor 5529e69; JS 391 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -15,8 +15,8 @@ GateCheck + SettleBack = Stellar Praesidium. Praesidium Validate (GateCheck
 engine) → Praesidium Execute (unsigned handoff) → Praesidium Recover
 (SettleBack engine) → Praesidium Verify (cryptographic evidence).
 
-Status, stated plainly (synchronized 25 Dec 2026 to commit
-`1ccd33f`): **no security audit, no independent reviewer, no
+Status, stated plainly (synchronized 25 Dec 2026 to `5529e69`):
+**no security audit, no independent reviewer, no
 independent validation, customer pilot 0, traction 0, not
 production-ready.** Current tested surfaces include the P0
 authenticated surfaces (Ed25519-signed proof certificates,
@@ -29,8 +29,12 @@ rotation/revocation registry (`src/operator-key-registry.mjs`,
 append-only hash-chained, pinned admin key, proof of possession;
 operator-run ceremony drill with ephemeral keys run 25 Dec 2026,
 not a production ceremony), and one physical two-VM chaos PASS
-(run 51739053477, verdict 16/16, limits below). Current anchor `666511d`
-operator-run: JS suite: 365 pass / 0 fail / 18 skipped,
+(run 51739053477, verdict 16/16, limits below). Current anchor
+`5529e69` adds the durable signing authorization registry, pilot
+feedback/timing kit (pilot 0, no data yet), and the MPP/x402
+mapping-only audit (no wire protocol/facilitator/peer interop;
+fixture E2E is simulation-only). Operator-run: JS suite: 391 pass /
+0 fail / 18 skipped,
 Rust 62/0, judge:path 4/4, judge 8 PASS / 1 UNVERIFIED / 0 FAIL
 (TEST-RESULTS.md; the earlier clean-clone run at `2c23fd5` was
 336/0/18 and is recorded there as history). This document describes the security design and its
@@ -108,9 +112,11 @@ consuming a live authorization for that exact envelope under the
 wallet's pinned network:
 
 - a forged `{ok: true}` verdict is refused;
-- a JSON-serialized copy of a real verdict is refused (a signer in
-  another process must re-run the gate there — a serialized verdict
-  alone never authorizes signing anywhere);
+- a JSON-serialized copy of a real verdict is refused (a serialized
+  token alone never authorizes signing anywhere; cross-process
+  consumption requires the signed authorization registered in the
+  durable signing authorization registry with a pinned authorizer
+  key, one host/shared filesystem, not multi-host);
 - an envelope tampered or substituted after validation is refused
   (its hash is not in the authorization);
 - consumption burns the exact envelope (network + XDR hash) for the
@@ -122,10 +128,16 @@ wallet's pinned network:
   burned (fail closed). Rebuild with a fresh sequence/reservation
   instead of re-signing the same bytes.
 
-Honest limits (signing boundary): the one-time **authorization** is
-in-process only — object identity in the gate's process; a signer in
-another process must re-run the gate there, and a serialized verdict
-never authorizes signing anywhere. The envelope **burn** is
+Honest limits (signing boundary): the unsigned authorization is
+in-process only — object identity in the gate's process. A signed
+authorization (pinned authorizer key, nonce + expiry) registered in
+the durable signing authorization registry
+(`FileSigningAuthorizationRegistry`, `src/shared-registry.mjs`) may be
+consumed exactly once cross-process on one host/shared filesystem,
+not multi-host; consumption is recorded under the cross-process lock
+before the wallet call, replay/expiry/revocation/corruption fail
+closed, and a serialized token alone never authorizes signing
+anywhere. The envelope **burn** is
 shared cross-process on one host / shared filesystem when the P1
 shared registry (`src/shared-registry.mjs`,
 `FileSigningBurnRegistry`) is supplied: the burn is recorded under

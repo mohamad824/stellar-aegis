@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 666511d
-timestamp: 2026-12-25T03:19:24Z
+commit: 5529e69
+timestamp: 2026-12-25T08:49:58Z
 reproduction: npm run judge:path (judge path); currency checked by node scripts/docs-consistency.mjs
-result: n/a — living reference document, no measured result claimed here
+result: synchronized to anchor 5529e69; JS 391 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, NOT submitted
 validation: operator-run
 -->
 
@@ -16,7 +16,7 @@ Version: 0.2.0
 Repo: https://github.com/mohamad824/stellar-praesidium
 Demo: https://mohamad824.github.io/stellar-praesidium/
 Judge path: `npm run judge:path` — 4 stages, one offline run (payment succeeds, duplicate rejected, UNKNOWN resolved without reissue, failure repaired); local simulation labelled, real testnet evidence referenced not contacted; exit 0 only on 4/4 PASS.
-JS suite: 365 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI)
+JS suite: 391 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI)
 Video: held by Zul (not attached, not submitted)
 
 GateCheck + SettleBack = Stellar Praesidium
@@ -32,8 +32,8 @@ GateCheck + SettleBack = Stellar Praesidium
   recovery and reconciliation, claims mapped to reproducible evidence.
 
 Rust is the main engine (decision kernel: verdict, reservation, final
-gate, diagnosis/recovery decision, fee-bump pricing; Rust kernel 62/62, PostgreSQL suites JS 16/16 + Rust 15/15 in CI (verified settlement, concurrent races, resilience), JS suite: 365 pass / 0 fail / 18 skipped locally incl. staged recovery/receipt integrity/property/fault/replay, P3 wallet/Soroban/x402/PSP/MCP adapters, CI).
-Distinct from the two submitted entries: Gatecheck prevents, SettleBack
+gate, diagnosis/recovery decision, fee-bump pricing; Rust kernel 62/62, PostgreSQL suites JS 16/16 + Rust 15/15 in CI (verified settlement, concurrent races, resilience), JS suite: 391 pass / 0 fail / 18 skipped locally incl. staged recovery/receipt integrity/property/fault/replay, P3 wallet/Soroban/x402/PSP/MCP adapters, CI).
+Distinct from the two submitted entries: GateCheck prevents, SettleBack
 recovers, Praesidium is the combined Payment Assurance Infrastructure.
 Honest limits: pilot zero, no independent reviewer/validation/audit, traction 0/0,
 production multi-host deployment not proven (two separate GitHub-hosted VMs proven 16/16; anti-affinity chassis/AZ not guaranteed, not production HA),
@@ -60,7 +60,7 @@ Submit only after Zul preview + explicit confirmation.
 
 ## Final hardening update (25 Dec 2026, draft only — NOT submitted)
 - RIVF independent verification: `./verify.sh` one command, Python-only
-  verifier, adversarial 10/10 suites, blind seed cases 80/80, signed report
+  verifier, adversarial 10/10 suites (79 checks), blind seed cases 80/80, signed report
   pinned to stable issuer; public challenge issue #9. Reviewer still 0.
 - Operator journey: `npm run operator -- payouts.csv --sender G...` CSV ->
   SAFE/WARNING/BLOCKED/UNVERIFIED -> reserve -> unsigned XDR -> final gate
@@ -70,3 +70,34 @@ Submit only after Zul preview + explicit confirmation.
   Judge page: https://mohamad824.github.io/stellar-praesidium/judge.html
 - Video: held by Zul, not attached. Submit only after Zul preview +
   explicit confirmation. Deadline 30 Dec 2026 03:00 WIB.
+
+## Final competition hardening update (anchor 5529e69, draft only — NOT submitted)
+- Canonical workflow: VALIDATE → AUTHORIZE → EXECUTE (unsigned
+  handoff) → MONITOR/RECONCILE → RECOVER → VERIFY. GateCheck +
+  SettleBack = Stellar Praesidium.
+- Numbers: JS suite: 391 pass / 0 fail / 18 skipped; Rust 62 pass /
+  0 fail; Rust↔JS parity 10,000 vectors; PostgreSQL races
+  8/32/100/200 clients in CI; RIVF adversarial 10/10 suites,
+  79 checks, blind 80/80.
+- Dual-Horizon corroboration: two distinct-origin sources must agree
+  exactly, disagreement is UNKNOWN/UNVERIFIED, no single-source
+  fallback, corroborates the indexer view not consensus, mock
+  sources in tests, live dual-source run recorded operator-run
+  (testnet SDF+Tatum, mainnet SDF+LOBSTR+Tatum; disagreement /
+  unavailable fault injections fail closed, settling nothing).
+- Durable signing authorization registry: unsigned authorization is
+  in-process only; a signed authorization (pinned authorizer key,
+  nonce + expiry) registered in the durable registry may be consumed
+  exactly once cross-process on one host/shared filesystem, not
+  multi-host; a serialized token alone never authorizes signing.
+- Pilot kit: onboarding + structured feedback + operator-reported
+  integration-time measurement. Pilot 0, no feedback or timing data
+  yet. MPP/x402 adapters mapping-only (audit + fixture E2E
+  simulation-only; no wire protocol, facilitator client, or peer
+  interop claimed).
+- Honest limits unchanged: pilot 0, independent reviewer 0, no
+  security audit, traction 0/0, not production-ready, two-VM chaos
+  16/16 but anti-affinity not guaranteed and not production HA.
+- Video: held by Zul, not attached. This BUIDL is NOT submitted.
+  Submit only after Zul preview + explicit confirmation. Deadline
+  30 Dec 2026 03:00 WIB.

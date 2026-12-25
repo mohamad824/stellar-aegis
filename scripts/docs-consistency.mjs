@@ -132,6 +132,13 @@ export const SYNC_DOCS = [
     semantic: ['key-registry', 'burn', 'signing-auth', 'dual-horizon', 'two-vm', 'honest-status'] },
   { file: 'docs/REVIEWER-RESULT-TEMPLATE.md', countScope: 'all', burn: false,
     semantic: ['key-registry', 'honest-status', 'reviewer-package'] },
+  // Competition reports (added 25 Dec 2026, anchor 5529e69): these
+  // were current-status reports outside the sync set, so they sat at
+  // 077a08e / JS 362 while the anchor moved to 666511d and 5529e69.
+  { file: 'docs/TOP5_TECHNICAL_REPORT.md', countScope: 'all', burn: true,
+    semantic: ['key-registry', 'burn', 'signing-auth', 'dual-horizon', 'two-vm', 'honest-status'] },
+  { file: 'docs/MARKET_FIT_REPORT.md', countScope: 'all', burn: false,
+    semantic: ['honest-status'] },
 ];
 export const SYNC_JSON = 'docs/INDEPENDENT-VALIDATION.json';
 
@@ -413,15 +420,22 @@ export const SEMANTIC_CLAIMS = {
     ],
   },
   'signing-auth': {
-    canonical: 'one-time signing authorization is in-process only; a serialized verdict never authorizes signing elsewhere',
+    // Anchor 5529e69 shipped the durable registry: the old
+    // "authorization is in-process only" canonical form is now
+    // false for the signed path and must not be stated unqualified.
+    canonical: 'unsigned authorization is in-process only; a signed authorization (pinned authorizer key, nonce + expiry) registered in the durable signing authorization registry may be consumed exactly once cross-process on one host/shared filesystem, not multi-host; a serialized token alone never authorizes signing',
     required: [
-      [/authorization[^.]{0,80}in-process|in-process[^.]{0,80}authorization/i, 'authorization remains in-process'],
-      [/seriali[sz]ed verdict[^.]{0,60}(?:never|refused|not|does not)/i, 'serialized verdict never authorizes / is refused'],
+      [/unsigned authorization[^.]{0,80}in-process|in-process[^.]{0,80}unsigned authorization/i, 'unsigned authorization is in-process only'],
+      [/durable signing authorization registry/i, 'durable signing authorization registry named'],
+      [/pinned authorizer key/i, 'pinned authorizer key'],
+      [/seriali[sz]ed (?:verdict|token)[^.]{0,60}(?:never|alone|refused|not)/i, 'serialized token alone never authorizes / is refused'],
     ],
     forbidden: [
-      { re: /\bsigning authorization\b[^.|]{0,80}\b(?:cross-process|shared across|multi-host)\b/i,
+      { re: /\bunsigned authorization\b[^.|]{0,80}\b(?:cross-process|shared across|multi-host)\b/i,
         allowIf: /\b(?:not|never|no)\b/i },
-      { re: /\bseriali[sz]ed verdict\b[^.|]{0,40}\b(?:authorizes|is accepted|can sign)\b/i,
+      { re: /\bsigning authorization\b[^.|]{0,80}\bmulti-host\b/i,
+        allowIf: /\b(?:not|never|no)\b/i },
+      { re: /\bseriali[sz]ed (?:verdict|token)\b[^.|]{0,40}\b(?:authorizes|is accepted|can sign)\b/i,
         allowIf: /\b(?:never|not|refused|does not)\b/i },
     ],
   },
@@ -535,7 +549,7 @@ function checkBurnClaim(name, text, errors) {
   const flat = text.replace(/\s+/g, ' ');
   for (const re of STALE_BURN_RES) {
     if (re.test(flat)) {
-      errors.push(`${name}: stale burn claim matching ${re}; state the shipped form: duplicate-signing burn shared cross-process on one host/shared filesystem via the locked file registry (authorization itself in-process), not multi-host`);
+      errors.push(`${name}: stale burn claim matching ${re}; state the shipped form: duplicate-signing burn shared cross-process on one host/shared filesystem via the locked file registry (unsigned authorization in-process only; signed durable-registry authorization bounded to one host/shared filesystem), not multi-host`);
     }
   }
   const required = [
@@ -543,10 +557,10 @@ function checkBurnClaim(name, text, errors) {
     [/one host|single-host/i, 'one host / single-host'],
     [/shared filesystem/i, 'shared filesystem'],
     [/not (?:a )?multi-host/i, 'not multi-host limit'],
-    [/authorization[^.]{0,80}in-process|in-process[^.]{0,80}authorization/i, 'authorization remains in-process'],
+    [/unsigned authorization[^.]{0,80}in-process|in-process[^.]{0,80}unsigned authorization/i, 'unsigned authorization is in-process only'],
   ];
   for (const [re, label] of required) {
-    if (!re.test(flat)) errors.push(`${name}: burn claim missing "${label}" (cross-process one-host/shared-filesystem registry, not multi-host; authorization in-process)`);
+    if (!re.test(flat)) errors.push(`${name}: burn claim missing "${label}" (cross-process one-host/shared-filesystem registry, not multi-host; unsigned authorization in-process only, signed durable-registry path bounded as in SEMANTIC_CLAIMS signing-auth)`);
   }
 }
 

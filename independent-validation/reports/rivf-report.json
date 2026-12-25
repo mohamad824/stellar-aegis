@@ -1,8 +1,8 @@
 {
   "kind": "stellar-praesidium/rivf-report/v1",
-  "commit": "bb401b647564c10fd8ec984cd5b20e5a5b857cf6",
-  "ranAtUtc": "2026-12-25T07:35:53Z",
-  "generatedAtMs": 1798184164289,
+  "commit": "5529e69c57d7120fbbe9a1745abe5d108e1369fe",
+  "ranAtUtc": "2026-12-25T08:54:10Z",
+  "generatedAtMs": 1798188862431,
   "environment": {
     "compilers": {
       "python3": "Python 3.12.3",
@@ -24,10 +24,10 @@
     },
     "python": "3.12.3",
     "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
-    "commit": "bb401b647564c10fd8ec984cd5b20e5a5b857cf6",
+    "commit": "5529e69c57d7120fbbe9a1745abe5d108e1369fe",
     "branch": "main",
     "remote": "https://github.com/mohamad824/stellar-praesidium.git",
-    "ranAtUtc": "2026-12-25T07:35:53Z",
+    "ranAtUtc": "2026-12-25T08:54:10Z",
     "validation": "operator-run until an outside reviewer publishes their own run; this script is the package they run",
     "networkUsed": false,
     "mainImplementationImported": false
@@ -159,11 +159,11 @@
   },
   "validation": "operator-run; NOT independent until an outside reviewer publishes their own run (see public challenge issue)",
   "disclaimer": "Internal receipt/chain/certificate integrity only \u2014 NOT proof of payment. Verify each ledger hash independently on Horizon/explorer. A fully rewritten bundle is only caught against an externally anchored head/count.",
-  "reportDigest": "25163ef4a3c18ecbe7358bc17103737ef104191d5a335b6d3630fed6eb6eb8dd",
+  "reportDigest": "050d595607b69d39c065ee8f88b81e5e60c85e299e4859b3030629408671e415",
   "signature": {
     "algorithm": "Ed25519",
     "issuerId": "praesidium-operator-2026",
     "publicKeyHex": "9a707ea542fa3e95058fdad3f26a3c3340d57e7b08fc93cf2cbaad748243337e",
-    "signatureHex": "fe22e5ef816aafbd5dbf3c5cb2d7af41113fbb3166f4043951922f7195ef120e2fa270a38e09dde492233ac76c12d2f84d04d9d3f4a902244c19ff82d262750e"
+    "signatureHex": "cc4efb22503b68c7da76e820d08824b1b7b0d9abaa7e138354e87030210d07f72f183c5347148a584242c7b2bc5983691e00c9e8bc96b49786f4bfebf108b70d"
   }
 }

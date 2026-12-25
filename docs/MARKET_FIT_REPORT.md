@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 077a08e
-timestamp: 2026-12-25T08:00:16Z
+commit: 5529e69
+timestamp: 2026-12-25T08:49:58Z
 reproduction: npm ci && npm run pilot
-result: operator workflow shipped; pilot 0, no customer validation claimed
+result: synchronized to anchor 5529e69; JS 391 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer, no customer validation claimed
 validation: operator-run
 -->
 
@@ -26,3 +26,13 @@ Honest limit: **no operator has validated willingness to use or pay.**
 Pilot 0. Market score is capped by that, not by code. Next proof that
 matters is one external operator running the pilot kit and publishing
 the result — not another feature.
+
+At anchor `5529e69` (operator-run): JS suite: 391 pass / 0 fail /
+18 skipped, Rust 62 pass / 0 fail. The pilot kit now carries an
+onboarding checklist, structured feedback, and operator-reported
+integration-time measurement (docs/PILOT-KIT.md) — instrumentation
+for the first pilot, not pilot evidence: pilot 0, independent
+reviewer 0, no feedback received, no integration time measured, not
+production-ready. The MPP/x402 audit (mapping-only adapters, fixture
+E2E simulation-only, no facilitator/peer interop) is likewise not
+market validation. Video held by Zul; BUIDL not submitted.
