@@ -52,6 +52,9 @@ def main(argv=None):
 
     p_receipt = sub.add_parser("receipt")
     p_receipt.add_argument("file")
+    for name in ("fencing", "settlement", "report"):
+        pp = sub.add_parser(name); pp.add_argument("file")
+        pp.add_argument("--now-ms", type=int)
 
     args = parser.parse_args(argv)
     now_ms = getattr(args, "now_ms", None) or int(time.time() * 1000)
@@ -87,6 +90,16 @@ def main(argv=None):
         verdict["disclaimer"] = formats.DISCLAIMER
         print(json.dumps(verdict, indent=2))
         return 0 if verdict["result"] == "VERIFIED" else 1
+    if args.kind == "fencing":
+        verdict = formats.verify_fencing_log(doc.get("entries", doc) if isinstance(doc, dict) else doc,
+                                             doc.get("ackedIds") if isinstance(doc, dict) else None)
+        print(json.dumps(verdict, indent=2)); return 0 if verdict["ok"] else 1
+    if args.kind == "settlement":
+        verdict = formats.verify_settlement_proof(doc.get("receipt", {}), doc.get("observations", []))
+        print(json.dumps(verdict, indent=2)); return 0 if verdict["verdict"] == "SETTLED" else 1
+    if args.kind == "report":
+        verdict = formats.verify_report(doc, now_ms)
+        print(json.dumps(verdict, indent=2)); return 0 if verdict["ok"] else 1
     receipt = doc.get("receipt", doc) if isinstance(doc, dict) else doc
     ok, detail = formats.verify_receipt(receipt)
     print(json.dumps({"status": "VERIFIED" if ok else "INVALID", "ok": ok,

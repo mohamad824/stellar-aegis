@@ -1,0 +1,143 @@
+{
+  "kind": "stellar-praesidium/rivf-report/v1",
+  "commit": "c14637370d4bf557e8408d50dda13e3db8132507",
+  "ranAtUtc": "2026-12-25T06:47:54Z",
+  "generatedAtMs": 1798181277812,
+  "environment": {
+    "compilers": {
+      "python3": "Python 3.12.3",
+      "rustc": null,
+      "cargo": null,
+      "node": "v24.22.1",
+      "npm": "10.9.4",
+      "cc": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+    },
+    "os": {
+      "system": "Linux",
+      "release": "7.0.0-58-generic",
+      "machine": "x86_64"
+    },
+    "dependencies": "python3 standard library only (verifier+adversarial+blind); no pip packages, no npm packages imported",
+    "config": {
+      "seed": "20261225",
+      "full": false
+    },
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+    "commit": "c14637370d4bf557e8408d50dda13e3db8132507",
+    "branch": "main",
+    "remote": "https://github.com/mohamad824/stellar-praesidium.git",
+    "ranAtUtc": "2026-12-25T06:47:54Z",
+    "validation": "operator-run until an outside reviewer publishes their own run; this script is the package they run",
+    "networkUsed": false,
+    "mainImplementationImported": false
+  },
+  "results": {
+    "verification": {
+      "bundle": {
+        "status": "VERIFIED",
+        "ok": true,
+        "disclaimer": "Internal receipt/chain/certificate integrity only \u2014 NOT proof of payment. Verify each ledger hash independently on Horizon/explorer. A fully rewritten bundle is only caught against an externally anchored head/count.",
+        "errors": [],
+        "warnings": [],
+        "headHash": "917a9c0b1a87c56ab109b6446e40ab904ca5ab75fea5f9c1c5ed47a5098723d6",
+        "count": 1,
+        "network": "testnet",
+        "ledgerEvidence": [
+          {
+            "hash": "01352c1cbae2ec1ffbb11472a2f69eff4695032512323bc49c2e86d924fa3133",
+            "ledger": 6418737,
+            "operationIndex": 0,
+            "network": "testnet",
+            "horizon": "https://horizon-testnet.stellar.org/transactions/01352c1cbae2ec1ffbb11472a2f69eff4695032512323bc49c2e86d924fa3133"
+          }
+        ]
+      },
+      "certificate": {
+        "result": "VERIFIED",
+        "reasons": [
+          "ED25519_SIGNATURE_VERIFIED",
+          "DIGEST_MATCHES"
+        ],
+        "issuerId": "fixture-issuer-operator-run"
+      },
+      "ok": true,
+      "disclaimer": "Internal receipt/chain/certificate integrity only \u2014 NOT proof of payment. Verify each ledger hash independently on Horizon/explorer. A fully rewritten bundle is only caught against an externally anchored head/count."
+    },
+    "tests": {
+      "adversarial": [
+        {
+          "test": "duplicate-settlement.test.py",
+          "exitCode": 0,
+          "summary": "duplicate-settlement: 4/4 PASS",
+          "output": "PASS  same txHash+operationIndex for two payments rejected\n  PASS  distinct operations in one tx verify\n  PASS  truncated bundle vs anchored count is INCOMPLETE\n  PASS  extended bundle vs anchored count rejected\nduplicate-settlement: 4/4 PASS"
+        },
+        {
+          "test": "forged-receipt.test.py",
+          "exitCode": 0,
+          "summary": "forged-receipt: 9/9 PASS",
+          "output": "PASS  tampered amount (digest not recomputed) rejected\n  PASS  resealed VERIFIED without ledger proof rejected\n  PASS  UNKNOWN claiming proven settlement rejected\n  PASS  type-confused timestamp rejected\n  PASS  main-implementation certificate verifies cross-language\n  PASS  unsigned certificate rejected (digest is not a signature)\n  PASS  self-embedded key without pinned trust rejected\n  PASS  tampered signed certificate rejected\n  PASS  destination swapped inside bundle rejected\nforged-receipt: 9/9 PASS"
+        },
+        {
+          "test": "horizon-disagreement.test.py",
+          "exitCode": 0,
+          "summary": "horizon-disagreement: 6/6 PASS",
+          "output": "PASS  two agreeing sources settle\n  PASS  success disagreement is UNKNOWN (fail-closed)\n  PASS  ledger disagreement is UNKNOWN\n  PASS  same origin twice is not corroboration\n  PASS  not found anywhere stays UNKNOWN, not FAILED\n  PASS  agreeing on-chain failure is FAILED_ON_LEDGER\nhorizon-disagreement: 6/6 PASS"
+        },
+        {
+          "test": "invalid-signature.test.py",
+          "exitCode": 0,
+          "summary": "invalid-signature: 5/5 PASS",
+          "output": "PASS  baseline certificate verifies\n  PASS  flipped signature byte rejected\n  PASS  wrong pinned issuer key rejected\n  PASS  truncated signature rejected\n  PASS  certificate past expiry rejected\ninvalid-signature: 5/5 PASS"
+        },
+        {
+          "test": "network-partition.test.py",
+          "exitCode": 0,
+          "summary": "network-partition: 4/4 PASS",
+          "output": "PASS  clean log verifies\n  PASS  partition seq gap rejected\n  PASS  minority stale-epoch write after heal rejected\n  PASS  empty log is INCOMPLETE not VERIFIED\nnetwork-partition: 4/4 PASS"
+        },
+        {
+          "test": "recovery-acked-write.test.py",
+          "exitCode": 0,
+          "summary": "recovery-acked-write: 6/6 PASS",
+          "output": "PASS  acked writes present after recovery\n  PASS  lost acked write detected\n  PASS  duplicate write after failover rejected\n  PASS  settlement proof dual-source SETTLED\n  PASS  single source stays UNKNOWN\n  PASS  disagreement stays UNKNOWN\nrecovery-acked-write: 6/6 PASS"
+        },
+        {
+          "test": "replay-attack.test.py",
+          "exitCode": 0,
+          "summary": "replay-attack: 4/4 PASS",
+          "output": "PASS  baseline bundle verifies\n  PASS  exact receipt replay rejected\n  PASS  same paymentId, different receipt rejected\n  PASS  sender+idempotencyKey reused for second payment rejected\nreplay-attack: 4/4 PASS"
+        },
+        {
+          "test": "split-brain.test.py",
+          "exitCode": 0,
+          "summary": "split-brain: 4/4 PASS",
+          "output": "PASS  true history verifies against its anchored head\n  PASS  fork is internally consistent (limit stated, not hidden)\n  PASS  fork rejected against anchored head of true history\n  PASS  broken prevDigest linkage rejected\nsplit-brain: 4/4 PASS"
+        },
+        {
+          "test": "stale-leader.test.py",
+          "exitCode": 0,
+          "summary": "stale-leader: 5/5 PASS",
+          "output": "PASS  evidence past its freshness window is EXPIRED, not VERIFIED\n  PASS  evidence fetched after issuance rejected\n  PASS  evidence already stale at issuance rejected\n  PASS  future-dated receipt rejected\n  PASS  issuance going backwards (reordered) rejected\nstale-leader: 5/5 PASS"
+        },
+        {
+          "test": "tampered-evidence.test.py",
+          "exitCode": 0,
+          "summary": "tampered-evidence: 7/7 PASS",
+          "output": "PASS  baseline bundle verifies\n  PASS  tampered amount rejected\n  PASS  truncated evidence not VERIFIED\n  PASS  evidence past freshness is EXPIRED\n  PASS  sealed report verifies\n  PASS  altered report rejected\n  PASS  stale report is EXPIRED\ntampered-evidence: 7/7 PASS"
+        }
+      ],
+      "adversarialPassed": 10,
+      "adversarialTotal": 10,
+      "fullMainSuite": null,
+      "blindCases": {
+        "exitCode": 0,
+        "summary": "blind-cases seed=20261225: 80/80 PASS"
+      },
+      "ok": true
+    }
+  },
+  "validation": "operator-run; NOT independent until an outside reviewer publishes their own run (see public challenge issue)",
+  "disclaimer": "Internal receipt/chain/certificate integrity only \u2014 NOT proof of payment. Verify each ledger hash independently on Horizon/explorer. A fully rewritten bundle is only caught against an externally anchored head/count.",
+  "reportDigest": "b35174ad66ca173dd4e68f0ddc30489f39d02998d2c427944286dd739fa348ee"
+}

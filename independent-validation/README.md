@@ -89,3 +89,7 @@ and the verifier says so instead of passing it.
 - Fixtures are operator-run samples (ephemeral signing key,
   discarded). They prove cross-language format agreement, not a real
   issuer or a real pilot.
+
+## RIVF
+
+See [RIVF.md](RIVF.md) — reproducible independent verification framework, blind seed cases, sealed reports, and the public challenge.

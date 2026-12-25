@@ -1,10 +1,28 @@
 {
+  "compilers": {
+    "python3": "Python 3.12.3",
+    "rustc": null,
+    "cargo": null,
+    "node": "v24.22.1",
+    "npm": "10.9.4",
+    "cc": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+  },
+  "os": {
+    "system": "Linux",
+    "release": "7.0.0-58-generic",
+    "machine": "x86_64"
+  },
+  "dependencies": "python3 standard library only (verifier+adversarial+blind); no pip packages, no npm packages imported",
+  "config": {
+    "seed": "20261225",
+    "full": false
+  },
   "python": "3.12.3",
   "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
-  "commit": "9c259aea31b36224100e002ef6078e76ed39c2aa",
+  "commit": "c14637370d4bf557e8408d50dda13e3db8132507",
   "branch": "main",
   "remote": "https://github.com/mohamad824/stellar-praesidium.git",
-  "ranAtUtc": "2026-12-25T06:39:56Z",
+  "ranAtUtc": "2026-12-25T06:47:54Z",
   "validation": "operator-run until an outside reviewer publishes their own run; this script is the package they run",
   "networkUsed": false,
   "mainImplementationImported": false

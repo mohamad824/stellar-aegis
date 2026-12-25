@@ -19,6 +19,24 @@
       "output": "PASS  two agreeing sources settle\n  PASS  success disagreement is UNKNOWN (fail-closed)\n  PASS  ledger disagreement is UNKNOWN\n  PASS  same origin twice is not corroboration\n  PASS  not found anywhere stays UNKNOWN, not FAILED\n  PASS  agreeing on-chain failure is FAILED_ON_LEDGER\nhorizon-disagreement: 6/6 PASS"
     },
     {
+      "test": "invalid-signature.test.py",
+      "exitCode": 0,
+      "summary": "invalid-signature: 5/5 PASS",
+      "output": "PASS  baseline certificate verifies\n  PASS  flipped signature byte rejected\n  PASS  wrong pinned issuer key rejected\n  PASS  truncated signature rejected\n  PASS  certificate past expiry rejected\ninvalid-signature: 5/5 PASS"
+    },
+    {
+      "test": "network-partition.test.py",
+      "exitCode": 0,
+      "summary": "network-partition: 4/4 PASS",
+      "output": "PASS  clean log verifies\n  PASS  partition seq gap rejected\n  PASS  minority stale-epoch write after heal rejected\n  PASS  empty log is INCOMPLETE not VERIFIED\nnetwork-partition: 4/4 PASS"
+    },
+    {
+      "test": "recovery-acked-write.test.py",
+      "exitCode": 0,
+      "summary": "recovery-acked-write: 6/6 PASS",
+      "output": "PASS  acked writes present after recovery\n  PASS  lost acked write detected\n  PASS  duplicate write after failover rejected\n  PASS  settlement proof dual-source SETTLED\n  PASS  single source stays UNKNOWN\n  PASS  disagreement stays UNKNOWN\nrecovery-acked-write: 6/6 PASS"
+    },
+    {
       "test": "replay-attack.test.py",
       "exitCode": 0,
       "summary": "replay-attack: 4/4 PASS",
@@ -35,10 +53,20 @@
       "exitCode": 0,
       "summary": "stale-leader: 5/5 PASS",
       "output": "PASS  evidence past its freshness window is EXPIRED, not VERIFIED\n  PASS  evidence fetched after issuance rejected\n  PASS  evidence already stale at issuance rejected\n  PASS  future-dated receipt rejected\n  PASS  issuance going backwards (reordered) rejected\nstale-leader: 5/5 PASS"
+    },
+    {
+      "test": "tampered-evidence.test.py",
+      "exitCode": 0,
+      "summary": "tampered-evidence: 7/7 PASS",
+      "output": "PASS  baseline bundle verifies\n  PASS  tampered amount rejected\n  PASS  truncated evidence not VERIFIED\n  PASS  evidence past freshness is EXPIRED\n  PASS  sealed report verifies\n  PASS  altered report rejected\n  PASS  stale report is EXPIRED\ntampered-evidence: 7/7 PASS"
     }
   ],
-  "adversarialPassed": 6,
-  "adversarialTotal": 6,
+  "adversarialPassed": 10,
+  "adversarialTotal": 10,
   "fullMainSuite": null,
+  "blindCases": {
+    "exitCode": 0,
+    "summary": "blind-cases seed=20261225: 80/80 PASS"
+  },
   "ok": true
 }

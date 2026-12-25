@@ -25,6 +25,11 @@ jobs:
       - name: One-command reproduction (stdlib only, no main code)
         working-directory: independent-validation
         run: ./reproduce.sh
+      - name: Blind cases with a fresh seed (author-unseen)
+        working-directory: independent-validation
+        env:
+          RIVF_SEED: ${{ github.run_id }}
+        run: ./reproduce.sh
       - name: Upload generated reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

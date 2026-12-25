@@ -385,3 +385,111 @@ def corroborate_ledger_sources(observations):
         return {"verdict": "UNKNOWN", "reason": "NOT_FOUND_ON_ANY_SOURCE"}
     return {"verdict": "SETTLED" if successful else "FAILED_ON_LEDGER",
             "reason": "SOURCES_AGREE", "ledger": ledger}
+
+
+# --- RIVF additions: sequence/fencing, settlement proof, report integrity ---
+
+def verify_fencing_log(entries, acked_ids=None):
+    """Verify a leader/fencing log independently.
+
+    Each entry: {seq:int, epoch:int, leader:str, writeId:str,
+    acked:bool}. Invariants: seq contiguous from 0; epoch never
+    decreases; a write from an older epoch after a newer epoch was
+    seen is a stale-leader violation; writeIds unique (no duplicate
+    settlement/write); every acked writeId in acked_ids must still be
+    present (recovery after acknowledged write must not lose it).
+    Returns dict status VERIFIED/INVALID/INCOMPLETE."""
+    errors = []
+    if not isinstance(entries, list) or not entries:
+        return {"status": "INCOMPLETE", "ok": False,
+                "errors": ["fencing log empty or not a list"],
+                "disclaimer": DISCLAIMER}
+    seen_writes, max_epoch, acked_present = set(), -1, set()
+    for i, e in enumerate(entries):
+        if not isinstance(e, dict):
+            errors.append(f"entry {i}: not an object"); continue
+        if e.get("seq") != i:
+            errors.append(f"entry {i}: seq {e.get('seq')} (gap/reorder/partition loss)")
+        epoch = e.get("epoch")
+        if not _is_int(epoch) or epoch < 0:
+            errors.append(f"entry {i}: epoch must be a non-negative integer"); continue
+        if epoch < max_epoch:
+            errors.append(f"entry {i}: stale leader epoch {epoch} after {max_epoch} (fencing violated)")
+        max_epoch = max(max_epoch, epoch)
+        wid = e.get("writeId")
+        if not isinstance(wid, str) or not wid:
+            errors.append(f"entry {i}: writeId missing")
+        elif wid in seen_writes:
+            errors.append(f"entry {i}: duplicate writeId {wid}")
+        else:
+            seen_writes.add(wid)
+            if e.get("acked") is True:
+                acked_present.add(wid)
+        if not isinstance(e.get("leader"), str) or not e.get("leader"):
+            errors.append(f"entry {i}: leader missing")
+    missing_acked = sorted(set(acked_ids or []) - acked_present)
+    if missing_acked:
+        errors.append(f"acknowledged writes lost after recovery: {missing_acked}")
+    status = "INVALID" if errors else "VERIFIED"
+    return {"status": status, "ok": status == "VERIFIED", "errors": errors,
+            "maxEpoch": max_epoch, "writes": len(seen_writes),
+            "ackedPresent": sorted(acked_present), "disclaimer": DISCLAIMER}
+
+
+def verify_settlement_proof(receipt, observations, now_ms=None):
+    """Settlement proof = valid VERIFIED receipt AND >=2 independent
+    ledger sources agreeing the tx succeeded at the receipt's ledger.
+    Anything less is UNKNOWN (fail-closed), never SETTLED."""
+    ok, detail = verify_receipt(receipt)
+    if not ok:
+        return {"verdict": "UNKNOWN", "reason": f"RECEIPT_INVALID:{detail}",
+                "disclaimer": DISCLAIMER}
+    if receipt.get("status") != "VERIFIED":
+        return {"verdict": "UNKNOWN", "reason": "RECEIPT_NOT_VERIFIED_STATUS",
+                "disclaimer": DISCLAIMER}
+    corr = corroborate_ledger_sources(observations or [])
+    if corr["verdict"] != "SETTLED":
+        return {"verdict": "UNKNOWN", "reason": corr["reason"],
+                "disclaimer": DISCLAIMER}
+    if corr.get("ledger") != receipt.get("ledger"):
+        return {"verdict": "UNKNOWN", "reason": "LEDGER_MISMATCH_RECEIPT_VS_SOURCES",
+                "disclaimer": DISCLAIMER}
+    return {"verdict": "SETTLED", "reason": "RECEIPT_AND_DUAL_SOURCE_AGREE",
+            "ledger": corr["ledger"], "disclaimer": DISCLAIMER}
+
+
+def report_digest(report) -> str:
+    body = {k: v for k, v in report.items() if k != "reportDigest"}
+    return hashlib.sha256(canonical_json(body).encode("utf-8")).hexdigest()
+
+
+def seal_report(report):
+    sealed = dict(report)
+    sealed["reportDigest"] = report_digest(sealed)
+    return sealed
+
+
+def verify_report(report, now_ms, max_age_ms=None):
+    """Independently verify a RIVF JSON report: self-digest intact,
+    required provenance present, not expired. A digest proves the
+    report was not altered after sealing -- NOT that its claims are
+    true; rerun reproduce.sh to check the claims."""
+    if not isinstance(report, dict):
+        return {"status": "INVALID", "ok": False, "errors": ["not an object"]}
+    errors = []
+    for key in ("commit", "ranAtUtc", "environment", "results", "validation"):
+        if key not in report:
+            errors.append(f"missing provenance field: {key}")
+    if report.get("reportDigest") != report_digest(report):
+        errors.append("reportDigest mismatch (altered after sealing)")
+    generated = report.get("generatedAtMs")
+    if not _is_int(generated):
+        errors.append("generatedAtMs missing (cannot check freshness)")
+    elif generated > now_ms + 60_000:
+        errors.append("generatedAtMs in the future")
+    elif max_age_ms is not None and now_ms - generated > max_age_ms:
+        return {"status": "EXPIRED", "ok": False,
+                "errors": errors + ["report older than max_age_ms"]}
+    status = "INVALID" if errors else "VERIFIED"
+    return {"status": status, "ok": status == "VERIFIED", "errors": errors,
+            "disclaimer": DISCLAIMER}

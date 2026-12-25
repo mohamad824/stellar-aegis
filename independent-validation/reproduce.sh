@@ -32,7 +32,23 @@ def git(*args):
     except Exception:
         return None
 
+def tool_version(cmd):
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+        return (out.stdout or out.stderr).strip().splitlines()[0] if (out.stdout or out.stderr).strip() else None
+    except Exception:
+        return None
+
 environment = {
+    "compilers": {name: tool_version(cmd) for name, cmd in {
+        "python3": ["python3", "--version"], "rustc": ["rustc", "--version"],
+        "cargo": ["cargo", "--version"], "node": ["node", "--version"],
+        "npm": ["npm", "--version"], "cc": ["cc", "--version"]}.items()},
+    "os": {"system": platform.system(), "release": platform.release(),
+           "machine": platform.machine()},
+    "dependencies": "python3 standard library only (verifier+adversarial+blind); "
+                    "no pip packages, no npm packages imported",
+    "config": {"seed": os.environ.get("RIVF_SEED", "20261225"), "full": full},
     "python": platform.python_version(),
     "platform": platform.platform(),
     "commit": git("rev-parse", "HEAD"),
@@ -85,15 +101,33 @@ if full:
                    "exitCode": proc.returncode,
                    "tail": "\n".join(proc.stdout.strip().splitlines()[-5:])}
 
+blind = subprocess.run([sys.executable, str(root / "blind/blind_cases.py")],
+                       capture_output=True, text=True, timeout=300,
+                       env={**os.environ})
+print(blind.stdout.strip().splitlines()[-2] if blind.stdout.strip() else "blind: no output")
+blind_result = {"exitCode": blind.returncode,
+                "summary": blind.stdout.strip().splitlines()[-2] if blind.stdout.strip() else ""}
+
 test_results = {
     "adversarial": results,
     "adversarialPassed": sum(1 for r in results if r["exitCode"] == 0),
     "adversarialTotal": len(results),
-    "fullMainSuite": full_result,
+    "fullMainSuite": full_result, "blindCases": blind_result,
     "ok": all(r["exitCode"] == 0 for r in results)
+          and blind_result["exitCode"] == 0
           and (full_result is None or full_result["exitCode"] == 0),
 }
-for name, doc in (("environment.json", environment),
+rivf_report = formats.seal_report({
+    "kind": "stellar-praesidium/rivf-report/v1",
+    "commit": environment["commit"], "ranAtUtc": environment["ranAtUtc"],
+    "generatedAtMs": int(time.time() * 1000),
+    "environment": environment,
+    "results": {"verification": verification, "tests": test_results},
+    "validation": "operator-run; NOT independent until an outside reviewer "
+                  "publishes their own run (see public challenge issue)",
+    "disclaimer": formats.DISCLAIMER})
+for name, doc in (("rivf-report.json", rivf_report),
+                  ("environment.json", environment),
                   ("verification-results.json", verification),
                   ("test-results.json", test_results)):
     (root / "reports" / name).write_text(
@@ -103,8 +137,8 @@ print(f"bundle: {bundle_verdict['status']}  "
       f"certificate: {cert_verdict['result']}  "
       f"adversarial: {test_results['adversarialPassed']}/"
       f"{test_results['adversarialTotal']} suites PASS")
-print("reports written to reports/{test-results,verification-results,"
-      "environment}.json")
+print("reports written to reports/{rivf-report,test-results,"
+      "verification-results,environment}.json")
 ok = verification["ok"] and test_results["ok"]
 print("RESULT:", "PASS" if ok else "FAIL")
 sys.exit(0 if ok else 1)
