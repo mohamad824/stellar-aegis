@@ -62,7 +62,8 @@
     "bench:postgres": "node scripts/benchmark-postgres.mjs",
     "bench:network": "node scripts/benchmark-network.mjs",
     "report:e2e": "node scripts/stellar-e2e-report.mjs --write",
-    "readiness:final": "node scripts/final-readiness.mjs"
+    "readiness:final": "node scripts/final-readiness.mjs",
+    "x402:live": "node scripts/x402-live-testnet.mjs --write"
   },
   "engines": {
     "node": ">=22.13.0"
@@ -76,6 +77,8 @@
     "axios": "1.23.0"
   },
   "devDependencies": {
+    "@x402/core": "2.35.0",
+    "@x402/stellar": "2.35.0",
     "pg": "^8.23.1",
     "typescript": "^7.1.2"
   },

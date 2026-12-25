@@ -1,0 +1,97 @@
+{
+  "kind": "x402-live-testnet-e2e",
+  "classification": "REAL TESTNET (operator-run, disposable accounts)",
+  "startedAt": "2026-12-25T23:53:44.752Z",
+  "finishedAt": "2026-12-25T23:54:23.132Z",
+  "facilitator": {
+    "url": "https://channels.openzeppelin.com/x402/testnet",
+    "keySource": "fresh public testnet key (in-memory only, not stored)",
+    "supportedKind": {
+      "x402Version": 2,
+      "scheme": "exact",
+      "network": "stellar:testnet",
+      "extra": {
+        "areFeesSponsored": true
+      }
+    },
+    "signer": [
+      "GCNJB6V5YIODDSSCWXZ2VOKMRPRVZ2V723RRQS6STXE6NWTGVOJY35CN"
+    ]
+  },
+  "asset": {
+    "code": "USDC",
+    "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "sacContractId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "dexBuyTx": "307e96cff7dec41f864bc7283448aed0bc0f0c46771201935a69bfc4450115df",
+    "note": "testnet USDC bought on testnet DEX with friendbot XLM; hosted facilitator rejected an own-issued SAC asset with unsupported_asset (26 Dec 2026)"
+  },
+  "accounts": {
+    "payer": "GD5QIKHTWHTGWWEUV3LPDKZG3HONOF23KHZG5ETYYXPWGFXJ5XT7WHPW",
+    "payee": "GDULVDLTJHQA6BKVLAOISEGVDJNKSN4EOCALJQZKN3CRXAD22KGDYDUJ"
+  },
+  "assurance": {
+    "preflight": {
+      "destination": "GDULVDLTJHQA6BKVLAOISEGVDJNKSN4EOCALJQZKN3CRXAD22KGDYDUJ",
+      "amount": "0.1",
+      "assetCode": "USDC",
+      "assetIssuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+      "memo": "x402-live",
+      "idempotencyKey": "x402-live-1798242850242"
+    },
+    "validationOk": true,
+    "reserved": true,
+    "duplicateReservationRefused": true,
+    "settleClassification": {
+      "status": "success",
+      "hash": "14b03bbb1f8fb19dcdf002af4c338b6e73fa4350a90a589ad0ef360674c1b051",
+      "action": "verify settlement against ledger before marking paid"
+    }
+  },
+  "requirements": {
+    "scheme": "exact",
+    "network": "stellar:testnet",
+    "amount": "1000000",
+    "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "payTo": "GDULVDLTJHQA6BKVLAOISEGVDJNKSN4EOCALJQZKN3CRXAD22KGDYDUJ",
+    "maxTimeoutSeconds": 300,
+    "extra": {
+      "areFeesSponsored": true
+    }
+  },
+  "verify": {
+    "isValid": true,
+    "payer": "GD5QIKHTWHTGWWEUV3LPDKZG3HONOF23KHZG5ETYYXPWGFXJ5XT7WHPW"
+  },
+  "settle": {
+    "success": true,
+    "transaction": "14b03bbb1f8fb19dcdf002af4c338b6e73fa4350a90a589ad0ef360674c1b051",
+    "network": "stellar:testnet",
+    "payer": "GD5QIKHTWHTGWWEUV3LPDKZG3HONOF23KHZG5ETYYXPWGFXJ5XT7WHPW"
+  },
+  "replayRefused": {
+    "success": false,
+    "transaction": null,
+    "errorReason": "invalid_exact_stellar_payload_simulation_failed"
+  },
+  "horizon": {
+    "hash": "14b03bbb1f8fb19dcdf002af4c338b6e73fa4350a90a589ad0ef360674c1b051",
+    "successful": true,
+    "ledger": 6443840,
+    "createdAt": "2026-12-25T23:54:19Z",
+    "sourceAccount": "GBLRFUSUOJ3OQ47XJFC7CKA44MC2SQRW5GOO6ONPQNSARCDHZBS5BW3R",
+    "feeCharged": "11698",
+    "operationCount": 1
+  },
+  "balances": {
+    "payerBefore": "17.3292581",
+    "payeeBefore": "0.0000000",
+    "payeeAfter": "0.1000000",
+    "payerAfter": "17.2292581"
+  },
+  "verdict": "PASS",
+  "limitations": [
+    "Testnet only, disposable friendbot accounts, testnet USDC with no value — not mainnet, not production.",
+    "Operator-run by the author; customer pilot 0, independent reviewer 0.",
+    "API key and account secrets existed only in process memory; nothing stored."
+  ]
+}
