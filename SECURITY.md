@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 1ccd33f
+commit: 26ec0a1
 timestamp: 2026-12-25T06:12:06Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 1ccd33f; JS 353 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
+result: synchronized to anchor 26ec0a1; JS 357 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -29,8 +29,8 @@ rotation/revocation registry (`src/operator-key-registry.mjs`,
 append-only hash-chained, pinned admin key, proof of possession;
 operator-run ceremony drill with ephemeral keys run 25 Dec 2026,
 not a production ceremony), and one physical two-VM chaos PASS
-(run 51739053477, verdict 16/16, limits below). Current anchor `1ccd33f`
-operator-run: JS suite: 353 pass / 0 fail / 18 skipped,
+(run 51739053477, verdict 16/16, limits below). Current anchor `26ec0a1`
+operator-run: JS suite: 357 pass / 0 fail / 18 skipped,
 Rust 62/0, judge:path 4/4, judge 8 PASS / 1 UNVERIFIED / 0 FAIL
 (TEST-RESULTS.md; the earlier clean-clone run at `2c23fd5` was
 336/0/18 and is recorded there as history). This document describes the security design and its

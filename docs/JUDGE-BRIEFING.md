@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 1ccd33f
+commit: 26ec0a1
 timestamp: 2026-12-25T06:12:21Z
 reproduction: npm run judge:path (plus paths in body)
-result: synchronized to anchor 1ccd33f; JS 353 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 26ec0a1; JS 357 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -17,7 +17,7 @@ keys, never signs, never submits, never custodies.**
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
-JS suite: 353 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
+JS suite: 357 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 
 ## Run this first (< 3 minutes)
 
