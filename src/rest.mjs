@@ -14,9 +14,11 @@
 // a request body are refused. Bodies are size-capped; an optional
 // bearer token (opts.apiKey) gates every route except /health — that
 // is a minimal shared-secret check, not production auth (no users,
-// no scopes, no rate limiting: put a real gateway in front).
+// no scopes: put a real gateway in front for multi-tenant use).
+// Built-in per-IP rate limiting + security headers + timeouts below.
 import { createServer } from 'node:http';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createStructuredLogger } from './observability.mjs';
 import { preflight, MODULES, TAGLINE } from './aegis.mjs';
 import { validatePaymentInput } from './validate.mjs';
 import { DuplicateGuard, MemoryGuardStore, reservePlan } from './engines/guard.mjs';
@@ -95,6 +97,12 @@ function bearerMatches(auth, apiKey) {
   const b = createHash('sha256').update(apiKey).digest();
   return m !== null && timingSafeEqual(a, b);
 }
+const isPlainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const isObjectArray = v => Array.isArray(v) && v.every(isPlainObject);
+const planShapeOk = plan => isPlainObject(plan) && Array.isArray(plan.steps)
+  && plan.steps.every(s => isPlainObject(s)
+    && (s.payments == null || isObjectArray(s.payments)));
+
 export function createRestHandler({ guard, provider, apiKey = null } = {}) {
   apiKey = validateApiKey(apiKey);
   const g = guard || new DuplicateGuard(new MemoryGuardStore());
@@ -121,6 +129,9 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
           { ok: false, error: knownPath ? `method not allowed: ${route}` : `unknown route: ${route}`,
             routes: REST_ROUTES });
       }
+      if (!body || typeof body !== 'object' || Array.isArray(body))
+        return reply(400, { ok: false,
+          error: 'request body must be a JSON object' });
       assertNoSecretDeep(body);
       switch (route) {
         case 'POST /v1/validate': {
@@ -133,8 +144,8 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
           return reply(200, { ok: true, ...pf });
         }
         case 'POST /v1/reserve': {
-          if (!body.plan || !Array.isArray(body.plan.steps)) {
-            return reply(400, { ok: false, error: 'plan with steps[] is required' });
+          if (!planShapeOk(body.plan)) {
+            return reply(400, { ok: false, error: 'plan with steps[] of step objects (payments[] of payout objects) is required' });
           }
           const r = reservePlan(body.plan, g, body.reservedBy || 'operator',
             { confirmSimilar: body.confirmSimilar === true,
@@ -142,8 +153,15 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
           return reply(r.reserved ? 200 : 409, { ok: r.reserved, ...r });
         }
         case 'POST /v1/gate': {
-          if (!body.plan || !Array.isArray(body.plan.steps)) {
-            return reply(400, { ok: false, error: 'plan with steps[] is required' });
+          if (!planShapeOk(body.plan)) {
+            return reply(400, { ok: false, error: 'plan with steps[] of step objects (payments[] of payout objects) is required' });
+          }
+          if ((body.reservationIds != null && !Array.isArray(body.reservationIds))
+              || (body.currentSequences != null && !isPlainObject(body.currentSequences))
+              || (body.states != null && !isPlainObject(body.states))
+              || (body.onchainSettled != null && !Array.isArray(body.onchainSettled))
+              || (body.confirmations != null && !Array.isArray(body.confirmations))) {
+            return reply(400, { ok: false, error: 'reservationIds/onchainSettled/confirmations must be arrays; currentSequences/states must be objects' });
           }
           const gate = verifyBeforeSigning(body.plan, { guard: g,
             reservationIds: body.reservationIds || [],
@@ -158,8 +176,27 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
             label: gate.ok ? 'READY FOR HUMAN SIGNING' : 'DRAFT — DO NOT SIGN', gate });
         }
         case 'POST /v1/recover': {
-          const diagnosis = body.diagnosis
-            || (body.record ? diagnoseTx(body.record) : null);
+          if (body.diagnosis != null
+              && !(isPlainObject(body.diagnosis)
+                && isObjectArray(body.diagnosis.operations))) {
+            return reply(400, { ok: false,
+              error: 'diagnosis must be an object with operations[] of operation objects' });
+          }
+          if (body.record != null && !isPlainObject(body.record)) {
+            return reply(400, { ok: false,
+              error: 'record must be a Horizon transaction object' });
+          }
+          if (body.sequences != null && !isPlainObject(body.sequences)) {
+            return reply(400, { ok: false, error: 'sequences must be an object' });
+          }
+          let diagnosis = body.diagnosis || null;
+          if (!diagnosis && body.record) {
+            try { diagnosis = diagnoseTx(body.record); }
+            catch {
+              return reply(400, { ok: false,
+                error: 'record envelope/result XDR could not be decoded' });
+            }
+          }
           if (!diagnosis) {
             return reply(400, { ok: false,
               error: 'diagnosis or record (Horizon tx record) is required; hash-only recovery needs a Horizon read — use the SDK/CLI' });
@@ -168,8 +205,10 @@ export function createRestHandler({ guard, provider, apiKey = null } = {}) {
           return reply(200, { ok: true, diagnosis, plan });
         }
         case 'POST /v1/reconcile': {
-          if (!Array.isArray(body.expected)) {
-            return reply(400, { ok: false, error: 'expected[] is required' });
+          if (!isObjectArray(body.expected)
+              || (body.onchain != null && !isObjectArray(body.onchain))
+              || (body.claimables != null && !isObjectArray(body.claimables))) {
+            return reply(400, { ok: false, error: 'expected[] (and onchain[]/claimables[] when present) must be arrays of row objects' });
           }
           return reply(200, { ok: true,
             ...reconcile(body.expected, body.onchain || [], body.claimables || []) });
@@ -214,17 +253,60 @@ export function createAegisServer(opts = {}) {
   const maxBodyBytes = opts.maxBodyBytes ?? 1024 * 1024;
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0)
     throw new TypeError('maxBodyBytes must be a positive integer');
+  // Structured request logging (observability): one JSON line per
+  // request — ts/level/event/requestId/method/path/status/durationMs.
+  // Never the body, never headers, never the API key. opts.logger:
+  // a function(fields), or false to disable. Default: JSON to stderr.
+  const rl = opts.rateLimit ?? { max: 120, windowMs: 10000 };
+  if (rl !== false && (!Number.isSafeInteger(rl.max) || rl.max <= 0
+      || !Number.isSafeInteger(rl.windowMs) || rl.windowMs <= 0))
+    throw new TypeError('rateLimit must be false or {max, windowMs} positive integers');
+  const rlHits = new Map();
+  const rateLimited = (ip) => {
+    if (rl === false) return false;
+    const now = Date.now();
+    const arr = (rlHits.get(ip) ?? []).filter((t) => now - t < rl.windowMs);
+    arr.push(now); rlHits.set(ip, arr);
+    if (rlHits.size > 10000) rlHits.clear();
+    return arr.length > rl.max;
+  };
+  const log = opts.logger === false ? null
+    : typeof opts.logger === 'function' ? opts.logger
+    : createStructuredLogger();
   const server = createServer(async (req, res) => {
+    const requestId = randomUUID();
+    const started = process.hrtime.bigint();
+    let logged = false;
     const send = (status, payload) => {
       const text = JSON.stringify(payload);
+      if (log && !logged) {
+        logged = true;
+        try {
+          log({ level: status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info',
+            event: 'http_request', requestId, method: req.method,
+            path: (() => { try { return new URL(req.url, 'http://localhost').pathname; }
+              catch { return 'unparsable'; } })(),
+            status,
+            durationMs: Math.round(Number(process.hrtime.bigint() - started) / 1e3) / 1e3 });
+        } catch { /* logging never breaks the response */ }
+      }
       res.writeHead(status, { 'content-type': 'application/json',
+        'x-content-type-options': 'nosniff', 'cache-control': 'no-store',
         'content-length': Buffer.byteLength(text),
+        'x-request-id': requestId,
         ...(status === 401
           ? { 'www-authenticate': 'Bearer realm="stellar-aegis"' } : {}) });
       res.end(text);
     };
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
+      const authHeaders = req.rawHeaders.filter((h) => h.toLowerCase() === 'authorization').length;
+      if (authHeaders > 1) { req.resume(); return send(400, { ok: false, error: 'duplicate authorization header' }); }
+      if (!(req.method === 'GET' && path === '/health')
+          && rateLimited(req.socket.remoteAddress ?? 'unknown')) {
+        req.resume();
+        return send(429, { ok: false, code: 'RATE_LIMITED', error: 'rate limited' });
+      }
       // Authenticate before reading/parsing the body: an unauthenticated
       // caller gets 401 regardless of body size or JSON validity, and
       // cannot make the server buffer/parse attacker bytes first.
@@ -258,5 +340,8 @@ export function createAegisServer(opts = {}) {
       send(500, { ok: false, error: 'internal error' });
     }
   });
+  server.requestTimeout = opts.requestTimeoutMs ?? 30000;
+  server.headersTimeout = opts.headersTimeoutMs ?? 10000;
+  server.keepAliveTimeout = 5000;
   return server;
 }

@@ -1,0 +1,9 @@
+# SHA-256 checksums, 25 Dec 2026 (docs/ULTIMATE-SECURITY-TOOLS.md).
+# Verify from repo root: sha256sum -c docs/SHA256SUMS
+ef412ae7d5a694205395ab00227a44f334290f6d33d1b8b8c1efbad832c53f8d  docs/sbom.cdx.json
+50685d26cde5e1e610fe988894a3cfd8489bc291afcb73a2f371000d409198e6  package.json
+7c9d535b7d27f15829dad41e7ddfccbaffb08734733d46b39e68026e9fd41037  package-lock.json
+98b5ef12183ee97e14187de48a89a855d701b6789565922aa89ba7579a5cdb67  rust/Cargo.toml
+4cd8f79251ded3f2d1df5616bd545d87a7a8d999823166726c4b5304aac1849c  rust/Cargo.lock
+9f627fd055c19d4ef44da4f2846531878f7971bd55865c6bb9462baf42d60833  contracts/aegis-anchor/Cargo.toml
+51d2447708ae4bf2cdb273406bfaef91641a96b3a89c5f306b0bd057886509bd  contracts/aegis-anchor/Cargo.lock

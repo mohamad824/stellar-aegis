@@ -21,6 +21,9 @@ export function verifySettlement(payout, tx, operations, operationIndex = null) 
       hash: tx.hash, ledger: tx.ledger };
   if (!Number.isInteger(tx.ledger) || tx.ledger <= 0)
     return { proven: false, outcome: 'malformed_evidence', hash: tx.hash, ledger: tx.ledger ?? null };
+  if (!payout || typeof payout !== 'object' || Array.isArray(payout)
+      || (operations != null && !Array.isArray(operations)))
+    return { proven: false, outcome: 'malformed_evidence', hash: tx.hash, ledger: tx.ledger };
   const want = normalizeAssetLabel(payout.asset);
   const stroops = v => { const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(v ?? ''));
     return m ? BigInt(m[1]) * 10000000n + BigInt((m[2] || '').padEnd(7, '0') || '0') : null; };
@@ -29,7 +32,7 @@ export function verifySettlement(payout, tx, operations, operationIndex = null) 
     ? memoType === 'text' && (tx.memo ?? '') === payout.memo
     : memoType === 'none' && !(tx.memo ?? '');
   const matches = memoOk ? (operations || []).map((op, index) => ({ op, index })).filter(({ op }) =>
-    op.type === 'payment' && payout.sender &&
+    op && typeof op === 'object' && op.type === 'payment' && payout.sender &&
     op.to === payout.destination &&
     (op.asset_type === 'native' || (op.asset_code && op.asset_issuer)) &&
     normalizeAssetLabel(op.asset_type === 'native' ? 'XLM' : `${op.asset_code}:${op.asset_issuer}`) === want &&

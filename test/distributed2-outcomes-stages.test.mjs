@@ -36,6 +36,13 @@ test('fencing restore: equal-token unfence/holder-swap refused, merge never unfe
   assert.equal(f.restore(resurrect).ok, false);
   assert.equal(f.validateWrite({ nodeId: 'n0', token: t }).ok, false);
   assert.equal(f.validateWrite({ nodeId: 'n1', token: t }).ok, true);
+  // Same holder, equal token, but fenced facts dropped: the
+  // unfence guard alone must refuse (mutation survivor
+  // fencing-restore-resurrection-allowed, 25 Dec 2026 — the
+  // holder-swap guard above masked its removal).
+  assert.equal(f.restore({ highestToken: t, fenced: {},
+    holder: { nodeId: 'n1', token: t } }).ok, false);
+  assert.equal(f.isFenced('n0', 1), true);
   // Identical equal-token restore is a no-op success.
   assert.equal(f.restore(f.snapshot()).ok, true);
   // Newer snapshot merges fencing facts instead of dropping them.

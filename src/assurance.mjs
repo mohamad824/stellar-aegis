@@ -62,19 +62,30 @@ export function validateAssurance(input = {}, evidence = {}, { nowMs = Date.now(
   if (asset.authenticity === 'issuer_missing') add('ISSUER_MISSING', 'fail', 'issuer account does not exist', 'do not pay; asset cannot settle as issued');
   for (const h of asset.heuristics) if (!findings.some(f => f.detail.includes(h))) add('ASSET_HEURISTIC', 'risky', h, 'verify asset identity');
   const amt = stroops(input.amount);
-  if (amt === null || amt <= 0n) add('AMOUNT_INVALID', 'fail', 'amount must be positive, ≤7 decimals', 'fix amount');
+  if (amt === null || amt <= 0n || amt > 9223372036854775807n)
+    add('AMOUNT_INVALID', 'fail', 'amount must be positive, ≤7 decimals, within Stellar int64 stroops', 'fix amount');
   if (input.networkPassphrase) {
     const n = validateNetworkPassphrase(input.networkPassphrase, { expected: input.expectedNetwork || null });
     if (!n.ok) add('NETWORK_MISMATCH', 'fail', n.errors.join('; '), 'rebuild XDR for the pinned network');
   } else add('NETWORK_UNPINNED', 'unverified', 'no network passphrase pinned', 'pin public/testnet passphrase before signing');
-  if (input.memo != null && String(input.memo).length > 28) add('MEMO_TOO_LONG', 'fail', 'text memo >28 bytes', 'shorten memo or use hash/id memo');
+  // Stellar text memo limit is 28 BYTES (UTF-8), not characters:
+  // 20 × 'é' is 20 chars but 40 bytes and can never land.
+  if (input.memo != null && new TextEncoder().encode(String(input.memo)).length > 28)
+    add('MEMO_TOO_LONG', 'fail', 'text memo >28 UTF-8 bytes', 'shorten memo or use hash/id memo');
   const fee = input.feeStroops == null ? null : Number(input.feeStroops);
   if (fee == null || !Number.isFinite(fee)) add('FEE_UNVERIFIED', 'unverified', 'fee not specified', 'set explicit fee and check against network fee stats');
+  else if (!Number.isInteger(fee)) add('FEE_INVALID', 'fail', `fee ${fee} stroops is not an integer`, 'use an integer stroop fee');
   else if (fee < 100) add('FEE_BELOW_BASE', 'fail', `fee ${fee} < base 100 stroops/op`, 'raise fee');
   else if (fee > 100000) add('FEE_ABNORMALLY_HIGH', 'risky', `fee ${fee} stroops/op`, 'confirm fee intent');
   const tb = input.timebounds;
   if (!tb || !tb.maxTime) add('TIMEBOUNDS_MISSING', 'risky', 'no maxTime: envelope never expires', 'set timebounds (e.g. now+300s)');
+  else if (!Number.isFinite(Number(tb.maxTime)) || (tb.minTime != null && !Number.isFinite(Number(tb.minTime))))
+    add('TIMEBOUNDS_INVALID', 'fail', 'timebounds are not finite unix seconds', 'rebuild with numeric timebounds');
+  else if (tb.minTime && Number(tb.minTime) > Number(tb.maxTime))
+    add('TIMEBOUNDS_INVALID', 'fail', 'minTime is after maxTime: envelope can never land', 'rebuild with minTime ≤ maxTime');
   else if (tb.maxTime * 1000 <= nowMs) add('TIMEBOUNDS_EXPIRED', 'fail', 'maxTime in the past', 'rebuild with fresh timebounds');
+  else if (tb.minTime && tb.minTime * 1000 > nowMs)
+    add('TIMEBOUNDS_NOT_YET_VALID', 'risky', 'minTime is in the future: envelope cannot land yet', 'wait until minTime or rebuild');
   if (input.xdrHash && input.expectedXdrHash && input.xdrHash !== input.expectedXdrHash)
     add('XDR_TAMPER', 'fail', 'XDR hash != validated plan hash', 'discard envelope; rebuild from validated plan');
   if (!input.idempotencyKey) add('NO_IDEMPOTENCY_KEY', 'risky', 'no idempotency key: duplicate protection weakened', 'supply stable idempotency key');
@@ -88,9 +99,21 @@ export function validateAssurance(input = {}, evidence = {}, { nowMs = Date.now(
     if (!s || s.exists == null) add('SENDER_UNVERIFIED', 'unverified', 'sender account state unknown', 're-read sender');
     else if (!s.exists) add('SENDER_MISSING', 'fail', 'sender account does not exist', 'fund/create sender first');
     else {
-      if (input.sequence != null && s.sequence != null && BigInt(input.sequence) !== BigInt(s.sequence) + 1n)
+      // Malformed sequence evidence must fail closed, never throw:
+      // BigInt('abc') crashing the validator is a denial of verdict.
+      const parseSeq = v => (/^\d+$/.test(String(v ?? '').trim())
+        ? BigInt(String(v).trim()) : null);
+      if (input.sequence != null && parseSeq(input.sequence) === null)
+        add('SEQUENCE_INVALID', 'fail', `tx sequence ${input.sequence} is not a non-negative integer`, 'rebuild with the account sequence + 1');
+      else if (input.sequence != null && s.sequence != null && parseSeq(s.sequence) === null)
+        add('SEQUENCE_UNVERIFIED', 'unverified', 'sender account sequence is malformed', 're-read sender');
+      else if (input.sequence != null && s.sequence != null
+          && parseSeq(input.sequence) !== parseSeq(s.sequence) + 1n)
         add('SEQUENCE_MISMATCH', 'fail', `tx sequence ${input.sequence} != account+1`, 'rebuild with fresh sequence');
-      const reserve = (2 + (s.subentryCount || 0)) * 0.5;
+      const subentries = Number(s.subentryCount ?? 0);
+      if (!Number.isInteger(subentries) || subentries < 0)
+        add('SUBENTRY_UNVERIFIED', 'unverified', 'sender subentryCount is malformed; reserve cannot be computed', 're-read sender');
+      const reserve = (2 + (Number.isInteger(subentries) && subentries > 0 ? subentries : 0)) * 0.5;
       const bal = Number(s.balanceXlm ?? NaN);
       if (Number.isFinite(bal)) {
         const need = (asset.native && amt ? Number(amt) / 1e7 : 0) + (fee || 100) / 1e7;
@@ -100,7 +123,9 @@ export function validateAssurance(input = {}, evidence = {}, { nowMs = Date.now(
       if (!asset.native && amt && input.sender !== asset.issuer) { // issuer needs no trustline/balance
         const b = s.balances?.[input.asset];
         if (!b) add('SENDER_NO_TRUSTLINE', 'fail', 'sender holds no trustline for asset', 'sender must add trustline + acquire asset');
-        else if (stroops(b.balance) !== null && stroops(b.balance) < amt)
+        else if (stroops(b.balance) === null)
+          add('ASSET_BALANCE_UNVERIFIED', 'unverified', 'sender asset balance is malformed', 're-read sender trustline');
+        else if (stroops(b.balance) < amt)
           add('INSUFFICIENT_ASSET_BALANCE', 'fail', 'sender asset balance < amount', 'acquire asset or reduce amount');
       }
     }
@@ -114,7 +139,12 @@ export function validateAssurance(input = {}, evidence = {}, { nowMs = Date.now(
       if (!b) add('DESTINATION_NO_TRUSTLINE', 'fail', 'destination has no trustline for asset', 'recipient adds trustline (unsigned repair), then re-validate');
       else {
         if (b.authorized === false) add('TRUSTLINE_UNAUTHORIZED', 'fail', 'trustline not authorized by issuer', 'issuer must authorize trustline');
-        if (b.limit != null && amt && stroops(b.balance ?? '0') + amt > stroops(b.limit))
+        // Malformed balance/limit evidence: unverified, never a throw
+        // (BigInt + null) and never silently treated as headroom.
+        if (amt && (stroops(b.balance ?? '0') === null
+            || (b.limit != null && stroops(b.limit) === null)))
+          add('TRUSTLINE_UNVERIFIED', 'unverified', 'destination trustline balance/limit is malformed', 're-read destination trustline');
+        else if (b.limit != null && amt && stroops(b.balance ?? '0') + amt > stroops(b.limit))
           add('TRUSTLINE_LIMIT_EXCEEDED', 'fail', 'amount exceeds trustline limit headroom', 'raise limit or reduce amount');
       }
     }

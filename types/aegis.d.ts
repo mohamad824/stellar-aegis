@@ -572,6 +572,11 @@ declare module 'stellar-aegis' {
   /** Throws on a present-but-invalid apiKey instead of disabling auth. */
   export function validateApiKey(apiKey: string | null | undefined): string | null;
   export function assertRestExposure(host: string, apiKey: string | null | undefined): { host: string; loopback: boolean; authenticated: boolean };
+  /** One JSON log line per event; secret-shaped fields redacted. */
+  export function createStructuredLogger(write?: (line: string) => void): (fields: AnyRecord) => void;
+  export function formatLogLine(fields?: AnyRecord, now?: Date): string;
+  /** Attach a pg Pool idle-error handler if none exists; true if attached. */
+  export function attachPoolErrorHandler(client: unknown, logger?: ((fields: AnyRecord) => void) | null): boolean;
 }
 
 declare module 'stellar-aegis/top5' {

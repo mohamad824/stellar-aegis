@@ -129,6 +129,8 @@ function opSummary(o, source) {
   return base;
 }
 export function diagnoseTx(record, { expectedMemo } = {}) {
+  if (!record || typeof record !== 'object' || Array.isArray(record))
+    throw new TypeError('diagnosis record must be a Horizon transaction object');
   let tx;
   try { tx = new S.Transaction(record.envelope_xdr, NETWORK); }
   catch { tx = new S.FeeBumpTransaction(record.envelope_xdr, NETWORK).innerTransaction; }

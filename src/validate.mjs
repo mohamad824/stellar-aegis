@@ -144,6 +144,8 @@ export function validateNetworkPassphrase(passphrase, { expected = null, allowCu
 // Combined preflight-input shape check used by REST/demo before any
 // ledger read: destination + asset + amount + passphrase together.
 export function validatePaymentInput(input = {}, { expectedNetwork = null, allowCustomPassphrase = false } = {}) {
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    return fail(['payment input must be an object']);
   const errors = [];
   const dest = validateDestination(input.destination);
   if (!dest.ok) errors.push(...dest.errors);

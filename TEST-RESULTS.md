@@ -8,11 +8,60 @@ Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.m
 One-command reproduction: `npm run validate` (see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)).
 
-## Distributed 2.0 / Sentinel outcomes / Proof stages — 25 Dec 2026 (current)
+## Ultimate testing — 25 Dec 2026 (current)
 
-JS suite: 251 pass / 0 fail / 16 skipped (PostgreSQL suites run in CI
+JS suite: 266 pass / 0 fail / 16 skipped (PostgreSQL suites run in CI
 against a real server). Pilot 0, no independent reviewer, not
 production-ready.
+
+- **Differential parity 10,000**: generator expanded 625 → 1,250 per
+  category x 8 (same seed 0x2545F491), CI floor raised 5,000 →
+  10,000 in both parity steps. JS 11/11 and Rust 9/9, marker
+  `PARITY VECTORS EXECUTED: 10000 cases` both sides. Note: the
+  generator is sequential, so doubling the first category shifts
+  later draws — the 10,000 are deterministic but the old 5,000 are
+  not a subset.
+- **Bounded fuzz, JS** (`test/fuzz-bounded.test.mjs`, seeds
+  xdr:714261 receipt:781335 api:2705 misc:12648430): 20,200
+  executions (XDR 1,200x3 parsers + 300 diagnosis, receipt 3,400,
+  API 2,400, misc parsers 10,500), marker duration 793ms standalone
+  / 2,001ms inside the full suite. Invariants: no uncontrolled
+  throw, no REST 500, malformed input never verifies/settles.
+- **Bounded fuzz, Rust** (`rust/tests/fuzz_bounded.rs`, seed
+  714261): 15,100 executions (evidence JSON mutations 4,000,
+  amount/payout 8,000, receipt fields 3,000, marker slice 100).
+- **Coverage-guided fuzz** (cargo-fuzz 0.13.2, nightly
+  1.103.0-nightly, `rust/fuzz`): 486,387 runs in 31s,
+  seed 714261, no crash. CI job `rust-fuzz-nightly` runs 60s.
+- **Defects found by fuzz and fixed with regression tests**:
+  type-confused receipts verified via String() coercion and
+  `verifyReceipt` threw on non-iterable `recoveryActions`;
+  REST answered 500 for null/malformed bodies on
+  validate/reserve/gate/recover/reconcile/receipt/settlement;
+  `validatePaymentInput(null)`, `verifySettlement` null op,
+  `verifyChain([null])`, `importAndVerifyChain('null')`,
+  `verifyEvidence` null chain/bundle entries threw;
+  empty chain evidence reported VERIFIED (now INCOMPLETE).
+- **Rust gates**: cargo test 62 passed / 0 failed / 0 ignored;
+  nextest 0.9.154: 62 run, 62 passed, 0 skipped; fmt check clean;
+  clippy --all-targets -D warnings clean; llvm-cov 0.9.4 lines
+  81.59% / regions 79.11% / functions 87.45%; cargo-deny 0.22.3
+  advisories/bans/licenses/sources ok; cargo-audit 0.23.0 kernel
+  lockfile 85 deps 0 vulnerabilities. Contracts lockfile: 215
+  deps, 2 vulnerabilities transitive via soroban-sdk 26
+  (RUSTSEC-2026-0387 crypto-bigint, RUSTSEC-2026-0620
+  curve25519-dalek) + 11 warnings — see docs/TOOLS.md.
+- **Mutation**: JS 22/23 killed (95.7%) on first run; survivor
+  `fencing-restore-resurrection-allowed` was masked by the
+  holder-swap guard — same-holder unfence regression added, then
+  1/1 killed on re-run. cargo-mutants 27.1.0 bounded verdict
+  slice: 7 caught, 1 unviable, 0 missed (full kernel lists 1,229
+  mutants; per-module slices are the feasible bound).
+
+## Distributed 2.0 / Sentinel outcomes / Proof stages — 25 Dec 2026
+
+At that checkpoint: 251 pass / 0 fail / 16 skipped. Pilot 0, no
+independent reviewer, not production-ready.
 
 - **Distributed 2.0 sweep** (`node demo/distributed2-outcomes.mjs`):
   180 runs (5 seeds × 3/5/7 nodes × 20/50 payouts × 6 scenarios),

@@ -59,3 +59,4 @@ export { runDistributed2Sweep, classifyDistributedOutcome, formatDistributed2Mar
 export { verifyIndependentBundle, buildExampleBundles, INDEPENDENT_FORMAT } from './independent-verifier.mjs';
 export { checkClaimConsistency, CLAIM_DOCS } from './claim-consistency.mjs';
 export { validateApiKey, assertRestExposure } from './rest.mjs';
+export { createStructuredLogger, formatLogLine, attachPoolErrorHandler } from './observability.mjs';

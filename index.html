@@ -1,5 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230b1020%27/%3E%3Cpath d=%27M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4z%27 fill=%27%236ee7a0%27/%3E%3C/svg%3E">
 <title>Stellar Aegis — Secure Every Payment. Recover Every Failure.</title>
 <style>
 :root{--bg:#0b1020;--card:#141a33;--line:#2a3468;--fg:#e8ecf8;--mut:#9aa7cc;--acc:#6ee7a0;--warn:#ffd166;--bad:#ff7b7b}
@@ -14,7 +15,8 @@ pre{background:var(--card);border:1px solid var(--line);padding:16px;border-radi
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:7px;text-align:left;vertical-align:top}
 a{color:#8ab4ff}.GO{color:var(--acc)}.WILL_FAIL{color:var(--bad)}.RISKY,.UNVERIFIED{color:var(--warn)}
 @media(max-width:640px){body{padding:16px}h1{font-size:32px}}
-</style></head><body>
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+</style></head><body><main>
 <h1>Stellar Aegis</h1>
 <p class="tag">Secure Every Payment. Recover Every Failure.</p>
 <p><b>Payment Assurance Infrastructure</b> — GateCheck + SettleBack = Stellar Aegis.
@@ -37,7 +39,7 @@ the committed evidence file; hashes link to Horizon/explorer.</p>
 <button class="alt" id="btn-testnet">Real testnet evidence (10 scenarios)</button>
 <button class="alt" onclick="location.href='verify.html'">Independent Verification Portal</button>
 <button class="alt" id="btn-live">Live Horizon check</button>
-<div id="out"><pre>Judge path (60s): run the simulator → open testnet evidence → verify in the portal → tamper one character and watch it fail.
+<div id="out" aria-live="polite"><pre>Judge path (60s): run the simulator → open testnet evidence → verify in the portal → tamper one character and watch it fail.
 Honest limits: pilot 0 · no independent reviewer/audit · traction 0/0 · not production-ready · single-server PG simulation, not multi-host.</pre></div>
 <script type="module">
 import { validateAssurance, lifecycleTransition } from './src/assurance.mjs';
@@ -109,8 +111,8 @@ async function runSim() {
     <code>validateAssurance</code>, not live funds or testnet proof.
     Evidence chain: ${chain.length} entries, head <code>${check.head}</code>,
     verify ok=${check.ok}.</p>
-    <table><tr><th>Scenario</th><th>Verdict</th><th>Reason codes</th>
-    <th>Decision</th><th>Remediation</th></tr>${rows}</table>`;
+    <table><tr><th scope="col">Scenario</th><th scope="col">Verdict</th><th scope="col">Reason codes</th>
+    <th scope="col">Decision</th><th scope="col">Remediation</th></tr>${rows}</table>`;
 }
 async function loadTestnet() {
   const doc = await (await fetch('docs/TESTNET-EVIDENCE-10.json')).json();
@@ -126,8 +128,8 @@ async function loadTestnet() {
     <code>docs/TESTNET-EVIDENCE-10.json</code> (generated ${esc(doc.generatedAt)}).
     Verifier: <b>${r.status}</b>, head <code>${esc(r.headHash)}</code>.
     ${esc(r.disclaimer)}</p>
-    <table><tr><th>Scenario</th><th>Kind</th><th>Tx</th><th>Ledger</th>
-    <th>Reservation</th><th>Outcome</th></tr>${rows}</table>`;
+    <table><tr><th scope="col">Scenario</th><th scope="col">Kind</th><th scope="col">Tx</th><th scope="col">Ledger</th>
+    <th scope="col">Reservation</th><th scope="col">Outcome</th></tr>${rows}</table>`;
 }
 async function liveHorizon() {
   const a = await accounts();
@@ -148,4 +150,4 @@ document.getElementById('btn-sim').onclick = () =>
 document.getElementById('btn-testnet').onclick = () =>
   loadTestnet().catch(e => out.innerHTML = `<pre>Evidence load error: ${esc(e.message)}</pre>`);
 document.getElementById('btn-live').onclick = liveHorizon;
-</script></body></html>
+</script></main></body></html>

@@ -1,0 +1,25 @@
+[package]
+name = "aegis-kernel-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.aegis-kernel]
+path = ".."
+
+[[bin]]
+name = "evidence"
+path = "fuzz_targets/evidence.rs"
+test = false
+doc = false
+bench = false
+
+# Detach from any parent workspace: cargo-fuzz builds this crate
+# with the nightly toolchain and sanitizer flags.
+[workspace]

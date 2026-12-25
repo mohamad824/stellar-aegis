@@ -1,6 +1,9 @@
 # Weekly update proposals for every pinned surface: GitHub
 # Actions commit SHAs, npm dependencies (package-lock.json),
-# and Rust crates (rust/Cargo.lock). Proposals arrive as PRs;
+# and Rust crates (rust/Cargo.lock and the Soroban contract
+# contracts/aegis-anchor/Cargo.lock — added 25 Dec 2026 after
+# osv-scanner/cargo-audit found RUSTSEC advisories there that
+# no update surface was watching). Proposals arrive as PRs;
 # nothing auto-merges, and CI (including dependency-audit and
 # CodeQL) must pass before a human merges.
 version: 2
@@ -19,6 +22,12 @@ updates:
     open-pull-requests-limit: 5
   - package-ecosystem: cargo
     directory: /rust
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+  - package-ecosystem: cargo
+    directory: /contracts/aegis-anchor
     schedule:
       interval: weekly
       day: monday

@@ -1,0 +1,4 @@
+# One historical false positive: test fixture key in
+# test/negative-auth.test.mjs (annotated gitleaks:allow in tree).
+# Fingerprint = commit:file:rule:line; exact match only.
+9a3a38797d05ec468dbb0595b6ba1830c21d7f4d:test/negative-auth.test.mjs:generic-api-key:9

@@ -26,6 +26,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { canonicalJson, chainEntryHash, GENESIS_HASH } from '../chain.mjs';
 import { RECOVERY_TRANSITIONS } from '../recovery-machine.mjs';
 import { withTransaction } from './postgres-store.mjs';
+import { attachPoolErrorHandler } from '../observability.mjs';
 
 export const RECOVERY_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS aegis_recovery_cases (
@@ -81,7 +82,10 @@ function evidenceGate(to, evidence = {}) {
 }
 
 export class PostgresRecoveryRepository {
-  constructor(client) { this.client = client; }
+  constructor(client, { logger = null } = {}) {
+    this.client = client;
+    attachPoolErrorHandler(client, logger);
+  }
   async init() {
     await withTransaction(this.client, async q => {
       await q("SELECT pg_advisory_xact_lock(hashtext('aegis_recovery_schema'))");

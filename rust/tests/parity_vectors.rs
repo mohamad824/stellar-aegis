@@ -1,5 +1,5 @@
-//! Fase 6 differential parity: the identical 2,000 shared vectors
-//! (625 per category x 8 categories)
+//! Fase 6 differential parity: the identical 10,000 shared vectors
+//! (1,250 per category x 8 categories)
 //! (test-vectors/parity-vectors.json, independent spec oracle) run
 //! against the Rust kernel. JS runs them in
 //! test/parity-vectors.test.mjs — any disagreement fails CI.
@@ -240,8 +240,8 @@ fn payout(j: &J) -> Payout {
 #[test]
 fn parity_vectors_count() {
     let doc = load();
-    assert_eq!(doc.get("count").i(), 5000);
-    assert_eq!(doc.get("cases").arr().len(), 5000);
+    assert_eq!(doc.get("count").i(), 10000);
+    assert_eq!(doc.get("cases").arr().len(), 10000);
     for c in [
         "verdict",
         "reservation",
@@ -252,7 +252,7 @@ fn parity_vectors_count() {
         "receipt",
         "hashchain",
     ] {
-        assert_eq!(cases(&doc, c).len(), 625, "{c}");
+        assert_eq!(cases(&doc, c).len(), 1250, "{c}");
     }
     println!("PARITY VECTORS EXECUTED: {} cases", doc.get("count").i());
 }

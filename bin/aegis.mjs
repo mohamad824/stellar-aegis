@@ -20,9 +20,20 @@ else if (cmd === 'rest') {
   const host = process.env.HOST || '127.0.0.1';
   try { assertRestExposure(host, process.env.AEGIS_API_KEY || null); }
   catch (e) { console.error(`Stellar Aegis REST refused: ${e.message}`); process.exit(2); }
-  const server = createAegisServer({ apiKey: process.env.AEGIS_API_KEY || null });
+  // Multi-instance duplicate protection needs a SHARED guard store:
+  // AEGIS_GUARD_DB=/path/guard.db points every instance at one SQLite
+  // file (WAL + UNIQUE arbitrates). Without it each process has its
+  // own in-memory guard and the same payout reserves once PER
+  // INSTANCE (chaos probe: 3 instances, 3 reservations) — say so.
+  let guard;
+  if (process.env.AEGIS_GUARD_DB) {
+    const { SqliteGuardStore } = await import('../src/stores/sqlite-store.mjs');
+    const { DuplicateGuard } = await import('../src/engines/guard.mjs');
+    guard = new DuplicateGuard(new SqliteGuardStore(process.env.AEGIS_GUARD_DB));
+  }
+  const server = createAegisServer({ apiKey: process.env.AEGIS_API_KEY || null, guard });
   server.listen(port, host, () => console.log(
-    `Stellar Aegis REST on http://${host}:${port} (GET /health; no sign/submit endpoint; AEGIS_API_KEY ${process.env.AEGIS_API_KEY ? 'required' : 'not set — local use only'})`));
+    `Stellar Aegis REST on http://${host}:${port} (GET /health; no sign/submit endpoint; AEGIS_API_KEY ${process.env.AEGIS_API_KEY ? 'required' : 'not set — local use only'}; guard ${guard ? `shared SQLite ${process.env.AEGIS_GUARD_DB}` : 'IN-MEMORY single-instance only — duplicates across instances are NOT prevented; set AEGIS_GUARD_DB for multi-instance'})`));
 }
 else if (cmd === 'benchmark') {
   const { runBenchmarks, formatBenchmarkMarkdown } = await import('../src/benchmark.mjs');

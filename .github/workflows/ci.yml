@@ -233,7 +233,7 @@ jobs:
     # idempotency/receipt/hashchain fails this job. The expected
     # count is derived from the committed vectors file (run
     # 51674362880 failed on a stale hard-coded 1200 marker after the
-    # vectors grew to 5000); a floor guards against silent shrink.
+    # vectors grew to 10000); a floor guards against silent shrink.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -251,7 +251,7 @@ jobs:
         run: |
           set -o pipefail
           COUNT=$(node -p "JSON.parse(require('fs').readFileSync('test-vectors/parity-vectors.json','utf8')).count")
-          test "$COUNT" -ge 5000 || { echo "parity vectors shrank: $COUNT"; exit 1; }
+          test "$COUNT" -ge 10000 || { echo "parity vectors shrank: $COUNT"; exit 1; }
           node --test test/parity-vectors.test.mjs 2>&1 | tee /tmp/parity-js.log
           grep -Fq "PARITY VECTORS EXECUTED: $COUNT cases" /tmp/parity-js.log
           grep -Eq "pass [1-9][0-9]*" /tmp/parity-js.log
@@ -262,7 +262,7 @@ jobs:
         run: |
           set -o pipefail
           COUNT=$(node -p "JSON.parse(require('fs').readFileSync('test-vectors/parity-vectors.json','utf8')).count")
-          test "$COUNT" -ge 5000 || { echo "parity vectors shrank: $COUNT"; exit 1; }
+          test "$COUNT" -ge 10000 || { echo "parity vectors shrank: $COUNT"; exit 1; }
           cargo test --manifest-path rust/Cargo.toml --test parity_vectors -- --nocapture 2>&1 | tee /tmp/parity.log
           grep -Fq "PARITY VECTORS EXECUTED: $COUNT cases" /tmp/parity.log
           grep -Eq "test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored" /tmp/parity.log
@@ -298,3 +298,60 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with: { toolchain: stable }
       - run: cargo test --manifest-path contracts/aegis-anchor/Cargo.toml
+  rust-tools:
+    # Ultimate-testing tooling (25 Dec 2026): nextest, cargo-deny,
+    # cargo-llvm-cov and a bounded cargo-mutants slice, installed
+    # as prebuilt binaries via taiki-e/install-action (same pinned
+    # SHA as cargo-audit above). Versions observed locally and the
+    # exact bounded commands: docs/TOOLS.md. cargo-audit already
+    # gates rust/Cargo.lock in dependency-audit; the Soroban
+    # contract lockfile audit is report-only there because its two
+    # findings are transitive soroban-sdk host dependencies
+    # (RUSTSEC-2026-0387, RUSTSEC-2026-0620) with no patched
+    # release inside soroban-sdk 26.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with: { toolchain: stable, components: 'llvm-tools-preview' }
+      - name: Install nextest, cargo-deny, cargo-llvm-cov, cargo-mutants
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with: { tool: 'nextest,cargo-deny,cargo-llvm-cov,cargo-mutants' }
+      - name: cargo nextest (kernel suite)
+        run: cargo nextest run --manifest-path rust/Cargo.toml
+      - name: cargo deny (advisories, licenses, bans, sources)
+        run: cargo deny --manifest-path rust/Cargo.toml check
+      - name: cargo llvm-cov (summary)
+        run: cargo llvm-cov --manifest-path rust/Cargo.toml --summary-only
+      # Bounded mutation slice: the full kernel lists 1,229
+      # mutants; CI runs the verdict module against the fast
+      # suites (parity_vectors/evidence_verifier read repo files
+      # outside the package copy cargo-mutants makes, so they are
+      # excluded here and covered by parity-differential).
+      - name: cargo mutants (bounded verdict slice)
+        run: >-
+          cargo mutants --manifest-path rust/Cargo.toml
+          --file src/verdict.rs --timeout 120
+          -- --test kernel --test top5_parity
+  rust-fuzz-nightly:
+    # Coverage-guided fuzzing (cargo-fuzz/libFuzzer) needs nightly;
+    # the stable deterministic floor is rust/tests/fuzz_bounded.rs
+    # in the normal cargo test run. Bounded to 60s, fixed seed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with: { toolchain: nightly }
+      - name: Install cargo-fuzz
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with: { tool: cargo-fuzz }
+      - name: cargo fuzz evidence (60s, seed 714261)
+        working-directory: rust
+        run: >-
+          cargo +nightly fuzz run evidence
+          --target x86_64-unknown-linux-gnu
+          -- -max_total_time=60 -seed=714261

@@ -4,6 +4,7 @@
 // Single-server / shared-file scope stated honestly — not multi-host proof.
 import { DatabaseSync } from 'node:sqlite';
 import { GENESIS_HASH, chainEntryHash, verifyChain } from './chain.mjs';
+import { attachPoolErrorHandler } from './observability.mjs';
 
 export const CHAIN_SCHEMA_SQLITE = `CREATE TABLE IF NOT EXISTS aegis_chain (
   idx INTEGER PRIMARY KEY, prev_hash TEXT NOT NULL UNIQUE, hash TEXT NOT NULL UNIQUE,
@@ -24,13 +25,18 @@ export class SqliteChainStore {
     this.db.exec(CHAIN_SCHEMA_SQLITE);
   }
   close() { this.db.close(); }
-  head() { const r = this.db.prepare('SELECT hash, idx FROM aegis_chain ORDER BY idx DESC LIMIT 1').get();
-    return r ? { hash: r.hash, index: Number(r.idx) } : { hash: GENESIS_HASH, index: -1 }; }
+  head() { const r = this.db.prepare('SELECT hash, idx, at_ms FROM aegis_chain ORDER BY idx DESC LIMIT 1').get();
+    return r ? { hash: r.hash, index: Number(r.idx), atMs: Number(r.at_ms) }
+      : { hash: GENESIS_HASH, index: -1, atMs: null }; }
   append(type, payload, atMs = Date.now(), expiresAtMs = null) {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const h = this.head();
-      const e = entry(h.index + 1, h.hash, type, payload, atMs, expiresAtMs);
+      // Concurrent writers may carry skewed caller clocks; chain
+      // timestamps never go backwards (clamped to the head), or the
+      // store's own verify() would condemn a healthy chain.
+      const e = entry(h.index + 1, h.hash, type, payload,
+        Number.isFinite(h.atMs) ? Math.max(atMs, h.atMs) : atMs, expiresAtMs);
       this.db.prepare('INSERT INTO aegis_chain (idx,prev_hash,hash,type,payload,at_ms,expires_at_ms) VALUES (?,?,?,?,?,?,?)')
         .run(e.index, e.prevHash, e.hash, e.type, JSON.stringify(e.payload), e.atMs, e.expiresAtMs);
       this.db.exec('COMMIT'); return e;
@@ -46,20 +52,39 @@ export class SqliteChainStore {
 // Append is one transaction: advisory lock serializes writers AND
 // UNIQUE(prev_hash) makes a fork impossible even if locking is bypassed.
 export class PostgresChainStore {
-  constructor(client) { this.client = client; }
+  constructor(client, { logger = null } = {}) {
+    this.client = client;
+    attachPoolErrorHandler(client, logger);
+  }
   async init() { await this.client.query(CHAIN_SCHEMA_PG); }
   async append(type, payload, atMs = Date.now(), expiresAtMs = null) {
-    await this.client.query('BEGIN');
+    // One checked-out connection for the whole transaction. Issuing
+    // BEGIN/lock/INSERT/COMMIT as separate Pool.query calls spreads
+    // them across connections: the advisory lock and transaction
+    // then guard nothing (chaos probe: 32 concurrent appends via a
+    // Pool -> 23 errors, 4 rows, broken chain). A bare Client (no
+    // connect()) is used as-is, as before.
+    const conn = typeof this.client.connect === 'function'
+      ? await this.client.connect() : this.client;
+    const q = (text, params) => conn.query(text, params);
     try {
-      await this.client.query("SELECT pg_advisory_xact_lock(hashtext('aegis_chain'))");
-      const { rows } = await this.client.query('SELECT hash, idx FROM aegis_chain ORDER BY idx DESC LIMIT 1');
-      const head = rows[0] ? { hash: rows[0].hash, index: Number(rows[0].idx) } : { hash: GENESIS_HASH, index: -1 };
-      const e = entry(head.index + 1, head.hash, type, payload, atMs, expiresAtMs);
-      await this.client.query(
+      await q('BEGIN');
+      await q("SELECT pg_advisory_xact_lock(hashtext('aegis_chain'))");
+      const { rows } = await q('SELECT hash, idx, at_ms FROM aegis_chain ORDER BY idx DESC LIMIT 1');
+      const head = rows[0] ? { hash: rows[0].hash, index: Number(rows[0].idx), atMs: Number(rows[0].at_ms) }
+        : { hash: GENESIS_HASH, index: -1, atMs: null };
+      const e = entry(head.index + 1, head.hash, type, payload,
+        Number.isFinite(head.atMs) ? Math.max(atMs, head.atMs) : atMs, expiresAtMs);
+      await q(
         'INSERT INTO aegis_chain (idx,prev_hash,hash,type,payload,at_ms,expires_at_ms) VALUES ($1,$2,$3,$4,$5,$6,$7)',
         [e.index, e.prevHash, e.hash, e.type, JSON.stringify(e.payload), e.atMs, e.expiresAtMs]);
-      await this.client.query('COMMIT'); return e;
-    } catch (err) { try { await this.client.query('ROLLBACK'); } catch {} throw err; }
+      await q('COMMIT'); return e;
+    } catch (err) {
+      try { await q('ROLLBACK'); } catch {}
+      throw err;
+    } finally {
+      if (conn !== this.client) conn.release?.();
+    }
   }
   async all() {
     const { rows } = await this.client.query('SELECT * FROM aegis_chain ORDER BY idx');

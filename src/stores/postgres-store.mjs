@@ -24,6 +24,7 @@ import { payoutDigest, payoutKey, DEFAULT_RESERVATION_TTL_MS, reservationExpired
 import { validateLedgerEvidence } from '../engines/settlement-evidence.mjs';
 import { verifyChain, chainEntryHash, GENESIS_HASH } from '../chain.mjs';
 import { randomUUID } from 'node:crypto';
+import { attachPoolErrorHandler } from '../observability.mjs';
 
 export const POSTGRES_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settleback_reservations (
@@ -81,7 +82,12 @@ const advisoryLock = (q, key) =>
   q('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
 
 export class PostgresGuardStore {
-  constructor(client) { this.client = client; }
+  constructor(client, { logger = null } = {}) {
+    this.client = client;
+    // Idle pool connections dying in a partition must be a logged
+    // event, not an unhandled-'error' process crash.
+    attachPoolErrorHandler(client, logger);
+  }
   async init() {
     // Serialize schema creation across hosts; concurrent CREATE ...
     // IF NOT EXISTS races on pg_type otherwise.

@@ -191,7 +191,7 @@ node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results: JS suite: 251 pass / 0 fail / 16 skipped
+  Latest operator-run results: JS suite: 266 pass / 0 fail / 16 skipped
   locally (PostgreSQL suites skip without a server; see
   TEST-RESULTS.md), Rust kernel 58/58 (57/57 at `f6191f9`), fmt/clippy clean;
   PostgreSQL
@@ -325,7 +325,7 @@ in-process only; out-of-band signing bypassing Aegis cannot be prevented
 4. **Why Stellar?** Cheap, fast, final payments with issued assets and
    trustlines are exactly where preflight + recovery matter; Horizon
    gives the public ledger evidence settlement proof is built on.
-5. **What is proven?** 5,000 shared Rust↔JS parity vectors
+5. **What is proven?** 10,000 shared Rust↔JS parity vectors
    (differential, CI-gated); verified-settlement-only production path;
    PostgreSQL races 8/32/100/200 clients exactly-one-winner (one
    server simulation); 10-scenario real testnet demo with every
@@ -346,7 +346,7 @@ in-process only; out-of-band signing bypassing Aegis cannot be prevented
    operator pilot on a real failed payout, published either way;
    then production multi-host deployment evidence.
 
-## Fase 6–11 hardening (historical; parity since extended to 5,000, Soroban anchor deployed — see TEST-RESULTS ELITE)
+## Fase 6–11 hardening (historical; parity since extended to 10,000, Soroban anchor deployed — see TEST-RESULTS ELITE)
 
 - **Fase 6 parity:** `test-vectors/parity-vectors.json` — 1,200
   deterministic cases (verdict/reservation/gate/settlement/recovery/

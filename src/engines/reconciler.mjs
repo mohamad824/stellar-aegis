@@ -14,6 +14,11 @@ export function parseCsv(text) {
   });
 }
 export function reconcile(expected, onchain, claimables = [], { scanWindow = null } = {}) {
+  const rowsOk = v => Array.isArray(v)
+    && v.every(r => r && typeof r === 'object' && !Array.isArray(r));
+  if (!rowsOk(expected) || !rowsOk(onchain) || !rowsOk(claimables))
+    throw new TypeError(
+      'reconcile requires expected/onchain/claimables arrays of row objects');
   const key = (d, a, amt) => `${d}|${a === 'native' ? 'XLM' : a}|${Number(amt).toFixed(7)}`;
   const senderOf = r => r?.sender ?? r?.source ?? r?.from ?? null;
   const senderCompat = (a, b) => !a || !b || a === b;

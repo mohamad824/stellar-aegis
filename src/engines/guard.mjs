@@ -442,6 +442,19 @@ export function guardPlan(plan, onchainSettled = [], guard = null, { reservation
 // Honest limit: two operators racing the same plan can interleave, but
 // neither can pass verifyBeforeSigning without holding every reservationId.
 export function reservePlan(plan, guard, reservedBy = 'operator', { confirmSimilar = false, confirmedBy = null, ttlMs = DEFAULT_RESERVATION_TTL_MS, receiptDigest = null } = {}) {
+  if (!plan || typeof plan !== 'object' || Array.isArray(plan)
+      || !Array.isArray(plan.steps)
+      || plan.steps.some(s => !s || typeof s !== 'object' || Array.isArray(s)
+        || (s.payments != null && (!Array.isArray(s.payments)
+          || s.payments.some(p => !p || typeof p !== 'object' || Array.isArray(p))))))
+    return { reserved: false, reservationIds: [],
+      detail: 'Malformed plan: plan.steps[] of step objects with payments[] of payout objects is required; nothing was reserved.' };
+  // An empty plan must never reserve vacuously: reserved:true with
+  // zero reservationIds reads as duplicate protection that does not
+  // exist (chaos probe: REST 200 reserved, 0 payouts).
+  if (planPayouts(plan).length === 0)
+    return { reserved: false, reservationIds: [],
+      detail: 'Plan carries no payouts (steps[].payments[] is empty); refusing vacuous reservation — nothing was reserved.' };
   if (!guard) return { reserved: false, reservationIds: [], detail: 'No Duplicate Guard supplied; a plan cannot be reserved or signed safely.' };
   const intra = guardPlan(plan, [], null).verdicts.filter(v => v.verdict === 'BLOCK_intra_plan_duplicate');
   if (intra.length) return { reserved: false, reservationIds: [], verdicts: intra,

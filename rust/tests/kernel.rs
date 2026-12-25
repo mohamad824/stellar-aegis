@@ -41,6 +41,11 @@ fn verdict_aggregation() {
     );
     assert!(!Verdict::Go.needs_repair());
     assert!(Verdict::WillFail.needs_repair());
+    // Label contract (JS parity strings); also kills the
+    // cargo-mutants label replacements in the bounded CI run.
+    assert_eq!(Verdict::Go.label(), "GO");
+    assert_eq!(Verdict::Risky.label(), "RISKY");
+    assert_eq!(Verdict::WillFail.label(), "WILL FAIL");
 }
 
 #[test]

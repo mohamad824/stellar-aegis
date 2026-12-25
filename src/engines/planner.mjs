@@ -31,6 +31,14 @@ export function buildUnsigned({ source, sequence, operations, memo, networkPassp
   return b.setTimeout(7 * 24 * 3600).build().toEnvelope().toXDR('base64');
 }
 export function recoveryPlan(diag, { sequences = {}, networkPassphrase = NETWORK } = {}) {
+  if (!diag || typeof diag !== 'object' || Array.isArray(diag)
+      || !Array.isArray(diag.operations)
+      || diag.operations.some(o => !o || typeof o !== 'object' || Array.isArray(o)))
+    return { hash: null, memo: '', networkPassphrase,
+      generatedFrom: 'malformed diagnosis (refused)',
+      custody: 'none — SettleBack never holds keys and never submits; each XDR is unsigned and must be reviewed + signed by the named signer',
+      steps: [],
+      blocked: 'Malformed diagnosis: an object with operations[] of operation objects is required; no recovery step was built.' };
   const steps = []; let n = 0;
   const step = s => steps.push({ step: ++n, requiresHumanApproval: true, signed: false, ...s });
   const offset = {};

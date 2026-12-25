@@ -119,11 +119,15 @@ function verifyBundle(doc, opts) {
   const registry = new ReceiptReplayRegistry();
   let expired = false;
   let lastIssuedAtMs = null;
-  entries.forEach((entry, i) => {
+  entries.forEach((rawEntry, i) => {
+    const entry = rawEntry && typeof rawEntry === 'object' && !Array.isArray(rawEntry)
+      ? rawEntry : {};
+    if (entry !== rawEntry) errors.push(`entry ${i}: not an object (malformed)`);
     if (entry.seq !== i) errors.push(`entry ${i}: seq ${entry.seq} (missing/reordered)`);
     if (entry.prevDigest !== prev)
       errors.push(`entry ${i}: prevDigest mismatch (missing/duplicate/reordered)`);
-    const receipt = entry.receipt || {};
+    const receipt = entry.receipt && typeof entry.receipt === 'object'
+      && !Array.isArray(entry.receipt) ? entry.receipt : {};
     const wantChain = evidenceChainDigest(
       doc.network, i, prev, receipt.integrityDigest || '');
     if (entry.chainDigest !== wantChain)
@@ -198,6 +202,9 @@ function verifyChainDoc(doc, opts) {
   const chain = Array.isArray(inner.chain) ? inner.chain : inner;
   if (!Array.isArray(chain))
     return result('UNVERIFIED', { errors: ['no chain array found'] });
+  if (!chain.length)
+    return result('INCOMPLETE', { count: 0,
+      errors: ['evidence contains no chain entries (missing evidence)'] });
   if (opts.expectedCount != null && chain.length < opts.expectedCount)
     return result('INCOMPLETE', { count: chain.length,
       errors: [`only ${chain.length} of expected ${opts.expectedCount} entries present (truncated)`] });
@@ -207,12 +214,13 @@ function verifyChainDoc(doc, opts) {
   const expiredOnly = v.errors.length > 0
     && v.errors.every(e => /expired/.test(e));
   const ledgerEvidence = chain
-    .filter(e => e.payload?.hash)
+    .filter(e => e && typeof e === 'object' && e.payload?.hash)
     .map(e => ledgerRef(opts.network ?? 'testnet', e.payload.hash,
       e.payload.ledger ?? null, e.payload.operationIndex ?? null));
-  const binding = chain.map(e => ({ index: e.index, type: e.type,
-    hash: e.hash, payloadHash: e.payload?.hash ?? null,
-    reservationId: e.payload?.reservationId ?? null }));
+  const binding = chain.map(e => ({ index: e?.index ?? null,
+    type: e?.type ?? null, hash: e?.hash ?? null,
+    payloadHash: e?.payload?.hash ?? null,
+    reservationId: e?.payload?.reservationId ?? null }));
   return result(v.ok ? 'VERIFIED' : expiredOnly ? 'EXPIRED' : 'INVALID',
     { network: opts.network ?? null, count: chain.length, headHash: v.head,
       declaredHeadHash: inner.head ?? doc.head ?? null, binding,
@@ -290,7 +298,8 @@ export function verifyEvidence(input, {
     const base = verifyChainDoc(doc, opts);
     if (Array.isArray(doc.scenarios)) {
       base.network = doc.network ?? base.network;
-      base.ledgerEvidence = doc.scenarios.flatMap(s => {
+      base.ledgerEvidence = doc.scenarios.flatMap(rawS => {
+        const s = rawS && typeof rawS === 'object' ? rawS : {};
         const refs = [];
         if (s.hash) refs.push(ledgerRef(doc.network, s.hash,
           s.ledger ?? s.binding?.ledger ?? null,
@@ -298,13 +307,17 @@ export function verifyEvidence(input, {
         if (s.trustlineHash) refs.push(ledgerRef(doc.network, s.trustlineHash, null, null));
         return refs;
       });
-      base.binding = doc.scenarios.map(s => ({ name: s.name, kind: s.kind,
+      base.binding = doc.scenarios.map(rawS => {
+        const s = rawS && typeof rawS === 'object' ? rawS : {};
+        return { name: s.name, kind: s.kind,
         reservationId: s.binding?.reservationId ?? null,
         hash: s.hash ?? null, ledger: s.ledger ?? s.binding?.ledger ?? null,
         operationIndex: s.binding?.operationIndex ?? null,
-        evidenceDigest: s.binding?.evidenceDigest ?? null }));
+        evidenceDigest: s.binding?.evidenceDigest ?? null };
+      });
       const provenWithoutBinding = doc.scenarios.filter(s =>
-        s.settlementProven && !s.binding?.reservationId);
+        s && typeof s === 'object' && s.settlementProven
+        && !s.binding?.reservationId);
       if (provenWithoutBinding.length)
         base.warnings.push(`${provenWithoutBinding.length} proven settlement(s) without reservationId binding (legacy evidence; new settlements must bind)`);
     }

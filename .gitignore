@@ -3,3 +3,7 @@ rust/target/
 contracts/*/target/
 contracts/*/test_snapshots/
 __pycache__/
+rust/fuzz/target/
+rust/fuzz/corpus/
+rust/fuzz/artifacts/
+rust/mutants.out/

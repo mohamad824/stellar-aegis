@@ -44,6 +44,12 @@ export function receiptDigest(r) {
 }
 
 export function sealReceipt(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)
+      || (r.recoveryActions != null
+        && (!Array.isArray(r.recoveryActions)
+          || r.recoveryActions.some(a => typeof a !== 'string'))))
+    throw new TypeError(
+      'receipt must be an object with recoveryActions as an array of strings');
   const sealed = { ...r, recoveryActions: [...(r.recoveryActions || [])] };
   sealed.integrityDigest = receiptDigest(sealed);
   return sealed;
@@ -56,8 +62,28 @@ const stroops = value => {
 
 export function verifyReceipt(r, expectedDigest = null) {
   const fail = detail => ({ ok: false, detail });
-  if (!r || !r.paymentId || !r.sender || !r.destination || !r.asset) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)
+      || !r.paymentId || !r.sender || !r.destination || !r.asset) {
     return fail('receipt identity fields must be non-empty');
+  }
+  // Strict field types (Rust PaymentReceipt parity): type-confused
+  // receipts (numeric paymentId, object memo, string timestamps,
+  // string recoveryActions) must fail closed, never verify via
+  // String() coercion in the canonical serialization, and never
+  // throw on a non-iterable recoveryActions.
+  const isStr = v => typeof v === 'string';
+  const isOptStr = v => v == null || isStr(v);
+  if (![r.paymentId, r.sender, r.destination, r.asset, r.amount,
+      r.ledgerVerificationResult, r.reconciliationResult].every(isStr)
+      || !isOptStr(r.memo) || !isOptStr(r.idempotencyKey)
+      || !isOptStr(r.transactionHash)
+      || (r.recoveryActions != null
+        && (!Array.isArray(r.recoveryActions)
+          || r.recoveryActions.some(a => !isStr(a))))
+      || ![r.issuedAtMs, r.evidenceFetchedAtMs, r.evidenceFreshnessMs]
+        .every(v => Number.isInteger(v) && v >= 0)) {
+    return fail('receipt fields must carry their canonical types '
+      + '(strings, string arrays, integer millisecond timestamps)');
   }
   if (!RECEIPT_STATUSES.includes(r.status)) return fail('unknown receipt status');
   if (stroops(r.amount) === null || stroops(r.amount) <= 0n) {

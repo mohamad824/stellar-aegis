@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createRestHandler, createAegisServer, validateApiKey, assertRestExposure }
   from '../src/rest.mjs';
 
-const KEY = 'test-key-0123456789';
+const KEY = 'test-key-0123456789'; // gitleaks:allow — test fixture, not a credential
 const route = { method: 'POST', path: '/v1/reconcile', body: { expected: [] } };
 
 test('apiKey present-but-invalid throws instead of disabling auth', () => {

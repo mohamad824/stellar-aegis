@@ -25,18 +25,26 @@ export function verifyChain(chain, { nowMs = Date.now(), expectedHead = null, ex
   if (!Array.isArray(chain)) return { ok: false, errors: ['chain is not an array'] };
   const seen = new Set();
   chain.forEach((e, i) => {
+    if (!e || typeof e !== 'object' || Array.isArray(e)) {
+      errors.push(`entry ${i}: not an object (malformed)`);
+      return;
+    }
     if (e.index !== i) errors.push(`entry ${i}: index ${e.index} (missing/reordered)`);
-    const wantPrev = i === 0 ? GENESIS_HASH : chain[i - 1].hash;
+    const prev = i === 0 ? null : chain[i - 1];
+    const wantPrev = i === 0 ? GENESIS_HASH
+      : (prev && typeof prev === 'object' ? prev.hash : undefined);
     if (e.prevHash !== wantPrev) errors.push(`entry ${i}: prevHash mismatch (fork/reorder/truncate)`);
     if (e.hash !== chainEntryHash(e)) errors.push(`entry ${i}: hash mismatch (tampered)`);
     if (seen.has(e.hash)) errors.push(`entry ${i}: replayed hash`);
     seen.add(e.hash);
     if (e.expiresAtMs != null && e.expiresAtMs < nowMs) errors.push(`entry ${i}: evidence expired`);
-    if (i > 0 && e.atMs < chain[i - 1].atMs) errors.push(`entry ${i}: timestamp goes backwards`);
+    if (i > 0 && prev && typeof prev === 'object' && e.atMs < prev.atMs)
+      errors.push(`entry ${i}: timestamp goes backwards`);
   });
   if (expectedLength != null && chain.length !== expectedLength)
     errors.push(`length ${chain.length} != expected ${expectedLength} (truncated/extended)`);
-  const head = chain.length ? chain[chain.length - 1].hash : GENESIS_HASH;
+  const last = chain.length ? chain[chain.length - 1] : null;
+  const head = last && typeof last === 'object' ? last.hash : GENESIS_HASH;
   if (expectedHead && head !== expectedHead) errors.push('head hash != expected published head');
   return { ok: errors.length === 0, errors, length: chain.length, head };
 }
@@ -46,8 +54,13 @@ export function exportChain(chain) {
 }
 export function importAndVerifyChain(json, opts = {}) {
   let doc; try { doc = JSON.parse(json); } catch { return { ok: false, errors: ['invalid JSON'] }; }
+  if (!doc || typeof doc !== 'object')
+    return { ok: false, errors: ['chain document is not an object'] };
   const inner = doc.chain && !Array.isArray(doc.chain) ? doc.chain : doc;
   const chain = inner.chain || inner;
+  if (Array.isArray(chain) && !chain.length)
+    return { ok: false, errors: ['empty chain (missing evidence)'],
+      length: 0, head: GENESIS_HASH };
   return verifyChain(chain, { expectedHead: opts.expectedHead ?? inner.head ?? doc.head ?? null,
     expectedLength: opts.expectedLength ?? inner.length ?? doc.length ?? null, nowMs: opts.nowMs });
 }
