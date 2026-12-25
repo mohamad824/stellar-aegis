@@ -43,7 +43,8 @@
     "verify:pilot": "node scripts/verify-pilot-evidence.mjs",
     "sdp:smoke": "node scripts/sdp-live-smoke.mjs",
     "wtp:analyze": "node scripts/wtp-analyze.mjs",
-    "readiness:gate": "node scripts/readiness-gate.mjs"
+    "readiness:gate": "node scripts/readiness-gate.mjs",
+    "demo:core": "node scripts/core-workflow-demo.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

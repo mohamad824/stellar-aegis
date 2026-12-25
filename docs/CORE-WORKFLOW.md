@@ -1,0 +1,23 @@
+# Core Workflow — VALIDATE → PROTECT → RECOVER → PROVE
+
+How can a payment operator safely execute, recover, and
+independently verify every payout without accidentally paying twice?
+
+1. **VALIDATE** — policy engine checks destination, asset, network,
+   amount, approvals (fingerprint-bound, role-separated); missing
+   evidence fails closed with an explained DENY.
+2. **PROTECT** — cross-system idempotency reserves the stable
+   payment identity (single winner under concurrency); execution
+   authorization is single-use, bound to the exact instruction.
+   The operator's signer keeps the keys; Praesidium never signs.
+3. **RECOVER** — UNKNOWN outcomes are investigated by hash against
+   ledger evidence, never blindly retried; settled / failed /
+   pending / unverified are distinct states.
+4. **PROVE** — reconciliation compares instruction vs ledger;
+   the verifiable receipt is tamper-evident and offline-checkable.
+   A valid digest alone never proves payment — matching ledger
+   evidence does.
+
+Demo (SIMULATED, five scenarios: valid, duplicate, UNKNOWN,
+settled, tampered): `npm run demo:core`.
+Real testnet: `npm run operator:100`, `npm run pilot:validation`.

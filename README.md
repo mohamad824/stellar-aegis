@@ -21,6 +21,16 @@ Market-fit report: [docs/FINAL-MARKET-FIT-REPORT.md](docs/FINAL-MARKET-FIT-REPOR
 
 Pilot 0, independent reviewer 0 — market demand is not yet customer-proven.
 
+One workflow: **VALIDATE → PROTECT → RECOVER → PROVE**
+(`npm run demo:core`, five scenarios, SIMULATED labeled; real
+testnet via `npm run operator:100`). SDP handles disbursement
+operations, Stellar handles settlement infrastructure, Praesidium
+independently assures payment policy, duplicate protection,
+recovery, and evidence — it replaces none of them. Feature
+inventory: [docs/FEATURE-INVENTORY.md](docs/FEATURE-INVENTORY.md) ·
+Core workflow: [docs/CORE-WORKFLOW.md](docs/CORE-WORKFLOW.md) ·
+Market fit: [docs/MARKET-FIT.md](docs/MARKET-FIT.md)
+
 <!-- docs-consistency: v1
 status: current
 commit: b296bb5
