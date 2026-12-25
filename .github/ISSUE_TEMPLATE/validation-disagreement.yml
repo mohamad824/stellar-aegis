@@ -1,0 +1,46 @@
+name: Validation disagreement
+description: Dispute a published claim with evidence. A disagreement with reproduction output is a successful validation outcome, not a failure of the process.
+title: "[disagreement] "
+labels: ["independent-validation", "disagreement"]
+body:
+  - type: input
+    id: commit
+    attributes:
+      label: Exact commit tested
+      placeholder: full git hash
+    validations:
+      required: true
+  - type: textarea
+    id: claim
+    attributes:
+      label: Claim disputed (quote it verbatim, with file/section)
+      placeholder: "README.md: \"...\" / CLAIMS.md row ... / docs/INDEPENDENT-VALIDATION.md section ..."
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Your evidence
+      description: What you observed that contradicts the claim. Link public artifacts (ledger hash, CI run, your fork) where possible.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Reproduction commands and unedited output
+      description: Verbatim commands (e.g. ./verify.sh, npm run reproduce:one, npm run validate) and full output, failures and skips labelled as such.
+      placeholder: "$ ./verify.sh\n..."
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: OS, Node version, Python version, network conditions
+  - type: checkboxes
+    id: independence
+    attributes:
+      label: Independence
+      options:
+        - label: I am not an author of this repository and was not paid to review it (or I disclose the relationship/payment in the evidence field).
+          required: true

@@ -3,21 +3,37 @@
 <!-- docs-consistency: v1
 status: current
 commit: 7666097
-timestamp: 2026-12-25T12:27:00Z
+timestamp: 2026-12-25T12:38:00Z
 reproduction: npm run demo:core && npm run judge:path
-result: 60-second script: problem risk solution result; SIMULATED demo + real testnet evidence labelled; JS 430 pass
+result: 60-second script: problem risk solution result; SIMULATED demo + real testnet evidence labelled; JS 448 pass
 validation: operator-run
 -->
 
-**Problem:** A marketplace sends a payout, but the response becomes
-ambiguous — did the seller get paid or not?
-**Risk:** Retrying without knowing the outcome may send money twice.
-**Solution:** Praesidium validates before signing, blocks duplicate
-execution across systems, reconciles ledger evidence, and decides
-whether recovery is safe. It complements SDP/SDK/Horizon/wallets;
-it holds no keys and never signs or submits.
-**Result:** Every payout has a defensible status and verifiable
-evidence: VALIDATE → PROTECT → RECOVER → VERIFY.
+**Problem:** A marketplace payout operator sends hundreds of seller
+payouts, and one response is lost — did that seller get paid, or not?
+The outcome is UNKNOWN.
+**Financial risk:** Blind-retry an UNKNOWN payout that actually
+settled and the seller is paid twice; abandon one that did not settle
+and the seller is never paid. Either way: support tickets, manual
+reconciliation, and an audit trail that cannot prove what happened.
+Operator-run daily scan of public mainnet data (5,000-transaction
+windows, trading failures excluded) found 154, 174 and 205
+payout-relevant failures on 23, 24 and 25 Dec 2026 — operator-run
+pain evidence, not a pilot or customer claim
+([PAIN-EVIDENCE.md](PAIN-EVIDENCE.md)).
+**Solution:** VALIDATE before signing → PROTECT against duplicate
+execution → RECOVER UNKNOWN outcomes by ledger evidence, never blind
+retry → VERIFY settlement with evidence anyone can check. Praesidium
+complements SDP/SDK/Horizon/wallets; it holds no keys and never signs
+or submits.
+**Benefit:** Every payout ends with a defensible status — paid
+exactly once, failed with a diagnosis, or held UNKNOWN with evidence
+— instead of a spreadsheet guess. Pilot 0, independent reviewer 0:
+the demo below is how you check that claim yourself.
+
+`npm run judge` prints exactly this opening (problem → financial risk
+→ solution → benefit) before the 9-scenario demo, so the spoken
+script and the command output cannot drift apart.
 
 ## 60 seconds
 - 0–15s: README first screen — who, problem, four verbs.

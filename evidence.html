@@ -17,6 +17,31 @@ Rows below are fetched live from the committed evidence files and checked
 with the production verifier in your browser — nothing hardcoded.
 An internal receipt is not proof of payment; ledger hashes link out for
 independent checking.</p>
+<h2>Pain evidence — operator-run daily scan (public mainnet data)</h2>
+<p><b>Pilot 0.</b> Operator-run daily scan of public mainnet data
+(SettleBack <code>daily-scan</code> branch; each row labelled by how it
+was produced). This is pain evidence, not a pilot, customer,
+independent validation, or traction.</p>
+<table><tr><th scope="col">Generated (UTC)</th><th scope="col">Source</th>
+<th scope="col">Scanned mainnet tx</th><th scope="col">Failed</th>
+<th scope="col">Payout-relevant failures (filtered)</th></tr>
+<tr><td>2026-12-23T08:01Z</td><td>GitHub Actions workflow</td><td>5,000</td><td>756</td><td>154</td></tr>
+<tr><td>2026-12-23T08:25Z</td><td>operator local re-run (not the workflow)</td><td>5,000</td><td>1,004</td><td>94</td></tr>
+<tr><td>2026-12-24T09:24Z</td><td>GitHub Actions workflow</td><td>5,000</td><td>2,201 (44.02%)</td><td>174</td></tr>
+<tr><td>2026-12-25T09:32Z</td><td>GitHub Actions workflow</td><td>5,000</td><td>1,650</td><td>205</td></tr>
+</table>
+<p>Latest window: ledgers 66179921–66179936 (2026-12-25T09:32Z scan).
+Payout-relevant = payment / path-payment / create-account failures in
+the classes <code>op_underfunded</code>, <code>op_no_destination</code>,
+<code>op_no_trust</code>, <code>op_line_full</code>,
+<code>op_not_authorized</code>. Trading-offer failures and slippage
+guards are <b>excluded</b> — most mainnet failures are trading bots,
+and this project does not claim them as payout pain. An earlier
+unfiltered count (244) was corrected to 154 the same day; the
+correction is published with the scan. Source (public, refetchable):
+<a href="https://github.com/mohamad824/stellar-settleback/blob/daily-scan/docs/daily-scan.md">stellar-settleback daily-scan.md</a>
+and <code>data/daily-scan-history.json</code> on the same branch.
+Full page: <a href="docs/PAIN-EVIDENCE.md">docs/PAIN-EVIDENCE.md</a>.</p>
 <div id="out" aria-live="polite"><pre>Loading evidence…</pre></div>
 <ul>
 <li><a href="index.html">Dashboard + simulator</a></li>

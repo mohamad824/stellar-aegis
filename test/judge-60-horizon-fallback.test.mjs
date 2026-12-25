@@ -11,7 +11,8 @@ import { fetchWithTimeout, probeHorizon, fetchAccountEvidence,
   HORIZON_UNAVAILABLE_LABEL } from '../src/horizon.mjs';
 import { detectTx } from '../src/engines/detector.mjs';
 import { fetchLedgerEvidence } from '../src/engines/settlement.mjs';
-import { runJudge60, JUDGE_BUDGET_MS } from '../scripts/judge-60.mjs';
+import { runJudge60, JUDGE_BUDGET_MS, JUDGE60_OPENING }
+  from '../scripts/judge-60.mjs';
 
 const hanging = () => new Promise(() => {}); // ignores AbortSignal
 const HASH = 'ab'.repeat(32);
@@ -121,4 +122,27 @@ test('README judge path is at the top and package.json exposes npm run judge', (
   const pkg = JSON.parse(readFileSync(
     new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.scripts.judge, 'node scripts/judge-60.mjs');
+});
+
+test('judge-60 opening: problem -> financial risk -> solution -> benefit', async () => {
+  const lines = [];
+  const r = await runJudge60({ offline: true, log: l => lines.push(l) });
+  assert.equal(r.ok, true);
+  const opening = lines.slice(1, 1 + JUDGE60_OPENING.length).join('\n');
+  assert.deepEqual(lines.slice(1, 1 + JUDGE60_OPENING.length), JUDGE60_OPENING);
+  const at = (re) => { const m = opening.match(re); assert.ok(m, re); return m.index; };
+  assert.ok(at(/^Problem:/m) < at(/^Financial risk:/m));
+  assert.ok(at(/^Financial risk:/m) < at(/^Solution:/m));
+  assert.ok(at(/^Solution:/m) < at(/^Benefit:/m));
+  // Financial risk names the real costs; scan numbers stay labelled.
+  assert.match(opening, /paid twice/);
+  assert.match(opening, /support tickets/);
+  assert.match(opening, /audit trail/);
+  assert.match(opening, /154, 174 and 205 payout-relevant failures/);
+  assert.match(opening, /operator-run daily scan of public mainnet data/i);
+  assert.match(opening, /trading failures excluded/);
+  assert.match(opening, /not a pilot or customer claim/);
+  assert.match(opening, /VALIDATE .*PROTECT .*RECOVER .*VERIFY/);
+  assert.match(opening, /never signs or submits/);
+  assert.match(opening, /Pilot 0, independent reviewer 0/);
 });

@@ -89,3 +89,10 @@ export { MARKET_FIT_POSITIONING, buildMarketFitDemo, formatMarketFitDemo } from 
 // execution authorization gate, SDP-shaped adapter (mapping-and-local
 // engine; not tested against an actual SDP deployment).
 export { ECOSYSTEM_POSITIONING, normalizePaymentInstruction, instructionWellFormed, evaluatePolicy, CrossSystemIdempotencyGuard, reconcileIndependent, issueVerifiableReceipt, verifyVerifiableReceipt, ExecutionAuthorizationGate, createSdpAdapter, runComparativeValidation, stroopsOf } from './ecosystem.mjs';
+// Self-service pilot recovery check: operator brings own tx hash(es),
+// read-only Horizon classification CONFIRMED/FAILED/UNKNOWN/HOLD.
+// Running it is not a pilot (pilot 0); no custody/signing/submission.
+export { SELF_SERVICE_PILOT_NETWORKS, SELF_SERVICE_HORIZON_BASES, SELF_SERVICE_PILOT_LABEL, assertExplicitPilotNetwork, validatePilotHash, amountToStroops, normalizePilotInput, parsePilotCsv, runSelfServicePilot, formatSelfServicePilotMarkdown } from './self-service-pilot.mjs';
+// Generic external payment-system adapter (SDP/operator backend keeps
+// disbursement + signing; Praesidium assures recovery/reconcile).
+export { EXTERNAL_SUCCESS_STATUSES, EXTERNAL_FAILURE_STATUSES, classifyExternalStatus, mapExternalPaymentRecord, mapExternalPaymentRecords } from './external-payment-adapter.mjs';

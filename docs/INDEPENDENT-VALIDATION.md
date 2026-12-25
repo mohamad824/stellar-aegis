@@ -632,3 +632,46 @@ No independent reviewer has done this yet.
   A lost reservation can allow a duplicate after failover; production
   mitigation is synchronous commit, trading latency/availability.
 - Pilot kit: `npm run pilot` (docs/PILOT-KIT.md). Pilot count: 0.
+
+## 11. One-command reproduction; publish pass, fail, or disagreement
+
+Independent reviewer remains **0**: no one outside the author has
+published a reproduction yet, and nothing in this section claims
+otherwise. The mechanism below exists so that can change, in public,
+either way.
+
+One command from a clean clone (offline, Python standard library
+only, no install, no secret):
+
+```bash
+./verify.sh
+# equivalently:
+npm run reproduce:one
+```
+
+The full package is `npm ci && npm run validate` (judge:path, JS
+suite, Rust kernel; expected outputs in the reviewer-package section
+above). Publish your result — **pass or fail** — with the exact
+commit, verbatim commands, and unedited output:
+
+- **Reproduction (pass or fail):** open an issue with the
+  **Independent validation report** template
+  (`.github/ISSUE_TEMPLATE/validation-report.yml`), or publish
+  anywhere public and linkable and send the link to the repository.
+  Attach/link `validation-report.json` from `npm run validate` when
+  you ran the full package.
+- **Disagreement with a claim:** open an issue with the
+  **Validation disagreement** template
+  (`.github/ISSUE_TEMPLATE/validation-disagreement.yml`): the exact
+  commit, the claim quoted verbatim (file/section), your evidence,
+  and your reproduction commands with unedited output. A disagreement
+  backed by evidence is a successful validation outcome — it is how a
+  wrong claim gets corrected in the open, and it counts exactly as
+  much as a passing reproduction.
+- **Independence:** state your relationship to the author and any
+  payment either way. Authors cannot count as reviewers; a result
+  published by the author stays operator-run, however it is labelled.
+
+Until such a report exists from someone else, the honest summary
+stands: **operator-verified, pilot 0, independent reviewer 0, no
+audit, not production-ready.**

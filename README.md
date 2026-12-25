@@ -178,6 +178,74 @@ UNVERIFIED on any network failure). Full validation is separate and
 heavier (`npm run validate`: JS suite + Rust kernel; PostgreSQL
 suites run in CI) — it is not needed for the judge path.
 
+## Pain evidence — operator-run daily scan (public mainnet data)
+
+Operator-run daily scan of public mainnet data (SettleBack
+`daily-scan` branch; each row labelled by how it was produced).
+**Pilot 0** — this is pain evidence, not a pilot, customer,
+independent validation, or traction.
+
+| generated (UTC) | source | scanned mainnet tx | failed | payout-relevant failures (filtered) |
+|---|---|---|---|---|
+| 2026-12-23T08:01Z | GitHub Actions workflow | 5,000 | 756 | 154 |
+| 2026-12-23T08:25Z | operator local re-run (not the workflow) | 5,000 | 1,004 | 94 |
+| 2026-12-24T09:24Z | GitHub Actions workflow | 5,000 | 2,201 (44.02%) | 174 |
+| 2026-12-25T09:32Z | GitHub Actions workflow | 5,000 | 1,650 | 205 |
+
+Latest window: ledgers 66179921–66179936 (2026-12-25T09:32Z scan).
+Payout-relevant = payment / path-payment / create-account failures in
+the classes `op_underfunded`, `op_no_destination`, `op_no_trust`,
+`op_line_full`, `op_not_authorized`. Trading-offer failures and
+slippage guards are **excluded** — most mainnet failures are trading
+bots, and this project does not claim them as payout pain. An earlier
+unfiltered count (244) was corrected to 154 the same day; the
+correction is published with the scan. Source (public, refetchable):
+`https://github.com/mohamad824/stellar-settleback/blob/daily-scan/docs/daily-scan.md`
+and `data/daily-scan-history.json` on the same branch. Full page:
+[docs/PAIN-EVIDENCE.md](docs/PAIN-EVIDENCE.md).
+
+## Self-service pilot recovery check (bring your own hash)
+
+```bash
+npm run pilot:self-service -- --network testnet --hash <64-hex-tx-hash>
+npm run pilot:self-service -- --network public \
+  --csv docs/examples/self-service-pilot-sample.csv --out my-report
+```
+
+`--network testnet|public` is required and explicit (no silent
+default). Input is one `--hash` (with optional
+`--expected-destination/--expected-amount/--expected-asset`) or a CSV
+(`hash,expected_destination,expected_amount,expected_asset`). Output
+is a recovery report in JSON + Markdown classifying each hash
+CONFIRMED / FAILED / UNKNOWN / HOLD from read-only Horizon lookups:
+404 is UNKNOWN/NOT_FOUND (never blind-retry), an expected-terms
+mismatch is HOLD, a timeout is UNKNOWN + HOLD, and invalid hashes and
+secret keys are refused. No custody, nothing signed or submitted.
+Running it is **not** a pilot — pilot count stays 0 until a real
+operator publishes a real payout gated by Praesidium. See
+[docs/SELF-SERVICE-PILOT.md](docs/SELF-SERVICE-PILOT.md). External
+systems (SDP or an operator backend) integrate through the generic
+adapter in `src/external-payment-adapter.mjs` — the external system
+keeps disbursement and signing; see
+[docs/SETTLEBACK-EXTERNAL-INTEGRATION.md](docs/SETTLEBACK-EXTERNAL-INTEGRATION.md).
+
+## Reproduce in one command; publish pass, fail, or disagreement
+
+```bash
+./verify.sh            # or equivalently: npm run reproduce:one
+npm run validate       # full package (judge:path, JS suite, Rust)
+```
+
+Independent reviewer remains **0**: nobody outside the author has
+published a reproduction yet. If you run it, publish the result —
+pass or fail — with the exact commit, commands, and unedited output:
+use the **Independent validation report** issue template for a
+reproduction, or the **Validation disagreement** template
+(`.github/ISSUE_TEMPLATE/validation-disagreement.yml`) to dispute a
+specific claim with your evidence and output. A disagreement with
+evidence is a successful validation outcome. Full protocol:
+[docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.md) §11.
+
 ## Operator batch workflow (CSV in, evidence out)
 
 Batch payout operators: import 100+ recipients from CSV, get an

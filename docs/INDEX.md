@@ -16,7 +16,7 @@ Dated reports are historical evidence records, not current claims;
 current claims live in the sync set (`README.md`, `CLAIMS.md`,
 `TEST-RESULTS.md`, `SECURITY.md`, `docs/JUDGE-BRIEFING.md`).
 
-## Product, architecture, integration (23)
+## Product, architecture, integration (24)
 
 - [BUIDL-DRAFT.md](BUIDL-DRAFT.md)
 - [CORE-WORKFLOW.md](CORE-WORKFLOW.md)
@@ -37,6 +37,7 @@ current claims live in the sync set (`README.md`, `CLAIMS.md`,
 - [RUSH.md](RUSH.md)
 - [RUST-JS-CONTRACT.md](RUST-JS-CONTRACT.md)
 - [SDP-INTEGRATION.md](SDP-INTEGRATION.md)
+- [SETTLEBACK-EXTERNAL-INTEGRATION.md](SETTLEBACK-EXTERNAL-INTEGRATION.md)
 - [SOROBAN-ANCHOR.md](SOROBAN-ANCHOR.md)
 - [SOROBAN-DECISION.md](SOROBAN-DECISION.md)
 - [TESTNET-DEPLOYMENT.md](TESTNET-DEPLOYMENT.md)
@@ -78,7 +79,7 @@ current claims live in the sync set (`README.md`, `CLAIMS.md`,
 - [TOP5-FINAL-HARDENING-AUDIT.md](TOP5-FINAL-HARDENING-AUDIT.md)
 - [ULTIMATE-SECURITY-TOOLS.md](ULTIMATE-SECURITY-TOOLS.md)
 
-## Market, pilot, customer validation (28)
+## Market, pilot, customer validation (29)
 
 - [COMPETITIVE-DIFFERENTIATION-V2.md](COMPETITIVE-DIFFERENTIATION-V2.md)
 - [COMPETITIVE-DIFFERENTIATION.md](COMPETITIVE-DIFFERENTIATION.md)
@@ -103,6 +104,7 @@ current claims live in the sync set (`README.md`, `CLAIMS.md`,
 - [PILOT-SECURITY-REPORT.md](PILOT-SECURITY-REPORT.md)
 - [PILOT-SUCCESS-METRICS.md](PILOT-SUCCESS-METRICS.md)
 - [PRODUCT-POSITIONING.md](PRODUCT-POSITIONING.md)
+- [SELF-SERVICE-PILOT.md](SELF-SERVICE-PILOT.md)
 - [TESTNET-PILOT-20261225.md](TESTNET-PILOT-20261225.md)
 - [UPDATED-COMPETITIVE-ANALYSIS.md](UPDATED-COMPETITIVE-ANALYSIS.md)
 - [UPDATED-CUSTOMER-VALIDATION.md](UPDATED-CUSTOMER-VALIDATION.md)

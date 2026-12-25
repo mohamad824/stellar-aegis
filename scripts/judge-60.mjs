@@ -21,6 +21,33 @@ import { probeHorizon, HORIZON_UNAVAILABLE_LABEL } from '../src/horizon.mjs';
 export const JUDGE_BUDGET_MS = 60000;
 export const HORIZON_PROBE_TIMEOUT_MS = 3000;
 
+// 60-second opening, in judge order: problem -> financial risk ->
+// solution -> benefit. Scan numbers are operator-run daily-scan of
+// public mainnet data (SettleBack daily-scan branch; trading-offer
+// failures excluded) — pain evidence, not pilot/customer/traction.
+export const JUDGE60_OPENING = [
+  'Problem: a marketplace payout operator sends hundreds of seller '
+    + 'payouts, and one response is lost — did that seller get paid, '
+    + 'or not? The outcome is UNKNOWN.',
+  'Financial risk: blind-retry an UNKNOWN payout that actually settled '
+    + 'and the seller is paid twice; abandon one that did not settle and '
+    + 'the seller is never paid. Either way: support tickets, manual '
+    + 'reconciliation, and an audit trail that cannot prove what '
+    + 'happened. Operator-run daily scan of public mainnet data '
+    + '(5,000-transaction windows, trading failures excluded) found '
+    + '154, 174 and 205 payout-relevant failures on 23, 24 and 25 Dec '
+    + '2026 — operator-run pain evidence, not a pilot or customer claim.',
+  'Solution: VALIDATE before signing -> PROTECT against duplicate '
+    + 'execution -> RECOVER UNKNOWN outcomes by ledger evidence, never '
+    + 'blind retry -> VERIFY settlement with evidence anyone can check. '
+    + 'Praesidium complements SDP/SDK/Horizon/wallets; it holds no keys '
+    + 'and never signs or submits.',
+  'Benefit: every payout ends with a defensible status — paid exactly '
+    + 'once, failed with a diagnosis, or held UNKNOWN with evidence — '
+    + 'instead of a spreadsheet guess. Pilot 0, independent reviewer 0: '
+    + 'the demo below is how you check that claim yourself.',
+];
+
 export async function runJudge60({
   log = () => {}, offline = false, liveAnchor = false,
   fetchFn = fetch, horizonUrl = ANCHOR_REFERENCE.horizonUrl,
@@ -29,6 +56,7 @@ export async function runJudge60({
   const started = performance.now();
   log('Stellar Praesidium — judge 60-second path (Node only; '
     + 'no PostgreSQL, no Rust, nothing signed/submitted).');
+  for (const line of JUDGE60_OPENING) log(line);
   const demo = await runJudgeDemo({
     log, checkAnchor: liveAnchor, horizonUrl, timeoutMs: 8000,
   });
