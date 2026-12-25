@@ -37,7 +37,8 @@
     "ceremony:verify": "node scripts/key-rotation-ceremony.mjs --verify docs/key-ceremony-evidence-20261225.json",
     "operator:100": "node scripts/operator-100-testnet.mjs",
     "operator": "node scripts/operator-batch.mjs",
-    "demo:market-fit": "node scripts/market-fit-demo.mjs"
+    "demo:market-fit": "node scripts/market-fit-demo.mjs",
+    "compare:ecosystem": "node scripts/comparative-validation.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

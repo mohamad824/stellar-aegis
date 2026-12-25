@@ -87,3 +87,25 @@ See docs/SECURITY-TEST-RESULTS.md.
 - **Dashboard deception:** simulator/portal run production modules
   in-browser; a served page could still be modified by its host —
   verify from a clean clone for independent assurance.
+
+## Ecosystem adapter threats (25 Dec 2026)
+
+- **Duplicate instruction from another system** (SDP retry, worker
+  restart, facilitator replay): cross-system idempotency converges on
+  one reservation; a second transaction hash for one instruction
+  escalates as duplicate-payout risk. Store failure fails closed.
+- **Policy bypass / approval substitution**: approvals and execution
+  authorizations bind the exact instruction fingerprint, payment
+  identity, and network; role separation and single-use nonce are
+  enforced; replay and expiry are refused.
+- **Receipt forgery**: integrity digest rejects tampering; settlement
+  still requires matching authoritative ledger evidence — a valid
+  digest alone never proves payment.
+- **Evidence aging out of RPC retention**: reconciliation reports
+  MISSING_EVIDENCE (unresolved), never assumed settled; archival
+  sources (Horizon history, Hubble, Galexie, operator indexer) are
+  the documented path for older evidence.
+- **Adapter overclaim**: the SDP adapter is mapping-and-local-engine,
+  not tested against an actual SDP deployment; claiming direct
+  integration without that run would be a documentation-integrity
+  failure, guarded by the docs consistency gate.

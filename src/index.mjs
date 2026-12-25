@@ -84,3 +84,8 @@ export { createStructuredLogger, formatLogLine, attachPoolErrorHandler } from '.
 export { OPERATOR_RISK_CLASSES, parsePayoutCsv, classifyOperatorBatch, signWebhookPayload, verifyWebhookSignature, deliverWebhook, samplePayoutCsv } from './operator.mjs';
 
 export { MARKET_FIT_POSITIONING, buildMarketFitDemo, formatMarketFitDemo } from './market-fit.mjs';
+// Ecosystem-native assurance layer: policy-as-code, cross-system
+// idempotency, independent reconciliation, verifiable receipts,
+// execution authorization gate, SDP-shaped adapter (mapping-and-local
+// engine; not tested against an actual SDP deployment).
+export { ECOSYSTEM_POSITIONING, normalizePaymentInstruction, instructionWellFormed, evaluatePolicy, CrossSystemIdempotencyGuard, reconcileIndependent, issueVerifiableReceipt, verifyVerifiableReceipt, ExecutionAuthorizationGate, createSdpAdapter, runComparativeValidation, stroopsOf } from './ecosystem.mjs';

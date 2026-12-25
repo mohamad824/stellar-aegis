@@ -174,3 +174,24 @@ hashchain-store, simulator12; Rust assurance.rs parity mirror.
 - **Testnet evidence:** `docs/TESTNET-EVIDENCE-10.json` (10 scenarios,
   reservation-bound settlements) supersedes the legacy 5-scenario
   file, which is kept untouched for history.
+
+## Ecosystem-native assurance layer (25 Dec 2026)
+
+**Independent Payment Assurance for the Stellar Ecosystem — Works
+with Stellar. Protects what happens around every payment.**
+`src/ecosystem.mjs` sits beside SDP, Stellar RPC/Horizon, the SDK,
+wallets/signers, and x402/MPP facilitators without recreating bulk
+processing, RPC, wallet infrastructure, submission, or SDP
+retry/channel-account management. Components, each with a documented
+API: policy-as-code engine (`evaluatePolicy`), cross-system
+idempotency guard (`CrossSystemIdempotencyGuard` over the existing
+DuplicateGuard backends), independent reconciliation
+(`reconcileIndependent`), verifiable receipts
+(`issueVerifiableReceipt`/`verifyVerifiableReceipt`), execution
+authorization gate (`ExecutionAuthorizationGate`, single-use,
+content+network bound), and external adapters (`createSdpAdapter` —
+mapping-and-local-engine, not tested against an actual SDP
+deployment; no direct-integration claim). See
+docs/ECOSYSTEM-COMPATIBILITY.md, docs/SDP-INTEGRATION.md,
+docs/IDEMPOTENCY-DESIGN.md, docs/RECONCILIATION-DESIGN.md,
+docs/RECEIPT-VERIFICATION.md, docs/COMPARATIVE-VALIDATION.md.

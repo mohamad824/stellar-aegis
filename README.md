@@ -70,6 +70,18 @@ GateCheck + SettleBack = Stellar Praesidium
 One closed loop, one receipt. Praesidium sits beside SDP, wallets and x402
 facilitators; it does not replace them.
 
+**Independent Payment Assurance for the Stellar Ecosystem.**
+**Works with Stellar. Protects what happens around every payment.**
+The ecosystem-native layer (`src/ecosystem.mjs`) complements SDP,
+Stellar RPC/Horizon, the SDK, wallets/signers, and x402/MPP
+facilitators — policy-as-code, cross-system idempotency, independent
+reconciliation, verifiable receipts, and an execution authorization
+gate, without recreating bulk processing, RPC, wallet infrastructure,
+submission, or SDP retry/channel-account management. The SDP adapter
+is mapping-and-local-engine, not tested against an actual SDP
+deployment. See [docs/ECOSYSTEM-COMPATIBILITY.md](docs/ECOSYSTEM-COMPATIBILITY.md)
+and `npm run compare:ecosystem`.
+
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium
 Demo60: https://mohamad824.github.io/stellar-praesidium/ · Evidence: https://mohamad824.github.io/stellar-praesidium/evidence.html
 
