@@ -45,16 +45,16 @@ import { canonicalJson } from './chain.mjs';
 import { createStructuredLogger } from './observability.mjs';
 import { preflight, MODULES, TAGLINE } from './aegis.mjs';
 import { validatePaymentInput } from './validate.mjs';
-import { DuplicateGuard, MemoryGuardStore, reservePlan } from './engines/guard.mjs';
-import { recoveryPlan, verifyBeforeSigning } from './engines/planner.mjs';
+import { DuplicateGuard, MemoryGuardStore, reservePlan, reservePlanAsync } from './engines/guard.mjs';
+import { recoveryPlan, verifyBeforeSigning, verifyBeforeSigningAsync } from './engines/planner.mjs';
 import { diagnoseTx } from './engines/root-cause.mjs';
 import { reconcile } from './engines/reconciler.mjs';
 import { verifyReceipt } from './evidence-receipt.mjs';
 import { verifySettlement } from './engines/settlement.mjs';
 import { assertNoSecret } from './integrations.mjs';
 import { assertProductionDeployment } from './deployment-mode.mjs';
-import { capabilityOf, isBrandedPersistent, isBrandedAsync }
-  from './capability.mjs';
+import { capabilityOf, isBrandedPersistent, isBrandedAsync,
+  isPostgresShared } from './capability.mjs';
 
 export const REST_ROUTES = Object.freeze([
   'GET /health', 'GET /v1/payments', 'POST /v1/validate', 'POST /v1/reserve', 'POST /v1/gate',
@@ -100,17 +100,22 @@ function assertProductionRestGate({ production, deploymentMode, env,
   };
   if (!apiKey && !tenantMap)
     refuse('authentication is mandatory (apiKey or tenants); an unauthenticated state-changing surface is never a production default');
-  const guardOk = g => isBrandedPersistent(g) && !isBrandedAsync(g)
+  // Production/multi-operator (26 Dec 2026): PostgreSQL-shared
+  // guard is mandatory. File/SQLite guards are one-host only and
+  // cannot arbitrate duplicate reservations across operator hosts;
+  // memory/':memory:' are not durable at all. Shared PostgreSQL is
+  // not proof of production HA (no orchestrator/failover claim).
+  const guardOk = g => isPostgresShared(g)
     && typeof g.reserve === 'function';
   if (tenantMap) {
     for (const t of tenantMap.values()) {
       if (!guardOk(t.guard))
-        refuse(`tenant ${t.id} guard must be a branded persistent/durable guard (file/SQLite file; memory and ':memory:' are not durable or shared)`);
+        refuse(`tenant ${t.id} guard must be a PostgreSQL-shared guard (AsyncDuplicateGuard over PostgresGuardStore, shared across hosts using the same PostgreSQL database; file/SQLite/memory guards are one-host or non-durable and refused in production)`);
       if (t.rateLimit === false)
         refuse(`tenant ${t.id} rate limit must be active in production`);
     }
   } else if (!guardOk(guard)) {
-    refuse('guard must be a branded persistent/durable guard (file/SQLite file; the default in-memory guard and SQLite :memory: are not durable or shared across instances)');
+    refuse('guard must be a PostgreSQL-shared guard (AsyncDuplicateGuard over PostgresGuardStore, shared across hosts using the same PostgreSQL database; file/SQLite/memory guards are one-host or non-durable and refused in production)');
   }
   if (idempotency === false)
     refuse('idempotency enforcement must be active in production (idempotency:false is loopback-development only)');
@@ -290,12 +295,14 @@ export function createRestHandler(opts = {}) {
       || !Number.isSafeInteger(idemMax) || idemMax <= 0))
     throw new TypeError('idempotency must be false or {ttlMs, maxEntries} positive integers');
   const idemStore = new Map();
-  const doReserve = (body, g) => {
+  const doReserve = async (body, g) => {
     if (!planShapeOk(body.plan))
       return { status: 400, body: { ok: false, error: 'plan with steps[] of step objects (payments[] of payout objects) is required' } };
-    const r = reservePlan(body.plan, g, body.reservedBy || 'operator',
-      { confirmSimilar: body.confirmSimilar === true,
-        confirmedBy: body.confirmedBy || null });
+    const opts = { confirmSimilar: body.confirmSimilar === true,
+      confirmedBy: body.confirmedBy || null };
+    const r = isBrandedAsync(g)
+      ? await reservePlanAsync(body.plan, g, body.reservedBy || 'operator', opts)
+      : reservePlan(body.plan, g, body.reservedBy || 'operator', opts);
     return { status: r.reserved ? 200 : 409, body: { ok: r.reserved, ...r } };
   };
   return async function handleRestRequest({ method, path, body = {}, headers = {} } = {}) {
@@ -381,7 +388,7 @@ export function createRestHandler(opts = {}) {
           return reply(prior.status,
             { ...structuredClone(prior.body), idempotentReplay: true });
         }
-        const result = doReserve(body, g);
+        const result = await doReserve(body, g);
         if (result.status < 500) {
           if (idemStore.size >= idemMax) {
             for (const [k, v] of idemStore)
@@ -401,7 +408,7 @@ export function createRestHandler(opts = {}) {
           // for THIS identity only (tenant guard isolation applies).
           // Read-only; sanitized by guard.listReservations().
           const payments = typeof g.listReservations === 'function'
-            ? g.listReservations() : null;
+            ? await g.listReservations() : null;
           if (payments === null)
             return reply(503, { ok: false, code: 'PAYMENTS_UNAVAILABLE',
               error: 'payment listing unavailable for this store; nothing fabricated' });
@@ -419,7 +426,7 @@ export function createRestHandler(opts = {}) {
         }
         case 'POST /v1/reserve': {
           // Reached only with idempotency explicitly disabled.
-          const result = doReserve(body, g);
+          const result = await doReserve(body, g);
           return reply(result.status, result.body);
         }
         case 'POST /v1/gate': {
@@ -433,7 +440,7 @@ export function createRestHandler(opts = {}) {
               || (body.confirmations != null && !Array.isArray(body.confirmations))) {
             return reply(400, { ok: false, error: 'reservationIds/onchainSettled/confirmations must be arrays; currentSequences/states must be objects' });
           }
-          const gate = verifyBeforeSigning(body.plan, { guard: g,
+          const gate = await verifyBeforeSigningAsync(body.plan, { guard: g,
             reservationIds: body.reservationIds || [],
             currentSequences: body.currentSequences || {},
             states: body.states || {}, onchainSettled: body.onchainSettled || [],

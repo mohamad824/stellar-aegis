@@ -298,7 +298,11 @@ automatic: with nothing configured the actual default is permissive
 configure `deploymentMode: 'multi-operator'`/`'strict'` (or the env
 equivalents) explicitly, and declaring production
 (`PRAESIDIUM_PRODUCTION=1` or `NODE_ENV=production`) makes REST
-startup refuse anything else. PostgreSQL registry paths fail closed
+startup refuse anything else. Multi-operator approval evaluation
+additionally requires a PostgreSQL-shared replay registry (file =
+one host only, refused), and production REST requires a
+PostgreSQL-shared guard (file/SQLite/memory refused at startup).
+Shared PostgreSQL is not proof of production HA. PostgreSQL registry paths fail closed
 when the database is unavailable — there is no silent fallback to
 in-memory or file registries; file registries are single-host only
 (`shared: false`), PostgreSQL registries are shared across hosts

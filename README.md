@@ -118,10 +118,15 @@ every evaluation); `deploymentMode: 'strict'`/`'multi-operator'`,
 DENY) prevent a multi-operator deployment silently running the weak
 configuration, and a deployment declaring production
 (`PRAESIDIUM_PRODUCTION=1` or `NODE_ENV=production`) refuses REST
-startup unless multi-operator/strict is explicit. Production
-instructions must set the mode explicitly and use the PostgreSQL
-registries; if PostgreSQL is unavailable those paths fail closed
-with no in-memory fallback. File registries are single-host only. Detail:
+startup unless multi-operator/strict is explicit. Production/multi-operator deployment must set strict/multi-operator
+explicitly AND use PostgreSQL: multi-operator approval evaluation
+refuses file/memory replay registries
+(`POSTGRES_APPROVAL_REPLAY_REGISTRY_REQUIRED`, async API), and the
+production REST gate refuses file/SQLite/memory guards — only a
+PostgreSQL-shared guard (`DATABASE_URL` in the CLI) starts. If
+PostgreSQL is unavailable those paths fail closed with no in-memory
+fallback. File registries are single-host only, for labelled local
+single-operator use. Shared PostgreSQL is not proof of production HA. Detail:
 docs/SHARED-REGISTRIES-STRICT-DEFAULT-20261226.md. Pilot 0,
 independent reviewer 0, WTP not measured.
 

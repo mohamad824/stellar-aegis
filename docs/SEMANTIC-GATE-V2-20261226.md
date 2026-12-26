@@ -46,7 +46,7 @@ proof of production HA.
   status:current Markdown file in the tree, not only the sync set.
 - Adversarial fixtures in `test/docs-consistency.test.mjs`:
   correct A/B/C plus outdated claim, PostgreSQL-as-single-host,
-  file-as-multi-host, PostgreSQL-burn-as-file-only, separate-
+  forbidden fixture file-as-multi-host, forbidden fixture PostgreSQL-burn-as-file-only, separate-
   paragraph contradiction, table-hidden and long-sentence-hidden
   contradictions, historical-label hiding a current claim — all
   fail; clearly labelled historical snapshots pass.

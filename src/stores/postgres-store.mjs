@@ -258,6 +258,13 @@ export class PostgresGuardStore {
         'This may be a legitimate recurring payout or a duplicate — operator confirmation required; not hard-blocked.' };
   }
   async check(payout) { return serializeOnClient(this.client, () => this.#check((t, p) => this.client.query(t, p), payout)); }
+  async listAll() {
+    return serializeOnClient(this.client, async () => {
+      const { rows } = await this.client.query(
+        'SELECT record FROM settleback_reservations LIMIT 500');
+      return rows.map(r => r.record);
+    });
+  }
 
   // Atomic reserve: advisory xact lock on the hard identity (or the
   // similarity fingerprint when unkeyed) serializes check+insert
@@ -425,6 +432,23 @@ export class AsyncDuplicateGuard {
     brandCapability(this, { persistent: true, shared: true,
       durable: true, async: true, scope: 'postgres-shared' }); }
   async check(payout) { return this.store.check(payout); }
+  async listReservations() {
+    const records = await this.store.listAll();
+    return records.map(e => ({
+      reservationId: e.reservationId,
+      status: reservationExpired(e) ? 'expired' : e.status,
+      reference: e.payout?.idempotencyKey ?? e.idempotencyKey ?? null,
+      sender: e.payout?.sender ?? e.sender ?? null,
+      destination: e.payout?.destination ?? null,
+      asset: e.payout?.asset ?? null,
+      amount: e.payout?.amount ?? null,
+      reservedBy: e.reservedBy ?? null,
+      reservedAt: e.reservedAt ?? null,
+      expiresAt: e.expiresAt ?? null,
+      hash: e.hash ?? null,
+      ledger: e.settlement?.core?.ledger ?? null,
+    })).sort((x, y) => String(y.reservedAt).localeCompare(String(x.reservedAt)));
+  }
   async reserve(payout, reservedBy = 'operator', opts = {}) {
     return this.store.reserve(payout, reservedBy, opts);
   }

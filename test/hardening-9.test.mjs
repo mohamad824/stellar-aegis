@@ -48,6 +48,8 @@ import { capabilityOf, isBrandedPersistent } from '../src/capability.mjs';
 import { SqliteGuardStore } from '../src/stores/sqlite-store.mjs';
 import { PostgresSecurityRegistries }
   from '../src/stores/postgres-registries.mjs';
+import { PostgresGuardStore, AsyncDuplicateGuard }
+  from '../src/stores/postgres-store.mjs';
 import { withTransaction, CommitAmbiguousError }
   from '../src/stores/postgres-store.mjs';
 import { RecoveryMachine, RECOVERY_TRANSITIONS }
@@ -207,7 +209,7 @@ test('P0-1/P1 persistent flag spoof: plain {persistent:true} satisfies no gate',
     trustedPolicySigners: { pol: approver.publicKeyHex } });
   assert.equal(d.decision, 'DENY');
   assert.ok(d.reasons.some(
-    r => r.rule === 'policy.persistentApprovalReplayRegistry'),
+    r => r.rule === 'policy.postgresApprovalReplayRegistry'),
     JSON.stringify(d.reasons));
 });
 
@@ -506,7 +508,7 @@ test('P1 SubmissionTracker evidence whitelist: payout/hash override refused', ()
   assert.equal(tracker.confirm({ record: good, operations }).ok, true);
 });
 
-test('P1 production REST gate: auth, durable guard, idempotency, rate limit, unknown options', () => {
+test('P1 production REST gate: auth, PostgreSQL-shared guard, idempotency, rate limit, unknown options', () => {
   const dir = tmp();
   try {
     const env = { PRAESIDIUM_PRODUCTION: 'true',
@@ -515,15 +517,26 @@ test('P1 production REST gate: auth, durable guard, idempotency, rate limit, unk
     assert.throws(() => createRestHandler({ env }), /authentication/);
     // Auth but memory guard.
     assert.throws(() => createRestHandler({ env, apiKey: 'k' }),
-      /persistent\/durable guard/);
-    // SQLite :memory: is not durable/shared.
+      /PostgreSQL-shared guard/);
+    // SQLite :memory: and durable SQLite file are one-host/non-durable:
+    // both refused in production (multi-operator requires PostgreSQL).
     const memGuard = new DuplicateGuard(new SqliteGuardStore(':memory:'));
     assert.throws(() => createRestHandler(
-      { env, apiKey: 'k', guard: memGuard }), /persistent\/durable/);
+      { env, apiKey: 'k', guard: memGuard }), /PostgreSQL-shared/);
     memGuard.store.close();
-    // Durable file guard + idempotency off / rate limit off refused.
-    const guard = new DuplicateGuard(
+    const fileGuard = new DuplicateGuard(
       new SqliteGuardStore(join(dir, 'guard.db')));
+    assert.throws(() => createRestHandler(
+      { env, apiKey: 'k', guard: fileGuard }), /PostgreSQL-shared/);
+    fileGuard.store.close();
+    // PostgreSQL-shared guard (branded AsyncDuplicateGuard; pool is a
+    // construction-only double here — real PG behaviour is CI-tested
+    // against a live server) + idempotency/rate-limit refusals.
+    const pool = { on() {}, async connect() {
+      return { async query() { return { rows: [], rowCount: 0 }; },
+        release() {} }; },
+      async query() { return { rows: [], rowCount: 0 }; } };
+    const guard = new AsyncDuplicateGuard(new PostgresGuardStore(pool));
     assert.throws(() => createRestHandler(
       { env, apiKey: 'k', guard, idempotency: false }), /idempotency/);
     assert.throws(() => createRestHandler(
@@ -537,7 +550,6 @@ test('P1 production REST gate: auth, durable guard, idempotency, rate limit, unk
     const server = createAegisServer(
       { env, apiKey: 'k', guard, logger: false });
     server.close();
-    guard.store.close();
     // Unknown options rejected everywhere (misspelled security opts).
     assert.throws(() => createRestHandler({ apiKye: 'k' }), /unknown/);
     assert.throws(() => createAegisServer({ rateLimt: false }), /unknown/);

@@ -548,6 +548,59 @@ export function reservePlan(plan, guard, reservedBy = 'operator', { confirmSimil
     detail: `Reserved ${made.length} payout(s). Verify with these reservationIds, sign, then markSettledVerified(reservationId, ledgerEvidence) per payout.` };
 }
 
+/** Async twin of reservePlan for PostgreSQL-shared guards
+ *  (AsyncDuplicateGuard): identical plan validation, intra-plan
+ *  duplicate refusal, binding and rollback semantics; every guard
+ *  call is awaited and a guard failure rolls back this call's
+ *  reservations and refuses (fail-closed, never partial-held). */
+export async function reservePlanAsync(plan, guard, reservedBy = 'operator', { confirmSimilar = false, confirmedBy = null, ttlMs = DEFAULT_RESERVATION_TTL_MS, receiptDigest = null } = {}) {
+  if (!plan || typeof plan !== 'object' || Array.isArray(plan)
+      || !Array.isArray(plan.steps)
+      || plan.steps.some(s => !s || typeof s !== 'object' || Array.isArray(s)
+        || (s.payments != null && (!Array.isArray(s.payments)
+          || s.payments.some(p => !p || typeof p !== 'object' || Array.isArray(p))))))
+    return { reserved: false, reservationIds: [],
+      detail: 'Malformed plan: plan.steps[] of step objects with payments[] of payout objects is required; nothing was reserved.' };
+  if (planPayouts(plan).length === 0)
+    return { reserved: false, reservationIds: [],
+      detail: 'Plan carries no payouts (steps[].payments[] is empty); refusing vacuous reservation — nothing was reserved.' };
+  if (!guard) return { reserved: false, reservationIds: [], detail: 'No Duplicate Guard supplied; a plan cannot be reserved or signed safely.' };
+  const intra = guardPlan(plan, [], null).verdicts.filter(v => v.verdict === 'BLOCK_intra_plan_duplicate');
+  if (intra.length) return { reserved: false, reservationIds: [], verdicts: intra,
+    detail: 'Plan contains identical payouts; refusing to reserve any of it until each legitimate payment carries a distinct idempotency key.' };
+  const made = [];
+  const network = resolveNetworkName(plan.networkPassphrase);
+  const digest = planDigest(plan, network ?? (plan.networkPassphrase ? 'custom' : null));
+  const rollback = async () => {
+    const ids = made.map(m => m.reservationId);
+    for (const id of ids) { try { await guard.release(id); } catch {} }
+    return ids;
+  };
+  for (const { payout, stepRef, paymentIndex } of planPayouts(plan)) {
+    const binding = { ...(network ? { network } : {}), planDigest: digest,
+      ...(stepRef?.xdr ? { envelopeDigest: envelopeDigest(stepRef.xdr) } : {}),
+      ...(stepRef?.action === 'sender_reissues_payments' ? { operationIndex: paymentIndex } : {}),
+      ...(receiptDigest ?? plan.receiptDigest ? { receiptDigest: receiptDigest ?? plan.receiptDigest } : {}) };
+    let r;
+    try {
+      r = await guard.reserve(payout, reservedBy, { confirmSimilar, confirmedBy, ttlMs, binding });
+    } catch (e) {
+      const rolledBack = await rollback();
+      return { reserved: false, reservationIds: [], rolledBack, failedPayout: payout,
+        detail: `Reservation guard unavailable (${e?.message ?? e}); rolled back ${rolledBack.length} reservation(s) from this call, refusing fail-closed.` };
+    }
+    if (!r?.reserved) {
+      const rolledBack = await rollback();
+      return { reserved: false, reservationIds: [], rolledBack, failedPayout: payout, verdict: r,
+        detail: `Reservation refused for ${payout.destination} (${r?.detail}); rolled back ${rolledBack.length} reservation(s) from this call.` };
+    }
+    made.push({ reservationId: r.reservationId, destination: payout.destination, asset: payout.asset,
+      amount: payout.amount, memo: payout.memo, confirmedBy: r.confirmedBy ?? null });
+  }
+  return { reserved: true, reservationIds: made.map(m => m.reservationId), reservations: made,
+    detail: `Reserved ${made.length} payout(s). Verify with these reservationIds, sign, then markSettledVerified(reservationId, ledgerEvidence) per payout.` };
+}
+
 // Release reservations this caller made when the final gate fails (stale
 // sequence, unsafe simulation, blocked step...). A DRAFT plan must not lock
 // the payout forever: releasing frees the idempotency key so a rebuilt plan

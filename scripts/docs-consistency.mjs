@@ -91,6 +91,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyManifest, MANIFEST_REL } from './evidence-manifest.mjs';
+import { checkConceptClaims } from '../src/claim-consistency.mjs';
 
 export const ROOT_REPORTS = [
   'ARCHITECTURE-REVIEW.md',
@@ -652,7 +653,10 @@ const HISTORICAL_SENTENCE_RE = /\b(?:historical|previously|superseded|dated snap
 export const TRUTH_CLAIM_IDS = ['burn', 'signing-auth', 'abc-scope', 'strict-default', 'production-ha'];
 
 export function checkSemanticClaims(name, text, requiredIds = [], forbiddenIds = null) {
-  const errors = [];
+  // V3 concept layer: paraphrase/synonym-normalized subject+scope
+  // assertions, judged clause by clause alongside the curated
+  // phrase registry below. Still rule-based, not NLP/formal proof.
+  const errors = [...checkConceptClaims(name, text)];
   const flat = text.replace(/\s+/g, ' ');
   // V2: validate EVERY claim occurrence at clause level. Clauses
   // split on sentence ends, semicolons and table-cell pipes, so a

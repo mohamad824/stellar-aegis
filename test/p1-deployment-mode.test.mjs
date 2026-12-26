@@ -12,9 +12,27 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as S from '@stellar/stellar-sdk';
-import { inspectTransaction, evaluateFirewall } from '../src/top5.mjs';
-import { normalizePaymentInstruction, evaluatePolicy }
+import { inspectTransaction, evaluateFirewall, evaluateFirewallAsync } from '../src/top5.mjs';
+import { normalizePaymentInstruction, evaluatePolicy, evaluatePolicyAsync }
   from '../src/ecosystem.mjs';
+import { brandCapability } from '../src/capability.mjs';
+// Wiring-only PostgreSQL-scope registry double: branded exactly as
+// the shipped PostgresSecurityRegistries approval registry is, with
+// in-memory has/record so the async ALLOW/replay path is exercised
+// without a server. Real PostgreSQL behaviour is CI-tested live.
+function postgresScopeRegistry() {
+  const seen = new Set();
+  const reg = {
+    has: async a => seen.has(a.nonce ?? JSON.stringify(a)),
+    record: async a => {
+      const k = a.nonce ?? JSON.stringify(a);
+      if (seen.has(k)) return false;
+      seen.add(k); return true;
+    },
+  };
+  return brandCapability(reg, { persistent: true, shared: true,
+    durable: true, async: true, scope: 'postgres-shared' });
+}
 import { generateOperatorKeyPair, issueApproval, signPolicy,
   verifySignedPolicy, policyDigestOf, ApprovalReplayRegistry }
   from '../src/operator-auth.mjs';
@@ -79,7 +97,7 @@ test('P1 multi-operator: plain policy never ALLOWs; signed policy mandatory', ()
   assert.equal(evaluateFirewall({}, f.ins).decision, 'ALLOW');
 });
 
-test('P1 multi-operator: persistent replay registry mandatory when approvals required', () => {
+test('P1 multi-operator: PostgreSQL-shared replay registry mandatory when approvals required', async () => {
   const f = firewallFixture();
   const base = { deploymentMode: 'multi-operator',
     signedPolicy: f.signedPolicy,
@@ -89,33 +107,28 @@ test('P1 multi-operator: persistent replay registry mandatory when approvals req
   let r = evaluateFirewall(null, f.ins, base);
   assert.equal(r.decision, 'REAPPROVAL_REQUIRED');
   assert.ok(r.reasons.includes(
-    'PERSISTENT_APPROVAL_REPLAY_REGISTRY_REQUIRED'));
-  // In-memory registry: still cannot run (forgets on restart).
-  const mem = new ApprovalReplayRegistry();
-  assert.equal(mem.persistent, false);
+    'POSTGRES_APPROVAL_REPLAY_REGISTRY_REQUIRED'));
+  // In-memory registry: still cannot run.
   r = evaluateFirewall(null, f.ins,
-    { ...base, approvalReplayRegistry: mem });
+    { ...base, approvalReplayRegistry: new ApprovalReplayRegistry() });
+  assert.ok(r.reasons.includes(
+    'POSTGRES_APPROVAL_REPLAY_REGISTRY_REQUIRED'));
+  // File registry (one host only): refused in multi-operator mode.
+  const file = join(tmp(), 'replay.json');
+  r = evaluateFirewall(null, f.ins,
+    { ...base, approvalReplayRegistry:
+      new FileApprovalReplayRegistry({ file }) });
   assert.equal(r.decision, 'REAPPROVAL_REQUIRED');
   assert.ok(r.reasons.includes(
-    'PERSISTENT_APPROVAL_REPLAY_REGISTRY_REQUIRED'));
-  // A fake object claiming persistence without has/record: refused.
-  r = evaluateFirewall(null, f.ins,
-    { ...base, approvalReplayRegistry: { persistent: true } });
-  assert.equal(r.decision, 'REAPPROVAL_REQUIRED');
-  // File-backed registry: ALLOW once, replay refused incl. restart.
-  const file = join(tmp(), 'replay.json');
-  const registry = new FileApprovalReplayRegistry({ file });
-  assert.equal(registry.persistent, true);
-  r = evaluateFirewall(null, f.ins,
+    'POSTGRES_APPROVAL_REPLAY_REGISTRY_REQUIRED'));
+  // PostgreSQL-shared registry via async API: ALLOW once, replay refused.
+  const registry = postgresScopeRegistry();
+  r = await evaluateFirewallAsync(null, f.ins,
     { ...base, approvalReplayRegistry: registry });
-  assert.equal(r.decision, 'ALLOW');
-  r = evaluateFirewall(null, f.ins,
+  assert.equal(r.decision, 'ALLOW', JSON.stringify(r.reasons));
+  r = await evaluateFirewallAsync(null, f.ins,
     { ...base, approvalReplayRegistry: registry });
   assert.equal(r.decision, 'REAPPROVAL_REQUIRED');
-  assert.ok(r.reasons.includes('APPROVAL_REPLAYED'));
-  const restarted = new FileApprovalReplayRegistry({ file });
-  r = evaluateFirewall(null, f.ins,
-    { ...base, approvalReplayRegistry: restarted });
   assert.ok(r.reasons.includes('APPROVAL_REPLAYED'));
 });
 
@@ -137,7 +150,7 @@ test('P1 requirePersistentApprovalReplayRegistry works without signed-policy req
     { requirePersistentApprovalReplayRegistry: true }).decision, 'ALLOW');
 });
 
-test('P1 ecosystem evaluatePolicy: same deployment contract + nonce recorded on ALLOW', () => {
+test('P1 ecosystem evaluatePolicy: same deployment contract + nonce recorded on ALLOW', async () => {
   const signer = generateOperatorKeyPair();
   const approver = generateOperatorKeyPair();
   const policy = { version: 'v1', requiredApprovals: 1,
@@ -163,22 +176,28 @@ test('P1 ecosystem evaluatePolicy: same deployment contract + nonce recorded on 
       trustedApprovers: base.trustedApprovers });
   assert.equal(d.decision, 'DENY');
   assert.ok(d.reasons.some(r => r.rule === 'policy.signedPolicyRequired'));
-  // Signed policy + approval but no persistent registry: DENY.
+  // Signed policy + approval but no PostgreSQL registry: DENY.
   d = evaluatePolicy(policy, ins, base);
   assert.equal(d.decision, 'DENY');
   assert.ok(d.reasons.some(
-    r => r.rule === 'policy.persistentApprovalReplayRegistry'));
+    r => r.rule === 'policy.postgresApprovalReplayRegistry'));
   d = evaluatePolicy(policy, ins,
     { ...base, approvalReplayRegistry: new ApprovalReplayRegistry() });
   assert.equal(d.decision, 'DENY');
-  // File registry: ALLOW once; the same approval again is a replay
-  // (nonce recorded on ALLOW — previously never recorded here).
-  const registry = new FileApprovalReplayRegistry(
-    { file: join(tmp(), 'replay.json') });
+  // File registry (one host): refused in multi-operator mode.
   d = evaluatePolicy(policy, ins,
+    { ...base, approvalReplayRegistry: new FileApprovalReplayRegistry(
+      { file: join(tmp(), 'replay.json') }) });
+  assert.equal(d.decision, 'DENY');
+  assert.ok(d.reasons.some(
+    r => r.rule === 'policy.postgresApprovalReplayRegistry'));
+  // PostgreSQL-shared registry via async API: ALLOW once, replay DENY
+  // (nonce recorded on ALLOW).
+  const registry = postgresScopeRegistry();
+  d = await evaluatePolicyAsync(policy, ins,
     { ...base, approvalReplayRegistry: registry });
-  assert.equal(d.decision, 'ALLOW');
-  d = evaluatePolicy(policy, ins,
+  assert.equal(d.decision, 'ALLOW', JSON.stringify(d.reasons));
+  d = await evaluatePolicyAsync(policy, ins,
     { ...base, approvalReplayRegistry: registry });
   assert.equal(d.decision, 'DENY');
 });

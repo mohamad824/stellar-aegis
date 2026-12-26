@@ -97,7 +97,7 @@ the ceiling after the PostgreSQL form shipped:
   burn/authorization ceiling without file/PostgreSQL qualifier,
   PostgreSQL form negated, file form claimed across hosts,
   cross-host shared registry listed as not-proven,
-  strict automatic/by-default, production HA claimed proven,
+  forbidden: strict automatic/by-default, forbidden: production HA claimed proven,
   automated failover claimed absent / manual promotion).
 - Scan scope widened: every `status: current` document (not only
   the sync set), living no-header documents (`ARCHITECTURE.md`,

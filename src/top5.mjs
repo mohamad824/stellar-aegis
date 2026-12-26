@@ -12,7 +12,7 @@ import { issueSignedCertificate, verifySignedCertificate,
   verifyApproval, verifySignedPolicy, policyDigestOf }
   from './operator-auth.mjs';
 import { brandCapability, capabilityOf, isBrandedPersistent,
-  isBrandedAsync, isThenable, discardThenable } from './capability.mjs';
+  isBrandedAsync, isPostgresShared, isThenable, discardThenable } from './capability.mjs';
 
 const sha256 = s => createHash('sha256').update(s).digest('hex');
 // Exact stroop arithmetic (BigInt, 7 decimals) — never floats in
@@ -181,7 +181,19 @@ export function evaluateFirewall(policy, inspection,
   // missing approval never softens a DENY into REAPPROVAL_REQUIRED.
   if (reasons.length) return { decision: policy.holdOnViolation ? 'HOLD' : 'DENY', reasons, warnings };
   if (policy.requiredApprovals) {
-    if ((multiOperator || requirePersistentApprovalReplayRegistry)
+    // Multi-operator/strict (26 Dec 2026): PostgreSQL-shared replay
+    // registry is mandatory — a file registry is one-host only and
+    // cannot arbitrate approvals across operator hosts. The async
+    // twin's shim carries the real registry's branded scope, so a
+    // genuine PostgreSQL registry passes here; sync callers with a
+    // file/memory registry fail closed. Shared DB != production HA.
+    if (multiOperator
+        && !(isPostgresShared(approvalReplayRegistry)
+          && typeof approvalReplayRegistry.has === 'function'
+          && typeof approvalReplayRegistry.record === 'function'))
+      return { decision: 'REAPPROVAL_REQUIRED',
+        reasons: ['POSTGRES_APPROVAL_REPLAY_REGISTRY_REQUIRED'], warnings };
+    if (!multiOperator && requirePersistentApprovalReplayRegistry
         && !(isBrandedPersistent(approvalReplayRegistry)
           && typeof approvalReplayRegistry.has === 'function'
           && typeof approvalReplayRegistry.record === 'function'))

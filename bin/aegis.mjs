@@ -27,20 +27,41 @@ else if (cmd === 'rest') {
   // INSTANCE (chaos probe: 3 instances, 3 reservations) — say so.
   let guard;
   const guardDb = process.env.AEGIS_GUARD_DB;
-  if (guardDb) {
+  // Production/multi-operator: PostgreSQL-shared guard mandatory.
+  // DATABASE_URL wires AsyncDuplicateGuard over PostgresGuardStore;
+  // without it the production REST gate refuses startup (file/
+  // memory guards are one-host/non-durable). Shared PostgreSQL is
+  // not proof of production HA.
+  if (process.env.DATABASE_URL) {
+    const pg = (await import('pg')).default;
+    const { PostgresGuardStore, AsyncDuplicateGuard } =
+      await import('../src/stores/postgres-store.mjs');
+    const store = new PostgresGuardStore(
+      new pg.Pool({ connectionString: process.env.DATABASE_URL }));
+    await store.init();
+    guard = new AsyncDuplicateGuard(store);
+  } else if (guardDb) {
     const { SqliteGuardStore } = await import('../src/stores/sqlite-store.mjs');
     const { DuplicateGuard } = await import('../src/engines/guard.mjs');
     guard = new DuplicateGuard(new SqliteGuardStore(guardDb));
   }
   // ':memory:' is in-process only: never shared, never durable,
   // and the production REST gate refuses it. Label it honestly.
-  const guardLabel = !guard
+  const guardLabel = process.env.DATABASE_URL
+    ? 'PostgreSQL-shared (across hosts using the same database; not proof of production HA)'
+    : !guard
     ? 'IN-MEMORY single-instance only — duplicates across instances are NOT prevented; set AEGIS_GUARD_DB=/path/guard.db for multi-instance'
     : guardDb === ':memory:'
       ? 'SQLite :memory: IN-PROCESS ONLY — not shared, not durable; duplicates across instances/restarts are NOT prevented; set AEGIS_GUARD_DB=/path/guard.db'
       : `shared SQLite file ${guardDb} (single-host)`;
   const corsOrigins = (process.env.PRAESIDIUM_CORS_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
-  const server = createAegisServer({ apiKey: process.env.AEGIS_API_KEY || null, guard, corsOrigins });
+  let server;
+  try {
+    server = createAegisServer({ apiKey: process.env.AEGIS_API_KEY || null, guard, corsOrigins });
+  } catch (e) {
+    console.error(`Stellar Praesidium REST refused: ${e.message}`);
+    process.exit(2);
+  }
   server.listen(port, host, () => console.log(
     `Stellar Praesidium REST on http://${host}:${port} (GET /health; no sign/submit endpoint; AEGIS_API_KEY ${process.env.AEGIS_API_KEY ? 'required' : 'not set — local use only'}; guard ${guardLabel})`));
 }

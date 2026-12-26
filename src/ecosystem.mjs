@@ -21,7 +21,7 @@ import { assertNoSecret } from './integrations.mjs';
 import { resolveDeploymentMode, permissiveWarnings, emitWarnings }
   from './deployment-mode.mjs';
 import { verifyApproval, verifySignedPolicy, policyDigestOf } from './operator-auth.mjs';
-import { brandCapability, capabilityOf, isBrandedPersistent, isBrandedAsync, isThenable, discardThenable }
+import { brandCapability, capabilityOf, isBrandedPersistent, isBrandedAsync, isPostgresShared, isThenable, discardThenable }
   from './capability.mjs';
 import { randomBytes } from 'node:crypto';
 
@@ -202,9 +202,16 @@ export function evaluatePolicy(policy, instruction, context = {}) {
       && isBrandedAsync(context.approvalReplayRegistry))
     deny('policy.asyncApprovalReplayRegistry',
       'Async (PostgreSQL) approval replay registry supplied to synchronous evaluatePolicy; use evaluatePolicyAsync (refused before any registry write).');
-  if (required > 0
-      && (multiOperator
-        || context.requirePersistentApprovalReplayRegistry === true)
+  // Multi-operator/strict: PostgreSQL-shared registry mandatory
+  // (file = one host only). Async twin shim carries branded scope.
+  if (required > 0 && multiOperator
+      && !(isPostgresShared(context.approvalReplayRegistry)
+        && typeof context.approvalReplayRegistry.has === 'function'
+        && typeof context.approvalReplayRegistry.record === 'function'))
+    deny('policy.postgresApprovalReplayRegistry',
+      'Multi-operator/strict deployment requires a PostgreSQL-shared approval replay registry (shared across hosts using the same PostgreSQL database; file registries are one-host only, in-memory forgets nonces). Use evaluatePolicyAsync with the PostgreSQL registry. Shared database is not proof of production HA.');
+  else if (required > 0
+      && context.requirePersistentApprovalReplayRegistry === true
       && !(isBrandedPersistent(context.approvalReplayRegistry)
         && typeof context.approvalReplayRegistry.has === 'function'
         && typeof context.approvalReplayRegistry.record === 'function'))

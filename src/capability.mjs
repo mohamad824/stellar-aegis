@@ -64,6 +64,17 @@ export function isBrandedPersistent(obj) {
  *  async consume/record and ignoring the Promise would either burn
  *  state while refusing, or (truthy Promise) silently pass a replay
  *  check that never completed. Use the explicit async APIs. */
+/** True only for a repo-branded PostgreSQL-shared registry/store:
+ *  shared across hosts using the same PostgreSQL database. This is
+ *  the mandatory scope for multi-operator/production deployment
+ *  (26 Dec 2026); file/SQLite single-host scopes never satisfy it.
+ *  Shared database != proof of production HA. */
+export function isPostgresShared(obj) {
+  const cap = capabilityOf(obj);
+  return cap?.scope === 'postgres-shared' && cap.shared === true
+    && cap.persistent === true;
+}
+
 export function isBrandedAsync(obj) {
   return capabilityOf(obj)?.async === true;
 }

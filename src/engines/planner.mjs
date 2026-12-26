@@ -291,3 +291,38 @@ export function verifyBeforeSigning(plan, { currentSequences = {}, states = {}, 
     warning: ok ? 'Fresh sequences, current conditions simulated safe, guard clear, every payout bound to its reservation and every envelope bound to the validated plan — operator may sign each envelope once via the one-time authorization, then settleWithLedgerProof(reservationId, hash, {network}).'
       : `DO NOT SIGN: ${reasons.join(', ')}.` };
 }
+
+/** Async twin for PostgreSQL-shared guards: prefetch every guard
+ *  read the synchronous gate will make (check per payout,
+ *  getReservation per supplied/similar id), then run the identical
+ *  synchronous verifyBeforeSigning over a shim. Any guard read
+ *  failure refuses fail-closed (DO NOT SIGN), never a partial gate. */
+export async function verifyBeforeSigningAsync(plan, opts = {}) {
+  const guard = opts.guard ?? null;
+  if (!guard || typeof guard.check !== 'function'
+      || guard.check.constructor?.name !== 'AsyncFunction')
+    return verifyBeforeSigning(plan, opts);
+  try {
+    const checks = new Map();
+    for (const { payout } of planPayouts(plan))
+      checks.set(JSON.stringify(payout), await guard.check(payout));
+    const records = new Map();
+    const ids = new Set(opts.reservationIds || []);
+    for (const c of checks.values()) {
+      if (c?.existing?.reservationId) ids.add(c.existing.reservationId);
+      for (const e of c?.similar || []) if (e?.reservationId) ids.add(e.reservationId);
+    }
+    for (const id of ids) records.set(id, await guard.getReservation(id));
+    const shim = {
+      check: payout => checks.get(JSON.stringify(payout))
+        ?? { allowed: false, blocked: true, requiresConfirmation: false,
+             detail: 'Guard check was not prefetched; refusing fail-closed.' },
+      getReservation: id => records.get(id) ?? null,
+    };
+    return verifyBeforeSigning(plan, { ...opts, guard: shim });
+  } catch (e) {
+    return { ok: false, sign: false, authorization: null,
+      reasons: ['guard unavailable'],
+      warning: `DO NOT SIGN: duplicate guard unavailable (${e?.message ?? e}); refusing fail-closed.` };
+  }
+}
