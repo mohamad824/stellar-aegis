@@ -374,7 +374,7 @@ maybe('security registries: multi-process exactly-one-winner + receipt + key CAS
   const receipt = sealReceipt({ paymentId: `${tag}-pay-1`, sender: SRC,
     destination: DST, asset: 'XLM', amount: '1.0000000', memo: 'm',
     idempotencyKey: `${tag}-idem`, preflightVerdict: 'GO',
-    finalGateResult: 'ALLOW', status: 'VERIFIED',
+    finalGateResult: 'READY FOR HUMAN SIGNING', status: 'VERIFIED',
     transactionHash: hashOf(tag + 'receipt-tx'), operationIndex: 0,
     ledger: 424243, ledgerVerificationResult: 'VERIFIED',
     recoveryActions: [], reconciliationResult: 'SETTLED',
