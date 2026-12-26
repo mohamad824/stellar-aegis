@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 0233a8f
+commit: 7464a07
 timestamp: 2026-12-26
 reproduction: node scripts/docs-consistency.mjs
-result: documentation navigation index at anchor 0233a8f; JS 529 pass / 0 fail / 20 skipped operator-run; pilot 0, no independent reviewer
+result: documentation navigation index at anchor 7464a07; JS 529 pass / 0 fail / 20 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -59,6 +59,7 @@ current claims live in the sync set (`README.md`, `CLAIMS.md`,
 - [INDEPENDENT-VALIDATION.md](INDEPENDENT-VALIDATION.md)
 - [KEY-ROTATION-CEREMONY-20261225.md](KEY-ROTATION-CEREMONY-20261225.md)
 - [REAL-INDEPENDENT-VALIDATION.md](REAL-INDEPENDENT-VALIDATION.md)
+- [RECEIPT-RACE-FIX-20261226.md](RECEIPT-RACE-FIX-20261226.md)
 - [RECEIPT-VERIFICATION.md](RECEIPT-VERIFICATION.md)
 - [REPRODUCIBILITY.md](REPRODUCIBILITY.md)
 - [REVIEWER-RESULT-TEMPLATE.md](REVIEWER-RESULT-TEMPLATE.md)

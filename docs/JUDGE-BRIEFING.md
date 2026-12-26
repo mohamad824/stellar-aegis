@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 0233a8f
+commit: 7464a07
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm run judge:path (plus paths in body)
-result: synchronized to anchor 0233a8f; JS 529 pass / 0 fail / 20 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 7464a07; JS 529 pass / 0 fail / 20 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -21,7 +21,7 @@ JS suite: 529 pass / 0 fail / 20 skipped (PostgreSQL suites run in CI).
 Rust 62 pass / 0 fail; Rust↔JS parity 10,000 vectors; PostgreSQL races
 8/32/100/200 clients in CI (PostgreSQL multi-process races, separate
 from the in-process concurrency ladder 1/8/32/100/200). Anchor
-`0233a8f`. Canonical workflow:
+`7464a07`. Canonical workflow:
 VALIDATE → AUTHORIZE → EXECUTE (unsigned handoff) → MONITOR/RECONCILE →
 RECOVER → VERIFY. Pilot kit now carries structured feedback +
 operator-reported integration-time measurement (pilot 0, no data yet);
