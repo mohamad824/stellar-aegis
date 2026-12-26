@@ -29,9 +29,9 @@ the published demo, then:
 
 ## CLI verification (no trust in the app)
 ```
-node bin/aegis-verify.mjs docs/sample-evidence-bundle.json --network testnet
-node bin/aegis-verify.mjs docs/TESTNET-EVIDENCE-10.json --network testnet --expected-head 39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467 --expected-count 10  # without the pinned head the verdict is UNANCHORED (exit 3) by design
-node bin/aegis-verify.mjs docs/sample-receipt.json --network testnet
+node bin/praesidium-verify.mjs docs/sample-evidence-bundle.json --network testnet
+node bin/praesidium-verify.mjs docs/TESTNET-EVIDENCE-10.json --network testnet --expected-head 39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467 --expected-count 10  # without the pinned head the verdict is UNANCHORED (exit 3) by design
+node bin/praesidium-verify.mjs docs/sample-receipt.json --network testnet
 ```
 Exit 0 VERIFIED · 1 INVALID · 3 INCOMPLETE/EXPIRED/UNVERIFIED.
 An internal receipt is NOT proof of payment; verify each ledger hash

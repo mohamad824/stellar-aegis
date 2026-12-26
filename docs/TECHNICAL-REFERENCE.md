@@ -107,13 +107,14 @@ manually. A tampered or truncated restore fails verification.
 
 **Secure Every Payment. Recover Every Failure.**
 
-GateCheck + SettleBack = Stellar Praesidium
+One product: Stellar Praesidium — PROTECT → RECOVER → VERIFY.
 
+> Provenance: GateCheck and SettleBack are historical engine names.
 > Renamed from Stellar Aegis on 25 Dec 2026 to avoid a name collision with an
 > unrelated Stellar project. Historical dated reports and hash-chained testnet
 > evidence keep the original name; protocol format identifiers are unchanged.
 
-- **Praesidium Validate** — GateCheck engine. Preflight recipient check, verdict
+- **Praesidium Protect (validation step)** — preflight recipient check, verdict
   GO / RISKY / WILL FAIL with reasons (GO is not a guarantee), unsigned
   repair plan per signer.
 - **Praesidium Execute** — payment execution as unsigned handoff: anti-duplicate
@@ -132,7 +133,7 @@ GateCheck + SettleBack = Stellar Praesidium
   signing are refused by the wallet adapter. Praesidium never signs and never
   submits: execution is the operator's human signer outside Praesidium.
   No custody, no keys. See [SECURITY.md](../SECURITY.md).
-- **Praesidium Recover** — SettleBack engine. Monitor outcome in explicit
+- **Praesidium Recover** — monitor outcome in explicit
   states (NOT_SUBMITTED / SUBMITTED / PENDING / CONFIRMED / FAILED /
   UNKNOWN — uncertain is never confirmed and never reissued), diagnose
   root cause per operation, recovery plan as unsigned XDR per signer,
@@ -381,9 +382,8 @@ there is no security audit.** The package exists so that can change.
 SettleBack (BUIDL 56196) *recovers*: diagnosis, staged repair
 verification and reconciliation after a payout fails or goes
 uncertain. Stellar Praesidium is the combined closed loop above both —
-Validate (GateCheck engine) → Execute as unsigned handoff with
-anti-duplicate reservation and final gate → Recover (SettleBack
-engine) → Verify (cryptographic receipt) — one loop, one receipt,
+Protect (validation, anti-duplicate reservation, final gate,
+unsigned handoff) → Recover → Verify (cryptographic receipt) — one loop, one receipt,
 sitting beside SDP, wallets and x402 facilitators rather than
 replacing them. Neither predecessor alone covers the uncertain
 middle: GateCheck cannot tell you whether a submitted payout
@@ -427,10 +427,16 @@ cargo test --manifest-path rust/Cargo.toml
 cargo run --manifest-path rust/Cargo.toml -- demo
 npm install
 npm test
-node bin/aegis.mjs check <destination> <amount> [CODE:ISSUER]
-node bin/aegis.mjs recover <txHash>
-node bin/aegis-mcp.mjs   # MCP stdio server (decision/read tools only)
+node bin/praesidium.mjs check <destination> <amount> [CODE:ISSUER]
+node bin/praesidium.mjs recover <txHash>
+node bin/praesidium-mcp.mjs   # MCP stdio server (decision/read tools only)
 ```
+
+The active binary is `praesidium` (`bin/praesidium.mjs`). The `aegis`
+alias in `package.json` (`bin/aegis.mjs`, and the `bin/aegis-*.mjs`
+siblings) is a deprecated compatibility shim retained only so historical
+commands and evidence references keep working — not an active product
+identity. New usage must use `praesidium`.
 
 ## Authenticated P0 surfaces (25 Dec 2026)
 
@@ -547,7 +553,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   6443840, replay refused — docs/X402-LIVE-TESTNET-20261226.md;
   MPP remains mapping-only), PSP
   batch/webhook mapping, MCP server
-  (`bin/aegis-mcp.mjs`). All unsigned handoffs; Praesidium never signs/submits.
+  (`bin/praesidium-mcp.mjs`). All unsigned handoffs; Praesidium never signs/submits.
 
 Final competition hardening at anchor `646d028` (operator-run): durable
 signing authorization registry (above), pilot onboarding with structured
@@ -564,8 +570,8 @@ PROTECT/RECOVER, not a second headline). Evidence numbers: JS suite:
 ## Relation to the two submitted entries
 
 GateCheck (BUIDL 55075) prevents; SettleBack (BUIDL 56196) recovers.
-GateCheck + SettleBack = Stellar Praesidium, the combined Payment Assurance
-Infrastructure above both.
+Praesidium is the one Payment Assurance product above both
+(historical provenance only).
 
 ## Honest limits
 
@@ -610,7 +616,7 @@ Out-of-band signing bypassing Praesidium cannot be prevented
   `src/hashchain-store.mjs`, Rust `pg_store::append_chain`): SQLite
   BEGIN IMMEDIATE + UNIQUE(prev_hash); PostgreSQL advisory lock +
   UNIQUE(prev_hash), 32-writer CI test. Standalone verifier
-  `node bin/aegis-verify.mjs <file.json>` and browser portal
+  `node bin/praesidium-verify.mjs <file.json>` and browser portal
   `verify.html` (no trust in the app).
 - **Real testnet, 5 scenarios** (`demo/testnet-demo.mjs`,
   `docs/TESTNET-EVIDENCE.json`): operator-signed outside the product
@@ -722,7 +728,7 @@ Out-of-band signing bypassing Praesidium cannot be prevented
    independent verifier with VERIFIED/INVALID/INCOMPLETE/EXPIRED/
    UNVERIFIED. See TEST-RESULTS.md for exact numbers.
 6. **How do I verify without trusting you?** Run the suites, run
-   `node bin/aegis-verify.mjs docs/sample-evidence-bundle.json
+   `node bin/praesidium-verify.mjs docs/sample-evidence-bundle.json
    --network testnet`, open `verify.html`, tamper one character, and
    check every testnet hash on Horizon/stellar.expert. An internal
    receipt is not proof of payment — the ledger transaction is.

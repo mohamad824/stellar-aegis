@@ -16,26 +16,29 @@ Primary customer: marketplace payout operators; secondary: payroll,
 remittance, batch disbursement. Not a replacement for Stellar, SDP,
 wallets/signers, or submission infrastructure.
 
-## A. CORE (six capabilities, retained)
-1. Payment Policy Engine — `src/ecosystem.mjs evaluatePolicy`,
-   `src/validate.mjs`, Rust kernel (`crates/`), GateCheck preflight.
-2. Cross-System Idempotency — `CrossSystemIdempotencyGuard`,
-   DuplicateGuard stores (memory/file/SQLite/PostgreSQL).
-3. UNKNOWN Recovery — `src/recovery-machine.mjs`,
-   `src/persistent-recovery.mjs`, SettleBack engines.
-4. Ledger Reconciliation — `reconcileIndependent`, dual-Horizon,
-   `src/ledger-settlement.mjs`.
-5. Verifiable Receipt — `issueVerifiableReceipt` /
-   `verifyVerifiableReceipt`, evidence receipt, RIVF Python verifier.
-6. Execution Authorization — `ExecutionAuthorizationGate`,
-   signing gate, durable authorization registry, operator key registry.
+## A. CORE — six capabilities under three pillars
 
-## B. SUPPORTING
+| Capability | Pillar | Where it lives |
+|---|---|---|
+| Payment Policy Engine (validation is Protect's first step) | PROTECT | `src/ecosystem.mjs evaluatePolicy`, `src/validate.mjs`, Rust kernel (`crates/`) |
+| Cross-System Idempotency | PROTECT | `CrossSystemIdempotencyGuard`, DuplicateGuard stores (memory/file/SQLite/PostgreSQL) |
+| Execution Authorization | PROTECT | `ExecutionAuthorizationGate`, signing gate, durable authorization registry, operator key registry |
+| UNKNOWN Recovery | RECOVER | `src/recovery-machine.mjs`, `src/persistent-recovery.mjs`, recovery engines |
+| Ledger Reconciliation | RECOVER → VERIFY | `reconcileIndependent`, dual-Horizon, `src/ledger-settlement.mjs` |
+| Verifiable Receipt | VERIFY | `issueVerifiableReceipt` / `verifyVerifiableReceipt`, evidence receipt, RIVF Python verifier |
+
+That is the whole product surface: PROTECT prevents duplicate/unsafe
+payouts, RECOVER resolves uncertain outcomes without blind resubmission,
+VERIFY proves settlement from ledger evidence. Everything below is
+supporting or internal machinery, not a separate product or pillar.
+
+## B. SUPPORTING / INTERNAL (not product identity)
 Operator CSV batch (`src/operator.mjs`), REST + HMAC webhooks,
-Sentinel anomaly HOLD (feeds policy, never authorizes), Proof
-Network Merkle batches (receipt aggregation), Recovery Intelligence
-(fencing for recovery), observability, benchmark, live/judge demos,
-market-fit 500-seller simulation, pilot/WTP/readiness instruments.
+anomaly HOLD (feeds policy, never authorizes), Merkle receipt batches
+(receipt aggregation), recovery fencing, observability, benchmark,
+live/judge demos, market-fit 500-seller simulation, pilot/WTP/readiness
+instruments. Internal module names for these mechanisms are engineering
+provenance only.
 
 ## C. EXPERIMENTAL (optional adapters, not product identity)
 SDP adapter (deployment-tested vs real SDP 7.2.0 testnet tenant,
@@ -44,13 +47,14 @@ x402 adapter (mapping + live testnet facilitator settle 26 Dec 2026), MPP adapte
 evidence anchor (testnet), Freighter path (not physical-wallet tested).
 
 ## D. REDUNDANT / CONSOLIDATED
-Sentinel, Recovery Intelligence, Proof Network, risk scoring, and
-payment-status tracking are consolidated conceptually under the six
+Anomaly detection, recovery fencing, Merkle aggregation, risk scoring,
+and payment-status tracking are consolidated conceptually under the six
 core capabilities above; no module was deleted (dependency and
 security analysis: each carries tested invariants), but the public
-product surface is now one workflow — VALIDATE → PROTECT → RECOVER
-→ VERIFY (`npm run demo:core`, docs/CORE-WORKFLOW.md). Historical
-dated reports are preserved as records, not current claims.
+product surface is one workflow — PROTECT → RECOVER → VERIFY, with
+validation as Protect's first step (`npm run demo:core`,
+docs/CORE-WORKFLOW.md). Historical dated reports are preserved as
+records, not current claims.
 
 ## Honest status
 Pilot operator 0 (outreach sent to Flyn and Payd 25 Dec 2026, no

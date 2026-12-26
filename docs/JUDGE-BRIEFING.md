@@ -77,7 +77,7 @@ honestly **UNVERIFIED** (never a fabricated pass). Exit 1 on any FAIL.
 
 Real testnet counterparts (10 scenarios, hash-chained, anchored):
 [`TESTNET-EVIDENCE-10.json`](TESTNET-EVIDENCE-10.json) — verify with
-`node bin/aegis.mjs verify docs/TESTNET-EVIDENCE-10.json`.
+`node bin/praesidium.mjs verify docs/TESTNET-EVIDENCE-10.json`.
 
 ## Testnet anchor (real, already deployed — verify, don't redeploy)
 

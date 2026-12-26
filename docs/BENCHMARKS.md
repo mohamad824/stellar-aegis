@@ -10,7 +10,7 @@ validation: operator-run
 -->
 
 Generated: 2026-12-25T04:45:17.755Z · `npm run bench -- --write`
-(equivalently `node bin/aegis.mjs benchmark --write`).
+(equivalently `node bin/praesidium.mjs benchmark --write`).
 Operator-run on the machine below; pilot 0, independent
 reviewer 0. Regenerate rather than quoting stale numbers.
 

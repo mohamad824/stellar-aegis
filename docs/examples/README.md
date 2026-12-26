@@ -4,14 +4,14 @@ Generated from code (`buildExampleBundles()` in
 `src/independent-verifier.mjs`); regenerate with:
 
 ```sh
-node bin/aegis-independent-verify.mjs --write-examples docs/examples
+node bin/praesidium-independent-verify.mjs --write-examples docs/examples
 ```
 
 Verify any bundle (machine-readable JSON, exit 0 = VALID, 1 = INVALID
 or INCOMPLETE, 2 = usage/unreadable):
 
 ```sh
-node bin/aegis-independent-verify.mjs docs/examples/valid-bundle.json
+node bin/praesidium-independent-verify.mjs docs/examples/valid-bundle.json
 ```
 
 | File | Expected verdict | Defect it isolates |

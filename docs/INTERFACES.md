@@ -201,7 +201,7 @@ the embedder injects one via `createRestHandler({guard, provider,
 apiKey})` (a shared guard with tenants is refused: it would break
 isolation.
 
-### MCP (`bin/aegis-mcp.mjs`, stdio JSON-RPC, newline-delimited)
+### MCP (`bin/praesidium-mcp.mjs`, stdio JSON-RPC, newline-delimited)
 
 Protocol `2024-11-05`; `initialize`, `ping`, `tools/list`, `tools/call`;
 notifications ignored. Seven read/decision tools, no signing/submission/

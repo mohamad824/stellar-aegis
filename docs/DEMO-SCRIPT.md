@@ -57,7 +57,7 @@ settlement (docs/DUAL-HORIZON-LIVE-20261225.md).
 ## 2:45–3:45 Independent verification — OFFLINE RECOMPUTATION
 Portal verify.html → load testnet evidence → CHAIN VALID (browser
 WebCrypto). Change one character → TAMPERED. CLI: node
-bin/aegis-verify.mjs docs/TESTNET-EVIDENCE.json. "Don't trust us —
+bin/praesidium-verify.mjs docs/TESTNET-EVIDENCE.json. "Don't trust us —
 recompute." Note: no independent reviewer has published a
 reproduction yet; this is the package for one, not the result.
 

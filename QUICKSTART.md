@@ -55,3 +55,9 @@ See [INTEGRATION.md](INTEGRATION.md) for where Praesidium sits beside
 SDP, wallets, Horizon/RPC, Soroban anchoring, and x402 — and where it
 stops. Production/multi-operator deployment requires explicit strict
 configuration and PostgreSQL; see [SECURITY.md](SECURITY.md).
+
+> Binary name: the active CLI is `praesidium` (`bin/praesidium.mjs`).
+> `package.json` also declares an `aegis` bin alias pointing at
+> `bin/aegis.mjs` — that is a deprecated compatibility shim kept only so
+> historical commands and evidence references keep working. It is not an
+> active product identity; new usage must use `praesidium`.

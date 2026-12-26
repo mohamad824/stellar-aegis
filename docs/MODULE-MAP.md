@@ -22,7 +22,7 @@ architecture (see [INDEX.md](INDEX.md) for navigation).
 | Operator | `npm run operator -- payouts.csv`, `docs/OPERATOR.md` | CSV batch → unsigned XDR → report |
 | Live demo | `live.html`, `src/live-demo.mjs` | Freighter / disposable testnet E2E |
 | Library | `src/index.mjs`, `types/aegis.d.ts` | SDK surface |
-| CLI / MCP / REST | `bin/aegis.mjs`, `bin/aegis-mcp.mjs`, `src/rest.mjs` | decision/read only, never sign/submit |
+| CLI / MCP / REST | `bin/praesidium.mjs`, `bin/praesidium-mcp.mjs`, `src/rest.mjs` | decision/read only, never sign/submit |
 | Verifier | `./verify.sh`, `independent-validation/` | Python-only offline verification |
 | SDP smoke | `scripts/sdp-live-smoke.mjs` | read-only adapter check vs a real SDP tenant + Horizon |
 

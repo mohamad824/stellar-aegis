@@ -355,7 +355,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path rust/Cargo.toml --no-deps -
 
 # --- MCP surface (decision/read tools only; must list tools,
 #     must not offer signing/submission) ---
-printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | node bin/aegis-mcp.mjs
+printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | node bin/praesidium-mcp.mjs
 ```
 
 PostgreSQL integration (JS 28/28 + Rust 15/15 in CI) against **your own** PostgreSQL 17
@@ -381,8 +381,8 @@ Notes for the reviewer:
   coverage-guided fuzzing (see §6, §8). If you fuzz beyond it,
   publish seeds/corpus with any finding.
 - Optional live reads (network, read-only, no keys):
-  `node bin/aegis.mjs check <destination> <amount> [CODE:ISSUER]` and
-  `node bin/aegis.mjs recover <txHash>`. Live results depend on
+  `node bin/praesidium.mjs check <destination> <amount> [CODE:ISSUER]` and
+  `node bin/praesidium.mjs recover <txHash>`. Live results depend on
   ledger state and are **not** part of the pass/fail criteria below.
 
 ## 6. Expected results
@@ -616,7 +616,7 @@ audit, two-VM chaos proven but no production deployment —
 promising, unproven.**
 
 ## TOP5 verification addendum
-`node bin/aegis-verify.mjs docs/TESTNET-EVIDENCE.json` (UNANCHORED,
+`node bin/praesidium-verify.mjs docs/TESTNET-EVIDENCE.json` (UNANCHORED,
 exit 3, without an externally pinned `--expected-head`; VERIFIED
 only against a head pinned outside the document); open verify.html and tamper one character (must
 fail); re-check each testnet hash on Horizon/stellar.expert;
@@ -630,7 +630,7 @@ No independent reviewer has done this yet.
   `cargo test --manifest-path rust/Cargo.toml --test parity_vectors`
   — identical 10,000 vectors (plus a 100,000-vector differential
   run, zero mismatches); any disagreement is a finding.
-- Verifier: `node bin/aegis-verify.mjs docs/sample-evidence-bundle.json
+- Verifier: `node bin/praesidium-verify.mjs docs/sample-evidence-bundle.json
   --network testnet` (VERIFIED), tamper one character (INVALID),
   truncate with `--expected-count 3` (INCOMPLETE), wrong
   `--network public` (INVALID). Portal `verify.html` must agree.
