@@ -13,6 +13,12 @@
 # issuer key the report seal is ephemeral and labelled as such.
 # Optional: ./reproduce.sh --full also runs the main JS suite
 # (npm ci && npm run judge:path && npm test) when node/npm exist.
+# Fresh-seed run (any seed string; recorded verbatim in the reports):
+#   RIVF_SEED=<your-own-seed> ./verify.sh        # from repo root
+# Raw results: reports/test-results.json (adversarial per-suite output
+# + blindCases.raw per-check JSON) and reports/rivf-report.json
+# (signed). Publish seed + commit + those files; author-run results
+# are operator-run, never independent validation.
 set -u
 cd "$(dirname "$0")"
 FULL=0
@@ -125,10 +131,20 @@ if full:
 blind = subprocess.run([sys.executable, str(root / "blind/blind_cases.py")],
                        capture_output=True, text=True, timeout=300,
                        env={**os.environ})
-print(blind.stdout.strip().splitlines()[-2] if blind.stdout.strip()
+blind_lines = blind.stdout.strip().splitlines()
+print(blind_lines[-2] if len(blind_lines) >= 2
       else f"blind: FAILED ({(blind.stderr or '').strip().splitlines()[-1] if (blind.stderr or '').strip() else 'no output'})")
+try:
+    blind_raw = json.loads(blind_lines[-1]) if blind_lines else None
+except Exception:
+    blind_raw = None
 blind_result = {"exitCode": blind.returncode,
-                "summary": blind.stdout.strip().splitlines()[-2] if blind.stdout.strip() else ""}
+                "summary": blind_lines[-2] if len(blind_lines) >= 2 else "",
+                # Raw blind result: reviewer's exact seed string,
+                # derived numeric seed, per-check outcomes, and the
+                # unedited stdout -- not just the summary line.
+                "raw": blind_raw,
+                "output": blind.stdout.strip()}
 
 test_results = {
     "adversarial": results,
@@ -137,6 +153,8 @@ test_results = {
     "fullMainSuite": full_result, "blindCases": blind_result,
     "ok": all(r["exitCode"] == 0 for r in results)
           and blind_result["exitCode"] == 0
+          and blind_raw is not None
+          and blind_raw.get("passed") == blind_raw.get("total")
           and (full_result is None or full_result["exitCode"] == 0),
 }
 # Seal with Ed25519: issuer key from env if provided, else an

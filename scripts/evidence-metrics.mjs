@@ -14,7 +14,7 @@
 // Without --anchor the anchor is HEAD's short SHA; the docs-sync
 // commit passes the product anchor explicitly.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +25,32 @@ const anchor = anchorArg >= 0 ? process.argv[anchorArg + 1]
 const validate = readFileSync(join(root, 'scripts/validate.mjs'), 'utf8');
 const m = validate.match(/expect (\d+) pass \/ 0 fail \/ (\d+) skipped/);
 if (!m) { console.error('evidence-metrics: canonical JS count not found in scripts/validate.mjs'); process.exit(1); }
+
+// Adversarial/blind counts are derived, never hand-copied: shipped
+// suite files + the committed operator-run test-results summaries
+// (the docs gate independently rejects a mismatch between them).
+// A hardcoded "10/10 suites, 79 checks" here drifted a full suite
+// behind the package (11 suites / 88 checks) while every gate
+// stayed green (26 Dec 2026 evidence-sync audit).
+const advDir = join(root, 'independent-validation', 'adversarial');
+const shippedSuites = readdirSync(advDir).filter((f) => f.endsWith('.test.py')).length;
+const ivResults = JSON.parse(readFileSync(
+  join(root, 'independent-validation', 'reports', 'test-results.json'), 'utf8'));
+const advChecks = (ivResults.adversarial ?? []).reduce((sum, s) => {
+  const sm = String(s.summary ?? '').match(/(\d+)\/(\d+) PASS/);
+  return sum + (sm ? Number(sm[2]) : 0);
+}, 0);
+if (!shippedSuites || ivResults.adversarialTotal !== shippedSuites
+    || ivResults.adversarialPassed !== shippedSuites || !advChecks) {
+  console.error('evidence-metrics: independent-validation reports do not match shipped adversarial suites; re-run ./verify.sh first');
+  process.exit(1);
+}
+const blindSummary = String(ivResults.blindCases?.summary ?? '');
+const blindMatch = blindSummary.match(/(\d+)\/(\d+) PASS/);
+if (!blindMatch || blindMatch[1] !== blindMatch[2]) {
+  console.error('evidence-metrics: blindCases summary missing/not all-pass in independent-validation reports; re-run ./verify.sh first');
+  process.exit(1);
+}
 
 const metrics = {
   kind: 'stellar-praesidium/evidence-metrics/v1',
@@ -43,8 +69,8 @@ const metrics = {
     },
     simulation: {
       marketFitDemo: '500 marketplace sellers / 5,000 USDC, SIMULATED, npm run demo:market-fit',
-      adversarialSuites: '10/10 suites, 79 checks (independent-validation/)',
-      blindCases: '80/80 per seed',
+      adversarialSuites: `${shippedSuites}/${shippedSuites} suites, ${advChecks} checks (independent-validation/)`,
+      blindCases: `${blindMatch[1]}/${blindMatch[2]} per seed (RIVF_SEED of reviewer's choice)`,
     },
     testnet: {
       operator100: '100/100 settled exactly once, docs/OPERATOR-100-TESTNET-20261225.md',

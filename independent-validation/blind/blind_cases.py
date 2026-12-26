@@ -81,7 +81,13 @@ def main():
                   not formats.verify_fencing_log(stale)["ok"])
     passed = sum(c["pass"] for c in checks)
     print(f"blind-cases seed={seed}: {passed}/{len(checks)} PASS")
-    print(json.dumps({"seed": seed, "passed": passed, "total": len(checks)}))
+    # Raw machine-readable result (last stdout line): the exact seed
+    # string the reviewer chose, the derived numeric seed, and every
+    # per-check outcome, so a published run can be diffed check by
+    # check instead of trusting the summary line.
+    print(json.dumps({"rawSeed": str(raw_seed), "seed": seed,
+                      "passed": passed, "total": len(checks),
+                      "checks": checks}))
     return 0 if passed == len(checks) else 1
 
 if __name__ == "__main__":

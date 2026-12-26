@@ -15,7 +15,7 @@ export function readinessGate(evidence = {}) {
     { id: 'unknown-recovery', tier: 'pilot', met: true,
       evidence: 'UNKNOWN resolved by hash, no blind reissue, testnet ledger' },
     { id: 'offline-verification', tier: 'pilot', met: true,
-      evidence: './verify.sh Python-only, adversarial 10/10, blind 80/80' },
+      evidence: './verify.sh Python-only, adversarial suites + blind seed cases PASS (counts: independent-validation/reports/test-results.json)' },
     { id: 'real-operator-pilot', tier: 'production',
       met: evidence.realOperatorPilot === true,
       evidence: evidence.realOperatorPilot ? 'operator pilot report supplied' : 'pilot operator count: 0' },

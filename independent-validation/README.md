@@ -35,6 +35,29 @@ adversarial `11/11 suites PASS` (88 checks), blind seed cases
 `./reproduce.sh --full` additionally runs the main JS suite
 (`npm ci && npm run judge:path && npm test`) when Node is present.
 
+### Run it with your own seed (exact commands)
+
+```bash
+git clone https://github.com/mohamad824/stellar-praesidium
+cd stellar-praesidium
+git rev-parse HEAD
+RIVF_SEED=<your-own-seed> ./verify.sh
+python3 -m json.tool independent-validation/reports/test-results.json
+python3 -m json.tool independent-validation/reports/rivf-report.json
+```
+
+Any seed string works (words, not just numbers); it is recorded
+verbatim as `blindCases.raw.rawSeed` in `reports/test-results.json`,
+together with the derived numeric `seed`, the per-check outcomes in
+`blindCases.raw.checks`, and the unedited blind stdout in
+`blindCases.output`. The same raw result is inside the signed
+`reports/rivf-report.json`. Expected: `RESULT: PASS`, exit 0,
+adversarial 11/11 suites (88 checks), blind 80/80 for your seed.
+Publish your seed, the exact commit, the SUMMARY block, and the
+reports diff — pass or fail. Until an outside reviewer does that,
+every committed report here is author-run / operator-run, **not**
+independent validation (reviewer 0, pilot 0).
+
 ## Layout
 
 ```
@@ -43,7 +66,7 @@ independent-validation/
 ├── VALIDATION-PROTOCOL.md     how to run, judge and publish a review
 ├── THREAT-MODEL.md            what this package can and cannot prove
 ├── reproduce.sh               one-command reproduction
-├── adversarial/               10 attack suites (88 checks)
+├── adversarial/               11 attack suites (88 checks)
 │   ├── replay-attack.test.py
 │   ├── duplicate-settlement.test.py
 │   ├── stale-leader.test.py
@@ -53,6 +76,7 @@ independent-validation/
 │   ├── invalid-signature.test.py
 │   ├── network-partition.test.py
 │   ├── recovery-acked-write.test.py
+│   ├── signed-receipt-merkle-intent.test.py
 │   └── tampered-evidence.test.py
 ├── blind/                     seed-generated blind cases (80/seed)
 ├── verifier/
