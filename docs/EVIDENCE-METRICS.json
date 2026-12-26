@@ -1,14 +1,14 @@
 {
   "kind": "stellar-praesidium/evidence-metrics/v1",
   "generatedBy": "node scripts/evidence-metrics.mjs",
-  "anchorCommit": "c9d24b0",
+  "anchorCommit": "2b3951e",
   "validation": "operator-run",
   "pilot": 0,
   "independentReviewer": 0,
   "categories": {
     "unitAndIntegration": {
       "jsSuite": {
-        "pass": 584,
+        "pass": 588,
         "fail": 0,
         "skipped": 31,
         "note": "skipped = PostgreSQL suites without a local server; they run in CI"

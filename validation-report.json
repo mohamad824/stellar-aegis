@@ -1,0 +1,93 @@
+{
+  "kind": "stellar-aegis/validation-run",
+  "commit": "2b3951e0de3198ff1797bad7215a0552f34d01fe",
+  "at": "2026-12-26T09:55:10.750Z",
+  "reviewer": "UNSET — set AEGIS_REVIEWER to your name/handle before publishing",
+  "independent": false,
+  "note": "Independent only if run and published by someone other than the author. Publish pass or fail with this file.",
+  "results": [
+    {
+      "label": "Judge path (expect 4/4 PASS: success, duplicate rejected, UNKNOWN investigated, recovery repaired)",
+      "cmd": "npm run judge:path",
+      "ok": true,
+      "tail": [
+        "      validate=WILL_FAIL(DESTINATION_NO_TRUSTLINE) repair-plan=[recipient_adds_trustline(unsigned),sender_reissues_payments(unsigned)] plan-alone=not-proof repair-verified(fresh-evidence) revalidate=GO reissue=REISSUE_PROPOSED settlement=SETTLEMENT_VERIFIED",
+        "      label: LOCAL SIMULATION; real testnet counterpart: TESTNET-EVIDENCE-10 S3 (referenced, not contacted)",
+        "Result: 4/4 PASS in 0.13s — judge path OK.",
+        "Repo: https://github.com/mohamad824/stellar-praesidium · Demo: https://mohamad824.github.io/stellar-praesidium/",
+        "Testnet evidence (real, not contacted by this run): docs/TESTNET-EVIDENCE-10.json (real testnet, hash-chained, Soroban-anchored; referenced, not contacted by this run — see docs/TESTNET-DEPLOYMENT.md)",
+        "Honest limits: pilot 0, no independent reviewer, traction 0, not production-ready; this proves the controls compose and fail closed, not market adoption."
+      ]
+    },
+    {
+      "label": "JS suite (expect 588 pass / 0 fail / 31 skipped without AEGIS_PG_URL; PostgreSQL suites run in CI)",
+      "cmd": "npm test",
+      "ok": true,
+      "tail": [
+        "ℹ pass 588",
+        "ℹ fail 0",
+        "ℹ cancelled 0",
+        "ℹ skipped 31",
+        "ℹ todo 0",
+        "ℹ duration_ms 139124.043175"
+      ],
+      "actual": {
+        "pass": 588,
+        "fail": 0,
+        "skipped": 31
+      },
+      "expected": {
+        "pass": 588,
+        "fail": 0,
+        "skipped": 31
+      }
+    },
+    {
+      "label": "Rust kernel (expect 62 pass / 0 fail)",
+      "cmd": "cargo test --manifest-path rust/Cargo.toml",
+      "ok": true,
+      "tail": [
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "",
+        "",
+        "running 0 tests",
+        "",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ],
+      "actual": {
+        "pass": 62,
+        "fail": 0
+      },
+      "expected": {
+        "pass": 62,
+        "fail": 0
+      }
+    },
+    {
+      "label": "Evidence verifier on sample bundle (externally pinned head/count; unanchored run is UNANCHORED by design)",
+      "cmd": "node bin/aegis-verify.mjs docs/TESTNET-EVIDENCE-10.json --expected-head 39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467 --expected-count 10",
+      "ok": true,
+      "tail": [
+        "    \"complete\": true",
+        "  },",
+        "  \"errors\": [],",
+        "  \"warnings\": [],",
+        "  \"declaredHeadHash\": \"39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467\"",
+        "}"
+      ]
+    },
+    {
+      "label": "Demo (simulated, nothing signed/submitted)",
+      "cmd": "node bin/aegis.mjs demo",
+      "ok": true,
+      "tail": [
+        "[4] failure: diagnosed op_no_trust (paymentNoTrust) from result XDR",
+        "[5] recovery: unsigned recovery plan: recipient_adds_trustline → sender_reissues_payments",
+        "[6] human_auth: unauthorized proposal rejected (true); authorized → REPAIR_PROPOSED → REPAIR_EXECUTED_BY_OPERATOR → REISSUE_ELIGIBLE → REISSUE_PROPOSED; signing remains with the human signer outside Aegis",
+        "[7] evidence: reconciliation=missing (unknown, not settled); receipt sealed status=UNKNOWN, recoveryOutcome=planned_not_proven",
+        "[8] independent_verifier: receipt integrity ok=true; tampered copy rejected=true; replay rejected=true; settlement proven=false (correctly not claimed)",
+        "Done. Final recovery state REISSUE_PROPOSED; settled=false (nothing was signed or submitted)."
+      ]
+    }
+  ]
+}

@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: c9d24b0
+commit: 2b3951e
 timestamp: 2026-12-26T08:40:00Z
 reproduction: npm run judge:path && npm run docs:check
-result: synchronized to anchor c9d24b0; JS 584 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 2b3951e; JS 588 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -51,7 +51,7 @@ validation: operator-run
   file links (data-URI favicon and a JS template href excluded).
 - `npm run judge:path`: 4/4 PASS.
 - Docs gate and full test suite: see canonical count in README
-  (JS 584 pass / 0 fail / 31 skipped at the anchor this report was
+  (JS 588 pass / 0 fail / 31 skipped at the anchor this report was
   written against; PostgreSQL suites run in CI).
 
 ## Remaining limitations
