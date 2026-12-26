@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: d86ba52
+commit: 896bdcb
 timestamp: 2026-12-26T01:13:58Z
 reproduction: Gmail sent-mail and delivery-status records checked 26 Dec 2026 08:12 WIB; public contact pages cited below
 result: Payd, Fiatsend and Beans outreach accepted by Gmail with no replies as of 26 Dec 2026 08:12 WIB; Flyn email still NOT delivered (Gmail temporary-delay, retrying); 26 Dec 2026 three new personalised outreach emails accepted by Gmail to Digitpay business@digitpay.finance, Anclap info@anclap.com and CodeLn Pay info@codeln.com; no replies yet; pilot operator count remains 0

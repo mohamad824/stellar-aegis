@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: d86ba52
+commit: 896bdcb
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor d86ba52; JS 519 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
+result: synchronized to anchor 896bdcb; JS 519 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -15,7 +15,7 @@ GateCheck + SettleBack = Stellar Praesidium. Praesidium Validate (GateCheck
 engine) → Praesidium Execute (unsigned handoff) → Praesidium Recover
 (SettleBack engine) → Praesidium Verify (cryptographic evidence).
 
-Status, stated plainly (synchronized 26 Dec 2026 to `d86ba52`):
+Status, stated plainly (synchronized 26 Dec 2026 to `896bdcb`):
 **no security audit, no independent reviewer, no
 independent validation, customer pilot 0, traction 0, not
 production-ready.**
