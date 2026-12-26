@@ -5,7 +5,7 @@ status: current
 commit: 7666097
 timestamp: 2026-12-25T12:27:00Z
 reproduction: node --test test/sdp-negative.test.mjs test/sdp-live-smoke.test.mjs test/ecosystem.test.mjs
-result: SDP 7.2.0 operator-run testnet ledger 6434451 re-verified on Horizon 25 Dec 2026; 8/8 negative tests fail closed; JS 517 pass
+result: SDP 7.2.0 operator-run testnet ledger 6434451 re-verified on Horizon 25 Dec 2026; 8/8 negative tests fail closed; JS 519 pass
 validation: operator-run
 -->
 
