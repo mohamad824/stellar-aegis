@@ -107,22 +107,23 @@ footer{margin-top:40px;color:var(--mut);font-size:13.5px;line-height:1.7;border-
 <p class="tag">Prevent duplicate payouts, investigate uncertain transactions, and verify settlement on Stellar.</p>
 <p class="lede"><strong>Prevent duplicate Stellar payouts. Recover uncertain outcomes. Verify what actually settled.</strong></p>
 <p class="lede">A marketplace pays hundreds of sellers. One network timeout creates uncertainty: was the seller paid or not? Payment assurance infrastructure for marketplace payout operators. It prevents duplicate payouts, safely recovers uncertain payment outcomes, and provides verifiable settlement evidence on Stellar.</p>
-<p><button onclick="location.href='dashboard.html'">Try the Demo</button><button class="alt" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">How It Works</button><button class="alt" onclick="location.href='start.html'">Start Here — Plain-Language Guide</button><button class="alt" onclick="location.href='live.html'">Live Testnet Demo</button><button class="alt" onclick="location.href='compare.html'">See the Difference vs SDP/Horizon</button></p>
+<p><button onclick="location.href='dashboard.html'">Try Interactive Demo</button><button class="alt" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">How It Works</button></p>
 <p class="flow-note" id="how"><b>PROTECT → RECOVER → VERIFY</b> — check and stop duplicates before signing, investigate uncertain outcomes without blind retries, and prove settlement with ledger-backed evidence. Simulation, testnet evidence, and production evidence are always labeled separately; production pilot evidence does not exist yet (pilot 0).</p>
 <div class="grid" aria-label="Three primary benefits">
-<div class="card"><span class="k">Benefit 1</span><h2>Prevent duplicate payout attempts</h2><p>Idempotency-bound reservations stop the same payout going twice.</p></div>
-<div class="card"><span class="k">Benefit 2</span><h2>Recover uncertain outcomes</h2><p>UNKNOWN is investigated by transaction hash — never blindly resubmitted.</p></div>
-<div class="card"><span class="k">Benefit 3</span><h2>Verify settlement</h2><p>Ledger-backed receipts verify offline, without trusting our backend.</p></div>
+<div class="card"><span class="k">PROTECT</span><h2>Stop duplicate payouts</h2><p>The same payout presented again is blocked before signing.</p></div>
+<div class="card"><span class="k">RECOVER</span><h2>Resolve uncertain payments without blind retries</h2><p>UNKNOWN is investigated by transaction hash — never blindly resubmitted.</p></div>
+<div class="card"><span class="k">VERIFY</span><h2>Prove settlement using Stellar ledger evidence</h2><p>Ledger-backed receipts verify offline, without trusting our backend.</p></div>
 </div>
 <div class="chips">
 <span class="chip"><span class="dot">●</span> Version <b>0.2.0</b></span>
-<span class="chip">JS suite: <b>602 pass / 0 fail / 31 skipped</b> (PostgreSQL suites run in CI)</span>
+<span class="chip">JS suite: <b>605 pass / 0 fail / 31 skipped</b> (PostgreSQL suites run in CI)</span>
 <span class="chip">Pilot <b>0</b> · independent reviewer <b>0</b> · not production-ready</span>
 <span class="chip">Judge path <b>4/4</b> · judge demo <b>9 scenarios</b></span>
 <span class="chip"><a href="https://github.com/mohamad824/stellar-praesidium">GitHub repo</a></span>
 </div>
 </div></header>
 
+<p class="flow-note">More ways in, when you want them: <a href="start.html">plain-language guide</a> · <a href="live.html">live testnet demo</a> · <a href="compare.html">difference vs SDP/Horizon</a> · <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/TECHNICAL-REFERENCE.md">technical reference</a>.</p>
 <h2>The problem</h2>
 <div class="grid" aria-label="Three payout problems">
 <div class="card"><span class="k">Problem 1</span><h3>Duplicate payouts</h3><p>The same seller gets paid twice because a retry looked safe.</p></div>

@@ -27,8 +27,13 @@ test('ux onboarding: plain-language start page with three paths and checklist', 
 test('ux onboarding: start page is the first door from landing page and README', () => {
   const heroStart = index.indexOf('<header class="hero">');
   const hero = index.slice(heroStart, index.indexOf('</header>', heroStart));
-  assert.ok(hero.indexOf('start.html') !== -1 && hero.indexOf('start.html') < hero.indexOf('live.html'),
-    'plain-language guide must be linked before the live demo in the hero');
+  // Final remediation: hero carries exactly two primary CTAs; the
+  // plain-language guide moved to "More ways in" below the hero, still
+  // linked before the live demo there.
+  assert.ok(!hero.includes('start.html') && hero.includes('Try Interactive Demo'),
+    'hero must keep only the two primary CTAs');
+  assert.ok(index.indexOf('start.html') !== -1 && index.indexOf('start.html') < index.indexOf('live.html'),
+    'plain-language guide must be linked before the live demo');
   assert.ok(readme.slice(0, 1200).includes('start.html'),
     'README first screen must link the plain-language guide');
 });

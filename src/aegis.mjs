@@ -7,8 +7,11 @@
 //     holds no keys; it does not execute payments itself.
 //   Aegis Recover — SettleBack engine (diagnosis + recovery + reconciliation)
 //   Aegis Verify — cryptographic evidence receipt
-// Rust decision kernel (rust/, aegis-kernel) is the main engine; this JS
-// layer is the Horizon/XDR transport.
+// Execution truth: this JS layer runs the production engines and the
+// Horizon/XDR transport; it does NOT invoke the Rust kernel at runtime.
+// The Rust kernel (rust/, aegis-kernel) is the authoritative decision
+// specification/reference implementation, bound to this JS by parity +
+// differential tests (identical inputs, identical decisions).
 import { gatecheckOne, HorizonProvider } from 'stellar-gatecheck';
 import { buildRepairPlan } from 'stellar-gatecheck/repair';
 import { diagnoseTx } from './engines/root-cause.mjs';
