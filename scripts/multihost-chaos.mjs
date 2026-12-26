@@ -522,18 +522,32 @@ max_connections = 50
     startServer(sData, sPort, 'promoted-primary.log'); standbyUp = true;
     startServer(fbData, fbPort, 'failback-standby.log');
     failbackUp = true;
-    const fbStreaming = await waitFor('failback standby streaming',
+    // synchronous_standby_names='*' was ALTER SYSTEM'd on the
+    // ORIGINAL primary after the standby copy was taken, so the
+    // promoted primary does not inherit it: without re-setting it
+    // here the failback standby stays async and the "sync" reserve
+    // below is not synchronous at all (CI run 51876363581 caught
+    // this as S8 FAIL 47/48, sync=async). Set it now that the
+    // failback standby is streaming, then wait for sync_state.
+    await waitFor('failback standby streaming', async () => {
+      const rows = await sql(sPort,
+        'SELECT state FROM pg_stat_replication');
+      return rows.length === 1 && rows[0].state === 'streaming';
+    });
+    await sql(sPort, `ALTER SYSTEM SET synchronous_standby_names = '*'`);
+    await sql(sPort, 'SELECT pg_reload_conf()');
+    const fbStreaming = await waitFor('failback standby sync streaming',
       async () => {
         const rows = await sql(sPort,
           'SELECT state, sync_state FROM pg_stat_replication');
-        return rows.length === 1 && rows[0].state === 'streaming'
-          ? rows[0] : null;
+        return rows.length === 1 && rows[0].state === 'streaming' &&
+          rows[0].sync_state === 'sync' ? rows[0] : null;
       });
     check('S8 failback standby streaming from promoted primary',
       fbStreaming.state === 'streaming',
       `state=${fbStreaming.state} sync=${fbStreaming.sync_state}`);
-    // synchronous_standby_names='*' was inherited via ALTER SYSTEM;
-    // a sync reserve must ack only after the failback standby applies.
+    // Now genuinely synchronous: a sync reserve must ack only
+    // after the failback standby applies it.
     r = await appReserve(appProxyS.port, 'mh-failback-1');
     check('S8 sync reserve acked with failback standby attached',
       r.reserved, JSON.stringify(r));
