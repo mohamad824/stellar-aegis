@@ -5,7 +5,7 @@ status: current
 commit: 7666097
 timestamp: 2026-12-25T12:27:00Z
 reproduction: npm run pilot -- --help; node scripts/readiness-gate.mjs
-result: pilot NOT COMPLETED: external operator count 0; package self-serve ready; JS 519 pass
+result: pilot NOT COMPLETED: external operator count 0; package self-serve ready; JS 525 pass
 validation: operator-run
 -->
 

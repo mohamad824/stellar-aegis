@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: f3a6662
+commit: 66da62b
 timestamp: 2026-12-26
 reproduction: npm run judge:ready9
-result: concurrency ladder 1/8/32/100/200 exactly one winner; backup/restore + simulated disk-full fail-closed + crash-restart PASS; benchmark p50/p95/p99 + CPU/RSS in JUDGE-READY-9-RESULTS.json; JS 519 pass / 0 fail / 19 skipped
+result: concurrency ladder 1/8/32/100/200 exactly one winner; backup/restore + simulated disk-full fail-closed + crash-restart PASS; benchmark p50/p95/p99 + CPU/RSS in JUDGE-READY-9-RESULTS.json; JS 525 pass / 0 fail / 19 skipped
 validation: operator-run
 -->
 

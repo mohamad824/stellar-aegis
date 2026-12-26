@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: f3a6662
-timestamp: 2026-12-26T01:13:58Z
-reproduction: Gmail sent-mail and delivery-status records checked 26 Dec 2026 08:12 WIB; public contact pages cited below
-result: Payd, Fiatsend and Beans outreach accepted by Gmail with no replies as of 26 Dec 2026 08:12 WIB; Flyn email still NOT delivered (Gmail temporary-delay, retrying); 26 Dec 2026 three new personalised outreach emails accepted by Gmail to Digitpay business@digitpay.finance, Anclap info@anclap.com and CodeLn Pay info@codeln.com; no replies yet; pilot operator count remains 0
+commit: 66da62b
+timestamp: 2026-12-26T03:05:00Z
+reproduction: Gmail sent-mail and delivery-status records checked 26 Dec 2026 10:05 WIB; public contact pages cited below
+result: checked 26 Dec 2026 10:05 WIB — zero replies and zero bounces from Payd, Fiatsend, Beans, Digitpay, Anclap and CodeLn Pay; Flyn email still NOT delivered (Gmail temporary-delay notice 25 Dec 21:58 WIB, retrying 67 hours); one additional personalised outreach sent 26 Dec 2026 to PeerPesa support@peerpesa.co (public support address on peerpesa.co); pilot operator count remains 0, independent reviewer count remains 0
 validation: operator-run
 -->
 
@@ -74,6 +74,21 @@ re-check at 08:14 WIB the same morning showed the three sent
 messages and no bounce or delivery-delay notice for any of them
 yet (that does not prove delivery). Pilot operator count remains
 **0** until an operator actually replies and runs the pilot.
+
+Third check + one additional outreach, 26 Dec 2026 10:05 WIB: Gmail
+was re-checked for every outreach domain (Flyn, Payd, Fiatsend,
+Beans, Digitpay, Anclap, CodeLn Pay) plus mailer-daemon notices —
+zero replies, zero bounces; the only delivery notice remains the
+Flyn temporary-delay (25 Dec 21:58 WIB, Gmail retrying for 67
+hours), so Flyn is still not counted as contacted. One additional
+real Stellar payout operator was then contacted with the same
+honest ask: PeerPesa `support@peerpesa.co` — stablecoin payouts to
+African mobile money and banks with Stellar among its rails;
+support address published on its own site
+https://www.peerpesa.co/contact . Gmail accepted the send; that is
+not proof of delivery or reading. Pilot operator count remains
+**0** and independent reviewer count remains **0**; no feedback is
+claimed from anyone.
 
 ## Verified public targets (Stellar payout operators)
 

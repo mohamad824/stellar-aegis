@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: f3a6662
+commit: 66da62b
 timestamp: 2026-12-26
 reproduction: npm run demo:core && npm run judge:path
-result: one-map architecture navigation at anchor f3a6662; JS 519 pass / 0 fail / 19 skipped operator-run; pilot 0, no independent reviewer
+result: one-map architecture navigation at anchor 66da62b; JS 525 pass / 0 fail / 19 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
