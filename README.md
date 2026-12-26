@@ -11,9 +11,7 @@ result: synchronized to anchor f619322; JS 579 pass / 0 fail / 31 skipped operat
 validation: operator-run
 -->
 
-Stellar Praesidium helps payout operators prevent duplicate payments,
-investigate uncertain transactions, and verify that payments have
-actually settled.
+Stellar Praesidium is payment assurance infrastructure for marketplace payout operators. It prevents duplicate payments, safely recovers uncertain transactions, and verifies Stellar settlements.
 
 **Try it:** [Live demo](https://mohamad824.github.io/stellar-praesidium/) ·
 [Plain-language guide](https://mohamad824.github.io/stellar-praesidium/start.html) ·
@@ -54,10 +52,15 @@ signers. It replaces none of them, holds no keys, and never signs or submits.
 
 ## How it works
 
-1. **VALIDATE** — check the recipient and payment before anything is signed.
-2. **PROTECT** — reserve the payout once, so a repeat attempt is blocked.
-3. **RECOVER** — if the outcome is uncertain, investigate it; do not resend.
-4. **VERIFY** — prove the final outcome with Stellar ledger evidence.
+One product, three pillars:
+
+1. **PROTECT — prevent duplicate payments.** Check the recipient and
+   payment, then reserve the payout once so a repeat attempt is blocked
+   before signing.
+2. **RECOVER — resolve uncertain payments.** If the outcome is unclear,
+   investigate it from Stellar records; never resend blindly.
+3. **VERIFY — prove settlement.** Prove the final outcome with Stellar
+   ledger evidence anyone can check.
 
 ![Praesidium dashboard with labelled simulation data](docs/ux/after-dashboard-1280.png)
 

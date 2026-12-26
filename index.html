@@ -98,9 +98,9 @@ footer{margin-top:40px;color:var(--mut);font-size:13.5px;line-height:1.7;border-
 <div>
 <h1>Never Lose Track of a <span class="grad">Stellar Payout.</span></h1>
 <p class="tag">Prevent duplicate payouts, investigate uncertain transactions, and verify settlement on Stellar.</p>
-<p class="lede">For marketplace payout operators paying many sellers: know whether each payout was blocked, is uncertain, or truly settled — without ever resending blindly.</p>
+<p class="lede">Stellar Praesidium is payment assurance infrastructure for marketplace payout operators. It prevents duplicate payments, safely recovers uncertain transactions, and verifies Stellar settlements.</p>
 <p><button onclick="location.href='dashboard.html'">Try the Demo</button><button class="alt" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">How It Works</button><button class="alt" onclick="location.href='start.html'">Start Here — Plain-Language Guide</button><button class="alt" onclick="location.href='live.html'">Live Testnet Demo</button><button class="alt" onclick="location.href='compare.html'">See the Difference vs SDP/Horizon</button></p>
-<p class="flow-note" id="how"><b>VALIDATE → PROTECT → RECOVER → VERIFY</b> — check before signing, stop duplicates, investigate uncertain outcomes without blind retries, and prove settlement with ledger-backed evidence. Simulation, testnet evidence, and production evidence are always labeled separately; production pilot evidence does not exist yet (pilot 0).</p>
+<p class="flow-note" id="how"><b>PROTECT → RECOVER → VERIFY</b> — check and stop duplicates before signing, investigate uncertain outcomes without blind retries, and prove settlement with ledger-backed evidence. Simulation, testnet evidence, and production evidence are always labeled separately; production pilot evidence does not exist yet (pilot 0).</p>
 <div class="grid" aria-label="Three primary benefits">
 <div class="card"><span class="k">Benefit 1</span><h2>Prevent duplicate payout attempts</h2><p>Idempotency-bound reservations stop the same payout going twice.</p></div>
 <div class="card"><span class="k">Benefit 2</span><h2>Recover uncertain outcomes</h2><p>UNKNOWN is investigated by transaction hash — never blindly resubmitted.</p></div>
@@ -133,7 +133,7 @@ and the live demo. Prevented, attempted, failed, and confirmed are never mixed.<
 <div class="card"><span class="k">Outcome</span><h3>492 confirmed · 2 failed · 1 UNKNOWN</h3><p>One UNKNOWN recovered by hash; one still awaits ledger proof. No blind retry.</p></div>
 <div class="card"><span class="k">Reconciliation</span><h3>500 accounted for</h3><p>492 + 2 + 1 = 495 attempted; 5 prevented; 500 total. Exposure (simulated): 4,920 USDC confirmed, 50 prevented, 10 duplicate rejected, 10 UNKNOWN unproven, 20 failed — accounting, not claimed savings. Recovery: UNKNOWN investigated by hash, never blind-retried; batch receipt re-hashes offline (integrity only).</p></div>
 </div>
-<p class="flow-note">Workflow: <b>VALIDATE → PROTECT → RECOVER → VERIFY</b>.
+<p class="flow-note">Workflow: <b>PROTECT → RECOVER → VERIFY</b> (validation is the first step inside Protect).
 Developer quickstart (10 minutes): <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/DEVELOPER-QUICKSTART.md">docs/DEVELOPER-QUICKSTART.md</a> ·
 Market-fit report: <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/FINAL-MARKET-FIT-REPORT.md">docs/FINAL-MARKET-FIT-REPORT.md</a></p>
 

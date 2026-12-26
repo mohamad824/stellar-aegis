@@ -11,9 +11,7 @@ validation: operator-run
 
 ## What is Stellar Praesidium? (15 seconds)
 
-**Never Lose Track of a Stellar Payout.** Praesidium helps payout
-operators prevent duplicate payments, investigate uncertain
-transactions, and verify that payments have actually settled. It is
+**Never Lose Track of a Stellar Payout.** Stellar Praesidium is payment assurance infrastructure for marketplace payout operators. It prevents duplicate payments, safely recovers uncertain transactions, and verifies Stellar settlements. It is
 non-custodial: it holds no keys and never signs or submits.
 
 ## What problem does it solve? (15 seconds)
@@ -25,10 +23,9 @@ payment can pay twice; waiting strands the seller.
 
 ## How does it work? (15 seconds)
 
-1. **VALIDATE** — check the recipient and payment before signing.
-2. **PROTECT** — reserve the payout once; a repeat attempt is blocked.
-3. **RECOVER** — investigate an uncertain outcome; never resend blindly.
-4. **VERIFY** — prove the outcome with Stellar ledger evidence.
+1. **PROTECT** — check the payment and reserve it once; a repeat is blocked.
+2. **RECOVER** — investigate an uncertain outcome; never resend blindly.
+3. **VERIFY** — prove the outcome with Stellar ledger evidence.
 
 ## What makes it different? (15 seconds)
 

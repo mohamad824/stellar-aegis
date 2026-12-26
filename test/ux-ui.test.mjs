@@ -43,8 +43,9 @@ test('ux-ui: dashboard IA, status system, honest environment labels', () => {
   for (const nav of ['Overview', 'Payments', 'Recovery', 'Settlement Evidence',
     'Integrations', 'Security', 'Documentation', 'Settings'])
     assert.ok(dashboard.includes(`>${nav}<`), `nav missing ${nav}`);
-  for (const stage of ['VALIDATE', 'PROTECT', 'RECOVER', 'VERIFY'])
-    assert.ok(dashboard.includes(stage), `stage missing ${stage}`);
+  // Three pillars (26 Dec 2026 simplification): validation lives inside Protect.
+  for (const stage of ['Protect Payments', 'Recover Payments', 'Verify Settlement'])
+    assert.ok(dashboard.includes(stage), `pillar missing ${stage}`);
   for (const label of ['SIMULATION — DEMO DATA', 'REAL TESTNET', 'never holds keys',
     'Never blindly resend', 'Pilot 0', 'Unavailable in static demo'])
     assert.ok(dashboard.includes(label), `dashboard missing honest label: ${label}`);

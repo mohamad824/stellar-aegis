@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Praesidium payment operations dashboard — validate, protect, recover, verify Stellar payouts. Demo data is labelled simulation.">
+<meta name="description" content="Praesidium payment operations dashboard — protect, recover, and verify Stellar payouts. Demo data is labelled simulation.">
 <title>Dashboard — Stellar Praesidium</title>
 <link rel="stylesheet" href="assets/praesidium.css">
 </head><body>
@@ -32,17 +32,17 @@ signs, and never submits</b> — you approve every payment in your own wallet.</
 <section aria-labelledby="ov"><h2 id="ov">Overview</h2>
 <div class="grid kpis" id="kpis" aria-live="polite"></div>
 <p class="hint">Counts are computed from the labelled demo dataset below — not production metrics. Pilot 0, independent reviewer 0.</p>
+<p class="hint">Simple statuses: <b>PROTECTED</b> (ready, duplicate-blocked) · <b>PROCESSING</b> · <b>NEEDS REVIEW</b> (attention or UNKNOWN) · <b>RECOVERED</b> · <b>VERIFIED</b> (settled with evidence) · <b>FAILED</b> (blocked/failed, reason shown). Internal safety states are unchanged; these are display labels only.</p>
 </section>
 
 <section aria-labelledby="wf"><h2 id="wf">How every payment flows</h2>
 <div class="stages" id="stages">
-<div class="stage active" data-stage="validate"><div class="n">1</div><h3>VALIDATE</h3><p>Check whether a payment is safe to proceed — recipient can receive it, amount and asset are exact.</p></div>
-<div class="stage" data-stage="protect"><div class="n">2</div><h3>PROTECT</h3><p>Prevent duplicate or unauthorized execution. A reused reference is blocked before signing.</p></div>
-<div class="stage" data-stage="recover"><div class="n">3</div><h3>RECOVER</h3><p>Investigate uncertain outcomes from ledger evidence. Never blindly resend an UNKNOWN payment.</p></div>
-<div class="stage" data-stage="verify"><div class="n">4</div><h3>VERIFY</h3><p>Prove settlement with verifiable Stellar ledger evidence and a signed receipt anyone can check.</p></div>
+<div class="stage active" data-stage="protect"><div class="n">1</div><h3>Protect Payments</h3><p>Check the payment is safe, then reserve it once — a duplicate is blocked before signing, with the reason shown.</p></div>
+<div class="stage" data-stage="recover"><div class="n">2</div><h3>Recover Payments</h3><p>Investigate uncertain outcomes from ledger evidence. Never blindly resend an UNKNOWN payment.</p></div>
+<div class="stage" data-stage="verify"><div class="n">3</div><h3>Verify Settlement</h3><p>Prove settlement with verifiable Stellar ledger evidence and a signed receipt anyone can check.</p></div>
 </div></section>
 
-<section aria-labelledby="pay"><h2 id="pay">Try a payment safely <span class="env">SIMULATION</span></h2>
+<section aria-labelledby="pay"><h2 id="pay">Protect Payments — try a payment safely <span class="env">SIMULATION</span></h2>
 <form id="pay-form" novalidate>
 <label class="f" for="recipient">Recipient Stellar address</label>
 <input type="text" id="recipient" name="recipient" autocomplete="off" spellcheck="false"
@@ -75,7 +75,7 @@ labelled; the address checksum check inside it is real.</p>
 <div id="scenario-result" aria-live="polite"></div>
 </section>
 
-<section aria-labelledby="payments-h" id="payments"><h2 id="payments-h">Recent payment activity <span class="env">SIMULATION</span></h2>
+<section aria-labelledby="payments-h" id="payments"><h2 id="payments-h">Verify Settlement — recent payment activity <span class="env">SIMULATION</span></h2>
 <div class="toolbar">
 <input type="text" id="q" placeholder="Search reference or recipient…" aria-label="Search payments">
 <select id="status-filter" aria-label="Filter by status">
@@ -95,7 +95,7 @@ labelled; the address checksum check inside it is real.</p>
 <div class="empty" id="empty" hidden>No payments match. Clear the search or filter to see the demo activity again.</div>
 </section>
 
-<section aria-labelledby="recovery-h" id="recovery"><h2 id="recovery-h">Recovery: when the outcome is UNKNOWN</h2>
+<section aria-labelledby="recovery-h" id="recovery"><h2 id="recovery-h">Recover Payments — when the outcome is UNKNOWN</h2>
 <div class="card">
 <p><span class="status unknown">Unknown outcome</span></p>
 <p><b>What happened?</b> The payment was submitted but the result never came back clearly.
