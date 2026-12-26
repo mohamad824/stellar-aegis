@@ -376,7 +376,7 @@ maybe('security registries: multi-process exactly-one-winner + receipt + key CAS
     idempotencyKey: `${tag}-idem`, preflightVerdict: 'GO',
     finalGateResult: 'READY FOR HUMAN SIGNING', status: 'VERIFIED',
     transactionHash: hashOf(tag + 'receipt-tx'), operationIndex: 0,
-    ledger: 424243, ledgerVerificationResult: 'VERIFIED',
+    ledger: 424243, ledgerVerificationResult: 'proven',
     recoveryActions: [], reconciliationResult: 'SETTLED',
     issuedAtMs: now, evidenceFetchedAtMs: now, evidenceFreshnessMs: 60000 });
   assert.equal((await reg.registerReceipt(receipt)).ok, true);
