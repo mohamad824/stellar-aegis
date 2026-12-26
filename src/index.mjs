@@ -96,3 +96,6 @@ export { SELF_SERVICE_PILOT_NETWORKS, SELF_SERVICE_HORIZON_BASES, SELF_SERVICE_P
 // Generic external payment-system adapter (SDP/operator backend keeps
 // disbursement + signing; Praesidium assures recovery/reconcile).
 export { EXTERNAL_SUCCESS_STATUSES, EXTERNAL_FAILURE_STATUSES, classifyExternalStatus, mapExternalPaymentRecord, mapExternalPaymentRecords } from './external-payment-adapter.mjs';
+
+export { DEPLOYMENT_MODES, resolveDeploymentMode, permissiveWarnings }
+  from './deployment-mode.mjs';

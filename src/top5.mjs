@@ -6,6 +6,8 @@
 import * as S from '@stellar/stellar-sdk';
 import { createHash, randomUUID } from 'node:crypto';
 import { canonicalJson } from './chain.mjs';
+import { resolveDeploymentMode, permissiveWarnings, emitWarnings }
+  from './deployment-mode.mjs';
 import { issueSignedCertificate, verifySignedCertificate,
   verifyApproval, verifySignedPolicy, policyDigestOf }
   from './operator-auth.mjs';
@@ -112,7 +114,9 @@ export function evaluateFirewall(policy, inspection,
     signedPolicy = null, trustedPolicySigners = null,
     trustedApprovers = null, approvalReplayRegistry = null,
     deploymentMode = null, requireSignedPolicy = false,
-    requirePersistentApprovalReplayRegistry = false } = {}) {
+    requirePersistentApprovalReplayRegistry = false,
+    requireExplicitDeploymentMode = false, onWarning = null,
+    env = undefined } = {}) {
   // Deployment mode (P1, 26 Dec 2026): 'multi-operator' is the
   // hardened configuration — a signed policy is mandatory (a plain
   // policy object is never accepted) and, when the policy requires
@@ -120,20 +124,26 @@ export function evaluateFirewall(policy, inspection,
   // (an in-memory registry forgets consumed nonces on restart, so
   // approvals could be replayed after a crash). Each requirement can
   // also be switched on individually. Unknown modes fail closed.
-  if (deploymentMode != null && deploymentMode !== 'multi-operator')
-    return { decision: 'DENY', reasons: ['UNKNOWN_DEPLOYMENT_MODE'] };
-  const multiOperator = deploymentMode === 'multi-operator';
+  const resolvedMode = resolveDeploymentMode(
+    { deploymentMode, requireExplicitDeploymentMode, env });
+  if (!resolvedMode.ok)
+    return { decision: 'DENY', reasons: [resolvedMode.reason],
+      warnings: [] };
+  const multiOperator = resolvedMode.multiOperator;
+  const warnings = emitWarnings(permissiveWarnings(
+    { mode: resolvedMode.mode, source: resolvedMode.source, signedPolicy }),
+    onWarning);
   if ((multiOperator || requireSignedPolicy) && !signedPolicy)
-    return { decision: 'DENY', reasons: ['SIGNED_POLICY_REQUIRED'] };
+    return { decision: 'DENY', reasons: ['SIGNED_POLICY_REQUIRED'], warnings };
   if (signedPolicy) {
     const v = verifySignedPolicy(signedPolicy,
       { trustedPolicySigners, nowMs });
     if (!v.ok) return { decision: v.reason === 'SIGNED_POLICY_EXPIRED'
-      ? 'REAPPROVAL_REQUIRED' : 'DENY', reasons: [v.reason] };
+      ? 'REAPPROVAL_REQUIRED' : 'DENY', reasons: [v.reason], warnings };
     policy = v.policy;
   }
   if (!policy || typeof policy !== 'object')
-    return { decision: 'DENY', reasons: ['MISSING_POLICY'] };
+    return { decision: 'DENY', reasons: ['MISSING_POLICY'], warnings };
   const reasons = [];
   let consumedApprovals = [];
   const pays = inspection.info.operations.filter(o => o.destination);
@@ -146,20 +156,20 @@ export function evaluateFirewall(policy, inspection,
     const { count, windowMs } = policy.velocityLimit;
     if (recentPayments.filter(t => nowMs - t < windowMs).length >= count) reasons.push('VELOCITY_LIMIT');
   }
-  if (policy.validUntilMs && nowMs > policy.validUntilMs) return { decision: 'REAPPROVAL_REQUIRED', reasons: ['POLICY_EXPIRED'] };
+  if (policy.validUntilMs && nowMs > policy.validUntilMs) return { decision: 'REAPPROVAL_REQUIRED', reasons: ['POLICY_EXPIRED'], warnings };
   // Hard violations deny outright; approvals never mask them and a
   // missing approval never softens a DENY into REAPPROVAL_REQUIRED.
-  if (reasons.length) return { decision: policy.holdOnViolation ? 'HOLD' : 'DENY', reasons };
+  if (reasons.length) return { decision: policy.holdOnViolation ? 'HOLD' : 'DENY', reasons, warnings };
   if (policy.requiredApprovals) {
     if ((multiOperator || requirePersistentApprovalReplayRegistry)
         && !(approvalReplayRegistry?.persistent === true
           && typeof approvalReplayRegistry.has === 'function'
           && typeof approvalReplayRegistry.record === 'function'))
       return { decision: 'REAPPROVAL_REQUIRED',
-        reasons: ['PERSISTENT_APPROVAL_REPLAY_REGISTRY_REQUIRED'] };
+        reasons: ['PERSISTENT_APPROVAL_REPLAY_REGISTRY_REQUIRED'], warnings };
     if (!trustedApprovers || !Object.keys(trustedApprovers).length)
       return { decision: 'REAPPROVAL_REQUIRED',
-        reasons: ['TRUSTED_APPROVERS_NOT_CONFIGURED'] };
+        reasons: ['TRUSTED_APPROVERS_NOT_CONFIGURED'], warnings };
     const digest = policyDigestOf(policy);
     const validApprovers = new Set();
     const approvalReasons = [];
@@ -179,7 +189,7 @@ export function evaluateFirewall(policy, inspection,
     if (validApprovers.size < policy.requiredApprovals)
       return { decision: 'REAPPROVAL_REQUIRED',
         reasons: [`APPROVALS_${validApprovers.size}_OF_${policy.requiredApprovals}`,
-          ...approvalReasons] };
+          ...approvalReasons], warnings };
     consumedApprovals = consumed;
   }
   // Only burn nonces once the approval quorum is actually relied
@@ -189,8 +199,9 @@ export function evaluateFirewall(policy, inspection,
     for (const approval of consumedApprovals)
       if (!approvalReplayRegistry.record(approval))
         return { decision: 'REAPPROVAL_REQUIRED',
-          reasons: ['APPROVAL_REPLAYED'] };
-  return { decision: 'ALLOW', reasons: ['POLICY_OK'] };
+          reasons: ['APPROVAL_REPLAYED'], warnings };
+  return { decision: 'ALLOW', reasons: ['POLICY_OK'], warnings,
+    deploymentMode: resolvedMode.mode };
 }
 
 /** Deterministic threat detection with risk score + explanation. */

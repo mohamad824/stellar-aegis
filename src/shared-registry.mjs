@@ -152,6 +152,8 @@ export class FileSigningBurnRegistry {
   constructor({ file, lockTimeoutMs, staleLockMs } = {}) {
     if (!file) throw new TypeError('FileSigningBurnRegistry requires a file path');
     this.file = file;
+    this.persistent = true;
+    this.shared = false; // single-host file; multi-host: PostgresSecurityRegistries.signingBurn
     this.lockOpts = { lockTimeoutMs, staleLockMs };
     // Validate/create eagerly so corruption surfaces at startup,
     // not at signing time.
@@ -395,6 +397,8 @@ export class FileSigningAuthorizationRegistry {
   constructor({ file, lockTimeoutMs, staleLockMs } = {}) {
     if (!file) throw new TypeError('FileSigningAuthorizationRegistry requires a file path');
     this.file = file;
+    this.persistent = true;
+    this.shared = false; // single-host file; multi-host: PostgresSecurityRegistries.signingAuthorizations
     this.lockOpts = { lockTimeoutMs, staleLockMs };
     withFileLockSync(file, () => {
       const records = readAuthorizationFile(file);
@@ -457,3 +461,10 @@ export class MemorySigningAuthorizationRegistry {
   has(nonce) { return this.records.some(r => r.nonce === nonce); }
   export() { return structuredClone(this.records); }
 }
+
+/** Pure transitions shared by file/memory/PostgreSQL authorization
+ *  registries so replay semantics can never drift between backends. */
+export const signingAuthorizationTransitions = {
+  registerIn, consumeIn, revokeIn, pruneIn,
+  validateAuthorizationRecord, validateStoredAuthorization,
+};

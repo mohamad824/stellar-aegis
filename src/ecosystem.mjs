@@ -18,6 +18,8 @@ import { canonicalJson } from './chain.mjs';
 import { sha256Hex } from './sha256.mjs';
 import { DuplicateGuard, payoutDigest } from './engines/guard.mjs';
 import { assertNoSecret } from './integrations.mjs';
+import { resolveDeploymentMode, permissiveWarnings, emitWarnings }
+  from './deployment-mode.mjs';
 import { verifyApproval, verifySignedPolicy, policyDigestOf } from './operator-auth.mjs';
 
 export const ECOSYSTEM_POSITIONING = Object.freeze({
@@ -122,11 +124,19 @@ export function evaluatePolicy(policy, instruction, context = {}) {
   // when approvals are required, a persistent approval replay
   // registry. Each requirement is also individually switchable via
   // context. Unknown modes fail closed.
-  const deploymentMode = context.deploymentMode ?? null;
-  if (deploymentMode != null && deploymentMode !== 'multi-operator')
+  const resolvedMode = resolveDeploymentMode({
+    deploymentMode: context.deploymentMode ?? null,
+    requireExplicitDeploymentMode:
+      context.requireExplicitDeploymentMode === true,
+    env: context.env });
+  if (!resolvedMode.ok)
     deny('policy.deploymentMode',
-      `Unknown deployment mode ${deploymentMode}; failing closed.`);
-  const multiOperator = deploymentMode === 'multi-operator';
+      `Deployment mode not safely configured (${resolvedMode.reason}); failing closed. Set deploymentMode explicitly ('multi-operator'/'strict' for shared operation).`);
+  const multiOperator = resolvedMode.multiOperator;
+  const warnings = emitWarnings(permissiveWarnings({
+    mode: resolvedMode.mode ?? 'single-operator',
+    source: resolvedMode.source,
+    signedPolicy: context.signedPolicy ?? null }), context.onWarning);
   if ((multiOperator || context.requireSignedPolicy === true)
       && !context.signedPolicy)
     deny('policy.signedPolicyRequired',
@@ -197,6 +207,8 @@ export function evaluatePolicy(policy, instruction, context = {}) {
     paymentIdentity: instruction?.paymentIdentity || null,
     instructionFingerprint: instruction?.fingerprint || null,
     approvers: [...approvers].sort(),
+    warnings,
+    deploymentMode: resolvedMode.mode,
     approvalAssurance: authenticatedApprovals > 0 && authenticatedApprovals >= required && required > 0 ? 'authenticated' : required > 0 ? 'caller-asserted' : 'none-required',
     reasons,
     evaluatedAtMs: context.nowMs ?? Date.now(),

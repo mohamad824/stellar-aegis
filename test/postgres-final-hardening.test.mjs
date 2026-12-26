@@ -7,6 +7,10 @@ import { spawn } from 'node:child_process';
 import pg from 'pg';
 import { PostgresGuardStore, AsyncDuplicateGuard } from '../src/stores/postgres-store.mjs';
 import { PostgresRecoveryRepository } from '../src/stores/postgres-recovery.mjs';
+import { PostgresSecurityRegistries } from '../src/stores/postgres-registries.mjs';
+import { sealReceipt } from '../src/evidence-receipt.mjs';
+import { generateOperatorKeyPair } from '../src/operator-auth.mjs';
+import { createOperatorKeyRegistry } from '../src/operator-key-registry.mjs';
 
 const url = process.env.AEGIS_PG_URL;
 if (!url && process.env.AEGIS_PG_REQUIRE)
@@ -337,6 +341,63 @@ maybe('backup/restore/recovery: logical export, loss, restore, full verification
   const [p50, p95, p99] = [pct(0.5), pct(0.95), pct(0.99)];
   assert.ok([p50, p95, p99].every(Number.isFinite) && p50 <= p95 && p95 <= p99);
   console.log(`JS PG BENCHMARK reserve n=100 p50=${p50.toFixed(2)}ms p95=${p95.toFixed(2)}ms p99=${p99.toFixed(2)}ms (PostgreSQL CI, not production SLO)`);
+});
+
+maybe('security registries: multi-process exactly-one-winner + receipt + key CAS', async () => {
+  const reg = await new PostgresSecurityRegistries(pool).init();
+  assert.equal(reg.persistent, true); assert.equal(reg.shared, true);
+  const nonce = hashOf(tag + 'auth-nonce'), fp = hashOf(tag + 'auth-fp');
+  const now = Date.now();
+  const registered = await reg.signingAuthorizations.register({
+    nonce, digest: hashOf(tag + 'auth-digest'), authorizerId: 'ops',
+    networkPassphrase: 'Test SDF Network ; September 2015',
+    issuedAtMs: now - 1000, expiresAtMs: now + 3600_000,
+    steps: [{ txFingerprint: fp, xdrHash: hashOf(tag + 'xdr'),
+      txHash: hashOf(tag + 'tx') }] }, { nowMs: now });
+  assert.equal(registered.ok, true, JSON.stringify(registered));
+  const run = () => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath,
+      ['scripts/pg-registry-child.mjs', tag, nonce, fp],
+      { env: { ...process.env, AEGIS_PG_URL: url } });
+    let out = '', err = '';
+    child.stdout.on('data', d => { out += d; });
+    child.stderr.on('data', d => { err += d; });
+    child.on('error', reject);
+    child.on('close', code => code === 0
+      ? resolve(JSON.parse(out.trim().split('\n').at(-1)))
+      : reject(new Error(`child exit ${code}: ${out} ${err}`)));
+  });
+  const results = await Promise.all(Array.from({ length: 8 }, run));
+  for (const k of ['approval', 'burn', 'intent', 'authorization'])
+    assert.equal(results.filter(r => r[k]).length, 1, `${k}: exactly one winner`);
+  // Receipt replay/conflict identities in shared storage.
+  const receipt = sealReceipt({ paymentId: `${tag}-pay-1`, sender: SRC,
+    destination: DST, asset: 'XLM', amount: '1.0000000', memo: 'm',
+    idempotencyKey: `${tag}-idem`, preflightVerdict: 'GO',
+    finalGateResult: 'ALLOW', status: 'VERIFIED',
+    transactionHash: hashOf(tag + 'receipt-tx'), operationIndex: 0,
+    ledger: 424243, ledgerVerificationResult: 'VERIFIED',
+    recoveryActions: [], reconciliationResult: 'SETTLED',
+    issuedAtMs: now, evidenceFetchedAtMs: now, evidenceFreshnessMs: 60000 });
+  assert.equal((await reg.registerReceipt(receipt)).ok, true);
+  assert.match((await reg.registerReceipt(receipt)).detail, /replay/);
+  const conflict = sealReceipt({ ...receipt, paymentId: `${tag}-pay-2`,
+    integrityDigest: undefined });
+  assert.equal((await reg.registerReceipt(conflict)).ok, false);
+  // Operator key-registry CAS: stale writer refused, fresh writer wins.
+  const admin = generateOperatorKeyPair();
+  const doc = createOperatorKeyRegistry({ registryId: `${tag}-keys`,
+    adminId: 'admin', adminPrivateKey: admin.privateKeyPem,
+    createdAtMs: now });
+  await reg.createOperatorKeyRegistry(doc);
+  const read = await reg.operatorKeyRegistryDocument(`${tag}-keys`);
+  assert.equal(read.version, 1);
+  assert.equal((await reg.updateOperatorKeyRegistry(
+    `${tag}-keys`, 1, read.document)).ok, true);
+  const stale = await reg.updateOperatorKeyRegistry(
+    `${tag}-keys`, 1, read.document);
+  assert.equal(stale.ok, false); assert.equal(stale.reason, 'VERSION_CONFLICT');
+  console.log('JS PG SECURITY REGISTRIES EXECUTED');
 });
 
 maybe('teardown', async () => { await pool.end(); });

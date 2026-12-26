@@ -1,0 +1,71 @@
+// Deployment-mode resolution + structured permissive-mode warnings
+// (26 Dec 2026). The historical default is permissive single-operator:
+// a plain unsigned policy object is accepted. That is safe only when
+// ONE operator controls the policy; forgetting to set
+// deploymentMode:'multi-operator' in a multi-operator deployment
+// silently runs the weak configuration. Defences, in order:
+//  1. Every permissive evaluation carries a structured high-severity
+//     warning in its result (and via onWarning) — never silent.
+//  2. PRAESIDIUM_DEPLOYMENT_MODE sets the deployment default once
+//     (multi-operator | strict | single-operator).
+//  3. PRAESIDIUM_STRICT_DEFAULT=1 makes 'strict' the default when no
+//     mode is named anywhere (strict-default deployment).
+//  4. requireExplicitDeploymentMode (or
+//     PRAESIDIUM_REQUIRE_EXPLICIT_DEPLOYMENT_MODE=1) fails closed
+//     when no mode is configured at all — explicit config or DENY.
+export const DEPLOYMENT_MODES = ['single-operator', 'multi-operator', 'strict'];
+
+export function resolveDeploymentMode({
+  deploymentMode = null, requireExplicitDeploymentMode = false,
+  env = process.env,
+} = {}) {
+  const explicit = deploymentMode ?? env.PRAESIDIUM_DEPLOYMENT_MODE ?? null;
+  if (explicit != null && !DEPLOYMENT_MODES.includes(explicit))
+    return { ok: false, reason: 'UNKNOWN_DEPLOYMENT_MODE', mode: null,
+      multiOperator: false, source: 'explicit' };
+  if (explicit != null)
+    return { ok: true, mode: explicit,
+      multiOperator: explicit !== 'single-operator', source: 'explicit' };
+  if (requireExplicitDeploymentMode
+      || env.PRAESIDIUM_REQUIRE_EXPLICIT_DEPLOYMENT_MODE === '1')
+    return { ok: false, reason: 'DEPLOYMENT_MODE_NOT_CONFIGURED',
+      mode: null, multiOperator: false, source: 'none' };
+  if (env.PRAESIDIUM_STRICT_DEFAULT === '1')
+    return { ok: true, mode: 'strict', multiOperator: true,
+      source: 'strict-default' };
+  return { ok: true, mode: 'single-operator', multiOperator: false,
+    source: 'permissive-default' };
+}
+
+/** Structured warnings for a permissive evaluation. Empty in
+ *  multi-operator/strict mode with a signed policy. */
+export function permissiveWarnings({ mode, source, signedPolicy }) {
+  const warnings = [];
+  if (mode === 'single-operator')
+    warnings.push({
+      code: 'SINGLE_OPERATOR_PERMISSIVE_MODE', severity: 'high',
+      source,
+      detail: 'Running in permissive single-operator mode: a plain '
+        + 'unsigned policy is accepted and approval replay protection '
+        + 'is optional. If more than one operator can influence '
+        + 'policy or approvals, this is a WEAK configuration — set '
+        + "deploymentMode:'multi-operator' (or 'strict'), "
+        + 'PRAESIDIUM_DEPLOYMENT_MODE=multi-operator, or '
+        + 'PRAESIDIUM_STRICT_DEFAULT=1.',
+    });
+  if (!signedPolicy)
+    warnings.push({
+      code: 'PLAIN_UNSIGNED_POLICY', severity: 'high', source,
+      detail: 'Policy was supplied as a plain unsigned object; anyone '
+        + 'who can edit the policy can change limits/approvals '
+        + 'undetectably. Sign it (signPolicy) and pin '
+        + 'trustedPolicySigners.',
+    });
+  return warnings;
+}
+
+export function emitWarnings(warnings, onWarning) {
+  if (typeof onWarning === 'function')
+    for (const w of warnings) { try { onWarning(w); } catch {} }
+  return warnings;
+}

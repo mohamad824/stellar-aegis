@@ -201,6 +201,7 @@ export class FileApprovalReplayRegistry {
     if (!file) throw new TypeError('FileApprovalReplayRegistry requires a file path');
     this.file = file;
     this.persistent = true;
+    this.shared = false; // single-host file; multi-host: PostgresSecurityRegistries.approvalReplay
     this.lockOpts = { lockTimeoutMs, staleLockMs };
     withFileLockSync(file, () => {
       const nonces = this.#read();

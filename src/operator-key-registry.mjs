@@ -483,6 +483,9 @@ export function verifyAuthorizerAnchor(anchor,
  */
 export class FileOperatorKeyRegistry {
   #file;
+  // Single-host file document; multi-host: PostgresSecurityRegistries
+  // operator-key-registry CAS store (version-checked updates).
+  persistent = true; shared = false;
   constructor(file) { this.#file = file; }
 
   static create(file, { registryId, adminId, adminPrivateKey,

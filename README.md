@@ -100,6 +100,20 @@ evidence (operator:100, SDP ledger 6434451, x402 ledger 6443840) is separate.
 | Simulation | Behaviour under injected faults/fixtures, labelled SIMULATION | simulated disk-full ENOSPC (simulation, not physical disk validation), demo:60-7, operator pilot sim, MPP fixtures |
 | Testnet | Real Stellar testnet execution/ledger evidence | operator:100, SDP 7.2.0 ledger 6434451, x402 settle ledger 6443840, Soroban anchor |
 
+**Shared durable registries + strict-default config (26 Dec 2026):**
+every security registry (approval replay, signing burn, signing
+authorizations, intent replay, receipt conflicts, operator key
+registry) has a PostgreSQL shared-storage backend
+(`src/stores/postgres-registries.mjs`, multi-process exactly-one-winner
+proven in CI); file registries remain and are labelled single-host
+(`shared: false`). Permissive single-operator mode now returns
+structured high-severity warnings on every evaluation;
+`deploymentMode: 'strict'`, `PRAESIDIUM_STRICT_DEFAULT=1`, or
+`requireExplicitDeploymentMode` prevent a multi-operator deployment
+silently running the weak configuration. Detail:
+docs/SHARED-REGISTRIES-STRICT-DEFAULT-20261226.md. Pilot 0,
+independent reviewer 0, WTP not measured.
+
 Concurrency evidence is reported separately by environment and the
 two results are not interchangeable: the in-process ladder
 (1/8/32/100/200 identical instructions, exactly one winner) proves

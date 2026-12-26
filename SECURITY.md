@@ -259,7 +259,17 @@ approval replay registry — a plain policy, a missing registry, or
 an in-memory registry is refused (fail-closed), in both
 `evaluateFirewall` and `evaluatePolicy`; each requirement can also
 be enabled individually (`requireSignedPolicy`,
-`requirePersistentApprovalReplayRegistry`). Policy-signer keys
+`requirePersistentApprovalReplayRegistry`). `'strict'` is an alias
+for `'multi-operator'`; `PRAESIDIUM_DEPLOYMENT_MODE`,
+`PRAESIDIUM_STRICT_DEFAULT=1` (strict by default), and
+`requireExplicitDeploymentMode` /
+`PRAESIDIUM_REQUIRE_EXPLICIT_DEPLOYMENT_MODE=1` (unconfigured =
+DENY) make the weak configuration impossible to enter silently;
+permissive single-operator/plain-policy evaluations always carry
+structured high-severity warnings. All security registries have
+PostgreSQL shared-storage backends
+(`src/stores/postgres-registries.mjs`); file registries are
+single-host only (`shared: false`) and must not be used multi-host. Policy-signer keys
 have the same lifecycle semantics as receipt issuers: pinned-entry
 validity window (`validFromMs`/`validUntilMs`, judged at issuance)
 and revocation (`revokedAtMs`, judged at verification), plus
