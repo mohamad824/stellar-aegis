@@ -18,6 +18,7 @@ import { canonicalJson } from './chain.mjs';
 import { sha256Hex } from './sha256.mjs';
 import { DuplicateGuard, payoutDigest } from './engines/guard.mjs';
 import { assertNoSecret } from './integrations.mjs';
+import { verifyApproval, verifySignedPolicy, policyDigestOf } from './operator-auth.mjs';
 
 export const ECOSYSTEM_POSITIONING = Object.freeze({
   category: 'Independent Payment Assurance for the Stellar Ecosystem',
@@ -113,16 +114,47 @@ export function evaluatePolicy(policy, instruction, context = {}) {
   if (Array.isArray(p.networkAllowlist) && p.networkAllowlist.length
       && !p.networkAllowlist.includes(instruction?.network))
     deny('policy.networkAllowlist', `Network ${instruction?.network} is not allowed.`);
+  // Signed policy (optional, fail-closed): never fall back to an
+  // unverified policy body when a signed policy is supplied.
+  let effectivePolicy = p;
+  if (context.signedPolicy) {
+    const v = verifySignedPolicy(context.signedPolicy,
+      { trustedPolicySigners: context.trustedPolicySigners ?? null,
+        nowMs: context.nowMs ?? Date.now() });
+    if (!v.ok) deny('policy.signedPolicy', `Signed policy rejected: ${v.reason}.`);
+    else effectivePolicy = v.policy;
+  }
   const approvals = Array.isArray(context.approvals) ? context.approvals : [];
-  const required = p.requiredApprovals ?? 0;
-  const approvers = new Set(approvals
-    .filter(a => a && isStr(a.approver)
-      && a.instructionFingerprint === instruction?.fingerprint)
-    .map(a => a.approver));
-  if (approvals.some(a => a && a.instructionFingerprint !== instruction?.fingerprint))
+  const required = effectivePolicy.requiredApprovals ?? p.requiredApprovals ?? 0;
+  // Authenticated approvals: Ed25519-signed objects verified against
+  // pinned approver keys, bound to fingerprint + policy digest, expiry
+  // and replay registry. Legacy {approver} objects are caller-asserted
+  // and labelled as such; policy.requireAuthenticatedApprovals (or a
+  // signed policy) makes them count for nothing.
+  const requireAuth = effectivePolicy.requireAuthenticatedApprovals === true
+    || !!context.signedPolicy;
+  const approvers = new Set(); let authenticatedApprovals = 0;
+  for (const a of approvals) {
+    if (a && a.kind === 'praesidium-approval') {
+      const v = verifyApproval(a, {
+        trustedApprovers: context.trustedApprovers ?? null,
+        subjectFingerprint: instruction?.fingerprint ?? null,
+        policyDigest: policyDigestOf(effectivePolicy),
+        nowMs: context.nowMs ?? Date.now(),
+        replayRegistry: context.approvalReplayRegistry ?? null });
+      if (v.ok) { approvers.add(v.approverId); authenticatedApprovals++; }
+      else deny('policy.approvalAuthentication',
+        `Authenticated approval rejected: ${v.reason}.`);
+    } else if (!requireAuth && a && isStr(a.approver)
+        && a.instructionFingerprint === instruction?.fingerprint) {
+      approvers.add(a.approver);
+    }
+  }
+  if (approvals.some(a => a && a.kind !== 'praesidium-approval'
+      && a.instructionFingerprint !== instruction?.fingerprint))
     deny('policy.approvalBinding',
       'An approval is bound to different transaction content; refusing.');
-  if (p.roleSeparation && instruction?.initiatedBy
+  if (effectivePolicy.roleSeparation && instruction?.initiatedBy
       && approvers.has(instruction.initiatedBy))
     deny('policy.roleSeparation',
       'Initiator cannot approve their own payment (role separation).');
@@ -135,6 +167,7 @@ export function evaluatePolicy(policy, instruction, context = {}) {
     paymentIdentity: instruction?.paymentIdentity || null,
     instructionFingerprint: instruction?.fingerprint || null,
     approvers: [...approvers].sort(),
+    approvalAssurance: authenticatedApprovals > 0 && authenticatedApprovals >= required && required > 0 ? 'authenticated' : required > 0 ? 'caller-asserted' : 'none-required',
     reasons,
     evaluatedAtMs: context.nowMs ?? Date.now(),
   };

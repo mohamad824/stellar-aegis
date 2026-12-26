@@ -745,3 +745,84 @@ def verify_recovery_evidence(doc, now_ms):
             "limit": "two-VM chaos evidence is not production HA; "
                      "chassis/AZ anti-affinity not guaranteed",
             "disclaimer": DISCLAIMER}
+
+
+# --- Final gap closure (26 Dec 2026): signed receipts, Merkle, intent ---
+def verify_signed_receipt(receipt, trusted_issuers=None, now_ms=None):
+    """PASS/FAIL/INCONCLUSIVE. Digest alone is not authorship."""
+    ok, detail = verify_receipt(receipt)
+    if not ok:
+        return {"result": "FAIL", "ok": False, "detail": detail, "disclaimer": DISCLAIMER}
+    issuer = receipt.get("issuerId"); sig = receipt.get("signature")
+    if not issuer or not isinstance(sig, dict):
+        return {"result": "FAIL", "ok": False,
+                "detail": "unsigned receipt: integrity only, not authorship",
+                "disclaimer": DISCLAIMER}
+    entry = (trusted_issuers or {}).get(issuer)
+    if entry is None:
+        return {"result": "INCONCLUSIVE", "ok": False,
+                "detail": "issuer key not pinned out-of-band", "disclaimer": DISCLAIMER}
+    pub = entry if isinstance(entry, str) else entry.get("publicKeyHex")
+    if isinstance(entry, dict):
+        if entry.get("revokedAtMs") is not None and now_ms is not None and now_ms >= entry["revokedAtMs"]:
+            return {"result": "FAIL", "ok": False, "detail": "issuer key revoked", "disclaimer": DISCLAIMER}
+        if entry.get("validFromMs") is not None and receipt.get("issuedAtMs", 0) < entry["validFromMs"]:
+            return {"result": "FAIL", "ok": False, "detail": "issued before key validity", "disclaimer": DISCLAIMER}
+        if entry.get("validUntilMs") is not None and receipt.get("issuedAtMs", 0) > entry["validUntilMs"]:
+            return {"result": "FAIL", "ok": False, "detail": "issued after key validity", "disclaimer": DISCLAIMER}
+    if sig.get("algorithm") != "Ed25519" or sig.get("publicKeyHex") != pub:
+        return {"result": "FAIL", "ok": False, "detail": "signer key not trusted", "disclaimer": DISCLAIMER}
+    payload = {"kind": "praesidium-signed-receipt", "issuerId": issuer,
+               "integrityDigest": receipt.get("integrityDigest"),
+               "paymentId": receipt.get("paymentId"),
+               "status": receipt.get("status"),
+               "issuedAtMs": receipt.get("issuedAtMs")}
+    msg = ("stellar-praesidium/payment-receipt/v1\n" + canonical_json(payload)).encode()
+    try:
+        valid = ed25519.verify(bytes.fromhex(pub), msg,
+                               bytes.fromhex(sig.get("signatureHex", "")))
+    except Exception:
+        valid = False
+    return {"result": "PASS" if valid else "FAIL", "ok": valid,
+            "detail": "issuer signature verified" if valid else "signature invalid",
+            "disclaimer": DISCLAIMER}
+
+
+def verify_merkle_proof(leaf_hash, steps, merkle_root, index=None):
+    """Recompute root: node = sha256("stellar-aegis/proof-network/node/v1\\nL\\nR")."""
+    if not HEX64.match(str(leaf_hash)) or not HEX64.match(str(merkle_root)):
+        return {"result": "FAIL", "ok": False, "detail": "malformed hash"}
+    h = leaf_hash
+    for i, s in enumerate(steps or []):
+        if not isinstance(s, dict) or not HEX64.match(str(s.get("hash", ""))) \
+                or s.get("position") not in ("left", "right"):
+            return {"result": "FAIL", "ok": False, "detail": f"step {i} malformed"}
+        if index is not None:
+            want = "right" if ((index >> i) & 1) == 0 else "left"
+            if s["position"] != want:
+                return {"result": "FAIL", "ok": False, "detail": f"step {i} position contradicts index"}
+        left, right = (s["hash"], h) if s["position"] == "left" else (h, s["hash"])
+        h = hashlib.sha256(
+            f"stellar-aegis/proof-network/node/v1\n{left}\n{right}".encode()).hexdigest()
+    ok = h == merkle_root
+    return {"result": "PASS" if ok else "FAIL", "ok": ok,
+            "detail": "merkle path recomputes root" if ok else "merkle root mismatch"}
+
+
+def verify_intent_binding(receipt, intent):
+    """Receipt fields must match the authorized intent exactly (stroops)."""
+    errors = []
+    for field in ("sender", "destination", "asset"):
+        if intent.get(field) is not None and receipt.get(field) != intent.get(field):
+            errors.append(f"{field} mismatch")
+    if intent.get("amount") is not None:
+        a, b = _stroops(receipt.get("amount")), _stroops(intent.get("amount"))
+        if a is None or b is None or a != b:
+            errors.append("amount mismatch (exact stroops)")
+    if intent.get("memo") is not None and (receipt.get("memo") or "") != intent["memo"]:
+        errors.append("memo mismatch")
+    if intent.get("idempotencyKey") is not None \
+            and receipt.get("idempotencyKey") != intent["idempotencyKey"]:
+        errors.append("idempotencyKey mismatch")
+    return {"result": "PASS" if not errors else "FAIL", "ok": not errors,
+            "errors": errors, "disclaimer": DISCLAIMER}

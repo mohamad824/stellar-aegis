@@ -18,7 +18,7 @@ export { analyzeBatch } from './batch.mjs';
 export { assertNoSecret, walletAdapter, sorobanInvocation, x402RequirementToPreflight, x402SettleToRecovery, pspBatchToPayouts, pspWebhookToEvent, mppChallengeToPreflight, mppReceiptToRecovery, handleMcpRequest, MCP_TOOLS } from './integrations.mjs';
 export { RecoveryCase, RECOVERY_STATES, REISSUE_ALLOWLIST, collectPreconditionEvidence } from './engines/recovery-verification.mjs';
 export { verifySettlement, fetchSettlementProof, fetchLedgerEvidence, settleWithLedgerProof } from './engines/settlement.mjs';
-export { RECEIPT_STATUSES, canonicalReceiptBytes, receiptDigest, sealReceipt, verifyReceipt, ReceiptReplayRegistry } from './evidence-receipt.mjs';
+export { RECEIPT_STATUSES, canonicalReceiptBytes, receiptDigest, sealReceipt, verifyReceipt, signReceipt, verifySignedReceipt, ReceiptReplayRegistry } from './evidence-receipt.mjs';
 // Aegis core surface (Validate / Execute-handoff / Recover / Verify).
 export { TAGLINE, POSITIONING, MODULES, STAGES, preflight, gatePlan, recover, receipt, closedLoop } from './aegis.mjs';
 // Fail-closed input validation (passphrase / issuer / destination).

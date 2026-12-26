@@ -11,6 +11,14 @@ import { issueSignedCertificate, verifySignedCertificate,
   from './operator-auth.mjs';
 
 const sha256 = s => createHash('sha256').update(s).digest('hex');
+// Exact stroop arithmetic (BigInt, 7 decimals) — never floats in
+// amount identity/limit decisions (final gap closure, 26 Dec 2026).
+export function stroopsExactTop5(value) {
+  const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(value ?? ''));
+  if (!m) return null;
+  const v = BigInt(m[1]) * 10_000_000n + BigInt((m[2] || '').padEnd(7, '0') || '0');
+  return v > 9223372036854775807n ? null : v;
+}
 export const DECISIONS = ['ALLOW', 'DENY', 'HOLD', 'UNKNOWN', 'REAPPROVAL_REQUIRED'];
 
 function assetOf(a) {
@@ -48,7 +56,7 @@ export function inspectTransaction(xdr, { networkPassphrase, intent = null, poli
     const pays = ops.filter(o => o.type === 'payment' || o.type === 'createAccount');
     if (intent.destination && !pays.some(o => o.destination === intent.destination)) findings.push('DESTINATION_SUBSTITUTION');
     if (intent.asset && !pays.some(o => o.asset === intent.asset)) findings.push('ASSET_ISSUER_SUBSTITUTION');
-    if (intent.amount && !pays.some(o => Number(o.amount ?? o.startingBalance) === Number(intent.amount))) findings.push('AMOUNT_MISMATCH');
+    if (intent.amount && !pays.some(o => { const a = stroopsExactTop5(o.amount ?? o.startingBalance); const b = stroopsExactTop5(intent.amount); return a != null && b != null && a === b; })) findings.push('AMOUNT_MISMATCH');
     if (intent.allowedOperationTypes && ops.some(o => !intent.allowedOperationTypes.includes(o.type))) findings.push('UNEXPECTED_OPERATION');
   }
   // Soroban/account threat surface: facts are extracted always;
@@ -118,7 +126,7 @@ export function evaluateFirewall(policy, inspection,
   for (const o of pays) {
     if (policy.destinationAllowlist && !policy.destinationAllowlist.includes(o.destination)) reasons.push('DESTINATION_NOT_ALLOWLISTED');
     if (policy.assetAllowlist && o.asset && !policy.assetAllowlist.includes(o.asset)) reasons.push('ASSET_NOT_ALLOWLISTED');
-    if (policy.maxAmount != null && Number(o.amount ?? o.startingBalance) > policy.maxAmount) reasons.push('AMOUNT_OVER_LIMIT');
+    if (policy.maxAmount != null && (() => { const a = stroopsExactTop5(o.amount ?? o.startingBalance); const cap = stroopsExactTop5(policy.maxAmount); return a == null || cap == null || a > cap; })()) reasons.push('AMOUNT_OVER_LIMIT');
   }
   if (policy.velocityLimit) {
     const { count, windowMs } = policy.velocityLimit;

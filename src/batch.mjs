@@ -14,13 +14,15 @@ const GROUP_NOTES = {
   manual_review_required: 'Failure class is not on the reissue allowlist (unknown/ambiguous/bad-auth/unconfirmed or no automatic repair): manual review, never automatic reissue.',
 };
 const DEFAULT_NOTE = 'Each transaction is emitted as unsigned XDR for the named signer; Duplicate Guard reservation required per row before signing.';
+const amountKey = v => { const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(v ?? ''));
+  return m ? String(BigInt(m[1]) * 10_000_000n + BigInt((m[2] || '').padEnd(7, '0') || '0')) : `invalid:${String(v)}`; };
 export function analyzeBatch(rows, onchain, claimables = [], failures = []) {
   const t0 = performance.now();
   const rec = reconcile(rows, onchain, claimables);
-  const failByKey = new Map(failures.map(f => [`${f.destination}|${f.asset}|${Number(f.amount).toFixed(7)}`, f]));
+  const failByKey = new Map(failures.map(f => [`${f.destination}|${f.asset}|${amountKey(f.amount)}`, f]));
   const rootCauses = {};
   for (const r of rec.rows) if (r.status === 'failed' || r.status === 'missing') {
-    const f = failByKey.get(`${r.destination}|${r.asset}|${Number(r.amount).toFixed(7)}`);
+    const f = failByKey.get(`${r.destination}|${r.asset}|${amountKey(r.amount)}`);
     r.rootCause = f ? f.class : (r.status === 'missing' ? 'unknown_not_proven_settled_or_failed' : 'see_diagnose');
     rootCauses[r.rootCause] = (rootCauses[r.rootCause] || 0) + 1;
   }

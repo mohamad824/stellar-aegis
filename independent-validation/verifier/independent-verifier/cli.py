@@ -53,10 +53,10 @@ def main(argv=None):
 
     p_receipt = sub.add_parser("receipt")
     p_receipt.add_argument("file")
-    for name in ("fencing", "settlement", "report", "recovery"):
+    for name in ("fencing", "settlement", "report", "recovery", "signed-receipt", "merkle", "intent-binding"):
         pp = sub.add_parser(name); pp.add_argument("file")
         pp.add_argument("--now-ms", type=int)
-        if name == "report":
+        if name in ("report", "signed-receipt"):
             pp.add_argument("--trusted-issuers",
                             help="JSON file mapping issuerId -> "
                                  "publicKeyHex, pinned out-of-band; "
@@ -118,6 +118,21 @@ def main(argv=None):
         print(json.dumps(verdict, indent=2)); return 0 if verdict["ok"] else 1
     if args.kind == "recovery":
         verdict = formats.verify_recovery_evidence(doc, now_ms)
+        print(json.dumps(verdict, indent=2)); return 0 if verdict["ok"] else 1
+    if args.kind in ("signed-receipt", "merkle", "intent-binding"):
+        if args.kind == "merkle":
+            verdict = formats.verify_merkle_proof(doc.get("leafHash"), doc.get("steps", []),
+                doc.get("merkleRoot"), doc.get("index"))
+        elif args.kind == "intent-binding":
+            verdict = formats.verify_intent_binding(doc.get("receipt", {}), doc.get("intent", {}))
+        else:
+            trusted = None
+            if getattr(args, "trusted_issuers", None):
+                trusted = _load(args.trusted_issuers)
+                trusted = trusted.get("issuers", trusted) if isinstance(trusted, dict) else trusted
+            elif isinstance(doc, dict):
+                trusted = doc.get("trustedIssuers")
+            verdict = formats.verify_signed_receipt(doc.get("receipt", doc), trusted, now_ms)
         print(json.dumps(verdict, indent=2)); return 0 if verdict["ok"] else 1
     receipt = doc.get("receipt", doc) if isinstance(doc, dict) else doc
     ok, detail = formats.verify_receipt(receipt)
