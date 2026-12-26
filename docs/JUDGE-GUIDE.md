@@ -2,16 +2,16 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 1cb343c
+commit: c9d24b0
 timestamp: 2026-12-26T08:32:00Z
 reproduction: npm run judge:path
-result: synchronized to anchor 1cb343c; JS 581 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor c9d24b0; JS 584 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
 ## What is Stellar Praesidium? (15 seconds)
 
-**Never Lose Track of a Stellar Payout.** Stellar Praesidium is payment assurance infrastructure for marketplace payout operators. It prevents duplicate payments, safely recovers uncertain transactions, and verifies Stellar settlements. It is
+**Never Lose Track of a Stellar Payout.** Payment assurance infrastructure for marketplace payout operators. It prevents duplicate payouts, safely recovers uncertain payment outcomes, and provides verifiable settlement evidence on Stellar. It is
 non-custodial: it holds no keys and never signs or submits.
 
 ## What problem does it solve? (15 seconds)
@@ -20,6 +20,11 @@ A marketplace pays hundreds of sellers on Stellar. A payout can be
 sent twice, a timeout can hide whether a seller was paid, and the
 operator may be unable to prove what settled. Resending an uncertain
 payment can pay twice; waiting strands the seller.
+
+Concrete case: paying 500 sellers, one payout times out. Without
+Praesidium a blind retry can pay twice; with it the unique intent blocks
+duplicates, RECOVER reconciles the original, and VERIFY shows settlement
+evidence. It does not eliminate every failure.
 
 ## How does it work? (15 seconds)
 
@@ -53,7 +58,7 @@ evidence anyone can check. It replaces none of them. See
 
 | Category | What it covers |
 |---|---|
-| Proven (operator-run) | JS 581 pass / 0 fail / 31 skipped (PostgreSQL suites in CI), Rust 62 pass; real testnet runs: 100-payment operator run, SDP 7.2.0 disbursement at ledger 6434451, x402 settlement at ledger 6443840 |
+| Proven (operator-run) | JS 584 pass / 0 fail / 31 skipped (PostgreSQL suites in CI), Rust 62 pass; real testnet runs: 100-payment operator run, SDP 7.2.0 disbursement at ledger 6434451, x402 settlement at ledger 6443840 |
 | Simulated (labelled) | Dashboard demo data, the 500-payment scenario, the 60-second browser flow fixtures, fault-injection scenarios |
 | Not yet validated | Pilot operator 0, independent reviewer 0, security audit 0, willingness-to-pay not measured, not production-ready, shared PostgreSQL is not proof of production HA |
 
