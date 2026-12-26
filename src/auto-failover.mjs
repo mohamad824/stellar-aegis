@@ -11,16 +11,22 @@
 // verifies the old primary's writes are rejected by fencing and
 // the new holder's are accepted (exactly one writer).
 //
-// Honest HA boundary: this is controller LOGIC with injected
-// observe/fence/promote callbacks, tested in-process. It is NOT
-// proof of production HA. A real deployment still needs: a shared
-// durable fencing authority (e.g. the PostgreSQL registries, not
-// process memory), quorum-replicated cluster observation, an
-// orchestrator that actually executes promote/fence on real hosts,
-// synchronous replication or an accepted data-loss window, and
-// multi-host failure testing in that environment. Split-brain
-// safety rests on every writer honouring fencing tokens — a
-// writer that ignores them is outside this guarantee.
+// The fencing authority may be the in-process FencingAuthority
+// (single-host logic tests) or PostgresFencingAuthority
+// (src/stores/postgres-registries.mjs): durable, shared across
+// processes/hosts via one PostgreSQL database, so fencing state
+// survives controller restart and arbitrates between controllers.
+// All authority calls are awaited, so both work.
+//
+// Honest HA boundary: this is still NOT proof of production HA.
+// Observe/collectFencingAcks/promote remain injected callbacks — a
+// real deployment still needs quorum-replicated cluster
+// observation, an orchestrator that actually executes
+// promote/fence on real hosts, synchronous replication or an
+// accepted data-loss window, and multi-host failure testing in
+// that environment. Split-brain safety rests on every writer
+// honouring fencing tokens — a writer that ignores them is
+// outside this guarantee.
 import { FencingAuthority, planFailover } from './recovery-intelligence.mjs';
 
 export class AutomatedFailoverController {
@@ -75,8 +81,8 @@ export class AutomatedFailoverController {
       // nobody this tick. Re-observation must show a single primary
       // (or none) before any promotion is even assessed.
       for (const p of primaries)
-        if (this.fencedPrimary?.nodeId !== p.id) this.authority.fence(p.id);
-      this.fencedPrimary = { nodeId: primaries.map(p => p.id).join(','), token: this.authority.highestToken };
+        if (this.fencedPrimary?.nodeId !== p.id) await this.authority.fence(p.id);
+      this.fencedPrimary = { nodeId: primaries.map(p => p.id).join(','), token: await this.authority.currentToken() };
       return this.#record({ action: 'hold', verdict: 'HOLD',
         reason: `multiple primaries (${primaries.map(p => p.id).join(', ')}); all fenced, no promotion until re-observation is unambiguous` });
     }
@@ -97,13 +103,12 @@ export class AutomatedFailoverController {
     if (primary && this.fencedPrimary?.nodeId === primary.id) {
       token = this.fencedPrimary.token;
     } else if (primary) {
-      token = this.authority.fence(primary.id);
+      token = await this.authority.fence(primary.id);
       this.fencedPrimary = { nodeId: primary.id, token };
     } else {
-      token = this.authority.highestToken + 1;
       // No primary to fence: still advance the epoch so the new
       // holder's token is strictly above anything seen before.
-      this.authority.highestToken = token;
+      token = await this.authority.advanceEpoch();
     }
     let acks;
     try {
@@ -141,14 +146,14 @@ export class AutomatedFailoverController {
       return this.#record({ action: 'hold', verdict: 'HOLD', fencingToken: token,
         reason: `promote callback failed: ${e?.message ?? e}; epoch stays fenced, retry requires fresh assessment` });
     }
-    const adopted = this.authority.adoptHolder(plan.promoteNodeId, token);
+    const adopted = await this.authority.adoptHolder(plan.promoteNodeId, token);
     if (!adopted.ok)
       return this.#record({ action: 'hold', verdict: 'HOLD', fencingToken: token,
         reason: `promoted but holder adoption refused: ${adopted.reason}; treat as incident, writes stay fenced` });
     // Verify exactly one writer: new holder accepted, old primary dead.
-    const newWriter = this.authority.validateWrite({ nodeId: plan.promoteNodeId, token });
+    const newWriter = await this.authority.validateWrite({ nodeId: plan.promoteNodeId, token });
     const oldWriter = primary
-      ? this.authority.validateWrite({ nodeId: primary.id, token: token - 1 })
+      ? await this.authority.validateWrite({ nodeId: primary.id, token: token - 1 })
       : { ok: false, reason: 'no old primary' };
     this.consecutiveUnhealthy = 0;
     this.fencedPrimary = null;

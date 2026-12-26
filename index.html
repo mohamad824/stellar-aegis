@@ -302,7 +302,7 @@ async function runFlow() {
     await step(0, () => {
       const v = validateAssurance(input, evidence, { nowMs });
       seal('validate', { verdict: v.verdict, codes: v.reasonCodes });
-      return `<span class="${v.verdict}">${v.verdict}</span> — ready for human signing (unsigned handoff)\nreason codes: ${esc(v.reasonCodes.join(', ') || 'none')}`;
+      return `<span class="${esc(v.verdict)}">${esc(v.verdict)}</span> — ready for human signing (unsigned handoff)\nreason codes: ${esc(v.reasonCodes.join(', ') || 'none')}`;
     });
     await step(1, () => {
       const first = validateAssurance(input, evidence, { nowMs });
@@ -310,7 +310,7 @@ async function runFlow() {
         { ...evidence, duplicate: { seen: true } }, { nowMs });
       seal('execute', { first: first.verdict, replay: replay.verdict,
         codes: replay.reasonCodes });
-      return `first reserve: <span class="${first.verdict}">${first.verdict}</span>\nsame payout again: <span class="${replay.verdict}">${replay.verdict}</span> — duplicate rejected (${esc(replay.reasonCodes.join(', '))})`;
+      return `first reserve: <span class="${esc(first.verdict)}">${esc(first.verdict)}</span>\nsame payout again: <span class="${esc(replay.verdict)}">${esc(replay.verdict)}</span> — duplicate rejected (${esc(replay.reasonCodes.join(', '))})`;
     });
     await step(2, () => {
       const reissue = lifecycleTransition('UNKNOWN', 'DRAFT');
@@ -323,7 +323,7 @@ async function runFlow() {
       const tampered = chain.map((e, i) => i === 0
         ? { ...e, payload: { ...e.payload, verdict: 'FORGED' } } : e);
       const forged = verifyChain(tampered, { nowMs: Date.now() });
-      return `evidence chain: ${chain.length} entries, verify <span class="GO">ok=${check.ok}</span>\nhead ${esc(check.head.slice(0, 16))}…\none forged character: <span class="WILL_FAIL">ok=${forged.ok}</span> (${esc(forged.errors[0] || '')})`;
+      return `evidence chain: ${chain.length} entries, verify <span class="GO">ok=${esc(check.ok)}</span>\nhead ${esc(check.head.slice(0, 16))}…\none forged character: <span class="WILL_FAIL">ok=${esc(forged.ok)}</span> (${esc(forged.errors[0] || '')})`;
     });
     document.getElementById('flow-note').innerHTML =
       'Flow complete — every verdict above was computed in your browser just now ' +
@@ -385,15 +385,15 @@ async function runSim() {
     }
     chain = appendEntry(chain, { type: 'simulation', atMs: nowMs,
       payload: { name, verdict: v.verdict, codes: v.reasonCodes, simulation: true } });
-    return `<tr><td>${esc(name)}</td><td class="${v.verdict}"><b>${v.verdict}</b></td>
+    return `<tr><td>${esc(name)}</td><td class="${esc(v.verdict)}"><b>${esc(v.verdict)}</b></td>
       <td>${esc(v.reasonCodes.join(', ') || '—')}</td><td>${esc(decision)}</td>
       <td>${esc(v.remediation.map(r => r.action).join('; ') || 'none')}</td></tr>`;
   }).join('');
   const check = verifyChain(chain, { nowMs });
   out.innerHTML = `<p><b>SIMULATION</b> — deterministic fixtures computed live by
     <code>validateAssurance</code>, not live funds or testnet proof.
-    Evidence chain: ${chain.length} entries, head <code>${check.head}</code>,
-    verify ok=${check.ok}.</p>
+    Evidence chain: ${chain.length} entries, head <code>${esc(check.head)}</code>,
+    verify ok=${esc(check.ok)}.</p>
     <div class="tablewrap"><table><tr><th scope="col">Scenario</th><th scope="col">Verdict</th><th scope="col">Reason codes</th>
     <th scope="col">Decision</th><th scope="col">Remediation</th></tr>${rows}</table></div>`;
 }
@@ -403,13 +403,13 @@ async function loadTestnet() {
     expectedHead: doc.chainVerification.head });
   const rows = doc.scenarios.map(s => `<tr><td>${esc(s.name)}</td>
     <td>${esc(s.kind)}</td>
-    <td>${s.hash ? `<a href="${esc(s.explorer)}">${esc(s.hash.slice(0,12))}…</a>` : '—'}</td>
-    <td>${s.ledger ?? s.binding?.ledger ?? '—'}</td>
+    <td>${s.hash ? `<a href="${esc(/^https:\/\//.test(String(s.explorer ?? '')) ? s.explorer : '#')}">${esc(s.hash.slice(0,12))}…</a>` : '—'}</td>
+    <td>${esc(s.ledger ?? s.binding?.ledger ?? '—')}</td>
     <td>${esc(s.binding?.reservationId || s.reservationId || '—')}</td>
     <td>${s.settlementProven ? 'proven' : esc(s.verdict || s.outcome || '')}</td></tr>`).join('');
   out.innerHTML = `<p>Real testnet evidence fetched from
     <code>docs/TESTNET-EVIDENCE-10.json</code> (generated ${esc(doc.generatedAt)}).
-    Verifier: <b>${r.status}</b>, head <code>${esc(r.headHash)}</code>.
+    Verifier: <b>${esc(r.status)}</b>, head <code>${esc(r.headHash)}</code>.
     ${esc(r.disclaimer)}</p>
     <div class="tablewrap"><table><tr><th scope="col">Scenario</th><th scope="col">Kind</th><th scope="col">Tx</th><th scope="col">Ledger</th>
     <th scope="col">Reservation</th><th scope="col">Outcome</th></tr>${rows}</table></div>`;

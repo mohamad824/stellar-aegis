@@ -94,6 +94,10 @@ export class FencingAuthority {
     this.holder = { nodeId, token };
     return { ok: true, nodeId, token };
   }
+  // Advance the epoch without fencing a named node (no primary to
+  // fence): the next holder's token is strictly above all prior.
+  advanceEpoch() { return ++this.highestToken; }
+  async currentToken() { return this.highestToken; }
   isFenced(nodeId, token) {
     const at = this.fenced[nodeId];
     return at != null && (!isInt(token) || token < at);

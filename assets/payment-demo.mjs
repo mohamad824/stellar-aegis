@@ -61,9 +61,9 @@ export function validatePaymentInput({ recipient = '', asset = '', amount = '', 
   if (addr !== addr.trim() || !addr)
     errors.recipient = 'Paste the recipient address exactly as copied — no spaces around it.';
   else if (strKeyKind(addr) === 'secret')
-    errors.recipient = 'That looks like a SECRET key (starts with S). Never paste a secret key anywhere. Use the public address, which starts with G.';
+    errors.recipient = 'That looks like a SECRET key (starts with S). Never paste a secret key anywhere. Use the public address — G… (56 characters) or muxed M… (69 characters).';
   else if (strKeyKind(addr) === 'contract')
-    errors.recipient = 'That is a contract address (starts with C), not a payment account. Use the receiver\u2019s public address, which starts with G.';
+    errors.recipient = 'That is a contract address (starts with C), not a payment account. Use the receiver\u2019s public address — G… (56 characters) or muxed M… (69 characters).';
   else if (!isValidStellarAddress(addr))
     errors.recipient = 'This address failed its built-in checksum — at least one character is wrong. Copy it again from the receiver\u2019s wallet; never type it by hand.';
   if (!['USDC', 'XLM'].includes(asset))
@@ -182,4 +182,52 @@ export function runDemoScenario() {
     { step: '5. Verify', env: 'SIMULATION', status: 'verified',
       text: 'In this simulated scenario the pretend ledger evidence shows the payout arrived exactly once, so the correct action is to do nothing. Real settlement proof is the Horizon investigation and the evidence verifier — not this demo.' },
   ];
+}
+
+// --- Real backend connection safety -------------------------------
+// The dashboard sends an API key, so the backend address is
+// validated BEFORE anything is sent: HTTPS anywhere, plain HTTP
+// only to loopback (localhost, 127.0.0.0/8, ::1). Remote HTTP,
+// other schemes, and URLs with embedded credentials are refused
+// and the key is never transmitted.
+export function validateBackendUrl(raw) {
+  let u;
+  try { u = new URL(String(raw ?? '').trim()); }
+  catch { return { ok: false, reason: 'Enter a backend address like https://ops.example.com or http://127.0.0.1:8787.' }; }
+  if (u.username || u.password)
+    return { ok: false, reason: 'Remove the username/password from the address — the API key goes in the key field, never in the URL.' };
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const loopback = host === 'localhost' || host === '::1'
+    || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
+  if (u.protocol === 'https:') return { ok: true, url: u.origin + u.pathname.replace(/\/+$/, '') };
+  if (u.protocol === 'http:' && loopback) return { ok: true, url: u.origin + u.pathname.replace(/\/+$/, '') };
+  if (u.protocol === 'http:')
+    return { ok: false, reason: 'Refused: plain HTTP to a remote host would expose your API key. Use HTTPS, or HTTP only to localhost/127.0.0.1.' };
+  return { ok: false, reason: 'Refused: only HTTPS (any host) or HTTP to localhost/loopback is allowed for the API key.' };
+}
+
+// Render an UNTRUSTED backend /v1/payments response. Every value is
+// type-checked and HTML-escaped before it reaches innerHTML: count
+// must be a non-negative safe integer (a string count — the classic
+// XSS smuggle — is rejected outright), payments must be an array of
+// plain objects, and every rendered field passes escapeHtml.
+export function renderBackendPaymentsHtml(data) {
+  if (!data || typeof data !== 'object' || data.ok !== true
+      || !Number.isSafeInteger(data.count) || data.count < 0
+      || !Array.isArray(data.payments)
+      || data.payments.some((p) => !p || typeof p !== 'object' || Array.isArray(p)))
+    return null;
+  const head = `<p><span class="status ok">Connected</span> <span class="env testnet">REAL BACKEND</span> `
+    + `${escapeHtml(data.count)} real reservation(s) from your backend. `
+    + 'These replace nothing above — demo stays labelled simulation.</p>';
+  if (!data.payments.length) return head + '<p>No reservations yet on this backend.</p>';
+  const cell = (v) => escapeHtml(v ?? '');
+  const rows = data.payments.map((p) => `<tr><td class="mono">${cell(p.reference ?? p.reservationId)}</td>`
+    + `<td class="mono">${cell(String(p.destination ?? '').slice(0, 10))}…</td>`
+    + `<td class="num">${cell(p.amount)} ${cell(p.asset)}</td>`
+    + `<td>${cell(p.status)}</td><td>${cell(p.reservedAt)}</td>`
+    + `<td>${typeof p.hash === 'string' && p.hash ? `<span class="mono">${cell(p.hash.slice(0, 12))}…</span>` : '—'}</td></tr>`).join('');
+  return head + '<div class="tablewrap"><table><thead><tr><th>Reference</th><th>Recipient</th>'
+    + '<th class="num">Amount</th><th>Status</th><th>Reserved</th><th>Evidence</th></tr></thead>'
+    + `<tbody>${rows}</tbody></table></div>`;
 }

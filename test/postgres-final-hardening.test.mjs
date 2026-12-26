@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import pg from 'pg';
 import { PostgresGuardStore, AsyncDuplicateGuard } from '../src/stores/postgres-store.mjs';
 import { PostgresRecoveryRepository } from '../src/stores/postgres-recovery.mjs';
-import { PostgresSecurityRegistries } from '../src/stores/postgres-registries.mjs';
+import { PostgresSecurityRegistries, PostgresFencingAuthority } from '../src/stores/postgres-registries.mjs';
 import { sealReceipt } from '../src/evidence-receipt.mjs';
 import { generateOperatorKeyPair } from '../src/operator-auth.mjs';
 import { createOperatorKeyRegistry } from '../src/operator-key-registry.mjs';
@@ -532,3 +532,26 @@ maybe('failure: connection terminated, reconnect, restart, tx recovery', async (
 });
 
 maybe('teardown', async () => { await pool.end(); });
+
+maybe('pg fencing authority: durable shared epoch, two instances arbitrate, restart survives', async () => {
+  const id = `${tag}-fencing`;
+  const a = await new PostgresFencingAuthority(pool, { authorityId: id }).init();
+  const b = await new PostgresFencingAuthority(pool, { authorityId: id }).init();
+  assert.equal(await a.issue('n1'), 1);
+  // Concurrent fences from two instances: strictly increasing, distinct.
+  const tokens = await Promise.all([a.fence('n1'), b.fence('n1'), a.advanceEpoch(), b.advanceEpoch()]);
+  assert.equal(new Set(tokens).size, 4, `distinct tokens ${tokens}`);
+  assert.equal(Math.max(...tokens), 5);
+  assert.equal(await b.currentToken(), 5, 'second instance sees durable epoch');
+  assert.equal((await b.validateWrite({ nodeId: 'n1', token: 1 })).ok, false, 'stale primary dead');
+  assert.equal((await a.adoptHolder('n2', 4)).ok, false, 'stale epoch adoption refused');
+  assert.equal((await a.adoptHolder('n2', 5)).ok, true);
+  assert.equal((await b.adoptHolder('n3', 5)).ok, false, 'exactly one holder per epoch');
+  assert.equal((await b.validateWrite({ nodeId: 'n2', token: 5 })).ok, true);
+  // Fresh instance (controller restart) reads the same durable state.
+  const c = await new PostgresFencingAuthority(pool, { authorityId: id }).init();
+  assert.equal(await c.currentToken(), 5);
+  assert.equal((await c.validateWrite({ nodeId: 'n2', token: 5 })).ok, true);
+  assert.equal((await c.validateWrite({ nodeId: 'n1', token: 5 })).ok, false);
+  console.log('JS PG FENCING AUTHORITY EXECUTED');
+});

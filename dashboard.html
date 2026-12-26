@@ -46,8 +46,8 @@ signs, and never submits</b> — you approve every payment in your own wallet.</
 <form id="pay-form" novalidate>
 <label class="f" for="recipient">Recipient Stellar address</label>
 <input type="text" id="recipient" name="recipient" autocomplete="off" spellcheck="false"
-  placeholder="G…" aria-describedby="recipient-hint recipient-err">
-<p class="hint" id="recipient-hint">Public address starting with G (56 characters). Its built-in checksum is verified for real — a single wrong character is rejected.</p>
+  placeholder="G… or M…" aria-describedby="recipient-hint recipient-err">
+<p class="hint" id="recipient-hint">Public address: G… (56 characters) or muxed M… (69 characters) — both are accepted. Its built-in checksum is verified for real — a single wrong character is rejected.</p>
 <p class="err" id="recipient-err" role="alert"></p>
 <label class="f" for="asset">Asset</label>
 <select id="asset" name="asset"><option>USDC</option><option>XLM</option></select>
@@ -128,7 +128,7 @@ transaction succeeded on testnet; matching it to a payout still requires checkin
 (<code>praesidium rest</code> with <code>AEGIS_API_KEY</code> set), connect it here to see
 <b>real reservation state</b> from your own deployment. The API key is sent only to the
 backend address you enter, is kept in page memory only, and is never stored or logged here.
-A backend on another origin must allowlist this page via <code>PRAESIDIUM_CORS_ORIGINS</code>.</p>
+A backend on another origin must allowlist this page via <code>PRAESIDIUM_CORS_ORIGINS</code>. For your safety the key is sent only over <b>HTTPS</b> to a remote host, or plain HTTP to <b>localhost/loopback</b> only — anything else is refused before sending.</p>
 <label class="f" for="backend-url">Backend address</label>
 <input type="url" id="backend-url" name="backend-url" placeholder="http://127.0.0.1:8787" autocomplete="off" spellcheck="false">
 <label class="f" for="backend-key">Backend API key</label>
@@ -198,7 +198,7 @@ Pilot 0 · independent reviewer 0 · no security audit yet.</footer>
 </main>
 <script type="module">
 import { DEMO_PAYMENTS, DEMO_RECIPIENT, STATUS_META, summarize, classifyDemoPayment,
-  filterPayments, escapeHtml as esc, investigateHorizonTransaction, runDemoScenario }
+  filterPayments, escapeHtml as esc, investigateHorizonTransaction, runDemoScenario, validateBackendUrl, renderBackendPaymentsHtml }
   from './assets/payment-demo.mjs';
 const $ = (id) => document.getElementById(id);
 const statusHtml = (st) => `<span class="status ${STATUS_META[st].tone}">${STATUS_META[st].label}</span>`;
@@ -208,7 +208,7 @@ const s = summarize(DEMO_PAYMENTS);
 $('kpis').innerHTML = [
   ['Demo payments', s.total], ['Ready (demo)', s.ready], ['Needs attention (demo)', s.attention],
   ['Blocked (demo)', s.blocked], ['Unknown outcomes (demo)', s.unknown], ['Verified in demo', s.verified],
-].map(([l, n]) => `<div class="card kpi"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+].map(([l, n]) => `<div class="card kpi"><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join('');
 
 // Recent activity: search / filter / sort / detail dialog
 function renderRows() {
@@ -299,7 +299,7 @@ $('investigate').addEventListener('click', () => {
     clearTimeout(t);
     el.innerHTML = r.ok
       ? '<span class="status ok">Connected — REAL TESTNET</span>'
-      : `<span class="status warn">Unverified — HTTP ${r.status}</span>`;
+      : `<span class="status warn">Unverified — HTTP ${esc(r.status)}</span>`;
   } catch {
     el.innerHTML = '<span class="status unknown">Unavailable — could not reach Horizon</span>';
   }
@@ -329,12 +329,14 @@ $('investigate-real').addEventListener('click', async () => {
 // Real backend connection — authenticated, read-only, honest failure.
 // Key lives only in this closure + the password field; never stored.
 $('backend-connect').addEventListener('click', async () => {
-  const base = $('backend-url').value.trim().replace(/\/+$/, '');
+  const check = validateBackendUrl($('backend-url').value);
   const out = $('backend-result');
-  if (!/^https?:\/\/[^\s/]+/.test(base)) {
-    out.innerHTML = '<p><span class="status bad">Blocked</span> Enter a backend address like http://127.0.0.1:8787.</p>';
+  if (!check.ok) {
+    // Refused BEFORE anything is sent — the API key never leaves the page.
+    out.innerHTML = `<p><span class="status bad">Blocked</span> ${esc(check.reason)}</p>`;
     return;
   }
+  const base = check.url;
   out.innerHTML = '<p><span class="status info">Connecting…</span></p>';
   try {
     const ctrl = new AbortController();
@@ -350,19 +352,12 @@ $('backend-connect').addEventListener('click', async () => {
     }
     if (!r.ok) throw new Error('http ' + r.status);
     const data = await r.json();
-    if (!data.ok || !Array.isArray(data.payments)) throw new Error('bad shape');
+    // Untrusted response: count must be a safe integer and every
+    // rendered value is escaped inside renderBackendPaymentsHtml.
+    const html = renderBackendPaymentsHtml(data);
+    if (html === null) throw new Error('bad shape');
     $('backend-disconnect').hidden = false;
-    out.innerHTML = `<p><span class="status ok">Connected</span> <span class="env testnet">REAL BACKEND</span>
-      ${data.count} real reservation(s) from your backend. These replace nothing above — demo stays labelled simulation.</p>`
-      + (data.payments.length
-        ? '<div class="tablewrap"><table><thead><tr><th>Reference</th><th>Recipient</th><th class="num">Amount</th><th>Status</th><th>Reserved</th><th>Evidence</th></tr></thead><tbody>'
-          + data.payments.map((p) => `<tr><td class="mono">${esc(p.reference ?? p.reservationId)}</td>
-            <td class="mono">${esc(String(p.destination ?? '').slice(0, 10))}…</td>
-            <td class="num">${esc(p.amount ?? '')} ${esc(p.asset ?? '')}</td>
-            <td>${esc(p.status)}</td><td>${esc(p.reservedAt ?? '')}</td>
-            <td>${p.hash ? `<span class="mono">${esc(p.hash.slice(0, 12))}…</span>` : '—'}</td></tr>`).join('')
-          + '</tbody></table></div>'
-        : '<p>No reservations yet on this backend.</p>');
+    out.innerHTML = html;
   } catch {
     out.innerHTML = '<p><span class="status unknown">Unavailable</span> <span class="env testnet">REAL BACKEND</span> Could not reach that backend (offline, wrong address, or CORS not allowlisted). No real data is shown and none is substituted.</p>';
   }

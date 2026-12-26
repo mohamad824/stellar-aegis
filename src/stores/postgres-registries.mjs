@@ -277,3 +277,144 @@ export class PostgresSecurityRegistries {
     return { ok: true, version: expectedVersion + 1 };
   }
 }
+
+// --- Durable shared fencing authority ----------------------------
+// Async twin of FencingAuthority (recovery-intelligence.mjs) with
+// the state in PostgreSQL: highest token, fenced map and holder
+// survive controller restart and are arbitrated across processes /
+// hosts sharing one database. Every mutation runs in a transaction
+// under one advisory lock, so two controllers racing to fence or
+// adopt serialize in the database — tokens strictly increase and
+// exactly one holder exists per epoch. Semantics mirror the
+// in-process authority exactly (same refusals).
+//
+// Honest boundary: durable authority ≠ production HA. Observation,
+// quorum acks and promote execution remain the operator's
+// orchestrator on real hosts; writers must honour fencing tokens.
+export const POSTGRES_FENCING_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS praesidium_fencing_authority (
+  authority_id TEXT PRIMARY KEY,
+  highest_token BIGINT NOT NULL,
+  fenced JSONB NOT NULL DEFAULT '{}'::jsonb,
+  holder JSONB,
+  updated_at_ms BIGINT NOT NULL
+);`;
+
+export class PostgresFencingAuthority {
+  constructor(client, { authorityId = 'default', logger = null } = {}) {
+    if (!client?.query) throw new TypeError('PostgresFencingAuthority requires a pg Pool/Client');
+    if (typeof authorityId !== 'string' || !authorityId)
+      throw new TypeError('authorityId must be a non-empty string');
+    this.client = client;
+    this.authorityId = authorityId;
+    this.persistent = true;
+    this.shared = true;
+    attachPoolErrorHandler(client, logger);
+  }
+  async init() {
+    await withTransaction(this.client, async q => {
+      await advisory(q, 'praesidium_fencing_authority_schema');
+      await q(POSTGRES_FENCING_SCHEMA_SQL);
+      await q(`INSERT INTO praesidium_fencing_authority
+                 (authority_id, highest_token, fenced, holder, updated_at_ms)
+               VALUES ($1, 0, '{}'::jsonb, NULL, $2)
+               ON CONFLICT (authority_id) DO NOTHING`,
+        [this.authorityId, Date.now()]);
+    });
+    return this;
+  }
+  // Serialize read-modify-write of the singleton state row.
+  async #mutate(fn) {
+    return withTransaction(this.client, async q => {
+      await advisory(q, `praesidium_fencing:${this.authorityId}`);
+      const { rows } = await q(
+        `SELECT highest_token, fenced, holder FROM praesidium_fencing_authority
+          WHERE authority_id=$1 FOR UPDATE`, [this.authorityId]);
+      if (rows.length !== 1)
+        throw new Error('PostgresFencingAuthority not initialized — call init() first (fail-closed)');
+      const state = {
+        highestToken: Number(rows[0].highest_token),
+        fenced: rows[0].fenced ?? {},
+        holder: rows[0].holder ?? null,
+      };
+      if (!Number.isSafeInteger(state.highestToken) || state.highestToken < 0)
+        throw new Error('fencing state corrupt: highest_token not a safe integer (fail-closed)');
+      const result = fn(state);
+      if (result?.changed) {
+        const { rowCount } = await q(
+          `UPDATE praesidium_fencing_authority
+              SET highest_token=$2, fenced=$3, holder=$4, updated_at_ms=$5
+            WHERE authority_id=$1`,
+          [this.authorityId, state.highestToken, JSON.stringify(state.fenced),
+           state.holder ? JSON.stringify(state.holder) : null, Date.now()]);
+        if (rowCount !== 1) throw new Error('fencing state update lost (fail-closed)');
+      }
+      return result?.value;
+    });
+  }
+  async #read() {
+    const { rows } = await this.client.query(
+      `SELECT highest_token, fenced, holder FROM praesidium_fencing_authority
+        WHERE authority_id=$1`, [this.authorityId]);
+    if (rows.length !== 1)
+      throw new Error('PostgresFencingAuthority not initialized — call init() first (fail-closed)');
+    return { highestToken: Number(rows[0].highest_token),
+             fenced: rows[0].fenced ?? {}, holder: rows[0].holder ?? null };
+  }
+  async currentToken() { return (await this.#read()).highestToken; }
+  async issue(nodeId) {
+    if (!nodeId || typeof nodeId !== 'string') throw new Error('issue: nodeId required');
+    return this.#mutate(state => {
+      const token = ++state.highestToken;
+      state.holder = { nodeId, token };
+      return { changed: true, value: token };
+    });
+  }
+  async fence(nodeId) {
+    if (!nodeId || typeof nodeId !== 'string') throw new Error('fence: nodeId required');
+    return this.#mutate(state => {
+      const token = ++state.highestToken;
+      state.fenced[nodeId] = token;
+      if (state.holder?.nodeId === nodeId) state.holder = null;
+      return { changed: true, value: token };
+    });
+  }
+  async advanceEpoch() {
+    return this.#mutate(state => ({ changed: true, value: ++state.highestToken }));
+  }
+  async adoptHolder(nodeId, token) {
+    return this.#mutate(state => {
+      const refuse = reason => ({ changed: false, value: { ok: false, reason } });
+      if (!nodeId || typeof nodeId !== 'string' || !Number.isSafeInteger(token))
+        return refuse('adoptHolder requires nodeId + integer token');
+      if (token !== state.highestToken)
+        return refuse(`token ${token} is not the current epoch ${state.highestToken}`);
+      const at = state.fenced[nodeId];
+      if (at != null && token < at)
+        return refuse(`node ${nodeId} is fenced at ${at}`);
+      if (state.holder && state.holder.nodeId !== nodeId && state.holder.token === token)
+        return refuse(`holder is already ${state.holder.nodeId} at this epoch`);
+      state.holder = { nodeId, token };
+      return { changed: true, value: { ok: true, nodeId, token } };
+    });
+  }
+  async isFenced(nodeId, token) {
+    const state = await this.#read();
+    const at = state.fenced[nodeId];
+    return at != null && (!Number.isSafeInteger(token) || token < at);
+  }
+  async validateWrite({ nodeId, token } = {}) {
+    const state = await this.#read();
+    if (!nodeId || !Number.isSafeInteger(token))
+      return { ok: false, reason: 'write requires nodeId + integer fencing token' };
+    const at = state.fenced[nodeId];
+    if (at != null && token < at)
+      return { ok: false, reason: `node ${nodeId} fenced at token ${at}; token ${token} is dead` };
+    if (!state.holder) return { ok: false, reason: 'no current token holder; failover not completed' };
+    if (state.holder.nodeId !== nodeId)
+      return { ok: false, reason: `token holder is ${state.holder.nodeId}, not ${nodeId} (stale primary?)` };
+    if (token !== state.highestToken)
+      return { ok: false, reason: `stale fencing token ${token} < highest ${state.highestToken}` };
+    return { ok: true, nodeId, token };
+  }
+}
