@@ -120,7 +120,7 @@ export function pspWebhookToEvent(evt = {}) {
     action: /fail|timeout|unknown/i.test(type) ? 'recover: diagnose, do not blind-retry' : 'reconcile against ledger' };
 }
 
-// MCP integration: pure JSON-RPC handler (stdio transport in bin/aegis-mcp.mjs).
+// MCP integration: pure JSON-RPC handler (stdio transport in bin/praesidium-mcp.mjs).
 // Tools are read/decision only — no signing, no submission, no keys.
 export const MCP_TOOLS = [
   { name: 'aegis_recovery_plan', description: 'Unsigned recovery plan from a diagnosis (allowlist reissue, unknown = manual review)', inputSchema: { type: 'object', required: ['diagnosis'], properties: { diagnosis: { type: 'object' }, sequences: { type: 'object' } } } },

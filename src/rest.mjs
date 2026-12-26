@@ -175,7 +175,7 @@ export function assertRestExposure(host, apiKey, tenants = null) {
   if (!loopback && !key && !tenantMap)
     throw new TypeError(
       `refusing to bind REST to non-loopback host "${host}" without `
-      + 'an API key (set AEGIS_API_KEY); unauthenticated exposure of '
+      + 'an API key (set PRAESIDIUM_API_KEY (legacy AEGIS_API_KEY accepted)); unauthenticated exposure of '
       + 'state-changing routes is never a silent default');
   return { host: h, loopback,
     authenticated: key !== null || tenantMap !== null,

@@ -14,7 +14,7 @@ const commit = (() => { try { return execSync('git rev-parse HEAD', { encoding: 
 // labels below are ASSERTED against the actual suite output, not
 // merely printed. A drifted count fails validation even when every
 // test passes, so docs/anchor claims cannot cite unmeasured numbers.
-const EXPECTED_JS = { pass: 592, fail: 0, skipped: 31 };
+const EXPECTED_JS = { pass: 595, fail: 0, skipped: 31 };
 const runCounted = (label, cmd, parse, expected) => {
   let out = '';
   try { out = execSync(cmd, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
@@ -51,7 +51,7 @@ const results = [
   // say so.
   ...(process.env.AEGIS_PG_URL
     ? [run('JS suite (AEGIS_PG_URL set: PostgreSQL suites executed, count assertion skipped)', 'npm test')]
-    : [runCounted('JS suite (expect 592 pass / 0 fail / 31 skipped without AEGIS_PG_URL; PostgreSQL suites run in CI)',
+    : [runCounted('JS suite (expect 595 pass / 0 fail / 31 skipped without AEGIS_PG_URL; PostgreSQL suites run in CI)',
         'npm test', parseNodeTest, EXPECTED_JS)]),
   runCounted('Rust kernel (expect 62 pass / 0 fail)', 'cargo test --manifest-path rust/Cargo.toml',
     parseCargo, { pass: 62, fail: 0 }),
@@ -60,10 +60,10 @@ const results = [
   // nothing against a fully rewritten chain. Pin the sample bundle's
   // head/count here, outside the document, as the external anchor.
   run('Evidence verifier on sample bundle (externally pinned head/count; unanchored run is UNANCHORED by design)',
-    'node bin/aegis-verify.mjs docs/TESTNET-EVIDENCE-10.json'
+    'node bin/praesidium-verify.mjs docs/TESTNET-EVIDENCE-10.json'
     + ' --expected-head 39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467'
     + ' --expected-count 10'),
-  run('Demo (simulated, nothing signed/submitted)', 'node bin/aegis.mjs demo'),
+  run('Demo (simulated, nothing signed/submitted)', 'node bin/praesidium.mjs demo'),
 ];
 const report = { kind: 'stellar-aegis/validation-run', commit, at: new Date().toISOString(),
   reviewer: process.env.AEGIS_REVIEWER || 'UNSET — set AEGIS_REVIEWER to your name/handle before publishing',

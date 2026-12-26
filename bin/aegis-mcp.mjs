@@ -1,12 +1,7 @@
 #!/usr/bin/env node
-// Stellar Praesidium MCP server (stdio JSON-RPC, newline-delimited).
-// Decision/read tools only: no signing, no submission, no keys.
-import { createInterface } from 'node:readline';
-import { handleMcpRequest } from '../src/integrations.mjs';
-const rl = createInterface({ input: process.stdin });
-rl.on('line', line => {
-  if (!line.trim()) return;
-  let req; try { req = JSON.parse(line); } catch { return; }
-  if (req.id === undefined && String(req.method || '').startsWith('notifications/')) return;
-  process.stdout.write(JSON.stringify(handleMcpRequest(req)) + '\n');
-});
+// Deprecated compatibility shim: the product is Stellar Praesidium.
+// Kept so historical commands/evidence references keep working;
+// new usage is bin/praesidium-mcp.mjs (or the `praesidium` binary).
+import { spawnSync } from 'node:child_process';
+const r = spawnSync(process.execPath, [new URL('./praesidium-mcp.mjs', import.meta.url).pathname, ...process.argv.slice(2)], { stdio: 'inherit' });
+process.exit(r.status ?? 3);

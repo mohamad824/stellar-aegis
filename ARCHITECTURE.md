@@ -69,8 +69,8 @@ operator payout (+ idempotency key)
 | RECOVER — Praesidium Recover | diagnosis, staged repair verification, recovery plan, reconciliation | `rust/src/diagnosis.rs`, `recovery.rs`, `settlement.rs`, `submission.rs` | `src/engines/root-cause.mjs`, `recovery-verification.mjs`, `submission-state.mjs`, `reconciler.mjs`, `detector.mjs` |
 | VERIFY — Praesidium Verify | receipt integrity + replay | `rust/src/receipt.rs`, `evidence.rs` | `src/evidence-receipt.mjs` |
 
-Surfaces: SDK `src/index.mjs`, CLI `bin/aegis.mjs`, MCP stdio
-`bin/aegis-mcp.mjs` (read/decision tools only), REST `src/rest.mjs`
+Surfaces: SDK `src/index.mjs`, CLI `bin/praesidium.mjs`, MCP stdio
+`bin/praesidium-mcp.mjs` (read/decision tools only), REST `src/rest.mjs`
 (decision/read only, no sign/submit route), demo `src/demo.mjs`
 (simulated fixtures, labelled), benchmarks `src/benchmark.mjs`
 (local, not production capacity).
