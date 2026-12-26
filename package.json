@@ -64,7 +64,8 @@
     "report:e2e": "node scripts/stellar-e2e-report.mjs --write",
     "readiness:final": "node scripts/final-readiness.mjs",
     "x402:live": "node scripts/x402-live-testnet.mjs --write",
-    "verify:receipt-standalone": "node scripts/verify-receipt-standalone.mjs"
+    "verify:receipt-standalone": "node scripts/verify-receipt-standalone.mjs",
+    "pilot:sim": "node scripts/operator-pilot-sim.mjs"
   },
   "engines": {
     "node": ">=22.13.0"
