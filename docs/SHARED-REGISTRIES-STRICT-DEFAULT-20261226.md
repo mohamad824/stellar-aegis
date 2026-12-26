@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: b4472a4
+commit: 63927eb
 timestamp: 2026-12-26T03:35:00Z
 reproduction: npm test (JS 529 pass / 0 fail / 20 skipped locally, PostgreSQL tests skipped without AEGIS_PG_URL); CI PostgreSQL job requires JS PG SECURITY REGISTRIES EXECUTED marker
 result: all security registries have PostgreSQL shared-storage backends; permissive mode warns structured; pilot 0, reviewer 0, WTP not measured
@@ -81,9 +81,10 @@ options above are the documented production configuration.
 
 ## 3. Reproducibility, demo, market evidence
 
-- Clean-clone reproduction: see the recorded run in the commit
-  history / final report for this change (`./verify.sh` from a fresh
-  clone, seed recorded). Author-run, not independent validation.
+- Clean-clone reproduction recorded 26 Dec 2026: fresh clone at
+  commit `fa02d75`, `RIVF_SEED=shared-registries-20261226 ./verify.sh`
+  → RESULT: PASS (adversarial 11/11 suites, blind 80/80). Author-run,
+  not independent validation; anyone can rerun with their own seed.
 - One demo scenario, start to proof: `npm run demo:60-7`
   (marketplace payout → duplicate blocked → UNKNOWN → blind retry
   refused → ledger evidence → verified receipt → tampered rejected;
