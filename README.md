@@ -141,7 +141,9 @@ Engineers: the full engineering record (architecture, evidence
 environments, deployment configuration, concurrency and signing detail)
 lives in [docs/TECHNICAL-REFERENCE.md](docs/TECHNICAL-REFERENCE.md),
 with [SECURITY.md](SECURITY.md) and [CLAIMS.md](CLAIMS.md) as the
-claim-by-claim record.
+claim-by-claim record. Primary docs: [QUICKSTART.md](QUICKSTART.md) ·
+[ARCHITECTURE.md](ARCHITECTURE.md) · [DEMO.md](DEMO.md) ·
+[INTEGRATION.md](INTEGRATION.md).
 
 > **Canonical test count (26 Dec 2026, anchor `2b3951e`, `npm test` re-run): JS 588 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
 

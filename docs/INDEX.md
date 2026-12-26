@@ -19,7 +19,10 @@ Judges and first-time readers need only:
 4. [../SECURITY.md](../SECURITY.md) — security model and non-claims.
 5. [../CLAIMS.md](../CLAIMS.md) — every claim with evidence and limits.
 
-Engineers who want depth: [TECHNICAL-REFERENCE.md](TECHNICAL-REFERENCE.md)
+Primary docs: [../QUICKSTART.md](../QUICKSTART.md),
+[../ARCHITECTURE.md](../ARCHITECTURE.md), [../DEMO.md](../DEMO.md),
+[../INTEGRATION.md](../INTEGRATION.md). Engineers who want depth:
+[TECHNICAL-REFERENCE.md](TECHNICAL-REFERENCE.md)
 (the full engineering record moved out of the README),
 [MODULE-MAP.md](MODULE-MAP.md), [CORE-WORKFLOW.md](CORE-WORKFLOW.md).
 
