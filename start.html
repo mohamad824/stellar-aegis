@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Start here: a plain-language guide for payout operators. No technical background needed.">
+<link rel="stylesheet" href="assets/praesidium.css">
 <title>Start Here — Stellar Praesidium, in plain language</title>
 <style>
 :root{--bg:#070b18;--card:#111833;--line:#27336b;--fg:#e9edfb;--mut:#aab6d8;--acc:#6ee7a0;--acc2:#8ab4ff;--warn:#ffd166;--bad:#ff7b7b}
@@ -23,7 +24,17 @@ select{font-size:18px;padding:12px;border-radius:10px;width:100%;background:var(
 code{background:#1a2348;padding:2px 7px;border-radius:6px;font-size:.92em}
 .hidden{display:none}.big{font-size:21px;color:var(--fg)}
 @media(prefers-reduced-motion:reduce){.progress i{transition:none}}
-</style></head><body><main>
+</style></head><body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="topnav"><div class="wrap">
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true">P</span>Stellar Praesidium</a>
+<nav aria-label="Primary">
+<a href="dashboard.html">Overview</a><a href="dashboard.html#payments">Payments</a>
+<a href="dashboard.html#recovery">Recovery</a><a href="evidence.html">Settlement Evidence</a>
+<a href="dashboard.html#integrations">Integrations</a><a href="dashboard.html#security">Security</a>
+<a href="start.html" aria-current="page">Documentation</a><a href="dashboard.html#settings">Settings</a>
+</nav></div></header>
+<main id="main">
 <p><a href="index.html">← Back to the main page</a></p>
 <h1>Start here.<br>No technical background needed.</h1>
 <p class="big">Praesidium is a safety check for people who pay many sellers,
@@ -42,7 +53,7 @@ You always approve and send payments yourself, with your own wallet.</p></div>
 
 <section id="path-look" class="hidden" aria-live="polite">
 <h2>See it work (2 minutes)</h2>
-<div class="card"><p><b>Step 1.</b> Open the <a href="live.html">live demo</a> and press the one-click button. It creates a throwaway test account for you — no wallet, no sign-up, no real money.</p>
+<div class="card"><p><b>Step 1.</b> Open the <a href="dashboard.html">dashboard</a> to see the workflow, or the <a href="live.html">live demo</a> and press the one-click button. It creates a throwaway test account for you — no wallet, no sign-up, no real money.</p>
 <p><b>Step 2.</b> Watch four things happen: a payment is checked, the same payment sent twice is <b>blocked</b>, a payment with an unclear result is <b>investigated instead of resent</b>, and the final proof is shown.</p>
 <p><b>Step 3.</b> That is the whole product. Everything else on this site is evidence and detail for technical reviewers.</p></div>
 </section>
@@ -51,7 +62,7 @@ You always approve and send payments yourself, with your own wallet.</p></div>
 <h2>Try it safely — checklist</h2>
 <p>Tick each step as you finish it. The first run always uses
 <b>test money</b> (Stellar testnet), which has no real value.</p>
-<div class="progress" aria-hidden="true"><i id="bar"></i></div>
+<div class="progress" role="progressbar" aria-label="Checklist progress" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" id="progress"><i id="bar"></i></div>
 <p id="progress-text"><b>0 of 6 done</b></p>
 <div class="card" id="checklist">
 <label class="step"><input type="checkbox"><span><span class="n">1.</span> <b>Prepare your payment list.</b> One row per person: who they are, their Stellar address, how much, and a unique reference number for each payment (for example <code>seller-1042-june</code>). The reference is what stops the same payment going twice — never reuse one.</span></label>
@@ -88,9 +99,9 @@ Honest status: no operator pilot has run yet (pilot 0) — you would be the firs
 
 <h2>Words we use, in plain language</h2>
 <div class="card">
-<p><b>Test money (testnet)</b> — practice money with no real value. Always try things here first.</p>
-<p><b>Trustline</b> — the receiver's account must first say “I accept this currency.” If they have not, the payment cannot arrive. Ask them to enable it in their wallet.</p>
-<p><b>Reference number (idempotency key)</b> — a unique label you give each payment so the same one can never be sent twice.</p>
+<p><b><abbr title="Stellar test network: practice money with no real value">Test money (testnet)</abbr></b> — practice money with no real value. Always try things here first.</p>
+<p><b><abbr title="The receiver account opt-in that lets it hold a currency">Trustline</abbr></b> — the receiver's account must first say “I accept this currency.” If they have not, the payment cannot arrive. Ask them to enable it in their wallet.</p>
+<p><b><abbr title="Unique label per payment; reusing it is blocked">Reference number (idempotency key)</abbr></b> — a unique label you give each payment so the same one can never be sent twice.</p>
 <p><b>UNKNOWN</b> — we honestly do not know yet whether it arrived. The safe move is to check, never to resend.</p>
 <p><b>Receipt / evidence</b> — proof of what happened that anyone can check later, without trusting us.</p>
 <p><b>Secret key</b> — the password to your money. Never share it with anyone, including us. Praesidium never needs it.</p>
@@ -116,7 +127,7 @@ document.querySelectorAll('.choice').forEach(b=>b.addEventListener('click',()=>{
 }));
 const boxes=[...document.querySelectorAll('#checklist input')];
 function progress(){const done=boxes.filter(b=>b.checked).length;
-  document.getElementById('bar').style.width=(done/boxes.length*100)+'%';
+  document.getElementById('bar').style.width=(done/boxes.length*100)+'%';document.getElementById('progress').setAttribute('aria-valuenow',done);
   document.getElementById('progress-text').innerHTML='<b>'+done+' of '+boxes.length+' done</b>'+(done===boxes.length?' — that is a complete safe first run.':'');}
 boxes.forEach(b=>b.addEventListener('change',progress));progress();
 const ERRORS={

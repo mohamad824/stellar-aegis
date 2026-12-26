@@ -156,7 +156,7 @@ test('frontend a11y basics: labels, aria-live, main, favicon', () => {
   const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
   for (const p of ['index.html', 'verify.html', 'evidence.html']) {
     const html = read(p);
-    assert.match(html, /<main>/, p);
+    assert.match(html, /<main[ >]/, p);
     assert.match(html, /aria-live="polite"/, p);
     assert.match(html, /rel="icon"/, p);
     assert.match(html, /:focus-visible/, p);

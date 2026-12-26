@@ -25,7 +25,8 @@ test('ux onboarding: plain-language start page with three paths and checklist', 
 });
 
 test('ux onboarding: start page is the first door from landing page and README', () => {
-  const hero = index.slice(index.indexOf('<header'), index.indexOf('</header>'));
+  const heroStart = index.indexOf('<header class="hero">');
+  const hero = index.slice(heroStart, index.indexOf('</header>', heroStart));
   assert.ok(hero.indexOf('start.html') !== -1 && hero.indexOf('start.html') < hero.indexOf('live.html'),
     'plain-language guide must be linked before the live demo in the hero');
   assert.ok(readme.slice(0, 1200).includes('start.html'),

@@ -1,0 +1,274 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Praesidium payment operations dashboard — validate, protect, recover, verify Stellar payouts. Demo data is labelled simulation.">
+<title>Dashboard — Stellar Praesidium</title>
+<link rel="stylesheet" href="assets/praesidium.css">
+</head><body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="topnav"><div class="wrap">
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true">P</span>Stellar Praesidium</a>
+<nav aria-label="Primary">
+<a href="dashboard.html" aria-current="page">Overview</a>
+<a href="#payments">Payments</a>
+<a href="#recovery">Recovery</a>
+<a href="evidence.html">Settlement Evidence</a>
+<a href="#integrations">Integrations</a>
+<a href="#security">Security</a>
+<a href="start.html">Documentation</a>
+<a href="#settings">Settings</a>
+</nav>
+<button class="theme-btn" id="theme" type="button" aria-pressed="false">Light theme</button>
+</div></header>
+<main id="main">
+<p><span class="env">SIMULATION — DEMO DATA</span>
+<span class="env testnet">REAL TESTNET</span> evidence lives on the
+<a href="live.html">live demo</a>; nothing on this page is a real transaction.</p>
+<h1>Never lose track of a Stellar payout.</h1>
+<p class="lede">Praesidium checks a payout before money moves, stops the same
+payment going twice, investigates unclear outcomes instead of resending, and
+proves settlement from Stellar ledger evidence. <b>It never holds keys, never
+signs, and never submits</b> — you approve every payment in your own wallet.</p>
+
+<section aria-labelledby="ov"><h2 id="ov">Overview</h2>
+<div class="grid kpis" id="kpis" aria-live="polite"></div>
+<p class="hint">Counts are computed from the labelled demo dataset below — not production metrics. Pilot 0, independent reviewer 0.</p>
+</section>
+
+<section aria-labelledby="wf"><h2 id="wf">How every payment flows</h2>
+<div class="stages" id="stages">
+<div class="stage active" data-stage="validate"><div class="n">1</div><h3>VALIDATE</h3><p>Check whether a payment is safe to proceed — recipient can receive it, amount and asset are exact.</p></div>
+<div class="stage" data-stage="protect"><div class="n">2</div><h3>PROTECT</h3><p>Prevent duplicate or unauthorized execution. A reused reference is blocked before signing.</p></div>
+<div class="stage" data-stage="recover"><div class="n">3</div><h3>RECOVER</h3><p>Investigate uncertain outcomes from ledger evidence. Never blindly resend an UNKNOWN payment.</p></div>
+<div class="stage" data-stage="verify"><div class="n">4</div><h3>VERIFY</h3><p>Prove settlement with verifiable Stellar ledger evidence and a signed receipt anyone can check.</p></div>
+</div></section>
+
+<section aria-labelledby="pay"><h2 id="pay">Try a payment safely <span class="env">SIMULATION</span></h2>
+<form id="pay-form" novalidate>
+<label class="f" for="recipient">Recipient Stellar address</label>
+<input type="text" id="recipient" name="recipient" autocomplete="off" spellcheck="false"
+  placeholder="G…" aria-describedby="recipient-hint recipient-err">
+<p class="hint" id="recipient-hint">56 characters starting with G. Demo address prefilled below.</p>
+<p class="err" id="recipient-err" role="alert"></p>
+<label class="f" for="asset">Asset</label>
+<select id="asset" name="asset"><option>USDC</option><option>XLM</option></select>
+<label class="f" for="amount">Amount</label>
+<input type="text" inputmode="decimal" id="amount" name="amount" value="250.00" aria-describedby="amount-err">
+<p class="err" id="amount-err" role="alert"></p>
+<label class="f" for="reference">Unique payment reference</label>
+<input type="text" id="reference" name="reference" value="seller-1048-june" aria-describedby="reference-hint reference-err">
+<p class="hint" id="reference-hint">Try reusing <code>seller-1042-june</code> to see a duplicate blocked.</p>
+<p class="err" id="reference-err" role="alert"></p>
+<label class="f" for="memo">Memo (optional, max 28 bytes)</label>
+<input type="text" id="memo" name="memo" aria-describedby="memo-err">
+<p class="err" id="memo-err" role="alert"></p>
+<button class="btn" type="submit">Run safety check</button>
+<button class="btn alt" type="button" id="fill-demo">Fill demo address</button>
+</form>
+<div id="pay-result" aria-live="polite"></div>
+</section>
+
+<section aria-labelledby="payments-h" id="payments"><h2 id="payments-h">Recent payment activity <span class="env">SIMULATION</span></h2>
+<div class="toolbar">
+<input type="text" id="q" placeholder="Search reference or recipient…" aria-label="Search payments">
+<select id="status-filter" aria-label="Filter by status">
+<option value="all">All statuses</option><option value="ready">Ready</option>
+<option value="attention">Needs attention</option><option value="blocked">Blocked</option>
+<option value="unknown">Unknown outcome</option><option value="verified">Verified settled</option>
+</select>
+<select id="sort" aria-label="Sort payments">
+<option value="newest">Newest first</option>
+<option value="amount-desc">Amount: high to low</option>
+<option value="amount-asc">Amount: low to high</option>
+</select>
+</div>
+<div class="tablewrap"><table>
+<thead><tr><th>Reference</th><th>Recipient</th><th class="num">Amount</th><th>Status</th><th>Time</th><th>Evidence</th><th></th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<div class="empty" id="empty" hidden>No payments match. Clear the search or filter to see the demo activity again.</div>
+</section>
+
+<section aria-labelledby="recovery-h" id="recovery"><h2 id="recovery-h">Recovery: when the outcome is UNKNOWN</h2>
+<div class="card">
+<p><span class="status unknown">Unknown outcome</span></p>
+<p><b>What happened?</b> The payment was submitted but the result never came back clearly.
+<b>Why it matters:</b> it may already have arrived — resending is how sellers get paid twice.
+<b>What to do:</b> investigate the ledger evidence first. Praesidium never automatically
+retries an uncertain payment.</p>
+<button class="btn" type="button" id="investigate">Investigate demo UNKNOWN payment</button>
+<div id="recovery-result" aria-live="polite"></div>
+</div></section>
+
+<section aria-labelledby="sys"><h2 id="sys">System status</h2>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+<div class="card"><h3>Stellar Horizon (testnet)</h3><p id="horizon-status"><span class="status info">Checking…</span></p>
+<p class="hint">Live read-only check against the public testnet Horizon. Unavailable is shown as unavailable — never substituted.</p></div>
+<div class="card"><h3>Database</h3><p><span class="status unknown">Unavailable in static demo</span></p>
+<p class="hint">This page has no backend. The real deployment uses PostgreSQL; see the repository.</p></div>
+<div class="card"><h3>Signing gate</h3><p><span class="status info">Demo configuration</span></p>
+<p class="hint">Duplicate references blocked before signing. Praesidium never holds keys or signs.</p></div>
+<div class="card"><h3>Evidence verification</h3><p><span class="status ok">Verifier available</span></p>
+<p class="hint"><a href="verify.html">Open the evidence verifier</a> — checks receipts without trusting this page.</p></div>
+</div></section>
+
+<section aria-labelledby="integrations-h" id="integrations"><h2 id="integrations-h">Integrations</h2>
+<details><summary>Stellar Disbursement Platform (SDP)</summary>
+<p class="lede">Praesidium complements SDP: SDP sends bulk payouts; Praesidium adds duplicate
+protection, UNKNOWN recovery and independently verifiable settlement evidence around them.
+Operator-run local SDP 7.2.0 testnet deployment is documented in the repository — not a
+third-party tenant, not production.</p></details>
+<details><summary>x402 agent payments</summary>
+<p class="lede">Live testnet settle verified on Horizon (ledger 6443840). MPP remains
+mapping-only, stated plainly. Agent wallets decide how much an agent can spend; Praesidium
+ensures every payment is authorized, safely executed, recoverable and independently verifiable.</p></details>
+</section>
+
+<section aria-labelledby="security-h" id="security"><h2 id="security-h">Security</h2>
+<div class="card"><p>Fail-closed by default: unclear evidence stays
+<span class="status unknown">Unknown outcome</span> or
+<span class="status warn">Unverified</span> — never upgraded to paid.
+Strict deployment mode refuses to start with weak configuration.
+No independent security audit yet; pilot 0, reviewer 0.</p>
+<p><a href="https://github.com/mohamad824/stellar-praesidium/blob/main/SECURITY.md">Read SECURITY.md</a></p></div>
+</section>
+
+<section aria-labelledby="settings-h" id="settings"><h2 id="settings-h">Settings</h2>
+<div class="card"><p>Theme preference applies to this page immediately.</p>
+<button class="btn alt" type="button" id="theme-2">Toggle light / dark theme</button></div>
+</section>
+
+<dialog id="detail" aria-labelledby="detail-title">
+<h3 id="detail-title">Payment evidence</h3>
+<div id="detail-body"></div>
+<button class="btn alt" type="button" id="detail-close">Close</button>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirm-title">
+<h3 id="confirm-title">Before you proceed</h3>
+<p>This is a simulation. No money moves, nothing is signed, and nothing is submitted.
+In the real product you would approve this payment in your own wallet.</p>
+<button class="btn" type="button" id="confirm-yes">I understand — show result</button>
+<button class="btn alt" type="button" id="confirm-no">Cancel</button>
+</dialog>
+
+<footer>Stellar Praesidium — payment assurance for marketplace payout operators.
+Demo data on this page is simulation; real testnet evidence is labelled and linked.
+Pilot 0 · independent reviewer 0 · no security audit yet.</footer>
+</main>
+<script type="module">
+import { DEMO_PAYMENTS, STATUS_META, summarize, classifyDemoPayment, filterPayments }
+  from './assets/payment-demo.mjs';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const statusHtml = (st) => `<span class="status ${STATUS_META[st].tone}">${STATUS_META[st].label}</span>`;
+
+// KPIs from labelled demo data
+const s = summarize(DEMO_PAYMENTS);
+$('kpis').innerHTML = [
+  ['Payments processed', s.total], ['Ready', s.ready], ['Needs attention', s.attention],
+  ['Blocked', s.blocked], ['Unknown outcomes', s.unknown], ['Verified settlements', s.verified],
+].map(([l, n]) => `<div class="card kpi"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+
+// Recent activity: search / filter / sort / detail dialog
+function renderRows() {
+  const rows = filterPayments(DEMO_PAYMENTS, { query: $('q').value, status: $('status-filter').value, sort: $('sort').value });
+  $('rows').innerHTML = rows.map((p) => `<tr>
+    <td class="mono">${esc(p.ref)}</td><td class="mono">${esc(p.recipient.slice(0, 10))}…</td>
+    <td class="num">${esc(p.amount)} ${esc(p.asset)}</td><td>${statusHtml(p.status)}</td>
+    <td>${esc(p.ts)}</td><td>${p.evidence ? `<span class="mono">${esc(p.evidence)}</span>` : '—'}</td>
+    <td><button class="btn alt" type="button" data-detail="${esc(p.ref)}">View details</button></td></tr>`).join('');
+  $('empty').hidden = rows.length > 0;
+  document.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => showDetail(b.dataset.detail)));
+}
+['q', 'status-filter', 'sort'].forEach((id) => $(id).addEventListener('input', renderRows));
+renderRows();
+
+function showDetail(ref) {
+  const p = DEMO_PAYMENTS.find((x) => x.ref === ref);
+  $('detail-body').innerHTML = `<p>${statusHtml(p.status)} <span class="env">SIMULATION</span></p>
+    <p>${esc(STATUS_META[p.status].explain)}</p>
+    <p>Reference: <span class="mono">${esc(p.ref)}</span><br>
+    Recipient: <span class="mono">${esc(p.recipient)}</span><br>
+    Amount: ${esc(p.amount)} ${esc(p.asset)} · ${esc(p.ts)}<br>
+    Evidence: ${p.evidence ? `<span class="mono" id="ev-hash">${esc(p.evidence)}</span>
+      <button class="btn alt" type="button" id="copy-ev">Copy evidence id</button>` : 'none yet'}</p>`;
+  $('detail').showModal();
+  const copy = $('copy-ev');
+  if (copy) copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(p.evidence); copy.textContent = 'Copied'; }
+    catch { copy.textContent = 'Copy failed — select it manually'; }
+  });
+}
+$('detail-close').addEventListener('click', () => $('detail').close());
+
+// Payment workflow: validate -> protect (duplicate) with confirmation dialog
+let pending = null;
+$('fill-demo').addEventListener('click', () => {
+  $('recipient').value = 'G' + 'A'.repeat(55);
+  $('recipient').focus();
+});
+$('pay-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = { recipient: $('recipient').value, asset: $('asset').value,
+    amount: $('amount').value, reference: $('reference').value, memo: $('memo').value };
+  const result = classifyDemoPayment(input, DEMO_PAYMENTS.map((p) => p.ref));
+  for (const f of ['recipient', 'amount', 'reference', 'memo']) {
+    const msg = result.errors?.[f] || '';
+    $(f + '-err').textContent = msg;
+    $(f).setAttribute('aria-invalid', msg ? 'true' : 'false');
+  }
+  if (result.errors) { $('pay-result').innerHTML = ''; return; }
+  pending = result;
+  $('confirm').showModal();
+});
+$('confirm-no').addEventListener('click', () => $('confirm').close());
+$('confirm-yes').addEventListener('click', () => {
+  $('confirm').close();
+  const r = pending;
+  document.querySelectorAll('.stage').forEach((el) => {
+    el.classList.toggle('done', el.dataset.stage === 'validate');
+    el.classList.toggle('active', el.dataset.stage === 'protect');
+  });
+  $('pay-result').innerHTML = `<div class="card"><p>${statusHtml(r.status)} <span class="env">SIMULATION</span></p>
+    <p><b>What happened?</b> ${esc(r.reason)}</p>
+    <p><b>Why it matters:</b> ${esc(STATUS_META[r.status].explain)}</p>
+    <p><b>Next step:</b> ${r.status === 'ready'
+      ? 'Approve and send it yourself in your own wallet. Praesidium never signs or submits.'
+      : r.status === 'blocked' ? 'Fix the cause above, then run the check again. Do not force it through.'
+      : 'Ask a second person to approve, then re-check.'}</p></div>`;
+});
+
+// UNKNOWN recovery demo — investigate, never resend
+$('investigate').addEventListener('click', () => {
+  $('recovery-result').innerHTML = `<div class="card">
+    <p><span class="status ok">Verified settled</span> <span class="env">SIMULATION</span></p>
+    <p>Ledger evidence for the demo UNKNOWN payment shows it <b>did arrive</b> — so the
+    correct action is <b>do nothing</b>. Resending would have paid the seller twice.
+    If evidence had been missing, the outcome would stay
+    <span class="status unknown">Unknown outcome</span> and resending would remain forbidden.</p></div>`;
+});
+
+// Live Horizon testnet connectivity (read-only, honest failure)
+(async () => {
+  const el = $('horizon-status');
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 6000);
+    const r = await fetch('https://horizon-testnet.stellar.org/', { signal: ctrl.signal });
+    clearTimeout(t);
+    el.innerHTML = r.ok
+      ? '<span class="status ok">Connected — REAL TESTNET</span>'
+      : `<span class="status warn">Unverified — HTTP ${r.status}</span>`;
+  } catch {
+    el.innerHTML = '<span class="status unknown">Unavailable — could not reach Horizon</span>';
+  }
+})();
+
+// Theme toggle (real setting, respects initial dark default)
+function toggleTheme() {
+  const light = document.documentElement.dataset.theme !== 'light';
+  document.documentElement.dataset.theme = light ? 'light' : '';
+  $('theme').textContent = light ? 'Dark theme' : 'Light theme';
+  $('theme').setAttribute('aria-pressed', String(light));
+}
+$('theme').addEventListener('click', toggleTheme);
+$('theme-2').addEventListener('click', toggleTheme);
+</script></body></html>
