@@ -1,6 +1,6 @@
 <!-- docs-consistency: v1
 status: current
-commit: 74bab7a
+commit: 53d11b3
 timestamp: 2026-12-26T04:08:00Z
 reproduction: PostgreSQL tests in test/postgres-final-hardening.test.mjs (CI markers JS PG IDENTITY CONFLICTS EXECUTED, JS PG FAILURE-RECONNECT EXECUTED); npm run demo:60-7; JS 569 pass / 0 fail / 31 skipped
 result: PG connection termination/reconnect/restart/tx-rollback proven, four receipt identity conflicts rejected separately, production startup fails closed without explicit multi-operator/strict; pilot 0, independent reviewer 0

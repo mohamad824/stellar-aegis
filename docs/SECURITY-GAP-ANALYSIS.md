@@ -2,14 +2,14 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 74bab7a
+commit: 53d11b3
 timestamp: 2026-12-26T03:05:00Z
 reproduction: npm ci && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 74bab7a; JS 569 pass / 0 fail / 31 skipped operator-run; no security audit, pilot 0, independent reviewer 0
+result: synchronized to anchor 53d11b3; JS 569 pass / 0 fail / 31 skipped operator-run; no security audit, pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
-Synchronized 26 Dec 2026 to `74bab7a`. JS 525 pass / 0 fail / 19
+Synchronized 26 Dec 2026 to `53d11b3`. JS 525 pass / 0 fail / 19
 skipped (operator-run; PostgreSQL suites execute in CI).
 
 This document separates **closed gaps** (mechanism shipped and
