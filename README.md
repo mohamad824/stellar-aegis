@@ -72,14 +72,14 @@ Market fit: [docs/MARKET-FIT.md](docs/MARKET-FIT.md)
 
 <!-- docs-consistency: v1
 status: current
-commit: 275c595
+commit: 74bab7a
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 275c595; JS 552 pass / 0 fail / 23 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 74bab7a; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
-> **Canonical test count (26 Dec 2026, anchor `275c595`, `npm test` re-run): JS 552 pass / 0 fail / 23 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
+> **Canonical test count (26 Dec 2026, anchor `74bab7a`, `npm test` re-run): JS 569 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
 
 **The one demo — one problem, one flow, one proof:**
 *Problem:* a marketplace payout times out; the operator cannot tell whether
@@ -212,7 +212,7 @@ Account/Horizon evidence there is labelled **local simulation**
 submitted, or settled on any network); the real testnet
 counterparts (S1, S4/S10, S6/S7, S3) are referenced, not contacted:
 `docs/TESTNET-EVIDENCE-10.json` (a slow Horizon in live paths degrades
-to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 552 pass / 0 fail / 23 skipped
+to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 569 pass / 0 fail / 31 skipped
 (PostgreSQL suites skip locally without a server and run in CI).
 
 `npm run judge` (`scripts/judge-60.mjs`) runs the 9-scenario judge
@@ -547,7 +547,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results: JS suite: 552 pass / 0 fail / 23 skipped
+  Latest operator-run results: JS suite: 569 pass / 0 fail / 31 skipped
   locally (PostgreSQL suites skip without a server; see
   TEST-RESULTS.md), Rust kernel 62/62 (57/57 at `f6191f9` is historical), fmt/clippy clean;
   PostgreSQL
@@ -555,7 +555,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   (TEST-RESULTS.md). Reviewer package ready for an independent
   party — one command after clone + `npm ci`:
   `AEGIS_REVIEWER="<your name/handle>" npm run validate` (expected:
-  judge:path 4/4 PASS, JS suite: 552 pass / 0 fail / 23 skipped,
+  judge:path 4/4 PASS, JS suite: 569 pass / 0 fail / 31 skipped,
   Rust 62 pass / 0 fail, exit 0, `validation-report.json` written);
   fill in docs/REVIEWER-RESULT-TEMPLATE.md and follow its
   publication checklist, pass or fail. Independent reviewer
@@ -577,9 +577,10 @@ feedback + operator-reported integration-time measurement (pilot 0, no
 feedback or timing data yet — docs/PILOT-KIT.md), and an MPP/x402 audit
 classifying both adapters mapping-only with fixture E2E composition
 (simulation-only; no facilitator/peer interop claimed). Canonical
-workflow: VALIDATE → AUTHORIZE → EXECUTE (unsigned handoff) →
-MONITOR/RECONCILE → RECOVER → VERIFY. Evidence numbers: JS suite:
-552 pass / 0 fail / 23 skipped, Rust 62 pass / 0 fail, Rust↔JS parity
+workflow: VALIDATE → PROTECT → RECOVER → VERIFY
+(authorize/execute-handoff/monitor-reconcile are stages inside
+PROTECT/RECOVER, not a second headline). Evidence numbers: JS suite:
+569 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail, Rust↔JS parity
 10,000 vectors, PostgreSQL races 8/32/100/200 clients in CI.
 
 ## Relation to the two submitted entries

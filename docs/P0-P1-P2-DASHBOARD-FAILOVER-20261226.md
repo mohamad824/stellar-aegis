@@ -1,8 +1,8 @@
 <!-- docs-consistency: v1
 status: current
-commit: 275c595
+commit: 74bab7a
 timestamp: 2026-12-26T04:55:00Z
-reproduction: node --test test/p0-p1-p2-dashboard-failover.test.mjs; axe-core + keyboard in headless Chromium (operator-run); JS 552 pass / 0 fail / 23 skipped
+reproduction: node --test test/p0-p1-p2-dashboard-failover.test.mjs; axe-core + keyboard in headless Chromium (operator-run); JS 569 pass / 0 fail / 31 skipped
 result: StrKey checksum dashboard, demo UNKNOWN vs real Horizon investigation, axe zero violations, authenticated dashboard backend, automated failover fencing epoch; payment-type expansion skipped per Zul; pilot 0, independent reviewer 0, not production HA
 validation: operator-run
 -->

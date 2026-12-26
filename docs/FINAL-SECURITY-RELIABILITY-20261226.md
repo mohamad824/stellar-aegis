@@ -1,15 +1,15 @@
 <!-- docs-consistency: v1
 status: current
-commit: 275c595
+commit: 74bab7a
 timestamp: 2026-12-26T05:30:00Z
-reproduction: node --test test/final-security-reliability.test.mjs; npm test; cargo test --manifest-path rust/Cargo.toml; npm run judge:path; RIVF_SEED=final-security-20261226 ./verify.sh; JS 552 pass / 0 fail / 23 skipped
+reproduction: node --test test/final-security-reliability.test.mjs; npm test; cargo test --manifest-path rust/Cargo.toml; npm run judge:path; RIVF_SEED=final-security-20261226 ./verify.sh; JS 569 pass / 0 fail / 31 skipped
 result: dashboard XSS closed (safe-integer count + escaped fields), API key HTTPS-remote/HTTP-loopback only, G/M UX aligned, durable PostgreSQL fencing authority; pilot 0, independent reviewer 0, not production HA
 validation: operator-run
 -->
 
 # Final security & reliability remediation — 26 Dec 2026
 
-Anchor `275c595`. JS **552 pass / 0 fail / 23 skipped** (skipped =
+Anchor `74bab7a`. JS **569 pass / 0 fail / 31 skipped** (skipped =
 PostgreSQL tests without a local server; they run in CI with
 required EXECUTED markers, now 20). Rust 62 pass. judge:path 4/4.
 Independent verifier `./verify.sh` fresh seed: RESULT PASS
@@ -90,7 +90,7 @@ that environment. Writers must honour fencing tokens.
 
 ## 5. Regression evidence (actual runs, 26 Dec 2026)
 
-- `npm test`: JS 552 pass / 0 fail / 23 skipped.
+- `npm test`: JS 569 pass / 0 fail / 31 skipped.
 - `cargo test --manifest-path rust/Cargo.toml`: Rust 62 pass.
 - `npm run judge:path`: 4/4 PASS.
 - `./verify.sh` fresh seed: RESULT PASS (11 adversarial suites,

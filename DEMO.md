@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 275c595
+commit: 74bab7a
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm run judge:path && npm run demo && node scripts/docs-consistency.mjs
-result: synchronized to anchor 275c595; JS 552 pass / 0 fail / 23 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 74bab7a; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -13,7 +13,7 @@ validation: operator-run
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
-JS suite: 552 pass / 0 fail / 23 skipped (PostgreSQL suites run in CI).
+JS suite: 569 pass / 0 fail / 31 skipped (PostgreSQL suites run in CI).
 
 Judge one-pager: [`docs/JUDGE-BRIEFING.md`](docs/JUDGE-BRIEFING.md).
 Video held by Zul; everything below is runnable without it.
@@ -112,10 +112,11 @@ npm run demo:60-7 -- --testnet # + read-only TESTNET anchor read-back
 npm run demo:60-7 -- --json    # machine-readable flow/phases/verdict
 ```
 
-One story: **PROBLEM** (replayed payout / UNKNOWN outcome
-double-pays if retried blindly) → **PROTECTION** (GO + reserved
-once, duplicate BLOCKED) → **RECOVERY** (UNKNOWN held, blind
-retry/reissue REFUSED) → **SETTLEMENT_PROOF** (reservation-bound
+One story, canonical workflow **VALIDATE → PROTECT → RECOVER →
+VERIFY**: **PROBLEM** (replayed payout / UNKNOWN outcome
+double-pays if retried blindly) → **PROTECT** (GO + reserved
+once, duplicate BLOCKED) → **RECOVER** (UNKNOWN held, blind
+retry/reissue REFUSED) → **VERIFY / SETTLEMENT_PROOF** (reservation-bound
 ledger evidence settles, wrong-amount evidence rejected, sealed
 receipt VERIFIED, tampered receipt REJECTED). All seven steps are
 labelled **SIMULATION** (fixture evidence; nothing signed,

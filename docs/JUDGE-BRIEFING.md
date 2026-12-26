@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 275c595
+commit: 74bab7a
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm run judge:path (plus paths in body)
-result: synchronized to anchor 275c595; JS 552 pass / 0 fail / 23 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 74bab7a; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -17,13 +17,14 @@ keys, never signs, never submits, never custodies.**
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
-JS suite: 552 pass / 0 fail / 23 skipped (PostgreSQL suites run in CI).
+JS suite: 569 pass / 0 fail / 31 skipped (PostgreSQL suites run in CI).
 Rust 62 pass / 0 fail; Rust↔JS parity 10,000 vectors; PostgreSQL races
 8/32/100/200 clients in CI (PostgreSQL multi-process races, separate
 from the in-process concurrency ladder 1/8/32/100/200). Anchor
-`275c595`. Canonical workflow:
-VALIDATE → AUTHORIZE → EXECUTE (unsigned handoff) → MONITOR/RECONCILE →
-RECOVER → VERIFY. Pilot kit now carries structured feedback +
+`74bab7a`. Canonical workflow:
+VALIDATE → PROTECT → RECOVER → VERIFY
+(authorize/execute-handoff/monitor-reconcile are stages inside
+PROTECT/RECOVER, not a second headline). Pilot kit now carries structured feedback +
 operator-reported integration-time measurement (pilot 0, no data yet);
 x402 has a live testnet facilitator settle (ledger 6443840); MPP
 remains mapping-only (audit + fixture E2E, simulation-only; no
