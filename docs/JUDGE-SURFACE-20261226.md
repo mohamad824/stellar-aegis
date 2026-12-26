@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: historical
-commit: f05c1ac
+commit: f619322
 timestamp: 2026-12-26
 reproduction: npm test && node scripts/docs-consistency.mjs
-result: dated report; JS 579 pass / 0 fail / 31 skipped operator-run at anchor f05c1ac; pilot 0, no independent reviewer
+result: dated report; JS 579 pass / 0 fail / 31 skipped operator-run at anchor f619322; pilot 0, no independent reviewer
 validation: operator-run
 historical-reason: dated stage report, counts describe this stage only
 -->
