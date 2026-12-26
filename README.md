@@ -4,10 +4,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 0ca5f90
+commit: 8fb1616
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 0ca5f90; JS 592 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 8fb1616; JS 595 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -20,15 +20,15 @@ Payment assurance infrastructure for marketplace payout operators. It prevents d
 
 ## Judge path — 60 seconds
 
-`npm run judge` runs the whole story offline in under a minute:
+`npm run demo:60` (alias `npm run judge:path`) runs the whole story offline in under a minute:
 duplicate blocked, uncertain outcome held, settlement verified.
-No PostgreSQL, no Rust, no installation beyond `npm ci`. If Horizon
+No PostgreSQL, no Rust, no installation beyond `npm ci`. Full validation is one command: `npm run validate:full` (docs gate + counted JS/Rust suites + verifier + demo). Specialist scripts remain for engineering; judges need only these two. If Horizon
 cannot be reached the run says `HORIZON_UNAVAILABLE_STALE` and treats
 the outcome as unverified — never as a pass.
 
 ## The problem
 
-A marketplace pays hundreds of sellers on Stellar. Three things go wrong:
+A marketplace pays hundreds of sellers. One network timeout creates uncertainty: was the seller paid or not? Three things go wrong:
 
 - **Duplicate payouts** — the same seller gets paid twice.
 - **Uncertain outcomes** — a timeout leaves the operator unsure whether
@@ -93,7 +93,7 @@ labelled SIMULATION, not real transactions.*
 
 ## Proof and honest status
 
-- **Tests:** JS suite: 592 pass / 0 fail / 31 skipped (PostgreSQL suites
+- **Tests:** JS suite: 595 pass / 0 fail / 31 skipped (PostgreSQL suites
   run in CI); Rust 62 pass / 0 fail.
 - **Real testnet evidence** (operator-run, separate from simulation):
   100-payment operator run, an SDP 7.2.0 disbursement at ledger 6434451,
@@ -145,7 +145,7 @@ claim-by-claim record. Primary docs: [QUICKSTART.md](QUICKSTART.md) ·
 [ARCHITECTURE.md](ARCHITECTURE.md) · [DEMO.md](DEMO.md) ·
 [INTEGRATION.md](INTEGRATION.md).
 
-> **Canonical test count (26 Dec 2026, anchor `0ca5f90`, `npm test` re-run): JS 592 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
+> **Canonical test count (26 Dec 2026, anchor `8fb1616`, `npm test` re-run): JS 595 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
 
 **Signing authorization, in short:** A. In-memory unsigned authorization
 is single-process only. B. File-backed signed authorization and file

@@ -106,7 +106,7 @@
     "dual-Horizon: two distinct-origin sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED, no single-source fallback, corroborates the indexer view not consensus, mock sources in tests, live dual-source run recorded operator-run"
   ],
   "product": {
-    "currentCommit": "0ca5f90",
+    "currentCommit": "8fb1616",
     "modules": [
       "Praesidium Validate (GateCheck engine)",
       "Praesidium Execute (unsigned handoff; never signs/submits, no custody, no keys)",
@@ -159,7 +159,7 @@
     "customerPilot": 0,
     "expectedOutput": [
       "judge:path 4/4 PASS",
-      "JS suite: 592 pass / 0 fail / 31 skipped without AEGIS_PG_URL",
+      "JS suite: 595 pass / 0 fail / 31 skipped without AEGIS_PG_URL",
       "Rust 62 pass / 0 fail",
       "evidence verifier PASS",
       "demo PASS (simulated)",
@@ -213,8 +213,8 @@
   },
   "testResults": {
     "ciMainRun": "https://github.com/mohamad824/stellar-praesidium/actions/runs/51727036204",
-    "finalCommit": "0ca5f90",
-    "historicalStages": "JS123/Rust57 at f6191f9; JS251 at independent adversarial; JS308 pre-P0; JS318 P0; JS333 P1; JS336 P2 f051500; JS344 at anchor 4fbcdfa; JS365 at 666511d; JS391 at anchor 5529e69; JS489 at anchor a07e01d; JS512 at anchor 5607629; JS513 at anchor 23874ae; JS519 at anchor f3a6662; JS552 at anchor 275c595; JS584 at anchor c9d24b0 (all historical; current JS592 at anchor 0ca5f90)",
+    "finalCommit": "8fb1616",
+    "historicalStages": "JS123/Rust57 at f6191f9; JS251 at independent adversarial; JS308 pre-P0; JS318 P0; JS333 P1; JS336 P2 f051500; JS344 at anchor 4fbcdfa; JS365 at 666511d; JS391 at anchor 5529e69; JS489 at anchor a07e01d; JS512 at anchor 5607629; JS513 at anchor 23874ae; JS519 at anchor f3a6662; JS552 at anchor 275c595; JS584 at anchor c9d24b0 (all historical; current JS595 at anchor 8fb1616)",
     "independentValidation": false,
     "operatorRun": true,
     "runAt": "2026-12-25",
@@ -224,7 +224,7 @@
         "failed": 0,
         "name": "js-all",
         "note": "PostgreSQL tests skip without a server locally; run in CI with required markers",
-        "passed": 592,
+        "passed": 595,
         "skipped": 23
       },
       {
