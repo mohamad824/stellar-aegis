@@ -1,8 +1,8 @@
 {
   "kind": "stellar-praesidium/rivf-report/v1",
-  "commit": "bb401b647564c10fd8ec984cd5b20e5a5b857cf6",
-  "ranAtUtc": "2026-12-25T07:35:53Z",
-  "generatedAtMs": 1798184164289,
+  "commit": "56076296f635f2de897746832152c2dc6b0f6e97",
+  "ranAtUtc": "2026-12-26T00:24:44Z",
+  "generatedAtMs": 1798244695719,
   "environment": {
     "compilers": {
       "python3": "Python 3.12.3",
@@ -24,10 +24,10 @@
     },
     "python": "3.12.3",
     "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
-    "commit": "bb401b647564c10fd8ec984cd5b20e5a5b857cf6",
+    "commit": "56076296f635f2de897746832152c2dc6b0f6e97",
     "branch": "main",
     "remote": "https://github.com/mohamad824/stellar-praesidium.git",
-    "ranAtUtc": "2026-12-25T07:35:53Z",
+    "ranAtUtc": "2026-12-26T00:24:44Z",
     "validation": "operator-run until an outside reviewer publishes their own run; this script is the package they run",
     "networkUsed": false,
     "mainImplementationImported": false
@@ -129,6 +129,12 @@
           "output": "PASS  baseline bundle verifies\n  PASS  exact receipt replay rejected\n  PASS  same paymentId, different receipt rejected\n  PASS  sender+idempotencyKey reused for second payment rejected\nreplay-attack: 4/4 PASS"
         },
         {
+          "test": "signed-receipt-merkle-intent.test.py",
+          "exitCode": 0,
+          "summary": "signed-receipt-merkle-intent: 9/9 PASS",
+          "output": "PASS  unsigned receipt FAIL (digest != authorship)\n  PASS  pinned signed receipt PASS\n  PASS  resealed tampered receipt FAIL\n  PASS  unpinned issuer INCONCLUSIVE\n  PASS  revoked issuer FAIL\n  PASS  merkle proof PASS\n  PASS  merkle wrong position FAIL\n  PASS  intent binding PASS\n  PASS  intent amount substitution FAIL\nsigned-receipt-merkle-intent: 9/9 PASS"
+        },
+        {
           "test": "split-brain.test.py",
           "exitCode": 0,
           "summary": "split-brain: 4/4 PASS",
@@ -147,8 +153,8 @@
           "output": "PASS  baseline bundle verifies\n  PASS  tampered amount rejected\n  PASS  truncated evidence not VERIFIED\n  PASS  evidence past freshness is EXPIRED\n  PASS  signed sealed report verifies with pinned issuer\n  PASS  unsigned/unpinned report rejected\n  PASS  altered report rejected\n  PASS  altered report re-sealed with other key rejected (not pinned)\n  PASS  forged signature under pinned key rejected\n  PASS  signed report with FAIL results rejected\n  PASS  signed report with empty results rejected\n  PASS  stale report is EXPIRED\n  PASS  stable pinned registry entry verifies\n  PASS  old key after rotation boundary rejected\n  PASS  pre-rotation report still verifies after rotation\n  PASS  report inside compromise window rejected (revoked)\n  PASS  pre-compromise report still verifies\n  PASS  key used before its validity start rejected\ntampered-evidence: 18/18 PASS"
         }
       ],
-      "adversarialPassed": 10,
-      "adversarialTotal": 10,
+      "adversarialPassed": 11,
+      "adversarialTotal": 11,
       "fullMainSuite": null,
       "blindCases": {
         "exitCode": 0,
@@ -159,11 +165,11 @@
   },
   "validation": "operator-run; NOT independent until an outside reviewer publishes their own run (see public challenge issue)",
   "disclaimer": "Internal receipt/chain/certificate integrity only \u2014 NOT proof of payment. Verify each ledger hash independently on Horizon/explorer. A fully rewritten bundle is only caught against an externally anchored head/count.",
-  "reportDigest": "25163ef4a3c18ecbe7358bc17103737ef104191d5a335b6d3630fed6eb6eb8dd",
+  "reportDigest": "18c654e11aff92fb90db0abd545acb40815282ec2a395cfa5b9845ecbad9bfd5",
   "signature": {
     "algorithm": "Ed25519",
     "issuerId": "praesidium-operator-2026",
     "publicKeyHex": "9a707ea542fa3e95058fdad3f26a3c3340d57e7b08fc93cf2cbaad748243337e",
-    "signatureHex": "fe22e5ef816aafbd5dbf3c5cb2d7af41113fbb3166f4043951922f7195ef120e2fa270a38e09dde492233ac76c12d2f84d04d9d3f4a902244c19ff82d262750e"
+    "signatureHex": "18baa4fbc9e9a9f444ccbd11c44add93a6f6c0ec923f7867e00152c0319aa8212bbcb2ef2cc1625fd9a20dbf81ac2b7a7bd11c5a5e98d880d98fa7e54718d202"
   }
 }

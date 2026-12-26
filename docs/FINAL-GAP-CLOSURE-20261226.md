@@ -1,8 +1,13 @@
----
-status: current
-result: JS 512 pass / 0 fail / 18 skipped; Rust 62; pilot 0, independent reviewer 0
----
 # Final Gap Closure — 26 Dec 2026
+
+<!-- docs-consistency: v1
+status: current
+commit: 5607629
+timestamp: 2026-12-26T07:20:00+07:00
+reproduction: npm ci && node --test test/final-gap-closure.test.mjs && ./verify.sh
+result: authenticated ecosystem approvals + signed receipts + exact stroops + Python verifier; JS 512 pass / 0 fail / 18 skipped; pilot 0, independent reviewer 0
+validation: operator-run
+-->
 
 Primary message: Praesidium protects Stellar marketplace payouts against
 duplicate execution, uncertain outcomes, and unverifiable settlement.

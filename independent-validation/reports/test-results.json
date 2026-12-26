@@ -43,6 +43,12 @@
       "output": "PASS  baseline bundle verifies\n  PASS  exact receipt replay rejected\n  PASS  same paymentId, different receipt rejected\n  PASS  sender+idempotencyKey reused for second payment rejected\nreplay-attack: 4/4 PASS"
     },
     {
+      "test": "signed-receipt-merkle-intent.test.py",
+      "exitCode": 0,
+      "summary": "signed-receipt-merkle-intent: 9/9 PASS",
+      "output": "PASS  unsigned receipt FAIL (digest != authorship)\n  PASS  pinned signed receipt PASS\n  PASS  resealed tampered receipt FAIL\n  PASS  unpinned issuer INCONCLUSIVE\n  PASS  revoked issuer FAIL\n  PASS  merkle proof PASS\n  PASS  merkle wrong position FAIL\n  PASS  intent binding PASS\n  PASS  intent amount substitution FAIL\nsigned-receipt-merkle-intent: 9/9 PASS"
+    },
+    {
       "test": "split-brain.test.py",
       "exitCode": 0,
       "summary": "split-brain: 4/4 PASS",
@@ -61,8 +67,8 @@
       "output": "PASS  baseline bundle verifies\n  PASS  tampered amount rejected\n  PASS  truncated evidence not VERIFIED\n  PASS  evidence past freshness is EXPIRED\n  PASS  signed sealed report verifies with pinned issuer\n  PASS  unsigned/unpinned report rejected\n  PASS  altered report rejected\n  PASS  altered report re-sealed with other key rejected (not pinned)\n  PASS  forged signature under pinned key rejected\n  PASS  signed report with FAIL results rejected\n  PASS  signed report with empty results rejected\n  PASS  stale report is EXPIRED\n  PASS  stable pinned registry entry verifies\n  PASS  old key after rotation boundary rejected\n  PASS  pre-rotation report still verifies after rotation\n  PASS  report inside compromise window rejected (revoked)\n  PASS  pre-compromise report still verifies\n  PASS  key used before its validity start rejected\ntampered-evidence: 18/18 PASS"
     }
   ],
-  "adversarialPassed": 10,
-  "adversarialTotal": 10,
+  "adversarialPassed": 11,
+  "adversarialTotal": 11,
   "fullMainSuite": null,
   "blindCases": {
     "exitCode": 0,

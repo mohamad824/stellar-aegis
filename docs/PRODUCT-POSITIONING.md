@@ -5,7 +5,7 @@ status: current
 commit: 37d7dbf
 timestamp: 2026-12-25T09:35:00Z
 reproduction: npm ci && npm run demo:market-fit && npm run judge:path
-result: canonical metadata block at anchor a07e01d; JS 507 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
+result: canonical metadata block at anchor a07e01d; JS 512 pass / 0 fail / 18 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
 validation: operator-run
 -->
 

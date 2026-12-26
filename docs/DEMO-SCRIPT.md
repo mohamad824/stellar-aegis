@@ -62,7 +62,7 @@ recompute." Note: no independent reviewer has published a
 reproduction yet; this is the package for one, not the result.
 
 ## 3:45–4:30 Engineering proof — OPERATOR-RUN NUMBERS
-JS suite: 507 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail;
+JS suite: 512 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail;
 Rust↔JS parity 10,000 vectors; PostgreSQL races 8/32/100/200 clients
 exactly-one-winner in CI (one server, plus one operator-run two-VM
 chaos PASS 16/16, anti-affinity not guaranteed); RIVF adversarial

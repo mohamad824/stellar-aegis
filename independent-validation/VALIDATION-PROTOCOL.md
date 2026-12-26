@@ -23,7 +23,7 @@ Record: exact command, exit code, full stdout (SUMMARY table + commit hash), and
 commit, branch, Python version, platform and timestamp).
 
 Expected at the current revision: bundle `VERIFIED`, certificate
-`VERIFIED`, adversarial 10/10 suites (79 checks) PASS, blind seed cases
+`VERIFIED`, adversarial 11/11 suites (88 checks) PASS, blind seed cases
 80/80 PASS, `RESULT: PASS`,
 exit 0. **Any deviation is a finding** — report it as-is; do not
 silently fix and re-report a pass. A failed reproduction is as

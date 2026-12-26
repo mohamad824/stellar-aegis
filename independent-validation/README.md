@@ -27,7 +27,7 @@ cd stellar-praesidium && ./verify.sh
 
 Requirements: `python3` >= 3.9. No `pip install`, no `npm install`,
 no network. Expected: a SUMMARY table with `[PASS]`/`[FAIL]` per section, the exact commit hash, bundle `VERIFIED`, certificate `VERIFIED`, recovery/failover evidence `VERIFIED` (duplicateSettlement=0),
-adversarial `10/10 suites PASS` (79 checks), blind seed cases
+adversarial `11/11 suites PASS` (88 checks), blind seed cases
 `80/80 PASS`, `RESULT: PASS`, exit 0, and fresh
 `reports/rivf-report.json`, `reports/test-results.json`,
 `reports/verification-results.json`, `reports/environment.json`.
@@ -43,7 +43,7 @@ independent-validation/
 ├── VALIDATION-PROTOCOL.md     how to run, judge and publish a review
 ├── THREAT-MODEL.md            what this package can and cannot prove
 ├── reproduce.sh               one-command reproduction
-├── adversarial/               10 attack suites (79 checks)
+├── adversarial/               10 attack suites (88 checks)
 │   ├── replay-attack.test.py
 │   ├── duplicate-settlement.test.py
 │   ├── stale-leader.test.py
