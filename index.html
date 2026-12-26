@@ -59,7 +59,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--warn);outline-offse
 .flow-note{color:var(--mut);font-size:13.5px;line-height:1.55}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:18px 0}
 .card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:14px;padding:16px}
-.card h3{margin:0 0 6px;font-size:16px}
+.card h3,.card h2{margin:0 0 6px;font-size:16px}
 .card p{color:var(--mut);margin:0;font-size:13.5px;line-height:1.55}
 .card .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);font-weight:700}
 pre{background:var(--card2);border:1px solid var(--line);padding:16px;border-radius:12px;white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}
@@ -110,13 +110,13 @@ blind-retrying, and verify settlement with evidence anyone can check.
 <b>No custody, no keys, never signs, never submits.</b></p>
 <p class="lede"><b>Independent Payment Assurance for the Stellar Ecosystem.</b> Works with Stellar. Protects what happens around every payment — beside SDP, RPC/Horizon, wallets and facilitators, never replacing them.</p>
 <div class="grid" aria-label="Three primary benefits">
-<div class="card"><span class="k">Benefit 1</span><h3>Prevent duplicate payout attempts</h3><p>Idempotency-bound reservations stop the same payout going twice.</p></div>
-<div class="card"><span class="k">Benefit 2</span><h3>Recover uncertain outcomes</h3><p>UNKNOWN is investigated by transaction hash — never blindly resubmitted.</p></div>
-<div class="card"><span class="k">Benefit 3</span><h3>Verify settlement</h3><p>Ledger-backed receipts verify offline, without trusting our backend.</p></div>
+<div class="card"><span class="k">Benefit 1</span><h2>Prevent duplicate payout attempts</h2><p>Idempotency-bound reservations stop the same payout going twice.</p></div>
+<div class="card"><span class="k">Benefit 2</span><h2>Recover uncertain outcomes</h2><p>UNKNOWN is investigated by transaction hash — never blindly resubmitted.</p></div>
+<div class="card"><span class="k">Benefit 3</span><h2>Verify settlement</h2><p>Ledger-backed receipts verify offline, without trusting our backend.</p></div>
 </div>
 <div class="chips">
 <span class="chip"><span class="dot">●</span> Version <b>0.2.0</b></span>
-<span class="chip">JS suite: <b>536 pass / 0 fail / 22 skipped</b> (PostgreSQL suites run in CI)</span>
+<span class="chip">JS suite: <b>544 pass / 0 fail / 22 skipped</b> (PostgreSQL suites run in CI)</span>
 <span class="chip">Judge path <b>4/4</b> · judge demo <b>9 scenarios</b></span>
 <span class="chip">Pilot <b>0</b> · independent reviewer <b>0</b> · traction <b>0/0</b></span>
 <span class="chip"><a href="https://github.com/mohamad824/stellar-praesidium">GitHub repo</a></span>

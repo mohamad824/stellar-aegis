@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Praesidium vs Stellar Disbursement Platform vs Horizon — what each does, and what Praesidium adds.">
+<title>Praesidium vs SDP vs Horizon — Stellar Praesidium</title>
+<link rel="stylesheet" href="assets/praesidium.css">
+</head><body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="topnav"><div class="wrap">
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true">P</span>Stellar Praesidium</a>
+<nav aria-label="Primary">
+<a href="dashboard.html">Overview</a><a href="dashboard.html#payments">Payments</a>
+<a href="dashboard.html#recovery">Recovery</a><a href="evidence.html">Settlement Evidence</a>
+<a href="dashboard.html#integrations">Integrations</a><a href="dashboard.html#security">Security</a>
+<a href="start.html">Documentation</a><a href="dashboard.html#settings">Settings</a>
+</nav></div></header>
+<main id="main">
+<h1>Praesidium vs SDP vs Horizon</h1>
+<p class="lede">Praesidium does not replace Stellar's own tools. It sits beside them and
+answers the question none of them answers alone: <b>has this exact payout already been
+reserved, did it really settle, and can we prove it without trusting our own database?</b></p>
+
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Question</th><th>Stellar Disbursement Platform (SDP)</th><th>Horizon</th><th>Praesidium</th></tr></thead>
+<tbody>
+<tr><th scope="row">What it is</th>
+<td>Stellar's bulk-payout platform: send many payments to many receivers.</td>
+<td>Stellar's API for reading the ledger: accounts, transactions, operations.</td>
+<td>An independent payment-assurance layer for payout operators.</td></tr>
+<tr><th scope="row">Sends payments?</th>
+<td>Yes — that is its job.</td><td>No — read-only.</td>
+<td><b>Never.</b> No keys, no signing, no submission. Your wallet or SDP sends.</td></tr>
+<tr><th scope="row">Stops the same payout twice?</th>
+<td>Tracks its own disbursements.</td><td>No.</td>
+<td>Yes — cross-system duplicate protection keyed to the payment reference, before signing.</td></tr>
+<tr><th scope="row">Outcome unknown after a timeout?</th>
+<td>Shows its own payment status.</td>
+<td>Shows what reached the ledger, if you ask by hash.</td>
+<td>Forbids blind resend, investigates ledger evidence, and keeps unproven outcomes UNKNOWN.</td></tr>
+<tr><th scope="row">Proof for an auditor?</th>
+<td>Its own records.</td><td>Raw ledger data.</td>
+<td>Signed, hash-chained receipts plus a standalone verifier anyone can run without trusting Praesidium.</td></tr>
+</tbody></table></div>
+
+<section aria-labelledby="together"><h2 id="together">How they work together</h2>
+<p class="lede">SDP (or your wallet) sends the payout. Horizon is the ledger evidence
+source. Praesidium validates before signing, reserves against duplicates, recovers
+UNKNOWN outcomes without resending, and verifies settlement against Horizon evidence —
+complementing both, replacing neither.</p>
+<p class="hint">Honest limits: pilot 0, independent reviewer 0, no security audit yet.
+The dashboard demo data is simulation; real testnet evidence is labelled where it appears.</p>
+<p><a href="dashboard.html">Open the dashboard</a> · <a href="start.html">Plain-language guide</a></p>
+</section>
+<footer>Stellar Praesidium — payment assurance for marketplace payout operators.
+Pilot 0 · independent reviewer 0 · no security audit yet.</footer>
+</main></body></html>

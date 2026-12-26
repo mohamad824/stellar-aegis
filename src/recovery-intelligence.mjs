@@ -79,6 +79,21 @@ export class FencingAuthority {
     if (this.holder?.nodeId === nodeId) this.holder = null;
     return token;
   }
+  // Adopt a promoted standby as holder at the CURRENT highest token
+  // (the fencing epoch it was promoted at). Refuses stale tokens,
+  // fenced nodes, and replacing a live different holder.
+  adoptHolder(nodeId, token) {
+    if (!nodeId || typeof nodeId !== 'string' || !isInt(token))
+      return { ok: false, reason: 'adoptHolder requires nodeId + integer token' };
+    if (token !== this.highestToken)
+      return { ok: false, reason: `token ${token} is not the current epoch ${this.highestToken}` };
+    if (this.isFenced(nodeId, token))
+      return { ok: false, reason: `node ${nodeId} is fenced at ${this.fenced[nodeId]}` };
+    if (this.holder && this.holder.nodeId !== nodeId && this.holder.token === token)
+      return { ok: false, reason: `holder is already ${this.holder.nodeId} at this epoch` };
+    this.holder = { nodeId, token };
+    return { ok: true, nodeId, token };
+  }
   isFenced(nodeId, token) {
     const at = this.fenced[nodeId];
     return at != null && (!isInt(token) || token < at);

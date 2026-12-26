@@ -47,7 +47,7 @@ signs, and never submits</b> — you approve every payment in your own wallet.</
 <label class="f" for="recipient">Recipient Stellar address</label>
 <input type="text" id="recipient" name="recipient" autocomplete="off" spellcheck="false"
   placeholder="G…" aria-describedby="recipient-hint recipient-err">
-<p class="hint" id="recipient-hint">56 characters starting with G. Demo address prefilled below.</p>
+<p class="hint" id="recipient-hint">Public address starting with G (56 characters). Its built-in checksum is verified for real — a single wrong character is rejected.</p>
 <p class="err" id="recipient-err" role="alert"></p>
 <label class="f" for="asset">Asset</label>
 <select id="asset" name="asset"><option>USDC</option><option>XLM</option></select>
@@ -67,6 +67,14 @@ signs, and never submits</b> — you approve every payment in your own wallet.</
 <div id="pay-result" aria-live="polite"></div>
 </section>
 
+<section aria-labelledby="scenario-h" id="scenario"><h2 id="scenario-h">Guided scenario: one payout, start to evidence <span class="env">SIMULATION</span></h2>
+<p class="lede">Follow one marketplace payout through validation, duplicate protection,
+a typo guard, an UNKNOWN outcome and settlement evidence. Every step is simulated and
+labelled; the address checksum check inside it is real.</p>
+<button class="btn" type="button" id="run-scenario">Run guided demo scenario</button>
+<div id="scenario-result" aria-live="polite"></div>
+</section>
+
 <section aria-labelledby="payments-h" id="payments"><h2 id="payments-h">Recent payment activity <span class="env">SIMULATION</span></h2>
 <div class="toolbar">
 <input type="text" id="q" placeholder="Search reference or recipient…" aria-label="Search payments">
@@ -82,7 +90,7 @@ signs, and never submits</b> — you approve every payment in your own wallet.</
 </select>
 </div>
 <div class="tablewrap"><table>
-<thead><tr><th>Reference</th><th>Recipient</th><th class="num">Amount</th><th>Status</th><th>Time</th><th>Evidence</th><th></th></tr></thead>
+<thead><tr><th>Reference</th><th>Recipient</th><th class="num">Amount</th><th>Status</th><th>Time</th><th>Evidence</th><th>Action</th></tr></thead>
 <tbody id="rows"></tbody></table></div>
 <div class="empty" id="empty" hidden>No payments match. Clear the search or filter to see the demo activity again.</div>
 </section>
@@ -94,8 +102,41 @@ signs, and never submits</b> — you approve every payment in your own wallet.</
 <b>Why it matters:</b> it may already have arrived — resending is how sellers get paid twice.
 <b>What to do:</b> investigate the ledger evidence first. Praesidium never automatically
 retries an uncertain payment.</p>
-<button class="btn" type="button" id="investigate">Investigate demo UNKNOWN payment</button>
+<p><span class="env">SIMULATION</span> The button below investigates the
+<b>demo</b> UNKNOWN payment with pretend evidence. It makes no network call and
+proves nothing about any real payment.</p>
+<button class="btn" type="button" id="investigate">Investigate demo UNKNOWN payment (simulation)</button>
 <div id="recovery-result" aria-live="polite"></div>
+</div>
+<div class="card">
+<p><span class="env testnet">REAL TESTNET</span> <b>Real investigation:</b>
+paste a Stellar <b>testnet</b> transaction hash and Praesidium asks Horizon —
+read-only — what actually happened. Not found, unreachable or mismatched evidence
+stays <b>inconclusive</b>; it is never upgraded to “paid”, and nothing is resent.</p>
+<label class="f" for="tx-hash">Testnet transaction hash (64 hex characters)</label>
+<input type="text" id="tx-hash" name="tx-hash" autocomplete="off" spellcheck="false"
+  placeholder="e.g. 14b03bbb…" aria-describedby="tx-hash-hint">
+<p class="hint" id="tx-hash-hint">This queries horizon-testnet.stellar.org. A settled result proves that
+transaction succeeded on testnet; matching it to a payout still requires checking its operations.</p>
+<button class="btn" type="button" id="investigate-real">Investigate on Horizon (real testnet)</button>
+<div id="horizon-result" aria-live="polite"></div>
+</div></section>
+
+<section aria-labelledby="backend-h" id="backend"><h2 id="backend-h">Connect a real backend <span class="env testnet">REAL BACKEND</span></h2>
+<div class="card">
+<p>The tables above are simulation. If you run the Praesidium REST backend
+(<code>praesidium rest</code> with <code>AEGIS_API_KEY</code> set), connect it here to see
+<b>real reservation state</b> from your own deployment. The API key is sent only to the
+backend address you enter, is kept in page memory only, and is never stored or logged here.
+A backend on another origin must allowlist this page via <code>PRAESIDIUM_CORS_ORIGINS</code>.</p>
+<label class="f" for="backend-url">Backend address</label>
+<input type="url" id="backend-url" name="backend-url" placeholder="http://127.0.0.1:8787" autocomplete="off" spellcheck="false">
+<label class="f" for="backend-key">Backend API key</label>
+<input type="password" id="backend-key" name="backend-key" autocomplete="off" aria-describedby="backend-key-hint">
+<p class="hint" id="backend-key-hint">This is your backend API key — not a Stellar secret key. Never enter a Stellar secret key anywhere on this page.</p>
+<button class="btn" type="button" id="backend-connect">Connect and load real payments</button>
+<button class="btn alt" type="button" id="backend-disconnect" hidden>Disconnect</button>
+<div id="backend-result" aria-live="polite"></div>
 </div></section>
 
 <section aria-labelledby="sys"><h2 id="sys">System status</h2>
@@ -111,6 +152,8 @@ retries an uncertain payment.</p>
 </div></section>
 
 <section aria-labelledby="integrations-h" id="integrations"><h2 id="integrations-h">Integrations</h2>
+<p class="lede">Not sure what Praesidium adds next to Stellar's own tools?
+<a href="compare.html">Praesidium vs SDP vs Horizon, on one page</a>.</p>
 <details><summary>Stellar Disbursement Platform (SDP)</summary>
 <p class="lede">Praesidium complements SDP: SDP sends bulk payouts; Praesidium adds duplicate
 protection, UNKNOWN recovery and independently verifiable settlement evidence around them.
@@ -139,14 +182,14 @@ No independent security audit yet; pilot 0, reviewer 0.</p>
 <dialog id="detail" aria-labelledby="detail-title">
 <h3 id="detail-title">Payment evidence</h3>
 <div id="detail-body"></div>
-<button class="btn alt" type="button" id="detail-close">Close</button>
+<button class="btn alt" type="button" id="detail-close" autofocus>Close</button>
 </dialog>
 <dialog id="confirm" aria-labelledby="confirm-title">
 <h3 id="confirm-title">Before you proceed</h3>
 <p>This is a simulation. No money moves, nothing is signed, and nothing is submitted.
 In the real product you would approve this payment in your own wallet.</p>
 <button class="btn" type="button" id="confirm-yes">I understand — show result</button>
-<button class="btn alt" type="button" id="confirm-no">Cancel</button>
+<button class="btn alt" type="button" id="confirm-no" autofocus>Cancel</button>
 </dialog>
 
 <footer>Stellar Praesidium — payment assurance for marketplace payout operators.
@@ -154,17 +197,17 @@ Demo data on this page is simulation; real testnet evidence is labelled and link
 Pilot 0 · independent reviewer 0 · no security audit yet.</footer>
 </main>
 <script type="module">
-import { DEMO_PAYMENTS, STATUS_META, summarize, classifyDemoPayment, filterPayments }
+import { DEMO_PAYMENTS, DEMO_RECIPIENT, STATUS_META, summarize, classifyDemoPayment,
+  filterPayments, escapeHtml as esc, investigateHorizonTransaction, runDemoScenario }
   from './assets/payment-demo.mjs';
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statusHtml = (st) => `<span class="status ${STATUS_META[st].tone}">${STATUS_META[st].label}</span>`;
 
 // KPIs from labelled demo data
 const s = summarize(DEMO_PAYMENTS);
 $('kpis').innerHTML = [
-  ['Payments processed', s.total], ['Ready', s.ready], ['Needs attention', s.attention],
-  ['Blocked', s.blocked], ['Unknown outcomes', s.unknown], ['Verified settlements', s.verified],
+  ['Demo payments', s.total], ['Ready (demo)', s.ready], ['Needs attention (demo)', s.attention],
+  ['Blocked (demo)', s.blocked], ['Unknown outcomes (demo)', s.unknown], ['Verified in demo', s.verified],
 ].map(([l, n]) => `<div class="card kpi"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
 
 // Recent activity: search / filter / sort / detail dialog
@@ -202,7 +245,7 @@ $('detail-close').addEventListener('click', () => $('detail').close());
 // Payment workflow: validate -> protect (duplicate) with confirmation dialog
 let pending = null;
 $('fill-demo').addEventListener('click', () => {
-  $('recipient').value = 'G' + 'A'.repeat(55);
+  $('recipient').value = DEMO_RECIPIENT;
   $('recipient').focus();
 });
 $('pay-form').addEventListener('submit', (e) => {
@@ -240,7 +283,7 @@ $('confirm-yes').addEventListener('click', () => {
 $('investigate').addEventListener('click', () => {
   $('recovery-result').innerHTML = `<div class="card">
     <p><span class="status ok">Verified settled</span> <span class="env">SIMULATION</span></p>
-    <p>Ledger evidence for the demo UNKNOWN payment shows it <b>did arrive</b> — so the
+    <p>In this simulated scenario, the pretend ledger evidence shows the demo payment <b>did arrive</b> — so the
     correct action is <b>do nothing</b>. Resending would have paid the seller twice.
     If evidence had been missing, the outcome would stay
     <span class="status unknown">Unknown outcome</span> and resending would remain forbidden.</p></div>`;
@@ -261,6 +304,74 @@ $('investigate').addEventListener('click', () => {
     el.innerHTML = '<span class="status unknown">Unavailable — could not reach Horizon</span>';
   }
 })();
+
+// Guided scenario — computed demo steps, all labelled SIMULATION
+$('run-scenario').addEventListener('click', () => {
+  $('scenario-result').innerHTML = runDemoScenario().map((r) =>
+    `<div class="card"><p><b>${esc(r.step)}</b> ${statusHtml(r.status)} <span class="env">${esc(r.env)}</span></p><p>${esc(r.text)}</p></div>`).join('');
+});
+
+// Real Horizon investigation — read-only, inconclusive stays inconclusive
+$('investigate-real').addEventListener('click', async () => {
+  const btn = $('investigate-real');
+  btn.disabled = true;
+  $('horizon-result').innerHTML = '<p><span class="status info">Asking Horizon…</span></p>';
+  try {
+    const r = await investigateHorizonTransaction($('tx-hash').value);
+    const meta = r.state === 'settled' ? ['ok', 'Settled on testnet']
+      : r.state === 'failed' ? ['bad', 'Failed on testnet']
+      : ['unknown', 'Inconclusive — outcome unproven'];
+    $('horizon-result').innerHTML = `<div class="card"><p><span class="status ${meta[0]}">${meta[1]}</span>
+      <span class="env testnet">${esc(r.env)}</span></p><p>${esc(r.reason)}</p></div>`;
+  } finally { btn.disabled = false; }
+});
+
+// Real backend connection — authenticated, read-only, honest failure.
+// Key lives only in this closure + the password field; never stored.
+$('backend-connect').addEventListener('click', async () => {
+  const base = $('backend-url').value.trim().replace(/\/+$/, '');
+  const out = $('backend-result');
+  if (!/^https?:\/\/[^\s/]+/.test(base)) {
+    out.innerHTML = '<p><span class="status bad">Blocked</span> Enter a backend address like http://127.0.0.1:8787.</p>';
+    return;
+  }
+  out.innerHTML = '<p><span class="status info">Connecting…</span></p>';
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    let r;
+    try {
+      r = await fetch(base + '/v1/payments', { signal: ctrl.signal,
+        headers: { authorization: 'Bearer ' + $('backend-key').value } });
+    } finally { clearTimeout(t); }
+    if (r.status === 401) {
+      out.innerHTML = '<p><span class="status bad">Blocked</span> <span class="env testnet">REAL BACKEND</span> The backend rejected that API key. Nothing was loaded; demo data above is unchanged.</p>';
+      return;
+    }
+    if (!r.ok) throw new Error('http ' + r.status);
+    const data = await r.json();
+    if (!data.ok || !Array.isArray(data.payments)) throw new Error('bad shape');
+    $('backend-disconnect').hidden = false;
+    out.innerHTML = `<p><span class="status ok">Connected</span> <span class="env testnet">REAL BACKEND</span>
+      ${data.count} real reservation(s) from your backend. These replace nothing above — demo stays labelled simulation.</p>`
+      + (data.payments.length
+        ? '<div class="tablewrap"><table><thead><tr><th>Reference</th><th>Recipient</th><th class="num">Amount</th><th>Status</th><th>Reserved</th><th>Evidence</th></tr></thead><tbody>'
+          + data.payments.map((p) => `<tr><td class="mono">${esc(p.reference ?? p.reservationId)}</td>
+            <td class="mono">${esc(String(p.destination ?? '').slice(0, 10))}…</td>
+            <td class="num">${esc(p.amount ?? '')} ${esc(p.asset ?? '')}</td>
+            <td>${esc(p.status)}</td><td>${esc(p.reservedAt ?? '')}</td>
+            <td>${p.hash ? `<span class="mono">${esc(p.hash.slice(0, 12))}…</span>` : '—'}</td></tr>`).join('')
+          + '</tbody></table></div>'
+        : '<p>No reservations yet on this backend.</p>');
+  } catch {
+    out.innerHTML = '<p><span class="status unknown">Unavailable</span> <span class="env testnet">REAL BACKEND</span> Could not reach that backend (offline, wrong address, or CORS not allowlisted). No real data is shown and none is substituted.</p>';
+  }
+});
+$('backend-disconnect').addEventListener('click', () => {
+  $('backend-key').value = '';
+  $('backend-result').innerHTML = '<p>Disconnected. API key cleared from the page.</p>';
+  $('backend-disconnect').hidden = true;
+});
 
 // Theme toggle (real setting, respects initial dark default)
 function toggleTheme() {

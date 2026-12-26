@@ -55,7 +55,7 @@ import { assertNoSecret } from './integrations.mjs';
 import { assertProductionDeployment } from './deployment-mode.mjs';
 
 export const REST_ROUTES = Object.freeze([
-  'GET /health', 'POST /v1/validate', 'POST /v1/reserve', 'POST /v1/gate',
+  'GET /health', 'GET /v1/payments', 'POST /v1/validate', 'POST /v1/reserve', 'POST /v1/gate',
   'POST /v1/recover', 'POST /v1/reconcile', 'POST /v1/receipt/verify',
   'POST /v1/settlement/verify',
 ]);
@@ -312,6 +312,18 @@ export function createRestHandler({ guard, provider, apiKey = null,
         return reply(result.status, result.body);
       }
       switch (route) {
+        case 'GET /v1/payments': {
+          // Authenticated dashboard backend: real reservation state
+          // for THIS identity only (tenant guard isolation applies).
+          // Read-only; sanitized by guard.listReservations().
+          const payments = typeof g.listReservations === 'function'
+            ? g.listReservations() : null;
+          if (payments === null)
+            return reply(503, { ok: false, code: 'PAYMENTS_UNAVAILABLE',
+              error: 'payment listing unavailable for this store; nothing fabricated' });
+          return reply(200, { ok: true, environment: 'REAL BACKEND',
+            identity, count: payments.length, payments });
+        }
         case 'POST /v1/validate': {
           const shape = validatePaymentInput(body, {
             expectedNetwork: body.expectedNetwork || null,
@@ -430,6 +442,13 @@ export function createAegisServer(opts = {}) {
     env: opts.env ?? process.env });
   const apiKey = validateApiKey(opts.apiKey ?? null);
   const tenantMap = opts.tenants == null ? null : validateTenants(opts.tenants);
+  // CORS is opt-in exact-origin allowlist only (dashboard on another
+  // origin). No wildcard, no reflected origin: an unlisted origin
+  // gets no CORS headers and the browser blocks it. Auth still applies.
+  const corsOrigins = opts.corsOrigins ?? [];
+  if (!Array.isArray(corsOrigins) || corsOrigins.some(o =>
+      typeof o !== 'string' || !/^https?:\/\/[^/\s]+$/.test(o)))
+    throw new TypeError('corsOrigins must be an array of exact origins like https://example.com');
   const handle = createRestHandler(opts);
   const maxBodyBytes = opts.maxBodyBytes ?? 1024 * 1024;
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0)
@@ -471,7 +490,11 @@ export function createAegisServer(opts = {}) {
             durationMs: Math.round(Number(process.hrtime.bigint() - started) / 1e3) / 1e3 });
         } catch { /* logging never breaks the response */ }
       }
+      const corsOrigin = corsOrigins.includes(req.headers.origin)
+        ? req.headers.origin : null;
       res.writeHead(status, { 'content-type': 'application/json',
+        ...(corsOrigin ? { 'access-control-allow-origin': corsOrigin,
+          'vary': 'Origin' } : {}),
         'x-content-type-options': 'nosniff', 'cache-control': 'no-store',
         'content-length': Buffer.byteLength(text),
         'x-request-id': requestId,
@@ -483,6 +506,18 @@ export function createAegisServer(opts = {}) {
     };
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
+      if (req.method === 'OPTIONS') {
+        req.resume();
+        const origin = corsOrigins.includes(req.headers.origin)
+          ? req.headers.origin : null;
+        if (!origin) return send(403, { ok: false, error: 'origin not allowlisted' });
+        res.writeHead(204, { 'access-control-allow-origin': origin,
+          'access-control-allow-methods': 'GET, POST, OPTIONS',
+          'access-control-allow-headers': 'authorization, content-type, idempotency-key',
+          'access-control-max-age': '600', 'vary': 'Origin',
+          'x-content-type-options': 'nosniff', 'cache-control': 'no-store' });
+        return res.end();
+      }
       const authHeaders = req.rawHeaders.filter((h) => h.toLowerCase() === 'authorization').length;
       if (authHeaders > 1) { req.resume(); return send(400, { ok: false, error: 'duplicate authorization header' }); }
       const idemHeaders = req.rawHeaders.filter((h) => h.toLowerCase() === 'idempotency-key').length;

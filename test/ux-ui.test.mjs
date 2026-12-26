@@ -13,7 +13,7 @@ const index = read('index.html');
 const start = read('start.html');
 
 test('ux-ui: demo logic — validation, duplicate blocked, large needs attention', () => {
-  const good = { recipient: 'G' + 'A'.repeat(55), asset: 'USDC', amount: '10.5', reference: 'r-1', memo: '' };
+  const good = { recipient: 'GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H', asset: 'USDC', amount: '10.5', reference: 'r-1', memo: '' };
   assert.equal(validatePaymentInput(good).ok, true);
   assert.ok(validatePaymentInput({ ...good, recipient: 'nope' }).errors.recipient);
   assert.ok(validatePaymentInput({ ...good, amount: '0' }).errors.amount);

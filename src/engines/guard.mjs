@@ -308,6 +308,32 @@ export class DuplicateGuard {
           : 'Reserved after operator confirmation of a similar prior payout (no idempotency key — similarity alone cannot prove duplication).' };
     });
   }
+  // Read-only listing for the authenticated dashboard backend.
+  // Sanitized copies: payout identity + status only, never bindings
+  // or store internals. Stores without an enumerable state fail
+  // closed with null (caller reports unavailable, never fabricates).
+  listReservations() {
+    this.store.refresh?.();
+    const records = typeof this.store.listAll === 'function'
+      ? this.store.listAll()
+      : (this.store.state && typeof this.store.state === 'object'
+        ? Object.values(this.store.state) : null);
+    if (!records) return null;
+    return records.map(e => ({
+      reservationId: e.reservationId,
+      status: reservationExpired(e) ? 'expired' : e.status,
+      reference: e.payout?.idempotencyKey ?? e.idempotencyKey ?? null,
+      sender: e.payout?.sender ?? e.sender ?? null,
+      destination: e.payout?.destination ?? null,
+      asset: e.payout?.asset ?? null,
+      amount: e.payout?.amount ?? null,
+      reservedBy: e.reservedBy ?? null,
+      reservedAt: e.reservedAt ?? null,
+      expiresAt: e.expiresAt ?? null,
+      hash: e.hash ?? null,
+      ledger: e.settlement?.core?.ledger ?? null,
+    })).sort((x, y) => String(y.reservedAt).localeCompare(String(x.reservedAt)));
+  }
   getReservation(reservationId) {
     this.store.refresh?.();
     const e = this.store.getByReservationId(reservationId);

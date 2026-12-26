@@ -258,5 +258,5 @@ test('benchmark smoke (quick): scenarios, percentiles, throughput, env, 1 race w
   assert.match(md, /p50 \(ms\)/);
   assert.match(md, /p95/);
   assert.match(md, /not production capacity/);
-  assert.equal(REST_ROUTES.length, 8);
+  assert.equal(REST_ROUTES.length, 9); // + GET /v1/payments (authenticated dashboard backend)
 });

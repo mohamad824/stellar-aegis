@@ -57,6 +57,7 @@ export { KEY_ROLES, KEY_REGISTRY_DOMAIN, KEY_POSSESSION_DOMAIN, operatorKeyId, k
 // Elite engineering: Sentinel, Proof Network (Merkle), Recovery Intelligence, fault injection.
 export { Sentinel, evaluateSentinel, explainSentinel, SENTINEL_DECISIONS, SENTINEL_RULES } from './sentinel.mjs';
 export { buildProofBatch, getProof, verifyProof, exportProofBatch, importAndVerifyProof, ProofNetworkRegistry, PROOF_STATUSES } from './proof-network.mjs';
+export { AutomatedFailoverController } from './auto-failover.mjs';
 export { assessFailoverSafety, planFailover, FencingAuthority, analyzeStaleReservations, reconcileAfterFailover, buildRecoveryEvidence, verifyRecoveryEvidence, FAILOVER_VERDICTS } from './recovery-intelligence.mjs';
 export { runFaultSuite, FAULT_SCENARIOS } from './fault-injection.mjs';
 // V2 surfaces (previously module-only, now part of the public API):

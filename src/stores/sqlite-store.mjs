@@ -94,6 +94,10 @@ export class SqliteGuardStore {
       throw e;
     }
   }
+  listAll() {
+    return this.db.prepare('SELECT record FROM settleback_reservations').all()
+      .map(r => this.#row(r));
+  }
   getByReservationId(id) {
     if (!id || typeof id !== 'string') return null;
     return this.#row(this.db.prepare(

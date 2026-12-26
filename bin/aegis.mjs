@@ -31,7 +31,8 @@ else if (cmd === 'rest') {
     const { DuplicateGuard } = await import('../src/engines/guard.mjs');
     guard = new DuplicateGuard(new SqliteGuardStore(process.env.AEGIS_GUARD_DB));
   }
-  const server = createAegisServer({ apiKey: process.env.AEGIS_API_KEY || null, guard });
+  const corsOrigins = (process.env.PRAESIDIUM_CORS_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
+  const server = createAegisServer({ apiKey: process.env.AEGIS_API_KEY || null, guard, corsOrigins });
   server.listen(port, host, () => console.log(
     `Stellar Praesidium REST on http://${host}:${port} (GET /health; no sign/submit endpoint; AEGIS_API_KEY ${process.env.AEGIS_API_KEY ? 'required' : 'not set — local use only'}; guard ${guard ? `shared SQLite ${process.env.AEGIS_GUARD_DB}` : 'IN-MEMORY single-instance only — duplicates across instances are NOT prevented; set AEGIS_GUARD_DB for multi-instance'})`));
 }
