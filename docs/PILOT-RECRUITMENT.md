@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: b296bb5
-timestamp: 2026-12-25T20:35:00Z
-reproduction: Gmail sent-mail and delivery-status records checked 26 Dec 2026 03:32 WIB; public contact pages cited below
-result: Payd email accepted by Gmail 25 Dec 2026; Flyn email NOT delivered yet (Gmail temporary-delay notice, retrying for 67 hours); follow-up outreach accepted by Gmail 26 Dec 2026 to Fiatsend partners@fiatsend.com and Beans info@beansapp.com; no replies yet; pilot operator count remains 0
+commit: 23874ae
+timestamp: 2026-12-26T01:13:58Z
+reproduction: Gmail sent-mail and delivery-status records checked 26 Dec 2026 08:12 WIB; public contact pages cited below
+result: Payd, Fiatsend and Beans outreach accepted by Gmail with no replies as of 26 Dec 2026 08:12 WIB; Flyn email still NOT delivered (Gmail temporary-delay, retrying); 26 Dec 2026 three new personalised outreach emails accepted by Gmail to Digitpay business@digitpay.finance, Anclap info@anclap.com and CodeLn Pay info@codeln.com; no replies yet; pilot operator count remains 0
 validation: operator-run
 -->
 
@@ -37,6 +37,44 @@ Subject for all messages: "Independent assurance layer for your
 Stellar payouts — 2-hour testnet pilot?" No replies received yet.
 Pilot operator count today: **0**. Nothing here claims a partner.
 
+Second follow-up, 26 Dec 2026 (~08:13 WIB): Gmail was re-checked
+first — still no replies from Payd, Fiatsend or Beans, and no new
+delivery notice for Flyn beyond the 25 Dec temporary-delay notice
+(still retrying, still not counted as contacted). Three additional
+real Stellar payout operators were then contacted, one personalised
+message each, same honest ask (free ~2-hour testnet pilot, pilot
+operator count 0 disclosed in the message, their signer, no
+production funds, nothing published without written permission),
+subject "Independent assurance layer for your Stellar payouts —
+free 2-hour testnet pilot?". Gmail accepted all three sends;
+acceptance is not proof of delivery or reading, and no reply or
+feedback is claimed:
+
+- Digitpay `business@digitpay.finance` — merchant bulk payouts
+  powered by SDP (staff salaries, supplier invoices, contractor
+  fees) per Digitpay's own guide
+  https://business.digitpay.finance/blog/f0d01519-9479-499a-adbd-27f7376acb01 ;
+  support email published on its Google Play listing
+  https://play.google.com/store/apps/details?id=com.digitpay.digitpay&hl=en_US
+- Anclap `info@anclap.com` — Stellar anchor (ARS/PEN); the Flyn
+  SCF submission says Anclap expressed interest in piloting
+  business payouts under its own brand
+  https://communityfund.stellar.org/submissions/recu5WQ0HPRrN9wP1 ;
+  partner support email published on the Beans help centre
+  https://beansapp.tawk.help/article/send-us-an-e-mail and in
+  stellar/stellar-turrets
+  https://github.com/stellar/stellar-turrets/commit/2b7dd2253c66f58eee6aa44285f8c6da9371ec4e
+- CodeLn Pay `info@codeln.com` — cross-border payroll with USDC
+  payments processed on the Stellar network, per its own privacy
+  policy https://pay.codeln.com/PrivacyPolicy , which also
+  publishes the contact email.
+
+No addresses were guessed and no bulk send was made. A Gmail
+re-check at 08:14 WIB the same morning showed the three sent
+messages and no bounce or delivery-delay notice for any of them
+yet (that does not prove delivery). Pilot operator count remains
+**0** until an operator actually replies and runs the pilot.
+
 ## Verified public targets (Stellar payout operators)
 
 | Target | Why they fit | Public evidence |
@@ -45,6 +83,9 @@ Pilot operator count today: **0**. Nothing here claims a partner.
 | Flyn | Non-custodial business payouts built on SDP (SCF #46 award); only published email is hello@flyn.money and delivery is currently delayed | https://flyn.money/ |
 | Fiatsend | Business single and bulk Stellar payouts through SDP on testnet; partner support partners@fiatsend.com | https://docs.fiatsend.com/docs/products/fiatsend-console/ and https://developer.fiatsend.com/llms-full.txt |
 | Beans | SDP bulk payments; SCF Flyn submission says Beans agreed to use Flyn for business payouts; public contact info@beansapp.com | https://www.beansapp.com/post/meet-the-stellar-disbursement-platform-sdp and https://communityfund.stellar.org/submissions/recu5WQ0HPRrN9wP1 |
+| Digitpay | Merchant bulk payouts powered by SDP; public support email business@digitpay.finance (Google Play listing) | https://business.digitpay.finance/blog/f0d01519-9479-499a-adbd-27f7376acb01 |
+| Anclap | Stellar anchor (ARS/PEN); expressed interest in piloting business payouts (Flyn SCF submission); partner support info@anclap.com | https://communityfund.stellar.org/submissions/recu5WQ0HPRrN9wP1 and https://beansapp.tawk.help/article/send-us-an-e-mail |
+| CodeLn Pay | Cross-border payroll, USDC payments processed on Stellar; public contact info@codeln.com | https://pay.codeln.com/PrivacyPolicy |
 | Airtm / Bridge | Enterprise USDC payouts on Stellar at scale | https://stellar.org/case-studies/airtm-x-bridge-case-study |
 | SDP adopters generally | Any org running SDP disbursements is the exact ICP | https://github.com/stellar/stellar-disbursement-platform-backend |
 
