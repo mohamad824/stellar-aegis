@@ -28,7 +28,7 @@ test('dashboard imports production engine, outcomes computed live', () => {
     `${canon[1]} pass \\/ 0 fail \\/ ${canon[2]} skipped`));
   assert.match(html, /Pilot <b>0<\/b>/);
   assert.match(html, /Never Lose Track of a/);
-  assert.match(html, /500-payment payout, in plain business language/);
+  assert.match(html, /Demo scenario: a 500-payment payout/);
   assert.match(html, /SIMULATED scenario/);
 });
 test('portal uses production verifier + sample downloads', () => {

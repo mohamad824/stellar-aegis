@@ -96,19 +96,11 @@ footer{margin-top:40px;color:var(--mut);font-size:13.5px;line-height:1.7;border-
  <path d="M24 44l10 10 18-20" fill="none" stroke="url(#g)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 <div>
-<h1>Protect Every Stellar Payment <span class="grad">Before, During, and After Execution</span></h1>
-<p class="tag">Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery.</p>
-<p class="lede">Praesidium helps payment operators prevent duplicate transactions, investigate uncertain outcomes, and recover safely with verifiable evidence.</p>
-<p><button onclick="location.href='start.html'">Start Here — Plain-Language Guide</button><button class="alt" onclick="location.href='dashboard.html'">Open Dashboard</button><button class="alt" onclick="location.href='live.html'">Try Live Demo</button><button class="alt" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">See How It Works</button></p>
+<h1>Never Lose Track of a <span class="grad">Stellar Payout.</span></h1>
+<p class="tag">Prevent duplicate payouts, investigate uncertain transactions, and verify settlement on Stellar.</p>
+<p class="lede">For marketplace payout operators paying many sellers: know whether each payout was blocked, is uncertain, or truly settled — without ever resending blindly.</p>
+<p><button onclick="location.href='dashboard.html'">Try the Demo</button><button class="alt" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">How It Works</button><button class="alt" onclick="location.href='start.html'">Start Here — Plain-Language Guide</button><button class="alt" onclick="location.href='live.html'">Live Testnet Demo</button></p>
 <p class="flow-note" id="how"><b>VALIDATE → PROTECT → RECOVER → VERIFY</b> — check before signing, stop duplicates, investigate uncertain outcomes without blind retries, and prove settlement with ledger-backed evidence. Simulation, testnet evidence, and production evidence are always labeled separately; production pilot evidence does not exist yet (pilot 0).</p>
-<p class="lede"><b>Prevent duplicate marketplace payouts, resolve uncertain
-payment outcomes, and verify every settlement with ledger-backed evidence.</b>
-Built first for <b>marketplace payout operators using Stellar</b> (secondary:
-payroll, remittance, and batch disbursement): validate recipients before signing,
-stop duplicate payout attempts, recover UNKNOWN outcomes from ledger proof instead of
-blind-retrying, and verify settlement with evidence anyone can check.
-<b>No custody, no keys, never signs, never submits.</b></p>
-<p class="lede"><b>Independent Payment Assurance for the Stellar Ecosystem.</b> Works with Stellar. Protects what happens around every payment — beside SDP, RPC/Horizon, wallets and facilitators, never replacing them.</p>
 <div class="grid" aria-label="Three primary benefits">
 <div class="card"><span class="k">Benefit 1</span><h2>Prevent duplicate payout attempts</h2><p>Idempotency-bound reservations stop the same payout going twice.</p></div>
 <div class="card"><span class="k">Benefit 2</span><h2>Recover uncertain outcomes</h2><p>UNKNOWN is investigated by transaction hash — never blindly resubmitted.</p></div>
@@ -117,14 +109,20 @@ blind-retrying, and verify settlement with evidence anyone can check.
 <div class="chips">
 <span class="chip"><span class="dot">●</span> Version <b>0.2.0</b></span>
 <span class="chip">JS suite: <b>573 pass / 0 fail / 31 skipped</b> (PostgreSQL suites run in CI)</span>
-<span class="chip">Hardening 9/10: async-registry fail-closed, derived keyId, PG receipt races A/C/D/E/F/H — pilot 0, reviewer 0</span>
+<span class="chip">Pilot <b>0</b> · independent reviewer <b>0</b> · not production-ready</span>
 <span class="chip">Judge path <b>4/4</b> · judge demo <b>9 scenarios</b></span>
-<span class="chip">Pilot <b>0</b> · independent reviewer <b>0</b> · traction <b>0/0</b></span>
 <span class="chip"><a href="https://github.com/mohamad824/stellar-praesidium">GitHub repo</a></span>
 </div>
 </div></header>
 
-<h2>500-payment payout, in plain business language</h2>
+<h2>The problem</h2>
+<div class="grid" aria-label="Three payout problems">
+<div class="card"><span class="k">Problem 1</span><h3>Duplicate payouts</h3><p>The same seller gets paid twice because a retry looked safe.</p></div>
+<div class="card"><span class="k">Problem 2</span><h3>Uncertain outcomes</h3><p>A timeout hides whether the seller was paid. Resending can pay twice; waiting strands the seller.</p></div>
+<div class="card"><span class="k">Problem 3</span><h3>Unverifiable payments</h3><p>The operator cannot confidently prove to a seller or auditor what settled.</p></div>
+</div>
+
+<h2>Demo scenario: a 500-payment payout</h2>
 <p class="sub"><b>SIMULATED scenario</b> (deterministic, reproducible with
 <code>npm run demo:market-fit</code>): a business pays 500 marketplace sellers
 10 USDC each. Real testnet evidence is separate: <code>npm run operator:100</code>
@@ -139,7 +137,7 @@ and the live demo. Prevented, attempted, failed, and confirmed are never mixed.<
 Developer quickstart (10 minutes): <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/DEVELOPER-QUICKSTART.md">docs/DEVELOPER-QUICKSTART.md</a> ·
 Market-fit report: <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/FINAL-MARKET-FIT-REPORT.md">docs/FINAL-MARKET-FIT-REPORT.md</a></p>
 
-<h2>The 60-second judge flow — live engine, in your browser</h2>
+<h2>How it works — the 60-second judge flow</h2>
 <p class="sub">One click runs the whole closed loop through the production modules
 (<code>src/assurance.mjs</code>, <code>src/chain.mjs</code>, <code>src/verifier.mjs</code> —
 the same code the test suite exercises). Every verdict below is computed from
@@ -227,9 +225,8 @@ verification portal, and a live Horizon read.</p>
 <button class="alt" id="btn-live">Live Horizon check</button>
 <div id="out" aria-live="polite"><pre>Judge path: `npm run judge:path` (4 stages, one offline run: payment succeeds → duplicate rejected → UNKNOWN resolved without reissue → failure repaired; local simulation labelled, testnet evidence referenced not contacted) — or in the browser: run the 60-second flow above → run the simulator → open testnet evidence → verify in the portal → tamper one character and watch it fail.</pre></div>
 
-<h2>Honest limits</h2>
-<div class="honest"><b>Pilot 0 · independent reviewer 0 · traction 0/0 · not
-production-ready · not audited.</b> Testnet only; no mainnet deployment and no
+<h2>Trust &amp; limitations</h2>
+<div class="honest"><b>Non-custodial: no private keys held, nothing signed or submitted for you. Pilot 0 · independent reviewer 0 · not production-ready · not audited.</b> Testnet only; no mainnet deployment and no
 live funds move in any demo. Simulations are labelled where they run; anything
 not labelled real did not touch a network. PostgreSQL multi-host behaviour is
 proven on two separate GitHub-hosted VMs (anti-affinity chassis/AZ not guaranteed; not production HA). An internal receipt is not proof of payment, and an anchor

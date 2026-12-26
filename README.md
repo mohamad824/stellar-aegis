@@ -1,74 +1,6 @@
-# STELLAR PRAESIDIUM
+# Stellar Praesidium
 
 ## Never Lose Track of a Stellar Payout.
-> **New here, or not technical?** Start: https://mohamad824.github.io/stellar-praesidium/start.html · Dashboard: https://mohamad824.github.io/stellar-praesidium/dashboard.html (demo data labelled SIMULATION)
-
-**Prevent duplicate marketplace payouts, resolve uncertain payment
-outcomes, and verify every settlement with ledger-backed evidence.**
-
-Built first for **marketplace payout operators using Stellar** — paying
-hundreds of sellers per run, where a duplicate payout, a recipient who
-cannot receive, or an UNKNOWN outcome becomes support cost and audit
-risk. Secondary markets: payroll, remittance, and batch disbursement.
-
-1. **Prevent duplicate payout attempts.**
-2. **Recover uncertain transaction outcomes** — UNKNOWN investigated by hash, never blindly resubmitted.
-3. **Verify settlement with ledger-backed evidence** anyone can check offline.
-
-500-payment demo (SIMULATED): `npm run demo:market-fit` · Real testnet: `npm run operator:100` · Quickstart: [docs/DEVELOPER-QUICKSTART.md](docs/DEVELOPER-QUICKSTART.md) · Positioning: [docs/PRODUCT-POSITIONING.md](docs/PRODUCT-POSITIONING.md) · Market-fit: [docs/FINAL-MARKET-FIT.md](docs/FINAL-MARKET-FIT.md) · SDP: [docs/SDP-REAL-INTEGRATION-REPORT.md](docs/SDP-REAL-INTEGRATION-REPORT.md) · Pilot: [docs/EXTERNAL-OPERATOR-PILOT.md](docs/EXTERNAL-OPERATOR-PILOT.md) · Judge: [docs/JUDGE-60-SECOND-DEMO.md](docs/JUDGE-60-SECOND-DEMO.md) · Reproduce: [docs/FINAL-REPRODUCIBILITY-REPORT.md](docs/FINAL-REPRODUCIBILITY-REPORT.md)
-
-Pilot 0, independent reviewer 0 — market demand is not yet customer-proven. Agent wallets decide how much an agent can spend. Praesidium ensures every payment is authorized, safely executed, recoverable, and independently verifiable.
-**Judge in 30 seconds:** payout operators cannot safely retry a Stellar payment whose outcome is uncertain — retrying can pay twice, waiting strands the seller. **VALIDATE** → **PROTECT** (no duplicates) → **RECOVER** UNKNOWN by ledger proof, never blind retry → **VERIFY** with checkable evidence.
-Provenance: [docs/EVIDENCE-PROVENANCE.md](docs/EVIDENCE-PROVENANCE.md) · E2E testnet: [docs/STELLAR-END-TO-END-REPORT.md](docs/STELLAR-END-TO-END-REPORT.md) · Performance: [docs/PERFORMANCE-METHODOLOGY.md](docs/PERFORMANCE-METHODOLOGY.md) · Boundary: [docs/MULTI-HOST-SECURITY-BOUNDARY.md](docs/MULTI-HOST-SECURITY-BOUNDARY.md) · Buyer/pilot/market: [docs/BUYER-PROBLEM-MAPPING.md](docs/BUYER-PROBLEM-MAPPING.md) · Readiness: [docs/FINAL-READINESS-REPORT.md](docs/FINAL-READINESS-REPORT.md)
-**In one sentence:** Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery.
-It complements the Stellar SDK, Horizon/RPC, SEP standards, SDP,
-wallets and signers — it replaces none of them, holds no keys, and never
-signs or submits.
-
-**Judge walkthrough:** 30 seconds — this screen (problem + who). 2 minutes —
-VALIDATE → PROTECT → RECOVER → VERIFY below. 2–5 minutes —
-`npm run demo:core` (SIMULATED, five outcomes) or the live testnet demo.
-5–10 minutes — `./verify.sh`, `npm run judge:path`, docs/INDEX.md evidence.
-
-**Plain language first** (technical names live in developer docs):
-Duplicate Guard = Duplicate Payment Protection · Recovery Intelligence =
-Safe Payment Recovery · Proof Network = Verifiable Payment Evidence ·
-Final Signing Gate = Payment Authorization Check · Sentinel = Payment Risk
-Monitoring · Differential Testing = Cross-Implementation Testing ·
-Fuzz Regression = Automated Edge-Case Testing.
-
-**Market clarity:** marketplace payout operators (then payroll/remittance/
-batch teams) lose money and support time when a payout is duplicated, a
-recipient cannot receive, or a timeout leaves the outcome UNKNOWN. Stellar
-infrastructure settles transactions; it does not by itself give an operator
-an independent duplicate-protection, UNKNOWN-recovery, and audit-evidence
-layer across their own systems. That layer is Praesidium. Who would pay and
-how often this bites are unproven: pilot 0, willingness-to-pay not measured
-(instruments in docs/MARKET-FIT.md; outreach to two SDP-based operators sent
-25 Dec 2026, no reply claimed).
-
-One workflow: **VALIDATE → PROTECT → RECOVER → VERIFY**
-
-**VALIDATE** check before execution · **PROTECT** prevent duplicate/
-unauthorized execution · **RECOVER** resolve uncertain/failed safely ·
-**VERIFY** prove outcomes with verifiable evidence.
-
-**Business layer:** marketplace payout operators cannot safely retry a
-payment when its outcome is uncertain — retrying can pay a seller twice,
-waiting strands the seller. Praesidium prevents duplicate payouts,
-determines whether a payment actually settled, and provides verifiable
-evidence. **Technical layer** (below the first screen): Rust kernel,
-PostgreSQL idempotency, signing authorization, XDR binding, Ed25519,
-Merkle proofs, Soroban anchoring, Horizon verification, adversarial
-testing.
-(`npm run demo:core`, five scenarios, SIMULATED labeled; real
-testnet via `npm run operator:100`). SDP handles disbursement
-operations, Stellar handles settlement infrastructure, Praesidium
-independently assures payment policy, duplicate protection,
-recovery, and evidence — it replaces none of them. Feature
-inventory: [docs/FEATURE-INVENTORY.md](docs/FEATURE-INVENTORY.md) ·
-Core workflow: [docs/CORE-WORKFLOW.md](docs/CORE-WORKFLOW.md) ·
-Market fit: [docs/MARKET-FIT.md](docs/MARKET-FIT.md)
 
 <!-- docs-consistency: v1
 status: current
@@ -78,6 +10,97 @@ reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-cons
 result: synchronized to anchor d15bda0; JS 573 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
+
+Stellar Praesidium helps payout operators prevent duplicate payments,
+investigate uncertain transactions, and verify that payments have
+actually settled.
+
+**Try it:** [Live demo](https://mohamad824.github.io/stellar-praesidium/) ·
+[Plain-language guide](https://mohamad824.github.io/stellar-praesidium/start.html) ·
+[Dashboard](https://mohamad824.github.io/stellar-praesidium/dashboard.html) (demo data labelled SIMULATION) ·
+[Judge guide (60 seconds)](docs/JUDGE-GUIDE.md)
+
+## The problem
+
+A marketplace pays hundreds of sellers on Stellar. Three things go wrong:
+
+- **Duplicate payouts** — the same seller gets paid twice.
+- **Uncertain outcomes** — a timeout leaves the operator unsure whether
+  the seller was paid. Sending again can pay twice; waiting strands the seller.
+- **Unverifiable payments** — the operator cannot confidently prove to a
+  seller or auditor what actually settled.
+
+Built first for **marketplace payout operators using Stellar**. Payroll,
+remittance, and batch disbursement teams face the same three problems.
+
+## The solution — three benefits
+
+1. **Prevent duplicate payments** — the same payout cannot be processed twice.
+2. **Recover uncertain payments** — an unclear outcome is investigated
+   from Stellar records, never resent blindly.
+3. **Verify payment settlement** — settlement is proven with evidence
+   from the Stellar ledger that anyone can check.
+
+Praesidium sits beside the Stellar SDK, Horizon/RPC, SDP, wallets, and
+signers. It replaces none of them, holds no keys, and never signs or submits.
+
+## How it works
+
+1. **VALIDATE** — check the recipient and payment before anything is signed.
+2. **PROTECT** — reserve the payout once, so a repeat attempt is blocked.
+3. **RECOVER** — if the outcome is uncertain, investigate it; do not resend.
+4. **VERIFY** — prove the final outcome with Stellar ledger evidence.
+
+![Praesidium dashboard with labelled simulation data](docs/ux/after-dashboard-1280.png)
+
+*Dashboard screenshot from the real demo page; its payment data is
+labelled SIMULATION, not real transactions.*
+
+## Quick start (5 steps)
+
+1. Open the [live demo](https://mohamad824.github.io/stellar-praesidium/)
+   and run the 60-second flow — no installation.
+2. Open the [plain-language guide](https://mohamad824.github.io/stellar-praesidium/start.html)
+   if you are not technical.
+3. Clone this repo and run `npm ci`.
+4. Run `npm run judge:path` — four stages, offline, exit 0 only on 4/4 PASS.
+5. Run `npm run demo:60-7` for the full story, or `./verify.sh` to check
+   the evidence yourself. Simulated steps are labelled SIMULATION;
+   real testnet evidence is listed separately below.
+
+## Proof and honest status
+
+- **Tests:** JS 573 pass / 0 fail / 31 skipped (PostgreSQL suites run in
+  CI); Rust 62 pass / 0 fail. Canonical anchor details are in the
+  technical section below.
+- **Real testnet evidence** (operator-run, separate from simulation):
+  100-payment operator run, an SDP 7.2.0 disbursement at ledger 6434451,
+  and an x402 settlement at ledger 6443840.
+- **Not yet validated:** pilot operator 0, independent reviewer 0,
+  security audit 0, willingness-to-pay not measured. This is not
+  production-ready and shared PostgreSQL is not proof of production HA.
+
+## Plain-language glossary
+
+| Technical term | What it means |
+|---|---|
+| Idempotency | Preventing the same payment from being sent twice |
+| UNKNOWN outcome | The payment result cannot yet be confirmed |
+| Replay protection | Preventing an old payment request from being reused |
+| Ledger-backed evidence | Proof based on Stellar ledger records |
+| Settlement verification | Confirming the payment was actually recorded |
+| Fail-closed | The system refuses to continue when safety is unproven |
+| Multi-operator | Several staff can use the system in a coordinated way |
+| PostgreSQL shared registry | Shared storage recording each payment's protection status |
+
+## Technical documentation
+
+Everything below is for engineers and reviewers who want the detail:
+architecture, security model, evidence environments, deployment
+configuration, and the full claim-by-claim record. Start with
+[docs/INDEX.md](docs/INDEX.md), [SECURITY.md](SECURITY.md), and
+[CLAIMS.md](CLAIMS.md).
+
 
 > **Canonical test count (26 Dec 2026, anchor `d15bda0`, `npm test` re-run): JS 573 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
 
