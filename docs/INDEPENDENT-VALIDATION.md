@@ -83,8 +83,7 @@ and the machine-readable report
 controls, states, test counts, reproduce commands, limitations).
 Signing security: the final gate binds XDR bytes to the validated
 plan under a pinned network and issues a one-time signing
-authorization (unsigned authorization is in-process only; signed
-authorization in the durable signing authorization registry, pinned
+authorization (unsigned authorization is in-process only; file-backed signed authorization in the durable signing authorization registry, pinned
 authorizer key, consumable exactly once cross-process on one
 host/shared filesystem, not multi-host; a serialized token alone
 never authorizes signing); tamper, forged/serialized verdicts and duplicate
@@ -96,8 +95,7 @@ uncertain is never confirmed (`src/engines/submission-state.mjs`,
 
 **Security boundary — read this before trusting the gate.** The
 unsigned authorization is **in-process only**: it binds one
-validated envelope inside the process that ran the gate. A signed
-authorization registered in the durable signing authorization
+validated envelope inside the process that ran the gate. A file-backed signed authorization registered in the durable signing authorization
 registry (pinned authorizer key, nonce + expiry) may be consumed
 exactly once cross-process on one host/shared filesystem, not
 multi-host; a serialized token alone never authorizes signing. The
@@ -199,7 +197,7 @@ pilot, an audit, or production traffic. JS suite grew 308 → 336
 Residual limits, stated plainly: file burn registry is one host/shared
 filesystem, not multi-host; PostgreSQL burn registry is shared
 across hosts sharing one PostgreSQL database, not production HA proof; unsigned authorization is in-process
-only, signed authorization requires a durable signing authorization
+only, file-backed signed authorization requires a durable signing authorization
 registry (pinned authorizer key; file form one host/shared
 filesystem, not multi-host; PostgreSQL form shared across hosts
 using the same PostgreSQL database, not proof of production HA),

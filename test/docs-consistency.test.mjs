@@ -37,7 +37,7 @@ function fixtureRepo(t) {
   // Living sync docs must cite the anchor, state the canonical
   // count, keep pilot/reviewer limits, and (where they claim it)
   // state the cross-process one-host burn registry form.
-  const burn = 'A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; not proof of production HA. Duplicate-signing burn shared cross-process on one host / shared filesystem via the locked file registry, not multi-host; PostgreSQL burn registry shared across hosts sharing one PostgreSQL database; not production HA proof. Unsigned authorization is in-process only; signed authorization in the durable signing authorization registry (pinned authorizer key) consumable exactly once cross-process on one host/shared filesystem, not multi-host; PostgreSQL-backed signed authorization consumable exactly once across hosts sharing one PostgreSQL database; a serialized token alone never authorizes signing. Strict mode is opt-in, not automatic; the unconfigured default is permissive single-operator. Pilot 0, no independent reviewer.';
+  const burn = 'A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; not proof of production HA. Duplicate-signing burn shared cross-process on one host / shared filesystem via the locked file registry, not multi-host; PostgreSQL burn registry shared across hosts sharing one PostgreSQL database; not production HA proof. Unsigned authorization is in-process only; file-backed signed authorization in the durable signing authorization registry (pinned authorizer key) consumable exactly once cross-process on one host/shared filesystem, not multi-host; PostgreSQL-backed signed authorization consumable exactly once across hosts sharing one PostgreSQL database; a serialized token alone never authorizes signing. Strict mode is opt-in, not automatic; the unconfigured default is permissive single-operator. Pilot 0, no independent reviewer.';
   // Canonical semantic claims (SEMANTIC_CLAIMS): every sync doc
   // fixture carries the shipped meaning, so the gate's required
   // patterns pass and only injected contradictions fail.
@@ -249,6 +249,35 @@ test('commit that is not an ancestor of HEAD is rejected', (t) => {
     ['abc-scope']).length >= 3, 'file-ceiling-only doc must fail A/B/C required checks');
   assert.deepEqual(checkSemanticClaims('HISTORY2.md',
     'Historical snapshot: signing authorization + duplicate-signing burn are in-process only.', []), []);
+  // Semantic gate V2 adversarial fixtures (26 Dec 2026): a correct
+  // A/B/C statement must not exempt a contradictory occurrence
+  // elsewhere; historical exemption is clause-local only.
+  const v2Fail = [
+    // correct A/B/C + outdated single-host-only claim
+    abc + ' A signed authorization registered in the durable signing authorization registry may be consumed exactly once cross-process on one host/shared filesystem, not multi-host.',
+    // PostgreSQL authorization described as single-host
+    'The PostgreSQL signed authorization is single-host only.',
+    // file registry described as multi-host
+    'The file burn registry is shared across hosts.',
+    // PostgreSQL burn described as file-only
+    'The PostgreSQL burn registry is file-only.',
+    // correct current claim + outdated claim in separate paragraph
+    abc + '\n\nThe duplicate-signing burn is shared cross-process on one host/shared filesystem, not multi-host.',
+    // contradiction hidden in a table
+    '| Scope | Signing authorization is consumed on one host/shared filesystem, not multi-host |',
+    // contradiction hidden in a long sentence (correct PG clause first)
+    'Although the PostgreSQL-backed signed authorization is shared across hosts using the same PostgreSQL database, operators should note that a signed authorization in the durable signing authorization registry is consumed exactly once on one host/shared filesystem, not multi-host, which is the documented ceiling.',
+    // historical label in one clause must not hide current claim
+    'Historical snapshot: burn was in-process only. The burn registry is single-host.',
+  ];
+  for (const doc of v2Fail) {
+    assert.ok(checkSemanticClaims('V2.md', doc, ['abc-scope'])
+      .some((e) => e.includes('semantic contradiction [abc-scope]')),
+      `V2 fixture must fail: ${doc.slice(0, 90)}`);
+  }
+  // Clearly labelled historical snapshot remains valid.
+  assert.deepEqual(checkSemanticClaims('V2HIST.md',
+    'Historical snapshot: a signed authorization was consumed on one host/shared filesystem, not multi-host.', []), []);
   const jsonStale = checkSyncJson(JSON.stringify({
     product: { currentCommit: 'f051500' },
     honestStatus: { customerPilot: 1, independentReviewer: true,
@@ -269,7 +298,7 @@ test('commit that is not an ancestor of HEAD is rejected', (t) => {
       + 'via the locked file registry, not multi-host; PostgreSQL burn registry '
       + 'shared across hosts sharing one PostgreSQL database; not production HA proof. '
       + 'Unsigned authorization is in-process only; '
-      + 'signed authorization in the durable signing authorization registry '
+      + 'file-backed signed authorization in the durable signing authorization registry '
       + '(pinned authorizer key) consumable exactly once cross-process on one '
       + 'host/shared filesystem, not multi-host; PostgreSQL-backed signed authorization '
       + 'consumable exactly once across hosts sharing one PostgreSQL database; '

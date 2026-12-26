@@ -66,7 +66,7 @@ burn shared cross-process on one host/shared filesystem via the locked
 file registry when supplied, not multi-host; the PostgreSQL burn
 registry is shared across hosts using the same PostgreSQL database
 (form C), not proof of production HA. Unsigned authorization is
-in-process only; a signed authorization registered in the durable
+in-process only; a file-backed signed authorization registered in the durable
 signing authorization registry (pinned authorizer key, nonce + expiry)
 may be consumed exactly once cross-process on one host/shared
 filesystem, not multi-host; a serialized token alone never authorizes

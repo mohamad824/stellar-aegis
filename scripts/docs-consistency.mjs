@@ -522,6 +522,22 @@ export const SEMANTIC_CLAIMS = {
         allowIf: /\bPostgreSQL\b/i },
       { re: /\bduplicate-signing burn\b[^.|]{0,160}\bone host\/shared filesystem\b[^.|]{0,80}\bnot multi-host\b/i,
         allowIf: /\b(?:file|PostgreSQL)\b/i },
+      // V2 (26 Dec 2026): unqualified ceiling statements. A signed
+      // authorization / durable registry / burn described as
+      // one-host-not-multi-host WITHOUT naming the file form (or
+      // the PostgreSQL form) in the same clause states the file
+      // ceiling as the product ceiling — contradictory even when
+      // a correct A/B/C paragraph exists elsewhere in the doc.
+      { re: /\bsigned authorization\b[^.|;]{0,220}\b(?:one host\/shared filesystem|single-host|one host only)\b[^.|;]{0,60}\bnot multi-host\b/i,
+        allowIf: /\bfile-backed\b|FileSigning|\bfile registry\b|\bPostgreSQL-backed\b/i },
+      { re: /\bsigning authorization\b[^.|;]{0,160}\b(?:one host\/shared filesystem|single-host|one host only)\b[^.|;]{0,60}\bnot multi-host\b/i,
+        allowIf: /\bfile-backed\b|FileSigning|\bfile registry\b|\bPostgreSQL-backed\b|\bunsigned\b/i },
+      { re: /\bdurable signing authorization registry\b[^.|;]{0,220}\bnot multi-host\b/i,
+        allowIf: /\bfile-backed\b|FileSigning|\bfile registry\b|\bPostgreSQL\b/i },
+      { re: /\b(?:duplicate-signing )?burn registry\b[^.|;]{0,80}\b(?:is|are)\b[^.|;]{0,40}\b(?:single-host|one host only)\b/i,
+        allowIf: /\bfile\b|FileSigning/i },
+      { re: /\bPostgreSQL (?:burn|signed authorization|authorization)\b[^.|;]{0,140}\b(?:single-host|one host only|file-only|file registry only|not multi-host)\b/i },
+      { re: /\bPostgreSQL-backed\b[^.|;]{0,140}\bfile-only\b/i },
     ],
   },
   'strict-default': {
@@ -638,17 +654,27 @@ export const TRUTH_CLAIM_IDS = ['burn', 'signing-auth', 'abc-scope', 'strict-def
 export function checkSemanticClaims(name, text, requiredIds = [], forbiddenIds = null) {
   const errors = [];
   const flat = text.replace(/\s+/g, ' ');
-  const sentences = flat.split(/(?<=[.!?])\s+/);
+  // V2: validate EVERY claim occurrence at clause level. Clauses
+  // split on sentence ends, semicolons and table-cell pipes, so a
+  // contradiction hidden in a table row or a long multi-clause
+  // sentence is judged on its own clause — a correct A/B/C
+  // statement elsewhere (or a historical label in another clause)
+  // cannot exempt it. `allowIf` is tested only in a narrow window
+  // around the match (qualifier/negation must belong to this
+  // occurrence), never against the whole sentence/document.
+  const clauses = flat.split(/(?<=[.!?])\s+|;|\|/);
   for (const [id, claim] of Object.entries(SEMANTIC_CLAIMS)) {
     if (forbiddenIds && !forbiddenIds.includes(id)) continue;
-    for (const sentence of sentences) {
-      if (HISTORICAL_SENTENCE_RE.test(sentence)) continue;
+    for (const clause of clauses) {
+      if (HISTORICAL_SENTENCE_RE.test(clause)) continue;
       for (const { re, allowIf } of claim.forbidden) {
-        const m = sentence.match(re);
-        if (m && !(allowIf && allowIf.test(sentence))) {
-          const at = Math.max(0, m.index - 60);
-          errors.push(`${name}: semantic contradiction [${id}] "...${sentence.slice(at, m.index + m[0].length + 60).trim()}..." contradicts canonical claim: ${claim.canonical}`);
-        }
+        const m = clause.match(re);
+        if (!m) continue;
+        const window = clause.slice(Math.max(0, m.index - 160),
+          m.index + m[0].length + 40);
+        if (allowIf && allowIf.test(window)) continue;
+        const at = Math.max(0, m.index - 60);
+        errors.push(`${name}: semantic contradiction [${id}] "...${clause.slice(at, m.index + m[0].length + 60).trim()}..." contradicts canonical claim: ${claim.canonical}`);
       }
     }
     if (requiredIds.includes(id)) {
@@ -1082,10 +1108,34 @@ export function checkTruthSurfaces(root) {
     if (seen.has(file)) continue;
     const path = join(root, file);
     if (!existsSync(path)) continue;
+    seen.add(file);
     const errors = checkSemanticClaims(file, readFileSync(path, 'utf8'),
       [], TRUTH_CLAIM_IDS);
     results.push({ file, outcome: errors.length ? 'fail' : 'pass', errors, via: 'truth' });
   }
+  // V2: scan EVERY current documentation file, not only the sync
+  // set — any .md in the tree whose header says status: current,
+  // plus living no-header docs already listed above. Historical
+  // snapshots (status: historical) stay exempt as labelled.
+  const walk = (dir, rel) => {
+    let entries;
+    try { entries = readdirSync(dir, { withFileTypes: true }); }
+    catch { return; }
+    for (const e of entries) {
+      if (e.name === '.git' || e.name === 'node_modules') continue;
+      const childRel = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(join(dir, e.name), childRel);
+      else if (e.name.endsWith('.md') && !seen.has(childRel)) {
+        const text = readFileSync(join(dir, e.name), 'utf8');
+        const parsed = parseHeader(text);
+        if (parsed?.meta?.status !== 'current') continue;
+        seen.add(childRel);
+        const errors = checkSemanticClaims(childRel, text, [], TRUTH_CLAIM_IDS);
+        results.push({ file: childRel, outcome: errors.length ? 'fail' : 'pass', errors, via: 'truth-all-current' });
+      }
+    }
+  };
+  walk(root, '');
   return results;
 }
 

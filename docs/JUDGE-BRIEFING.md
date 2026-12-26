@@ -117,7 +117,7 @@ Real testnet counterparts (10 scenarios, hash-chained, anchored):
   lostSyncAcked=0/10; chassis/AZ anti-affinity not
   guaranteed), not a production multi-server deployment.
 - **Security boundary.** Unsigned authorization is in-process only;
-  a signed authorization registered in the durable signing
+  a file-backed signed authorization registered in the durable signing
   authorization registry (pinned authorizer key, nonce + expiry) may
   be consumed exactly once cross-process on one host/shared
   filesystem, not multi-host; a serialized token alone never

@@ -177,10 +177,12 @@ GateCheck + SettleBack = Stellar Praesidium
   bytes bound to the validated plan under a pinned network passphrase;
   failure = DRAFT — DO NOT SIGN, reservations released). A passed gate
   issues a one-time signing authorization (unsigned authorization is
-  in-process only; a signed authorization registered in the durable
+  in-process only; a file-backed signed authorization registered in the durable
   signing authorization registry, pinned authorizer key, may be consumed
   exactly once cross-process on one host/shared filesystem, not
-  multi-host; a serialized token alone never authorizes signing): tampered or
+  multi-host; a PostgreSQL-backed signed authorization is shared
+  across hosts using the same PostgreSQL database, not proof of
+  production HA; a serialized token alone never authorizes signing): tampered or
   substituted envelopes, forged/serialized verdicts and duplicate
   signing are refused by the wallet adapter. Praesidium never signs and never
   submits: execution is the operator's human signer outside Praesidium.
@@ -632,11 +634,12 @@ simulation on one server plus one operator-run physical two-VM
 chaos PASS (run 51739053477, verdict 16/16; chassis/AZ anti-affinity not
 guaranteed), not a production multi-server deployment.
 Praesidium Execute is unsigned handoff only — Praesidium does not execute payments
-itself. The unsigned authorization is in-process only; a signed
-authorization registered in the durable signing authorization registry
+itself. The unsigned authorization is in-process only; a file-backed signed authorization registered in the durable signing authorization registry
 (pinned authorizer key, nonce + expiry) may be consumed exactly once
-cross-process on one host/shared filesystem, not multi-host, and a
-serialized token alone never authorizes signing; the
+cross-process on one host/shared filesystem, not multi-host; a
+PostgreSQL-backed signed authorization is shared across hosts
+using the same PostgreSQL database, not proof of production HA;
+a serialized token alone never authorizes signing; the
 duplicate-signing burn is shared cross-process on one
 host/shared filesystem via the lockfile burn registry
 (`src/shared-registry.mjs`, fail-closed) when that registry is
@@ -785,7 +788,7 @@ Out-of-band signing bypassing Praesidium cannot be prevented
    verdict 16/16;
    chassis/AZ anti-affinity not guaranteed), not a production
    multi-server deployment. Unsigned authorization is in-process
-   only; signed authorization in the durable signing authorization
+   only; file-backed signed authorization in the durable signing authorization
    registry (pinned authorizer key) is consumable exactly once
    cross-process on one host/shared filesystem, not multi-host; a
    serialized token alone never authorizes signing;

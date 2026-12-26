@@ -141,9 +141,11 @@ wallet's pinned network:
 - a forged `{ok: true}` verdict is refused;
 - a JSON-serialized copy of a real verdict is refused (a serialized
   token alone never authorizes signing anywhere; cross-process
-  consumption requires the signed authorization registered in the
+  consumption requires the file-backed signed authorization registered in the
   durable signing authorization registry with a pinned authorizer
-  key, one host/shared filesystem, not multi-host);
+  key, one host/shared filesystem, not multi-host; the
+  PostgreSQL-backed form is shared across hosts using the same
+  PostgreSQL database, not proof of production HA);
 - an envelope tampered or substituted after validation is refused
   (its hash is not in the authorization);
 - consumption burns the exact envelope (network + XDR hash) for the
@@ -156,12 +158,13 @@ wallet's pinned network:
   instead of re-signing the same bytes.
 
 Honest limits (signing boundary): the unsigned authorization is
-in-process only — object identity in the gate's process. A signed
-authorization (pinned authorizer key, nonce + expiry) registered in
+in-process only — object identity in the gate's process. A file-backed signed authorization (pinned authorizer key, nonce + expiry) registered in
 the durable signing authorization registry
 (`FileSigningAuthorizationRegistry`, `src/shared-registry.mjs`) may be
 consumed exactly once cross-process on one host/shared filesystem,
-not multi-host; consumption is recorded under the cross-process lock
+not multi-host (the PostgreSQL-backed signed authorization is
+shared across hosts using the same PostgreSQL database, not
+proof of production HA); consumption is recorded under the cross-process lock
 before the wallet call, replay/expiry/revocation/corruption fail
 closed, and a serialized token alone never authorizes signing
 anywhere. The envelope **burn** is

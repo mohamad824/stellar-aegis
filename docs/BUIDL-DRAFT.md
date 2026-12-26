@@ -89,7 +89,7 @@ Submit only after Zul preview + explicit confirmation.
   (testnet SDF+Tatum, mainnet SDF+LOBSTR+Tatum; disagreement /
   unavailable fault injections fail closed, settling nothing).
 - Durable signing authorization registry: unsigned authorization is
-  in-process only; a signed authorization (pinned authorizer key,
+  in-process only; a file-backed signed authorization (pinned authorizer key,
   nonce + expiry) registered in the durable registry may be consumed
   exactly once cross-process on one host/shared filesystem, not
   multi-host; a serialized token alone never authorizes signing.
@@ -105,4 +105,4 @@ Submit only after Zul preview + explicit confirmation.
   Submit only after Zul preview + explicit confirmation. Deadline
   30 Dec 2026 03:00 WIB.
 
-Signing scope (A/B/C): A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; this is not proof of production HA.
+Signing scope (A/B/C): A. In-memory unsigned authorization is single-process only. B. File-backed file-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; this is not proof of production HA.
