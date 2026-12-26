@@ -7,7 +7,7 @@ timestamp: 2026-12-26
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && cd stellar-praesidium && RIVF_SEED=<your-own-seed> ./verify.sh && python3 -m json.tool independent-validation/reports/test-results.json && npm run docs:check
 result: synchronized to anchor 23874ae; JS 513 pass / 0 fail / 18 skipped operator-run; evidence drift fixed and gate-extended; fresh-seed author-run PASS adversarial 11/11 suites (88 checks), blind 80/80, raw JSON recorded; pilot 0, independent reviewer 0; video held, BUIDL not submitted
 validation: operator-run
-historical-reason: dated 26 Dec 2026 evidence-sync audit and fresh-seed author-run at anchor 23874ae (JS 513); living docs re-synced the same day to anchor 23be80d (JS 514) after a parallel chaos/demo product commit; this report preserves the audit and run provenance at 23874ae
+historical-reason: dated 26 Dec 2026 evidence-sync audit and fresh-seed author-run at anchor 23874ae (JS 513); living docs re-synced the same day to anchor 65cf3a8 (JS 514) after a parallel chaos/demo product commit; this report preserves the audit and run provenance at 23874ae
 -->
 
 Operator-run (author-run) throughout. Pilot 0, independent reviewer

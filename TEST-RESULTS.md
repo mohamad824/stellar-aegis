@@ -2,14 +2,14 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 23be80d
+commit: 65cf3a8
 timestamp: 2026-12-25T20:40:00Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
-result: synchronized to anchor 23be80d (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 514 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
+result: synchronized to anchor 65cf3a8 (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 514 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
-**Canonical current count (26 Dec 2026, anchor `23be80d`, re-run
+**Canonical current count (26 Dec 2026, anchor `65cf3a8`, re-run
 `npm test`): JS 514 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail.**
 Every other count in this file is a dated historical checkpoint,
 labelled as such in its section heading — not the current result.
@@ -24,6 +24,24 @@ One-command reproduction: `npm run validate` (expected judge:path
 0 fail, exit 0, `validation-report.json` written; see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)
 and its publication checklist).
+
+## Production failure expansion + final judge demo — 26 Dec 2026 (current)
+
+Operator-run (docs/PRODUCTION-FAILURE-AND-JUDGE-DEMO-20261226.md):
+one-host multihost chaos **48/48 PASS** locally and in CI run
+51877068480 (S9 gray blackhole fail-closed, S10 thundering herd
+exactly 1/20 winner, S11 same-node SIGKILL crash recovery
+lost=0/14 dup=0/14; first CI dispatch 51876363581 FAILED 47/48 on
+S8 async failback, root-caused and fixed — synchronous standby
+names re-set on the promoted primary, `sync=sync`); physical
+two-runner-VM chaos dispatch run **51876357366 PASS** (chassis/AZ
+anti-affinity not guaranteed). Judge demo `npm run demo:60-7 --
+--testnet`: one flow PROBLEM → PROTECTION → RECOVERY →
+SETTLEMENT_PROOF, 7 SIMULATION steps (wrong-amount ledger
+evidence rejected in step 5) + TESTNET anchor read-back VERIFIED
+(ledger 6427279, proves commitment only, not demo settlement),
+~1.1 s. Pilot 0, independent reviewer 0, not production-ready;
+manual promotion only, no automated failover claimed.
 
 ## Eliminate Top5 gaps at `a538a07` — 26 Dec 2026 (current)
 Evidence provenance manifest (23 artifacts, sha256/commit/timestamp/

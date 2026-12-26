@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 23be80d
+commit: 65cf3a8
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm run judge:path && npm run demo && node scripts/docs-consistency.mjs
-result: synchronized to anchor 23be80d; JS 514 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 65cf3a8; JS 514 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -104,6 +104,26 @@ node scripts/verify-judge-e2e.mjs   # exit 0 = 7/7 hashes dual-corroborated
 node scripts/dual-horizon-live.mjs  # testnet SDF+Tatum, mainnet SDF+LOBSTR+Tatum
 ```
 
+## Final judge demo: one flow, 7 steps (`demo:60-7`)
+
+```sh
+npm run demo:60-7              # offline SIMULATION
+npm run demo:60-7 -- --testnet # + read-only TESTNET anchor read-back
+npm run demo:60-7 -- --json    # machine-readable flow/phases/verdict
+```
+
+One story: **PROBLEM** (replayed payout / UNKNOWN outcome
+double-pays if retried blindly) → **PROTECTION** (GO + reserved
+once, duplicate BLOCKED) → **RECOVERY** (UNKNOWN held, blind
+retry/reissue REFUSED) → **SETTLEMENT_PROOF** (reservation-bound
+ledger evidence settles, wrong-amount evidence rejected, sealed
+receipt VERIFIED, tampered receipt REJECTED). All seven steps are
+labelled **SIMULATION** (fixture evidence; nothing signed,
+submitted, or settled); the optional **TESTNET** read-back
+verifies the existing anchor tx only and explicitly does not
+prove settlement of the demo payment. Report:
+`docs/PRODUCTION-FAILURE-AND-JUDGE-DEMO-20261226.md`.
+
 ## Other demo surfaces
 
 ```sh
@@ -119,7 +139,9 @@ verification: [`docs/DEMO-INSTRUCTIONS.md`](docs/DEMO-INSTRUCTIONS.md).
 Honest limits: pilot 0, independent reviewer 0, traction 0, no
 security audit, not production-ready; testnet only; simulations
 labelled, never presented as settlement. PostgreSQL evidence
-includes one operator-run physical two-VM chaos PASS (run
-51739053477, verdict 16/16; chassis/AZ anti-affinity not
-guaranteed), not a
-production multi-server deployment.
+includes operator-run physical two-VM chaos PASSes (latest run
+51876357366, 26 Dec 2026; earlier verdict 16/16 run 51739053477;
+chassis/AZ anti-affinity not guaranteed) and one-host chaos
+48/48 (CI run 51877068480: gray blackhole, thundering herd,
+same-node crash recovery), not a production multi-server
+deployment; promotion is manual, no automated failover.

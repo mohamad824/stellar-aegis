@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 23be80d
+commit: 65cf3a8
 timestamp: 2026-12-26
 reproduction: npm run chaos:multihost && npm run demo:60-7 -- --testnet
 result: multihost chaos 48/48 PASS (S9 gray blackhole, S10 thundering herd 1/20 winner, S11 same-node crash recovery lost=0/14 dup=0/14; one host label); demo 60-7 one flow PROBLEM to SETTLEMENT_PROOF, SIMULATION steps + TESTNET anchor read-back VERIFIED; JS 514 pass / 0 fail / 18 skipped
@@ -36,10 +36,19 @@ Full local run: `MULTIHOST-CHAOS PASS: 48/48 checks`
 child processes on one host). The CI workflow
 `.github/workflows/multihost-chaos.yml` now also greps the S9/S10
 and crash-recovery lines so a silent scenario drop fails CI. The
-physical two-VM workflow
-(`.github/workflows/physical-multihost-chaos.yml`) is dispatched
-separately via `gh workflow run`; its run ID for this change is
-recorded in the follow-up docs-sync commit and in TEST-RESULTS.md.
+physical two-VM workflow was dispatched via `gh workflow run` on
+this change: run **51876357366** PASS (primary + standby +
+verdict jobs, two separate GitHub runner VMs, PostgreSQL 16).
+The one-host CI workflow run **51876363581** first FAILED 47/48:
+S8's failback standby was `sync=async` because
+`synchronous_standby_names='*'` had only ever been ALTER SYSTEM'd
+on the original primary after the standby copy was taken, so the
+promoted primary never inherited it and S8's "sync" reserve was
+not synchronous. The harness now re-sets it on the promoted
+primary once the failback standby streams and waits for
+`sync_state=sync` before reserving; local re-run 48/48 with
+`sync=sync`, and re-dispatched CI run **51877068480** PASS
+(chaos + test wrapper, PostgreSQL 16).
 The two-VM harness itself was not changed: its tunnel topology is
 one-directional, so S9–S11 are one-host results and are not
 claimed as two-VM evidence.
