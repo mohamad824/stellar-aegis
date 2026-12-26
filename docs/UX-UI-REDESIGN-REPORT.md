@@ -1,9 +1,9 @@
 <!-- docs-consistency: v1
 status: current
-commit: 28ee821
+commit: ce6dfb9
 timestamp: 2026-12-26
 reproduction: node --test test/ux-ui.test.mjs test/ux-onboarding.test.mjs && npm run docs:check
-result: synchronized to anchor 28ee821; JS 536 pass / 0 fail / 22 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor ce6dfb9; JS 544 pass / 0 fail / 22 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 # UX/UI Redesign Report — 26 Dec 2026
@@ -76,7 +76,7 @@ validation: operator-run
 ## Test results
 - `test/ux-ui.test.mjs`: 4/4 pass (validation, duplicate blocked,
   summary/filter/sort, IA + honest labels, tokens/themes/responsive).
-- Full suite at anchor: JS 536 pass / 0 fail / 22 skipped
+- Full suite at anchor: JS 544 pass / 0 fail / 22 skipped
   (PostgreSQL suites run in CI). judge:path 4/4 PASS.
 
 ## Remaining limitations

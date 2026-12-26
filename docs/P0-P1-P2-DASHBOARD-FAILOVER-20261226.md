@@ -1,8 +1,11 @@
----
+<!-- docs-consistency: v1
 status: current
-commit: pending-anchor-sync
-result: P0 StrKey checksum + UNKNOWN/Horizon separation + dangerous-input tests; P1 axe zero violations + keyboard/dialog verified in Chromium + guided scenario + compare page; P2 authenticated dashboard backend + automated failover controller (fencing epoch). Payment-type expansion skipped by Zul's instruction 26 Dec 2026 — not implemented. Pilot 0, independent reviewer 0, no security audit, not production HA.
----
+commit: ce6dfb9
+timestamp: 2026-12-26T04:55:00Z
+reproduction: node --test test/p0-p1-p2-dashboard-failover.test.mjs; axe-core + keyboard in headless Chromium (operator-run); JS 544 pass / 0 fail / 22 skipped
+result: StrKey checksum dashboard, demo UNKNOWN vs real Horizon investigation, axe zero violations, authenticated dashboard backend, automated failover fencing epoch; payment-type expansion skipped per Zul; pilot 0, independent reviewer 0, not production HA
+validation: operator-run
+-->
 
 # P0/P1/P2 — Dashboard trust, accessibility, backend, failover (26 Dec 2026)
 

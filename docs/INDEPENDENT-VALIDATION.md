@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 28ee821
+commit: ce6dfb9
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test (full: npm run validate)
-result: JS 536 pass / 0 fail / 22 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
+result: JS 544 pass / 0 fail / 22 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
 validation: operator-run
 -->
 
@@ -57,7 +57,7 @@ git clone https://github.com/mohamad824/stellar-praesidium && cd stellar-praesid
 ```
 
 Expected output: `PASS` for judge:path (4/4 PASS), JS suite
-(536 pass / 0 fail / 22 skipped without a PostgreSQL server), Rust
+(544 pass / 0 fail / 22 skipped without a PostgreSQL server), Rust
 kernel (62 pass / 0 fail), evidence verifier, and demo; exit 0;
 `validation-report.json` written with the exact commit. Then fill
 in [REVIEWER-RESULT-TEMPLATE.md](REVIEWER-RESULT-TEMPLATE.md) and
@@ -73,7 +73,7 @@ hardening evidence), [ADVERSARIAL-VALIDATION.md](ADVERSARIAL-VALIDATION.md)
 [../SECURITY.md](../SECURITY.md), [../ARCHITECTURE.md](../ARCHITECTURE.md),
 [../THREAT-MODEL.md](../THREAT-MODEL.md),
 [../TEST-RESULTS.md](../TEST-RESULTS.md) (latest operator-run results
-at the current revision: JS **536 pass / 0 fail / 22 skipped** locally —
+at the current revision: JS **544 pass / 0 fail / 22 skipped** locally —
 PostgreSQL suites skip without a server and run in CI — Rust 62/62,
 PostgreSQL JS 16/16 + Rust 15/15 against a real server, parity
 10,000 shared vectors plus a 100,000-vector differential run with
@@ -315,7 +315,7 @@ npm ci                        # once, after clone (JS dependencies only)
 npm run judge:path            # 4 stages; exit 0 only if 4/4 PASS
 npm run judge                 # 60-second path; 8 PASS + 1 UNVERIFIED anchor
 
-# --- JavaScript suite (536 pass / 0 fail / 22 skipped locally; the 18 PostgreSQL suites skip without a server and
+# --- JavaScript suite (544 pass / 0 fail / 22 skipped locally; the 18 PostgreSQL suites skip without a server and
 #     run in CI — a local skip is not a pass, see notes below) ---
 npm test
 
