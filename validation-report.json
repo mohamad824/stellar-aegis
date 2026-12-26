@@ -1,6 +1,6 @@
 {
   "kind": "stellar-aegis/validation-run",
-  "commit": "58ab20b817d07a63b34f1a1d65e963d26b9cfe8d",
+  "commit": "769aa72817d07a63b34f1a1d65e963d26b9cfe8d",
   "at": "2026-12-26T11:33:33.940Z",
   "reviewer": "UNSET — set AEGIS_REVIEWER to your name/handle before publishing",
   "independent": false,

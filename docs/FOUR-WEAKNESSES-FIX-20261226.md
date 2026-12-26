@@ -1,6 +1,6 @@
 <!-- docs-consistency: v1
 status: current
-commit: 58ab20b
+commit: 769aa72
 timestamp: 2026-12-26T15:30:00+07:00
 reproduction: npm test; npm run docs:check; node scripts/market-evidence.mjs
 result: JS 611 pass / 0 fail / 31 skipped operator-run; pilot 0, independent reviewer 0, not production-ready
