@@ -75,7 +75,11 @@ function fixtureRepo(t) {
   mkdirSync(join(root, 'independent-validation', 'reports'), { recursive: true });
   writeFileSync(join(root, 'independent-validation', 'reports', 'test-results.json'),
     JSON.stringify({ adversarialPassed: 1, adversarialTotal: 1,
-      adversarial: [{ summary: 'x: 2/2 PASS' }] }));
+      adversarial: [{ summary: 'x: 2/2 PASS' }],
+      blindCases: { exitCode: 0, summary: 'blind-cases seed=7: 2/2 PASS',
+        raw: { rawSeed: 'fixture-seed', seed: 7, passed: 2, total: 2,
+          checks: [{ label: 'a', pass: true }, { label: 'b', pass: true }] },
+        output: 'blind-cases seed=7: 2/2 PASS' } }));
   writeFileSync(join(root, 'independent-validation', 'reports', 'rivf-report.json'),
     JSON.stringify({ commit: sha }));
   const ivDoc = 'adversarial 1/1 suites PASS (2 checks). An ephemeral Ed25519 seal does not prove identity; pin the public key out-of-band.\n';
@@ -114,6 +118,19 @@ test('fresh current report passes', (t) => {
   assert.equal(checkCurrentDocCounts('docs/X.md', { status: 'current', result: 'JS 413 pass' }, 'JS suite: 413 pass / 0 fail / 18 skipped', 489).length, 2);
   assert.equal(checkCurrentDocCounts('docs/X.md', { status: 'current', result: 'JS 489 pass' }, 'JS suite: 489 pass / 0 fail / 18 skipped', 489).length, 0);
   assert.equal(checkCurrentDocCounts('docs/X.md', { status: 'historical', result: 'JS 308 pass' }, 'JS suite: 308 pass / 0 fail / 18 skipped', 489).length, 0);
+  // Evidence-sync audit (26 Dec 2026): canonical count beside a
+  // stale anchor is drift, in the header result and in the body.
+  const anchorSha = '23874aed1b80aa58ffc4cbfeaba8ac0b60ed2b5d';
+  assert.equal(checkCurrentDocCounts('docs/X.md',
+    { status: 'current', result: 'synchronized to anchor a07e01d; JS 513 pass' },
+    'JS suite: 513 pass / 0 fail / 18 skipped', 513, anchorSha).length, 1);
+  assert.equal(checkCurrentDocCounts('docs/X.md',
+    { status: 'current', result: 'synchronized to anchor 23874ae; JS 513 pass' },
+    'at anchor `a07e01d`: JS suite: 513 pass / 0 fail / 18 skipped', 513, anchorSha).length, 1);
+  assert.equal(checkCurrentDocCounts('docs/X.md',
+    { status: 'current', result: 'synchronized to anchor 23874ae; JS 513 pass' },
+    'JS suite: 513 pass / 0 fail / 18 skipped at anchor `23874ae`; historical JS 489 pass at anchor `a07e01d`',
+    513, anchorSha).length, 0);
 
   const { summary, results } = gate(t, { 'FRESH-REPORT.md': header({ commit: '__SHA__' }) });
   assert.equal(summary.failed, 0, JSON.stringify(results));

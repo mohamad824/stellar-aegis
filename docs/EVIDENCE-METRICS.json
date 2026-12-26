@@ -1,7 +1,7 @@
 {
   "kind": "stellar-praesidium/evidence-metrics/v1",
   "generatedBy": "node scripts/evidence-metrics.mjs",
-  "anchorCommit": "9e45eb7",
+  "anchorCommit": "23874ae",
   "validation": "operator-run",
   "pilot": 0,
   "independentReviewer": 0,
@@ -22,8 +22,8 @@
     },
     "simulation": {
       "marketFitDemo": "500 marketplace sellers / 5,000 USDC, SIMULATED, npm run demo:market-fit",
-      "adversarialSuites": "10/10 suites, 79 checks (independent-validation/)",
-      "blindCases": "80/80 per seed"
+      "adversarialSuites": "11/11 suites, 88 checks (independent-validation/)",
+      "blindCases": "80/80 per seed (RIVF_SEED of reviewer's choice)"
     },
     "testnet": {
       "operator100": "100/100 settled exactly once, docs/OPERATOR-100-TESTNET-20261225.md",

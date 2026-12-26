@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 9e45eb7
+commit: 23874ae
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm run validate (reviewer fills this template)
-result: synchronized to anchor 9e45eb7; JS 513 pass / 0 fail / 18 skipped expected; template only — no independent reviewer result published yet (25 Dec 2026)
+result: synchronized to anchor 23874ae; JS 513 pass / 0 fail / 18 skipped expected; template only — no independent reviewer result published yet (25 Dec 2026)
 validation: operator-run
 -->
 
@@ -107,7 +107,7 @@ Link to published report + validation-report.json: <>
 ## RIVF reviewer path (primary, Python-only)
 
 `./verify.sh` is the primary external-reviewer path: python3 stdlib only,
-no npm/network/secret. Expected: adversarial 10/10 suites, blind 80/80
+no npm/network/secret. Expected: adversarial 11/11 suites (88 checks), blind 80/80
 (seed of your choice via `RIVF_SEED=<your-seed> ./verify.sh`), SUMMARY
 [PASS] lines, `RESULT: PASS`, exit 0. Publish: your seed, exact commit
 (`git rev-parse HEAD`), SUMMARY block, issuer shown (stable pinned vs

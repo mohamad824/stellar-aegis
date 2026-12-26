@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 646d028
-timestamp: 2026-12-25T08:49:58Z
+commit: 23874ae
+timestamp: 2026-12-26
 reproduction: npm run judge:path (judge path); currency checked by node scripts/docs-consistency.mjs
-result: synchronized to anchor a07e01d; JS 513 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, NOT submitted
+result: synchronized to anchor 23874ae; JS 513 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, NOT submitted
 validation: operator-run
 -->
 
@@ -63,7 +63,7 @@ Submit only after Zul preview + explicit confirmation.
 
 ## Final hardening update (25 Dec 2026, draft only — NOT submitted)
 - RIVF independent verification: `./verify.sh` one command, Python-only
-  verifier, adversarial 10/10 suites (79 checks), blind seed cases 80/80, signed report
+  verifier, adversarial 11/11 suites (88 checks), blind seed cases 80/80, signed report
   pinned to stable issuer; public challenge issue #9. Reviewer still 0.
 - Operator journey: `npm run operator -- payouts.csv --sender G...` CSV ->
   SAFE/WARNING/BLOCKED/UNVERIFIED -> reserve -> unsigned XDR -> final gate
@@ -74,14 +74,14 @@ Submit only after Zul preview + explicit confirmation.
 - Video: held by Zul, not attached. Submit only after Zul preview +
   explicit confirmation. Deadline 30 Dec 2026 03:00 WIB.
 
-## Final competition hardening update (anchor 5529e69, draft only — NOT submitted)
+## Final competition hardening update (counts re-synced 26 Dec 2026 to anchor 23874ae, draft only — NOT submitted)
 - Canonical workflow: VALIDATE → AUTHORIZE → EXECUTE (unsigned
   handoff) → MONITOR/RECONCILE → RECOVER → VERIFY. GateCheck +
   SettleBack = Stellar Praesidium.
 - Numbers: JS suite: 513 pass / 0 fail / 18 skipped; Rust 62 pass /
   0 fail; Rust↔JS parity 10,000 vectors; PostgreSQL races
-  8/32/100/200 clients in CI; RIVF adversarial 10/10 suites,
-  79 checks, blind 80/80.
+  8/32/100/200 clients in CI; RIVF adversarial 11/11 suites,
+  88 checks, blind 80/80.
 - Dual-Horizon corroboration: two distinct-origin sources must agree
   exactly, disagreement is UNKNOWN/UNVERIFIED, no single-source
   fallback, corroborates the indexer view not consensus, mock

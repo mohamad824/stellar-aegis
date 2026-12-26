@@ -50,7 +50,7 @@ inspect with `python3 -m json.tool reports/test-results.json`.
 
 | | Before | After |
 |---|---|---|
-| Adversarial classes | 6 suites, 32 checks | 11 suites, 88 checks |
+| Attack classes | 6 suites; 32 checks at that stage (historical) | 11 suites, 88 checks |
 | Blind seed cases | none | 80 checks/seed, any seed |
 | Verifier scope | receipt/bundle/cert/dual-source | + sequence, fencing epoch, settlement proof, report integrity/expiry |
 | Environment record | python/platform/commit | + compilers, OS, dependencies, config/seed |

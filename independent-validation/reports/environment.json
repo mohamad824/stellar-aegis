@@ -14,15 +14,15 @@
   },
   "dependencies": "python3 standard library only (verifier+adversarial+blind); no pip packages, no npm packages imported",
   "config": {
-    "seed": "20261225",
+    "seed": "praesidium-fresh-seed-20261226-a1",
     "full": false
   },
   "python": "3.12.3",
   "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
-  "commit": "56076296f635f2de897746832152c2dc6b0f6e97",
+  "commit": "23874aed1b80aa58ffc4cbfeaba8ac0b60ed2b5d",
   "branch": "main",
   "remote": "https://github.com/mohamad824/stellar-praesidium.git",
-  "ranAtUtc": "2026-12-26T00:24:44Z",
+  "ranAtUtc": "2026-12-26T01:14:27Z",
   "validation": "operator-run until an outside reviewer publishes their own run; this script is the package they run",
   "networkUsed": false,
   "mainImplementationImported": false

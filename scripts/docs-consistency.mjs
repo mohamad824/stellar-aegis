@@ -617,7 +617,7 @@ export function checkSyncDoc({ file, countScope, burn, semantic = [] }, text, { 
 // sync set — must state the canonical JS count in its header result
 // (when it states one) and in its first body JS headline (when it
 // has one). Dated snapshots must be status: historical instead.
-export function checkCurrentDocCounts(file, meta, text, canonical) {
+export function checkCurrentDocCounts(file, meta, text, canonical, anchorSha = null) {
   const errors = [];
   if (meta?.status !== 'current' || !canonical) return errors;
   const headerCount = meta.result?.match(/JS (\d+) pass/);
@@ -627,6 +627,38 @@ export function checkCurrentDocCounts(file, meta, text, canonical) {
   const first = [...text.matchAll(JS_HEADLINE_RE)][0];
   if (first && Number(first[1]) !== canonical) {
     errors.push(`${file}: current first JS headline "${first[0].replace(/\s+/g, ' ')}" != canonical JS ${canonical} pass; sync it or label that section historical above the headline`);
+  }
+  // Evidence-sync audit (26 Dec 2026): a bulk count update rewrote
+  // JS 489 -> 513 in 22 current docs but left "anchor a07e01d"
+  // (the JS 489 product commit) beside it, and this gate stayed
+  // green because it never compared the cited anchor. A current
+  // doc's header result is a current claim: any anchor it cites
+  // must be the product anchor. Dated evidence records cite their
+  // run commit in the header `commit:` field instead and make no
+  // anchor claim in `result:`.
+  if (anchorSha) {
+    for (const m of String(meta.result ?? '').matchAll(/anchor\s+`?([0-9a-f]{7,40})`?/gi)) {
+      if (!anchorSha.startsWith(m[1])) {
+        errors.push(`${file}: current header result cites anchor ${m[1]} != product anchor ${anchorSha.slice(0, 7)}; re-sync the doc to the anchor or relabel it historical with a dated reason`);
+      }
+    }
+    // Body pairing: the canonical count attributed to a different
+    // anchor on the same claim ("at anchor `a07e01d`: JS suite:
+    // 513 pass") is drift even outside the header. Historical
+    // pairings carry their stage count (!= canonical) and pass.
+    const flat = text.replace(/\s+/g, ' ');
+    const pairings = [
+      ...[...flat.matchAll(/anchor\s+`?([0-9a-f]{7,40})`?[^.]{0,120}?JS(?: suite)?:?\s*\**(\d+) pass/gi)]
+        .map((m) => ({ sha: m[1], count: Number(m[2]), text: m[0] })),
+      ...[...flat.matchAll(/JS(?: suite)?:?\s*\**(\d+) pass[^.]{0,120}?anchor\s+`?([0-9a-f]{7,40})`?/gi)]
+        .map((m) => ({ sha: m[2], count: Number(m[1]), text: m[0] })),
+    ];
+    for (const { sha, count, text: claim } of pairings) {
+      if (count === canonical && sha && !anchorSha.startsWith(sha)
+          && !/historical|superseded/i.test(claim)) {
+        errors.push(`${file}: body attributes canonical JS ${canonical} pass to anchor ${sha} != product anchor ${anchorSha.slice(0, 7)}; re-sync or label that section historical`);
+      }
+    }
   }
   return errors;
 }
@@ -654,6 +686,12 @@ export function checkSyncJson(text, { anchor, canonical }) {
   if (!currentCommit || !anchor.sha.startsWith(currentCommit)) {
     errors.push(`${SYNC_JSON}: stale product.currentCommit ${currentCommit ?? '(missing)'} != anchor ${anchor.sha.slice(0, 7)}`);
   }
+  // historicalStages is history: a "(current)" stage marker there
+  // drifted to JS391/5529e69 while finalCommit moved on (26 Dec
+  // 2026 audit). Current state lives in finalCommit/js-all above.
+  if (/\(current\)/i.test(String(doc.testResults?.historicalStages ?? ''))) {
+    errors.push(`${SYNC_JSON}: testResults.historicalStages must not mark a stage "(current)"; current anchor is ${anchor.sha.slice(0, 7)}`);
+  }
   const honest = doc.honestStatus ?? {};
   if (honest.customerPilot !== 0) errors.push(`${SYNC_JSON}: honestStatus.customerPilot must be 0, got ${honest.customerPilot}`);
   if (honest.independentReviewer !== false) errors.push(`${SYNC_JSON}: honestStatus.independentReviewer must be false until a reviewer publishes`);
@@ -671,6 +709,42 @@ export function checkSyncJson(text, { anchor, canonical }) {
 // files and the committed test-results summaries; the committed
 // rivf report must cite the anchor, and the ephemeral-key limit
 // must stay stated where a reviewer reads it.
+// Living surfaces that state the adversarial suite/check counts as
+// a current claim. Evidence-sync audit (26 Dec 2026): the package
+// grew to 11 suites / 88 checks while these still said 10/10 / 79
+// (or "ten adversarial suites"), gate green, because only the
+// package README/VALIDATION-PROTOCOL were scanned. Dated snapshot
+// reports are deliberately NOT in this list.
+export const ADVERSARIAL_SURFACES = [
+  'docs/INDEPENDENT-VALIDATION.md',
+  'docs/REVIEWER-RESULT-TEMPLATE.md',
+  'docs/BUIDL-DRAFT.md',
+  'docs/DEMO-SCRIPT.md',
+  'docs/EXTERNAL-REVIEW-PACKAGE.md',
+  'docs/TOP5_TECHNICAL_REPORT.md',
+  'docs/EVIDENCE-METRICS.json',
+  'independent-validation/RIVF.md',
+  'judge.html',
+];
+
+export function adversarialCounts(root) {
+  const advDir = join(root, 'independent-validation', 'adversarial');
+  if (!existsSync(advDir)) return null;
+  const suites = readdirSync(advDir).filter((f) => f.endsWith('.test.py')).length;
+  let checks = null;
+  let blindTotal = null;
+  try {
+    const t = JSON.parse(readFileSync(
+      join(root, 'independent-validation', 'reports', 'test-results.json'), 'utf8'));
+    checks = (t.adversarial ?? []).reduce((sum, s) => {
+      const m = String(s.summary ?? '').match(/(\d+)\/(\d+) PASS/);
+      return sum + (m ? Number(m[2]) : 0);
+    }, 0) || null;
+    blindTotal = t.blindCases?.raw?.total ?? null;
+  } catch { /* unreadable reports are reported by the package check */ }
+  return { suites, checks, blindTotal };
+}
+
 export function checkIndependentValidationPackage(root, { anchor } = {}) {
   const errors = [];
   const base = join(root, 'independent-validation');
@@ -688,6 +762,21 @@ export function checkIndependentValidationPackage(root, { anchor } = {}) {
       return sum + (m ? Number(m[2]) : 0);
     }, 0);
     if (!checks) errors.push('independent-validation/reports/test-results.json: no adversarial check counts in summaries');
+    // Raw blind result (26 Dec 2026): a summary line alone is not
+    // reproducible evidence. The committed report must carry the
+    // reviewer's exact seed string, derived seed, per-check raw
+    // JSON and unedited stdout, all-pass and summary-consistent.
+    const blind = t.blindCases ?? {};
+    const raw = blind.raw;
+    if (!raw || typeof raw.rawSeed !== 'string' || !raw.rawSeed
+        || !Number.isInteger(raw.seed) || raw.passed !== raw.total
+        || !Array.isArray(raw.checks) || raw.checks.length !== raw.total
+        || raw.checks.some((c) => c.pass !== true)
+        || typeof blind.output !== 'string' || !blind.output.includes(raw.rawSeed === String(raw.seed) ? `seed=${raw.seed}` : 'blind-cases')) {
+      errors.push('independent-validation/reports/test-results.json: blindCases raw JSON missing/inconsistent (rawSeed, derived seed, per-check outcomes, unedited output required); re-run RIVF_SEED=<seed> ./verify.sh');
+    } else if (!String(blind.summary ?? '').includes(`${raw.passed}/${raw.total} PASS`)) {
+      errors.push(`independent-validation/reports/test-results.json: blindCases summary "${blind.summary}" != raw ${raw.passed}/${raw.total} PASS`);
+    }
   } catch (e) {
     errors.push(`independent-validation/reports/test-results.json: unreadable (${e.message})`);
   }
@@ -733,6 +822,38 @@ export function checkIndependentValidationPackage(root, { anchor } = {}) {
       }
       if (!new RegExp(`${checks} checks`).test(text)) {
         errors.push(`${rel}: must state current adversarial total ${checks} checks`);
+      }
+    }
+  }
+  for (const rel of ADVERSARIAL_SURFACES) {
+    const path = join(root, rel);
+    if (!existsSync(path)) continue; // fixture repos carry a subset
+    const flat = readFileSync(path, 'utf8').replace(/\s+/g, ' ');
+    const stale = (claim, want) =>
+      errors.push(`${rel}: stale adversarial claim "${claim}" != ${want} (shipped package: ${suites} suites${checks ? `, ${checks} checks` : ''}); re-sync this living surface`);
+    for (const m of flat.matchAll(/(\d+)\/(\d+) suites/g)) {
+      if (Number(m[1]) !== suites || Number(m[2]) !== suites) stale(m[0], `${suites}/${suites} suites`);
+    }
+    for (const m of flat.matchAll(/adversarial (\d+)\/(\d+)(?!\d)(?!\s+suites)/gi)) {
+      if (Number(m[1]) !== suites || Number(m[2]) !== suites) stale(m[0], `adversarial ${suites}/${suites}`);
+    }
+    for (const m of flat.matchAll(/(\d+) (?:attack |adversarial )?suites\s*(?:\/|\(|,)?\s*(\d+) checks/g)) {
+      if (Number(m[1]) !== suites || (checks && Number(m[2]) !== checks)) {
+        stale(m[0], `${suites} suites, ${checks} checks`);
+      }
+    }
+    for (const m of flat.matchAll(/(\d+) (?:attack suites|adversarial suites|attack classes)/g)) {
+      if (Number(m[1]) !== suites) stale(m[0], `${suites} suites/classes`);
+    }
+    for (const m of flat.matchAll(/adversarial suite \((\d+) classes\)/gi)) {
+      if (Number(m[1]) !== suites) stale(m[0], `adversarial suite (${suites} classes)`);
+    }
+    if (/\bten adversarial suites\b/i.test(flat) && suites !== 10) {
+      stale('ten adversarial suites', `${suites} adversarial suites`);
+    }
+    if (checks) {
+      for (const m of flat.matchAll(/adversarial[^.]{0,80}?(\d+) checks/gi)) {
+        if (Number(m[1]) !== checks) stale(m[0].slice(-40), `${checks} checks`);
       }
     }
   }
@@ -789,6 +910,14 @@ export function runSyncChecks(root, { anchor, syncDocs = SYNC_DOCS } = {}) {
         errors.push(`docs/EVIDENCE-METRICS.json: jsSuite.pass ${jsPass ?? '(missing)'} != canonical JS ${canonical}`);
       if (metrics.pilot !== 0 || metrics.independentReviewer !== 0)
         errors.push('docs/EVIDENCE-METRICS.json: pilot/independentReviewer must stay 0 until real validation exists');
+      const adv = adversarialCounts(root);
+      const advClaim = metrics.categories?.simulation?.adversarialSuites;
+      if (adv?.suites && adv?.checks
+          && advClaim !== `${adv.suites}/${adv.suites} suites, ${adv.checks} checks (independent-validation/)`)
+        errors.push(`docs/EVIDENCE-METRICS.json: adversarialSuites "${advClaim}" != derived ${adv.suites}/${adv.suites} suites, ${adv.checks} checks; regenerate with node scripts/evidence-metrics.mjs --anchor ${resolvedAnchor.sha.slice(0, 7)}`);
+      const blindClaim = String(metrics.categories?.simulation?.blindCases ?? '');
+      if (adv?.blindTotal && !blindClaim.startsWith(`${adv.blindTotal}/${adv.blindTotal} per seed`))
+        errors.push(`docs/EVIDENCE-METRICS.json: blindCases "${blindClaim}" != derived ${adv.blindTotal}/${adv.blindTotal} per seed; regenerate metrics`);
     }
     results.push({ file: 'docs/EVIDENCE-METRICS.json', outcome: errors.length ? 'fail' : 'pass', errors, via: 'sync' });
   }
@@ -825,7 +954,7 @@ export function runGate({ root, now = new Date(), maxAgeDays = 30, isAncestor, e
       const text = readFileSync(path, 'utf8');
       const errors = [...parsed.errors.map((e) => `${rel}: ${e}`),
         ...checkReport(rel, parsed.meta, { now, maxAgeDays, isAncestor: ancestor }),
-        ...checkCurrentDocCounts(rel, parsed.meta, text, canonical)];
+        ...checkCurrentDocCounts(rel, parsed.meta, text, canonical, resolvedAnchor?.sha)];
       results.push({
         file: rel,
         outcome: errors.length ? 'fail' : (parsed.meta.status === 'historical' ? 'exempt' : 'pass'),

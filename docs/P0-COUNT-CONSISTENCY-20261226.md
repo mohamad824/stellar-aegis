@@ -1,12 +1,13 @@
 # P0 count consistency + P1 multi-host / SDP / x402 — 26 Dec 2026
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: a07e01d
 timestamp: 2026-12-26
 reproduction: npm test && npm run docs:check
 result: canonical JS 513 pass / 0 fail / 18 skipped re-run 26 Dec 2026; living docs synced, dated snapshots relabelled historical, gate rejects current-doc count drift; pilot 0, independent reviewer 0
 validation: operator-run
+historical-reason: dated 26 Dec 2026 snapshot; body anchor/count pairing (JS 513 at a07e01d, "synced to 489") was drift found by the 26 Dec evidence-sync audit, and its x402 mapping-only section is superseded by docs/X402-LIVE-TESTNET-20261226.md; current anchor/count live in README.md and TEST-RESULTS.md
 -->
 
 Operator-run; pilot 0, independent reviewer 0, not production-ready.

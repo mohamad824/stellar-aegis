@@ -1,12 +1,13 @@
 # Independent Reproducibility + Operator Pilot — 26 Dec 2026
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 8e91698
 timestamp: 2026-12-26T07:44:00+07:00
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && cd stellar-praesidium && RIVF_SEED=cleanroom-20261226-zul ./verify.sh && npm ci && npm run judge:path && npm run pilot:sim && npm run demo:60-7
 result: clean-room PASS blind 80/80 fresh seed, judge:path 4/4, operator simulation 512 rows 12 duplicates prevented reconcile measured; JS 513 pass / 0 fail / 18 skipped; pilot 0, independent reviewer 0, no operator replies
 validation: operator-run
+historical-reason: dated 26 Dec 2026 clean-room snapshot at commit 8e91698 (JS 512-era anchor a538a07); its JS 513 header claim was drift found by the 26 Dec evidence-sync audit; superseded by docs/EVIDENCE-SYNC-REPRODUCIBILITY-20261226.md (fresh-seed author-run at anchor 23874ae, raw JSON recorded)
 -->
 
 Primary message: Praesidium protects Stellar marketplace payouts against

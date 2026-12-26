@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 9e45eb7
+commit: 23874ae
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test (full: npm run validate)
 result: JS 513 pass / 0 fail / 18 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
@@ -47,7 +47,7 @@ independent party, and nothing here claims one has run it. A
 standalone cross-language package also lives in
 [`independent-validation/`](../independent-validation/README.md):
 a pure-Python verifier (standard library only, no main-code imports)
-plus ten adversarial suites (79 checks) and seed-generated blind
+plus 11 adversarial suites (88 checks) and seed-generated blind
 cases, run from a clean clone with
 `cd independent-validation && ./reproduce.sh`. From a
 clean clone, the one command for the full package is:
