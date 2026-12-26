@@ -531,8 +531,6 @@ maybe('failure: connection terminated, reconnect, restart, tx recovery', async (
   console.log('JS PG FAILURE-RECONNECT EXECUTED');
 });
 
-maybe('teardown', async () => { await pool.end(); });
-
 maybe('pg fencing authority: durable shared epoch, two instances arbitrate, restart survives', async () => {
   const id = `${tag}-fencing`;
   const a = await new PostgresFencingAuthority(pool, { authorityId: id }).init();
@@ -555,3 +553,6 @@ maybe('pg fencing authority: durable shared epoch, two instances arbitrate, rest
   assert.equal((await c.validateWrite({ nodeId: 'n1', token: 5 })).ok, false);
   console.log('JS PG FENCING AUTHORITY EXECUTED');
 });
+
+maybe('teardown', async () => { await pool.end(); });
+
