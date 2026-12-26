@@ -29,8 +29,12 @@ guaranteed judge score.
 
 ## New evidence (npm run judge:ready9)
 
-- Concurrency ladder 1/8/32/100/200 concurrent identical instructions:
-  exactly 1 winner at every level, duplicates rejected.
+- Concurrency ladder (**in-process only**): 1/8/32/100/200 concurrent
+  identical instructions inside a single process — exactly 1 winner at
+  every level, duplicates rejected. This is separate evidence from the
+  PostgreSQL **multi-process** races (8/32/100/200 clients in CI against
+  a real PostgreSQL arbiter); neither result substitutes for the other,
+  and the ladder is not multi-process or multi-host evidence.
 - Failure scenarios (initial/injected/expected/actual, evidence SHA-256),
   each PASS and duplicate/lost counter computed from actual results —
   no manually-set PASS (26 Dec fix: crash-restart previously hardcoded

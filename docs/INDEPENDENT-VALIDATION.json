@@ -214,7 +214,7 @@
   "testResults": {
     "ciMainRun": "https://github.com/mohamad824/stellar-praesidium/actions/runs/51727036204",
     "finalCommit": "f817855",
-    "historicalStages": "JS123/Rust57 at f6191f9; JS251 at independent adversarial; JS308 pre-P0; JS318 P0; JS333 P1; JS336 P2 f051500; JS344 at anchor 4fbcdfa; JS365 at 666511d; JS391 at anchor 5529e69; JS489 at anchor a07e01d; JS512 at anchor 5607629; JS513 at anchor 23874ae (all historical; current JS517 at anchor f817855)",
+    "historicalStages": "JS123/Rust57 at f6191f9; JS251 at independent adversarial; JS308 pre-P0; JS318 P0; JS333 P1; JS336 P2 f051500; JS344 at anchor 4fbcdfa; JS365 at 666511d; JS391 at anchor 5529e69; JS489 at anchor a07e01d; JS512 at anchor 5607629; JS513 at anchor 23874ae (all historical; current JS519 at anchor f817855)",
     "independentValidation": false,
     "operatorRun": true,
     "runAt": "2026-12-25",

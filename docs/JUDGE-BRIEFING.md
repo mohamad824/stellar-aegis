@@ -19,12 +19,15 @@ Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
 JS suite: 519 pass / 0 fail / 18 skipped (PostgreSQL suites run in CI).
 Rust 62 pass / 0 fail; Rust↔JS parity 10,000 vectors; PostgreSQL races
-8/32/100/200 clients in CI. Anchor `5529e69`. Canonical workflow:
+8/32/100/200 clients in CI (PostgreSQL multi-process races, separate
+from the in-process concurrency ladder 1/8/32/100/200). Anchor
+`f817855`. Canonical workflow:
 VALIDATE → AUTHORIZE → EXECUTE (unsigned handoff) → MONITOR/RECONCILE →
 RECOVER → VERIFY. Pilot kit now carries structured feedback +
 operator-reported integration-time measurement (pilot 0, no data yet);
-MPP/x402 adapters are mapping-only (audit + fixture E2E,
-simulation-only; no facilitator/peer interop claimed).
+x402 has a live testnet facilitator settle (ledger 6443840); MPP
+remains mapping-only (audit + fixture E2E, simulation-only; no
+facilitator/peer interop claimed).
 
 ## Run this first (< 3 minutes)
 

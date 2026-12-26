@@ -659,6 +659,23 @@ export function checkCurrentDocCounts(file, meta, text, canonical, anchorSha = n
         errors.push(`${file}: body attributes canonical JS ${canonical} pass to anchor ${sha} != product anchor ${anchorSha.slice(0, 7)}; re-sync or label that section historical`);
       }
     }
+    // Body anchor claims (26 Dec 2026, SECURITY.md): the header was
+    // re-synced to the product anchor while the body still said
+    // "Current anchor `5529e69` adds ..." and JUDGE-BRIEFING said
+    // "Anchor `5529e69`." — stale current claims the header/pairing
+    // checks never saw. A current doc may cite older anchors only
+    // as dated history, never as the current anchor or as a bare
+    // standalone anchor statement.
+    for (const m of flat.matchAll(/\bcurrent anchor\s+`?([0-9a-f]{7,40})`?/gi)) {
+      if (!anchorSha.startsWith(m[1])) {
+        errors.push(`${file}: body says current anchor ${m[1]} != product anchor ${anchorSha.slice(0, 7)}; re-sync the claim or label that checkpoint historical`);
+      }
+    }
+    for (const m of flat.matchAll(/\bAnchor `([0-9a-f]{7,40})`\./g)) {
+      if (!anchorSha.startsWith(m[1])) {
+        errors.push(`${file}: body bare anchor statement "Anchor \`${m[1]}\`." != product anchor ${anchorSha.slice(0, 7)}; re-sync or label that checkpoint historical`);
+      }
+    }
   }
   return errors;
 }

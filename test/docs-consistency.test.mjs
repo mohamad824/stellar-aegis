@@ -131,6 +131,20 @@ test('fresh current report passes', (t) => {
     { status: 'current', result: 'synchronized to anchor 23874ae; JS 513 pass' },
     'JS suite: 513 pass / 0 fail / 18 skipped at anchor `23874ae`; historical JS 489 pass at anchor `a07e01d`',
     513, anchorSha).length, 0);
+  // SECURITY.md drift (26 Dec 2026): header at the product anchor,
+  // body still claiming an older "current anchor" / bare anchor.
+  assert.equal(checkCurrentDocCounts('SECURITY.md',
+    { status: 'current', result: 'synchronized to anchor 23874ae; JS 513 pass' },
+    'JS suite: 513 pass / 0 fail / 18 skipped. Current anchor `5529e69` adds the registry.',
+    513, anchorSha).length, 1);
+  assert.equal(checkCurrentDocCounts('docs/JUDGE-BRIEFING.md',
+    { status: 'current', result: 'synchronized to anchor 23874ae; JS 513 pass' },
+    'JS suite: 513 pass / 0 fail / 18 skipped. Anchor `5529e69`. Canonical workflow:',
+    513, anchorSha).length, 1);
+  assert.equal(checkCurrentDocCounts('SECURITY.md',
+    { status: 'current', result: 'synchronized to anchor 23874ae; JS 513 pass' },
+    'JS suite: 513 pass / 0 fail / 18 skipped. Current anchor `23874ae`. An earlier historical checkpoint (`5529e69`) added the registry.',
+    513, anchorSha).length, 0);
 
   const { summary, results } = gate(t, { 'FRESH-REPORT.md': header({ commit: '__SHA__' }) });
   assert.equal(summary.failed, 0, JSON.stringify(results));

@@ -84,10 +84,18 @@ validation: operator-run
 
 | Environment | What it proves | Examples |
 |---|---|---|
-| In-process | Logic/durability on one VM (SQLite, child-process SIGKILL) | judge-ready-9 crash/restore, concurrency ladder, benchmark |
-| PostgreSQL CI | Concurrency/failover against real PostgreSQL in GitHub Actions | PG race suites, multihost chaos, two-VM physical chaos |
+| In-process | Logic/durability on one VM (SQLite, child-process SIGKILL) | judge-ready-9 crash/restore, in-process concurrency ladder 1/8/32/100/200, benchmark |
+| PostgreSQL CI | Concurrency/failover against real PostgreSQL in GitHub Actions | PostgreSQL multi-process races 8/32/100/200 clients, multihost chaos, two-VM physical chaos |
 | Simulation | Behaviour under injected faults/fixtures, labelled SIMULATION | disk-full ENOSPC, demo:60-7, operator pilot sim, MPP fixtures |
 | Testnet | Real Stellar testnet execution/ledger evidence | operator:100, SDP 7.2.0 ledger 6434451, x402 settle ledger 6443840, Soroban anchor |
+
+Concurrency evidence is reported separately by environment and the
+two results are not interchangeable: the in-process ladder
+(1/8/32/100/200 identical instructions, exactly one winner) proves
+exactly-one-winner inside a single process, while the PostgreSQL
+multi-process races (8/32/100/200 clients in CI) prove it across
+processes against a real PostgreSQL arbiter. Neither substitutes
+for the other.
 
 Failure-scenario PASS values are computed from actual results (record
 counts, hash-chain verification, duplicate/lost counters) — never set
