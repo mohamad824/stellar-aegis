@@ -5,7 +5,7 @@ status: current
 commit: 646d028
 timestamp: 2026-12-25T10:55:00Z
 reproduction: node scripts/docs-consistency.mjs
-result: documentation navigation index at anchor a07e01d; JS 512 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: documentation navigation index at anchor a07e01d; JS 513 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 

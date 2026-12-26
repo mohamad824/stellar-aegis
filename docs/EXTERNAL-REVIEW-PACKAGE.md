@@ -3,7 +3,7 @@ status: current
 commit: 4054d63
 timestamp: 2026-12-25T11:59:54Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && cd stellar-praesidium && ./verify.sh
-result: review package index; JS 512 pass / 0 fail / 18 skipped operator-run; independent reviewer 0, no audit claimed
+result: review package index; JS 513 pass / 0 fail / 18 skipped operator-run; independent reviewer 0, no audit claimed
 validation: operator-run
 -->
 

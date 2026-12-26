@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: a538a07
+commit: 1cdc5fd
 timestamp: 2026-12-26T07:07:00+07:00
 reproduction: npm ci && node --test test/payment-intent.test.mjs && node scripts/verify-receipt-standalone.mjs examples/receipt-bundle-valid.json
-result: payment intent binding + settlement states + standalone verifier; JS 512 pass / 0 fail / 18 skipped; pilot 0, independent reviewer 0
+result: payment intent binding + settlement states + standalone verifier; JS 513 pass / 0 fail / 18 skipped; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
