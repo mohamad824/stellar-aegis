@@ -77,6 +77,13 @@ test('distributed reliability: proven vs not-proven, fail-closed',
     assert.equal(twoVm.duplicate, 0);
     assert.match(twoVm.limits, /anti-affinity NOT guaranteed/);
     assert.ok(d.notProven.some(x => /production multi-host/.test(x)));
+    // Truth audit (26 Dec 2026): PostgreSQL form is cross-host;
+    // only production HA proof is not-proven.
+    assert.ok(!d.notProven.some(x =>
+      /multi-host shared burn\/authorization registry/.test(x)));
+    assert.match(d.proven.at(-1).limits,
+      /PostgreSQL burn registry are shared across hosts/);
+    assert.match(d.proven.at(-1).limits, /not proof of production HA/);
     assert.throws(() => buildDistributedReliability({
       companion: { honestStatus: { postgresEvidence: 'nothing' } } }),
       /refusing to carry a stale distributed claim/);
