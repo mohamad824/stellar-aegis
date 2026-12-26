@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 2b3951e
+commit: 0ca5f90
 timestamp: 2026-12-26
 reproduction: npm run docs:check && npm test && npm run judge:path && npm run validate
-result: truth audit at anchor 2b3951e; JS 588 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail, judge:path 4/4 PASS, validate 5/5 PASS, docs gate 197 checked 0 failed; pilot 0, independent reviewer 0, not production-ready
+result: truth audit at anchor 0ca5f90; JS 592 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail, judge:path 4/4 PASS, validate 5/5 PASS, docs gate 197 checked 0 failed; pilot 0, independent reviewer 0, not production-ready
 validation: operator-run
 -->
 
@@ -13,7 +13,7 @@ Operator-run. Pilot 0, independent reviewer 0, no security audit,
 WTP not measured, not production-ready. Video held; BUIDL not
 submitted. Baseline HEAD `8b4afb7`, implementation baseline
 `21bc9d7`, previous canonical anchor `3a6c643`; new product anchor
-`2b3951e` (the distributed-reliability generator fix below is a
+`0ca5f90` (the distributed-reliability generator fix below is a
 product-path change, so the anchor moved and living docs were
 re-synced to it; JS count unchanged).
 
@@ -42,7 +42,7 @@ the ceiling after the PostgreSQL form shipped:
 - `docs/DISTRIBUTED-RELIABILITY.md` + `.json` listed cross-host shared
   burn/authorization registries as not proven and limited the
   claim to the file registry. Fixed at the generator
-  (`scripts/distributed-reliability.mjs`, anchor `2b3951e`),
+  (`scripts/distributed-reliability.mjs`, anchor `0ca5f90`),
   regenerated; `docs/VALIDATION-RESULTS.json` /
   `docs/VALIDATION-REPORT.md` regenerated from it. Only production
   HA / real multi-host orchestrator proof remains not-proven.
@@ -83,8 +83,8 @@ the ceiling after the PostgreSQL form shipped:
   `PG-FAILURE-IDENTITY-STRICT`, `UX-UI-REDESIGN-REPORT`) relabelled
   `status: historical` with reasons; bodies unchanged.
   `TOP-5-READINESS-REPORT.md` current-canonical pointer updated to
-  anchor `2b3951e`; its dated body is unchanged.
-- Living docs re-synced to anchor `2b3951e` (header commit/result,
+  anchor `0ca5f90`; its dated body is unchanged.
+- Living docs re-synced to anchor `0ca5f90` (header commit/result,
   current-anchor statements, `docs/INDEPENDENT-VALIDATION.json`,
   `docs/EVIDENCE-METRICS.json` regenerated, evidence manifest
   regenerated).
@@ -125,11 +125,11 @@ the ceiling after the PostgreSQL form shipped:
 
 - `npm run docs:check`: checked=197, failed=0 (after this report;
   196 checked before it).
-- `npm test`: JS 588 pass / 0 fail / 31 skipped (600 tests;
+- `npm test`: JS 592 pass / 0 fail / 31 skipped (600 tests;
   skipped = PostgreSQL/environment-gated, run in CI, never counted
   as passed).
 - `npm run judge:path`: 4/4 PASS.
-- `npm run validate`: 5/5 PASS (judge:path, JS 588/0/31, Rust
+- `npm run validate`: 5/5 PASS (judge:path, JS 592/0/31, Rust
   62/0, evidence verifier, demo). First run in a shell without
   `~/.cargo/bin` on PATH failed the Rust step (cargo not found);
   re-run with PATH corrected passed 5/5. No code change involved.

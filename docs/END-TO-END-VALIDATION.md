@@ -18,9 +18,9 @@ SIMULATED. Benchmarks = synthetic local. No mainnet payment claimed.
 
 <!-- docs-consistency: v1
 status: current
-commit: 2b3951e
+commit: 0ca5f90
 timestamp: 2026-12-26
 reproduction: npm ci && ./verify.sh && npm run demo:core && npm run verify:e2e
-result: synchronized to anchor 2b3951e; JS 588 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 0ca5f90; JS 592 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
