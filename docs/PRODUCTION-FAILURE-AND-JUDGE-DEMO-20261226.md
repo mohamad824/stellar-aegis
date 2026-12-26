@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 66da62b
+commit: b4472a4
 timestamp: 2026-12-26
 reproduction: npm run chaos:multihost && npm run demo:60-7 -- --testnet
 result: multihost chaos 48/48 PASS (S9 gray blackhole, S10 thundering herd 1/20 winner, S11 same-node crash recovery lost=0/14 dup=0/14; one host label); demo 60-7 one flow PROBLEM to SETTLEMENT_PROOF, SIMULATION steps + TESTNET anchor read-back VERIFIED; JS 525 pass / 0 fail / 19 skipped

@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 66da62b
+commit: b4472a4
 timestamp: 2026-12-26T03:05:00Z
 reproduction: Gmail sent-mail and delivery-status records checked 26 Dec 2026 10:05 WIB; public contact pages cited below
 result: checked 26 Dec 2026 10:05 WIB — zero replies and zero bounces from Payd, Fiatsend, Beans, Digitpay, Anclap and CodeLn Pay; Flyn email still NOT delivered (Gmail temporary-delay notice 25 Dec 21:58 WIB, retrying 67 hours); one additional personalised outreach sent 26 Dec 2026 to PeerPesa support@peerpesa.co (public support address on peerpesa.co); pilot operator count remains 0, independent reviewer count remains 0
