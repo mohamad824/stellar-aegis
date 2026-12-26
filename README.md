@@ -71,14 +71,14 @@ Market fit: [docs/MARKET-FIT.md](docs/MARKET-FIT.md)
 
 <!-- docs-consistency: v1
 status: current
-commit: bc585b6
+commit: b33f299
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor bc585b6; JS 517 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor b33f299; JS 517 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
-> **Canonical test count (26 Dec 2026, anchor `bc585b6`, `npm test` re-run): JS 517 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
+> **Canonical test count (26 Dec 2026, anchor `b33f299`, `npm test` re-run): JS 517 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
 
 **Payment Assurance Infrastructure**
 
