@@ -1,5 +1,6 @@
 <!-- docs-consistency: v1
-status: current
+status: historical
+historical-reason: dated fix report (26 Dec 2026, anchor 7464a07, JS 529); superseded as current state by PG-FAILURE-IDENTITY-STRICT-20261226.md
 commit: 7464a07
 timestamp: 2026-12-26T03:55:00Z
 reproduction: PostgreSQL race test in test/postgres-final-hardening.test.mjs (CI marker JS PG RECEIPT RACE EXECUTED); JS 529 pass / 0 fail / 20 skipped

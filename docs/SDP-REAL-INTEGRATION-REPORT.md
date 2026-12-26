@@ -1,7 +1,8 @@
 # SDP Real Integration Report — Stellar Praesidium
 
 <!-- docs-consistency: v1
-status: current
+status: historical
+historical-reason: dated report (26 Dec 2026); counts/anchor are that stage, superseded by PG-FAILURE-IDENTITY-STRICT-20261226.md (JS 530, anchor 1f65954)
 commit: 7666097
 timestamp: 2026-12-25T12:27:00Z
 reproduction: node --test test/sdp-negative.test.mjs test/sdp-live-smoke.test.mjs test/ecosystem.test.mjs

@@ -1,7 +1,8 @@
 # Judge-Ready 9.0 — Audit & Consolidation (26 Dec 2026)
 
 <!-- docs-consistency: v1
-status: current
+status: historical
+historical-reason: dated report (26 Dec 2026); counts/anchor are that stage, superseded by PG-FAILURE-IDENTITY-STRICT-20261226.md (JS 530, anchor 1f65954)
 commit: 0233a8f
 timestamp: 2026-12-26
 reproduction: npm run judge:ready9

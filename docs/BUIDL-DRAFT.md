@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 7464a07
+commit: 1f65954
 timestamp: 2026-12-26
 reproduction: npm run judge:path (judge path); currency checked by node scripts/docs-consistency.mjs
-result: synchronized to anchor 7464a07; JS 529 pass / 0 fail / 20 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, NOT submitted
+result: synchronized to anchor 1f65954; JS 530 pass / 0 fail / 22 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, NOT submitted
 validation: operator-run
 -->
 
@@ -18,7 +18,7 @@ Version: 0.2.0
 Repo: https://github.com/mohamad824/stellar-praesidium
 Demo: https://mohamad824.github.io/stellar-praesidium/
 Judge path: `npm run judge:path` — 4 stages, one offline run (payment succeeds, duplicate rejected, UNKNOWN resolved without reissue, failure repaired); local simulation labelled, real testnet evidence referenced not contacted; exit 0 only on 4/4 PASS.
-JS suite: 529 pass / 0 fail / 20 skipped (PostgreSQL suites run in CI)
+JS suite: 530 pass / 0 fail / 22 skipped (PostgreSQL suites run in CI)
 Video: held by Zul (not attached, not submitted)
 
 GateCheck + SettleBack = Stellar Praesidium
@@ -34,7 +34,7 @@ GateCheck + SettleBack = Stellar Praesidium
   recovery and reconciliation, claims mapped to reproducible evidence.
 
 Rust is the main engine (decision kernel: verdict, reservation, final
-gate, diagnosis/recovery decision, fee-bump pricing; Rust kernel 62/62, PostgreSQL suites JS 16/16 + Rust 15/15 in CI (verified settlement, concurrent races, resilience), JS suite: 529 pass / 0 fail / 20 skipped locally incl. staged recovery/receipt integrity/property/fault/replay, P3 wallet/Soroban/x402/PSP/MCP adapters, CI).
+gate, diagnosis/recovery decision, fee-bump pricing; Rust kernel 62/62, PostgreSQL suites JS 16/16 + Rust 15/15 in CI (verified settlement, concurrent races, resilience), JS suite: 530 pass / 0 fail / 22 skipped locally incl. staged recovery/receipt integrity/property/fault/replay, P3 wallet/Soroban/x402/PSP/MCP adapters, CI).
 Distinct from the two submitted entries: GateCheck prevents, SettleBack
 recovers, Praesidium is the combined Payment Assurance Infrastructure.
 SDP: adapter tested against an actual SDP 7.2.0 testnet deployment (operator-run local, 25 Dec 2026; payment SUCCESS ledger 6434451, smoke ledger-verified 1/1) — not a third-party tenant, not production.
@@ -74,11 +74,11 @@ Submit only after Zul preview + explicit confirmation.
 - Video: held by Zul, not attached. Submit only after Zul preview +
   explicit confirmation. Deadline 30 Dec 2026 03:00 WIB.
 
-## Final competition hardening update (counts re-synced 26 Dec 2026 to anchor 7464a07, draft only — NOT submitted)
+## Final competition hardening update (counts re-synced 26 Dec 2026 to anchor 1f65954, draft only — NOT submitted)
 - Canonical workflow: VALIDATE → AUTHORIZE → EXECUTE (unsigned
   handoff) → MONITOR/RECONCILE → RECOVER → VERIFY. GateCheck +
   SettleBack = Stellar Praesidium.
-- Numbers: JS suite: 529 pass / 0 fail / 20 skipped; Rust 62 pass /
+- Numbers: JS suite: 530 pass / 0 fail / 22 skipped; Rust 62 pass /
   0 fail; Rust↔JS parity 10,000 vectors; PostgreSQL races
   8/32/100/200 clients in CI; RIVF adversarial 11/11 suites,
   88 checks, blind 80/80.

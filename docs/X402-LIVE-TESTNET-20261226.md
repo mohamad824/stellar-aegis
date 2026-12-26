@@ -1,7 +1,8 @@
 # x402 live testnet E2E — OpenZeppelin Channels facilitator (26 Dec 2026)
 
 <!-- docs-consistency: v1
-status: current
+status: historical
+historical-reason: dated report (26 Dec 2026); counts/anchor are that stage, superseded by PG-FAILURE-IDENTITY-STRICT-20261226.md (JS 530, anchor 1f65954)
 commit: 0233a8f
 timestamp: 2026-12-26T06:54:00+07:00
 reproduction: npm ci && npm run x402:live
