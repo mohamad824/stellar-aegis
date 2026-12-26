@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 20c577a
+commit: aa3185b
 timestamp: 2026-12-26
 reproduction: node scripts/docs-consistency.mjs
-result: documentation navigation index at anchor 20c577a; JS 597 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: documentation navigation index at anchor aa3185b; JS 600 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -14,6 +14,7 @@ validation: operator-run
 Judges and first-time readers need only:
 
 1. [JUDGE-GUIDE.md](JUDGE-GUIDE.md) — the whole product in 60 seconds.
+   [TOP5-JUDGE-PACKAGE.md](TOP5-JUDGE-PACKAGE.md) — differentiation matrix, labelled ROI model, evidence and calibrated odds on one page.
 2. [../compare.html](../compare.html) — interactive Praesidium vs SDP vs Horizon demo (SIMULATION).
 3. [../start.html](../start.html) — plain-language onboarding.
 4. [../SECURITY.md](../SECURITY.md) — security model and non-claims.
