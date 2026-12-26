@@ -21,6 +21,20 @@
 // label applies to S8 exactly as to S0-S7; two-VM failback is not
 // claimed (the physical harness tunnels are one-directional).
 //
+// S9-S11 (26 Dec 2026) close three production-failure gaps the
+// hard-sever scenarios did not cover, still one-host labelled:
+// S9 gray failure — a blackhole partition (TCP accepted, bytes
+// never forwarded, no RST) must fail closed exactly like a sever;
+// S10 post-heal thundering herd — 20 app hosts racing the SAME
+// idempotency key the moment the partition heals must produce
+// exactly one winner; S11 same-node crash recovery — SIGKILL the
+// surviving primary and restart the SAME data directory (WAL
+// replay, no promotion, no standby): every acknowledged key must
+// survive and duplicates must stay blocked. Still NOT proven:
+// automated failover/leader election/fencing agent, disk-full or
+// WAL-archive failure, PITR/backup restore, clock skew, WAN
+// latency/loss, quorum/multi-standby, production RTO.
+//
 // Safety assertions: duplicate reservations = 0, lost
 // synchronous-acknowledged reservations = 0, every partition/lag
 // failure is fail-closed (no ack => retry same idempotency key).
@@ -63,14 +77,24 @@ export function discoverPgBin(env = process.env, home = homedir()) {
   return null;
 }
 
-// TCP proxy with a sever switch: severed = every socket destroyed and
-// new connections reset immediately (a hard network partition).
+// TCP proxy with two partition switches: severed = every socket
+// destroyed and new connections reset immediately (a hard network
+// partition); blackholed = connections accepted and held, bytes
+// never forwarded and no RST ever sent (a gray failure / half-open
+// path — the client can only learn from its own timeout).
 export class TcpProxy {
   constructor(targetPort) {
     this.targetPort = targetPort; this.severed = false;
+    this.blackholed = false;
     this.sockets = new Set();
     this.server = createServer(client => {
       if (this.severed) { client.destroy(); return; }
+      if (this.blackholed) {
+        this.sockets.add(client);
+        client.on('error', () => client.destroy());
+        client.on('close', () => this.sockets.delete(client));
+        return; // hold open, forward nothing, answer nothing
+      }
       const upstream = connect(this.targetPort, '127.0.0.1');
       this.sockets.add(client); this.sockets.add(upstream);
       const drop = () => { client.destroy(); upstream.destroy(); };
@@ -93,7 +117,12 @@ export class TcpProxy {
     for (const s of this.sockets) s.destroy();
     this.sockets.clear();
   }
-  heal() { this.severed = false; }
+  blackhole() {
+    this.blackholed = true;
+    for (const s of this.sockets) s.destroy();
+    this.sockets.clear();
+  }
+  heal() { this.severed = false; this.blackholed = false; }
   close() { this.sever(); this.server.close(); }
 }
 
@@ -554,6 +583,86 @@ max_connections = 50
     check('S8 failback primary: one row per idempotency key',
       fbAudit.rows === fbAudit.keys && fbAudit.rows === 12,
       `rows=${fbAudit.rows} keys=${fbAudit.keys}`);
+
+    // ---- S9 gray failure: blackhole partition app<->primary.
+    // TCP is accepted and held; no RST, no bytes. Only the client
+    // timeout can end the attempt, and it must end with no ack and
+    // no row — a half-open path must never look like success.
+    appProxyFb.blackhole();
+    const grayT0 = Date.now();
+    r = await appReserve(appProxyFb.port, 'mh-gray-1',
+      { sync: 'local', timeoutMs: 4000, host: 'app-gray' });
+    check('S9 reserve into blackhole (gray failure) fail-closed, no ack',
+      !r.reserved, `after ${Date.now() - grayT0}ms ${JSON.stringify(r)}`);
+    check('S9 blackhole created no reservation row',
+      (await rowCount(fbPort, 'mh-gray-1')) === 0);
+    appProxyFb.heal();
+    r = await appReserve(appProxyFb.port, 'mh-gray-1',
+      { sync: 'local', host: 'app-gray' });
+    check('S9 after heal, same key reserves exactly once',
+      r.reserved && (await rowCount(fbPort, 'mh-gray-1')) === 1);
+    r = await appReserve(appProxyFb.port, 'mh-gray-1',
+      { sync: 'local', host: 'app-B' });
+    check('S9 duplicate after gray-failure heal blocked',
+      !r.reserved && r.blocked);
+
+    // ---- S10 post-heal thundering herd: 20 app hosts race the
+    // same idempotency key at once (the retry storm a healed
+    // partition unleashes). Exactly one may win.
+    const herd = await Promise.all(Array.from({ length: 20 }, (_, i) =>
+      appReserve(appProxyFb.port, 'mh-herd-1',
+        { sync: 'local', host: `app-herd-${i}` })));
+    const winners = herd.filter(x => x.reserved).length;
+    const blocked = herd.filter(x => !x.reserved && x.blocked).length;
+    check('S10 thundering herd: exactly one winner of 20 same-key racers',
+      winners === 1 && blocked === 19 &&
+      (await rowCount(fbPort, 'mh-herd-1')) === 1,
+      `winners=${winners} blocked=${blocked} ` +
+      `other=${20 - winners - blocked}`);
+
+    // ---- S11 same-node crash recovery: SIGKILL the surviving
+    // primary, restart the SAME data directory. No promotion, no
+    // standby to hide behind — WAL replay alone must preserve
+    // every acknowledged reservation.
+    const fbPid = Number(readFileSync(join(fbData, 'postmaster.pid'),
+      'utf8').split('\n')[0]);
+    const recT0 = Date.now();
+    process.kill(fbPid, 'SIGKILL'); failbackUp = false;
+    await waitFor('failback primary port dead', async () => {
+      try { await sql(fbPort, 'SELECT 1'); return false; }
+      catch { return true; }
+    }, 30000);
+    startServer(fbData, fbPort, 'failback-restart.log');
+    failbackUp = true;
+    await waitFor('restarted primary accepting queries', async () =>
+      (await sql(fbPort, 'SELECT pg_is_in_recovery() AS rec'))[0]
+        .rec === false, 60000);
+    check('S11 same-node SIGKILL + restart: crash recovery completed',
+      true, `kill-to-queryable ${Date.now() - recT0}ms (WAL replay, ` +
+      'no promotion; local number, not a production RTO)');
+    const s11Keys = [...allKeys, 'mh-after-failback', 'mh-gray-1',
+      'mh-herd-1'];
+    let recLost = 0, recDup = 0;
+    for (const k of s11Keys) {
+      if ((await rowCount(fbPort, k)) !== 1) recLost++;
+      const d = await appReserve(appProxyFb.port, k,
+        { host: 'app-B', sync: 'local' });
+      if (d.reserved) recDup++;
+    }
+    check('S11 lost acknowledged reservations after crash recovery = 0',
+      recLost === 0, `lost=${recLost}/${s11Keys.length} keys`);
+    check('S11 duplicate reservations allowed after crash recovery = 0',
+      recDup === 0, `dup=${recDup}/${s11Keys.length} keys`);
+    r = await appReserve(appProxyFb.port, 'mh-after-restart',
+      { sync: 'local' });
+    check('S11 new reserve works after crash recovery', r.reserved);
+    const [recAudit] = await sql(fbPort, `
+      SELECT count(*)::int AS rows,
+             count(DISTINCT idempotency_key)::int AS keys
+      FROM settleback_reservations WHERE idempotency_key LIKE 'mh-%'`);
+    check('S11 final audit: one row per idempotency key, no duplicates',
+      recAudit.rows === recAudit.keys && recAudit.rows === 15,
+      `rows=${recAudit.rows} keys=${recAudit.keys}`);
   } finally {
     for (const p of proxies) p.close();
     if (failbackUp) stopServer(join(work, 'failback-standby'), 'fast');

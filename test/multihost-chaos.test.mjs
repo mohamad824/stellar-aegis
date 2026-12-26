@@ -34,6 +34,38 @@ test('TcpProxy forwards, severs (partition), and heals', async () => {
   proxy.close(); echo.close();
 });
 
+test('TcpProxy blackhole holds connections open and answers nothing ' +
+  '(gray failure, distinct from sever RST)', async () => {
+  const echo = createServer(s => s.pipe(s));
+  await new Promise(r => echo.listen(0, '127.0.0.1', r));
+  const proxy = new TcpProxy(echo.address().port);
+  await proxy.listen();
+  proxy.blackhole();
+  const outcome = await new Promise(resolve => {
+    const c = connect(proxy.port, '127.0.0.1');
+    let settled = false;
+    const done = v => { if (!settled) { settled = true;
+      c.destroy(); resolve(v); } };
+    c.on('connect', () => c.write('ping'));
+    c.on('data', () => done('answered'));
+    c.on('error', () => done('reset'));
+    c.on('close', () => done('closed'));
+    // Still open and silent after 600 ms = blackholed, not severed.
+    setTimeout(() => done(c.destroyed ? 'closed' : 'held-silent'), 600);
+  });
+  assert.equal(outcome, 'held-silent');
+  proxy.heal();
+  const healed = await new Promise(resolve => {
+    const c = connect(proxy.port, '127.0.0.1');
+    c.on('connect', () => c.write('ping'));
+    c.on('data', d => { c.destroy(); resolve(String(d)); });
+    c.on('error', () => resolve('error'));
+    setTimeout(() => { c.destroy(); resolve('timeout'); }, 3000).unref?.();
+  });
+  assert.equal(healed, 'ping', 'healed proxy forwards again');
+  proxy.close(); echo.close();
+});
+
 test('discoverPgBin honours PRAESIDIUM_PG_BIN and rejects bogus paths', () => {
   assert.equal(discoverPgBin({ PRAESIDIUM_PG_BIN: '/nonexistent', PATH: '' },
     '/nonexistent-home'), null);
@@ -72,4 +104,8 @@ test('full chaos: partition, lag, crash, failover, split-brain fencing ' +
     assert.match(out, /MULTIHOST-CHAOS PASS/);
     assert.match(out, /duplicate reservations allowed after failover = 0/);
     assert.match(out, /lost acknowledged reservations after failover = 0/);
+    assert.match(out, /S9 reserve into blackhole \(gray failure\) fail-closed/);
+    assert.match(out, /S10 thundering herd: exactly one winner/);
+    assert.match(out, /lost acknowledged reservations after crash recovery = 0/);
+    assert.match(out, /duplicate reservations allowed after crash recovery = 0/);
   });

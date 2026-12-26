@@ -110,6 +110,15 @@ test('demo 60-7: 7 labelled steps with outcome + reason, under 60s',
     assert.equal(r.steps[3].outcome, 'REFUSED');
     assert.equal(r.steps[3].blindRetry, false);
     assert.equal(r.steps[4].settled, true);
+    assert.equal(r.steps[4].mismatchedEvidenceRejected, true,
+      'wrong-amount ledger evidence must not settle the reservation');
+    assert.deepEqual(r.flow.map(f => f.phase),
+      ['PROBLEM', 'PROTECTION', 'RECOVERY', 'SETTLEMENT_PROOF']);
+    assert.deepEqual(r.steps.map(s => s.phase),
+      ['PROTECTION', 'PROTECTION', 'RECOVERY', 'RECOVERY',
+       'SETTLEMENT_PROOF', 'SETTLEMENT_PROOF', 'SETTLEMENT_PROOF']);
+    assert.match(r.verdict, /SIMULATION/);
+    assert.match(r.verdict, /not settlement of this demo payment/);
     assert.equal(r.steps[5].receiptVerified, true);
     assert.equal(r.steps[6].outcome, 'REJECTED');
     assert.equal(r.testnetReadback, null);

@@ -1,4 +1,12 @@
-// Demo 60-7 — seven steps, well under 60 seconds, one command:
+// Demo 60-7 — final judge demo: ONE flow, seven steps, <60 seconds:
+// PROBLEM (a payout replayed, or submitted with an UNKNOWN outcome,
+// double-pays if retried blindly) -> PROTECTION (validate, reserve
+// once, duplicate blocked) -> RECOVERY (UNKNOWN held, blind retry
+// refused, resolved by ledger proof, never by reissue) ->
+// SETTLEMENT PROOF (reservation-bound ledger evidence, mismatched
+// evidence rejected, sealed receipt verified, tampered rejected).
+//
+// One command:
 //
 //   npm run demo:60-7              offline SIMULATION (default)
 //   npm run demo:60-7 -- --json    machine-readable
@@ -62,8 +70,9 @@ export async function runDemo607({ testnet = false, fetchFn = fetch,
     idempotencyKey: f.idempotencyKey };
   const guard = new DuplicateGuard(new MemoryGuardStore());
   const steps = [];
-  const step = (n, name, outcome, reason, extra = {}) => steps.push(
-    { step: n, name, outcome, reason, label: 'SIMULATION', ...extra });
+  const step = (n, phase, name, outcome, reason, extra = {}) =>
+    steps.push({ step: n, phase, name, outcome, reason,
+      label: 'SIMULATION', ...extra });
 
   // 1 valid passes
   const go = validateAssurance(input, evidence, { nowMs: f.nowMs });
@@ -71,7 +80,7 @@ export async function runDemo607({ testnet = false, fetchFn = fetch,
     `step 1 must GO, got ${go.verdict}`);
   const first = guard.reserve(payout, 'demo-60-7');
   check(first.reserved, 'step 1 reservation must succeed');
-  step(1, 'valid passes', 'GO + RESERVED',
+  step(1, 'PROTECTION', 'valid passes', 'GO + RESERVED',
     'valid payout validated and reserved once; GO is a snapshot '
     + 'verdict, not a guarantee and not a settlement',
     { verdict: go.verdict, reserved: true });
@@ -79,7 +88,7 @@ export async function runDemo607({ testnet = false, fetchFn = fetch,
   // 2 duplicate blocked
   const dup = guard.reserve(payout, 'demo-60-7');
   check(!dup.reserved && dup.blocked, 'step 2 duplicate must be blocked');
-  step(2, 'duplicate blocked', 'BLOCKED',
+  step(2, 'PROTECTION', 'duplicate blocked', 'BLOCKED',
     'same sender + idempotency key reserved again: refused, the '
     + 'seller cannot be paid twice by replay',
     { reserved: false, blocked: true });
@@ -91,7 +100,7 @@ export async function runDemo607({ testnet = false, fetchFn = fetch,
   check(unknown.state === 'UNKNOWN'
     && unknown.action === 'WAIT_NO_RETRY',
     `step 3 must hold UNKNOWN, got ${unknown.state}/${unknown.action}`);
-  step(3, 'UNKNOWN outcome held', 'UNKNOWN',
+  step(3, 'RECOVERY', 'UNKNOWN outcome held', 'UNKNOWN',
     'no ledger proof yet: outcome is UNKNOWN, held for investigation '
     + 'by hash instead of being assumed failed or settled',
     { state: unknown.state, action: unknown.action });
@@ -106,7 +115,7 @@ export async function runDemo607({ testnet = false, fetchFn = fetch,
     'step 4 UNKNOWN -> DRAFT reissue must be an illegal transition');
   check(sdp.safeToRetry === false,
     'step 4 in-flight outcome must not be safe to retry');
-  step(4, 'blind retry refused', 'REFUSED',
+  step(4, 'RECOVERY', 'blind retry refused', 'REFUSED',
     'while UNKNOWN, re-reserving is blocked, UNKNOWN -> DRAFT '
     + 'reissue is an illegal lifecycle transition, and an in-flight '
     + 'external status is never safe to blind-retry',
@@ -118,27 +127,37 @@ export async function runDemo607({ testnet = false, fetchFn = fetch,
   const reservation = { reservationId: first.reservationId,
     payout: { sender: f.source, destination: f.destination,
       asset: 'XLM', amount: '25.0000000', memo: f.memo } };
-  const horizonFixture = async url => ({ ok: true, status: 200,
+  const horizonFixture = amount => async url => ({ ok: true, status: 200,
     json: async () => url.includes('/operations')
       ? { _embedded: { records: [{ type: 'payment', to: f.destination,
             from: f.source, source_account: f.source,
-            asset_type: 'native', amount: '25.0000000' }] }, _links: {} }
+            asset_type: 'native', amount }] }, _links: {} }
       : { hash: f.hash, successful: true, ledger: f.ledger,
           operation_count: 1, source_account: f.source, memo: f.memo,
           memo_type: 'text',
           created_at: new Date(f.nowMs - 60000).toISOString() } });
+  // Negative first: evidence for the WRONG amount must not settle
+  // this reservation — a bare successful hash proves nothing.
+  const mismatched = await fetchHorizonSettlement(reservation, f.hash,
+    { network: 'testnet', fetchFn: horizonFixture('2500.0000000'),
+      nowMs: f.nowMs });
+  check(mismatched.settled === false,
+    'step 5 mismatched-amount evidence must not settle');
   const settled = await fetchHorizonSettlement(reservation, f.hash,
-    { network: 'testnet', fetchFn: horizonFixture, nowMs: f.nowMs });
+    { network: 'testnet', fetchFn: horizonFixture('25.0000000'),
+      nowMs: f.nowMs });
   check(settled.settled === true && settled.binding.operationIndex === 0,
     `step 5 must settle on bound evidence, got ${settled.outcome}`);
-  step(5, 'ledger evidence check', 'SETTLED (fixture evidence)',
+  step(5, 'SETTLEMENT_PROOF', 'ledger evidence check', 'SETTLED (fixture evidence)',
     'ledger evidence matches sender/destination/asset/amount/memo '
     + 'and operation index, so settlement is proven against the '
     + 'reservation (fixture Horizon response — SIMULATION, no real '
     + 'payment; use --testnet for a read-only read-back of the '
     + 'existing anchor hash)',
     { settled: true, ledger: settled.binding.ledger,
-      operationIndex: settled.binding.operationIndex });
+      operationIndex: settled.binding.operationIndex,
+      mismatchedEvidenceRejected: true,
+      mismatchedOutcome: mismatched.outcome });
 
   // 6 valid receipt verified
   const receipt = sealReceipt({
@@ -153,14 +172,14 @@ export async function runDemo607({ testnet = false, fetchFn = fetch,
     evidenceFreshnessMs: 600000 });
   const verified = verifyReceipt(receipt);
   check(verified.ok, 'step 6 genuine receipt must verify');
-  step(6, 'valid receipt verified', 'VERIFIED',
+  step(6, 'SETTLEMENT_PROOF', 'valid receipt verified', 'VERIFIED',
     'sealed receipt integrity digest matches its contents exactly',
     { receiptVerified: true });
 
   // 7 tampered receipt rejected
   const tampered = verifyReceipt({ ...receipt, amount: '2500' });
   check(!tampered.ok, 'step 7 tampered receipt must be rejected');
-  step(7, 'tampered receipt rejected', 'REJECTED',
+  step(7, 'SETTLEMENT_PROOF', 'tampered receipt rejected', 'REJECTED',
     'amount edited 25 -> 2500 after sealing: integrity digest '
     + 'mismatch, receipt refused',
     { tamperedRejected: true, detail: tampered.detail });
@@ -178,6 +197,7 @@ export async function runDemo607({ testnet = false, fetchFn = fetch,
       const ok = tx.successful === true
         && tx.ledger === ANCHOR_REFERENCE.ledger;
       testnetReadback = { label: 'TESTNET',
+        provesSettlementOfDemoPayment: false,
         status: ok ? 'VERIFIED' : 'UNVERIFIED',
         anchorTx: ANCHOR_REFERENCE.anchorTx,
         detail: ok
@@ -187,6 +207,7 @@ export async function runDemo607({ testnet = false, fetchFn = fetch,
             + `ledger=${tx.ledger}, expected true/${ANCHOR_REFERENCE.ledger}` };
     } catch (e) {
       testnetReadback = { label: 'TESTNET', status: 'UNVERIFIED',
+        provesSettlementOfDemoPayment: false,
         anchorTx: ANCHOR_REFERENCE.anchorTx,
         detail: `network check failed (${String(e.message).slice(0, 120)}); `
           + 'no data substituted, do not cite as verified' };
@@ -194,6 +215,22 @@ export async function runDemo607({ testnet = false, fetchFn = fetch,
   }
 
   return { demo: 'stellar-praesidium demo 60-7', ok: true,
+    flow: [
+      { phase: 'PROBLEM', detail: 'a payout replayed, or submitted '
+        + 'with an UNKNOWN outcome, double-pays the seller if it is '
+        + 'retried blindly' },
+      { phase: 'PROTECTION', steps: [1, 2], detail: 'validate, '
+        + 'reserve exactly once, duplicate blocked' },
+      { phase: 'RECOVERY', steps: [3, 4], detail: 'UNKNOWN held, '
+        + 'blind retry/reissue refused; resolution only by proof' },
+      { phase: 'SETTLEMENT_PROOF', steps: [5, 6, 7],
+        detail: 'reservation-bound ledger evidence (mismatch rejected), '
+        + 'sealed receipt verified, tampered receipt rejected' }],
+    verdict: 'duplicate prevented, UNKNOWN recovered by ledger '
+      + 'proof with zero reissues, settlement evidence verified '
+      + '— SIMULATION; the optional TESTNET read-back is a '
+      + 'separate existing anchor and proves commitment only, '
+      + 'not settlement of this demo payment',
     label: 'SIMULATION (7 offline steps over fixture evidence; '
       + 'nothing signed, submitted, or settled)',
     steps, testnetReadback,
@@ -208,9 +245,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     .then(r => {
       if (json) { console.log(JSON.stringify(r, null, 2)); return; }
       console.log(`Stellar Praesidium demo 60-7 — ${r.label}`);
+      console.log(`[PROBLEM] ${r.flow[0].detail}`);
       for (const s of r.steps)
-        console.log(`[${s.step}] ${s.name}: ${s.outcome} `
+        console.log(`[${s.step}][${s.phase}] ${s.name}: ${s.outcome} `
           + `(${s.label}) — ${s.reason}`);
+      console.log(`Verdict: ${r.verdict}`);
       if (r.testnetReadback)
         console.log(`[testnet] ${r.testnetReadback.status} `
           + `(${r.testnetReadback.label}) ${r.testnetReadback.detail}`);

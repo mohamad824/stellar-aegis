@@ -31,6 +31,10 @@ jobs:
           grep -Fq 'MULTIHOST-CHAOS PASS' /tmp/multihost-chaos.log
           grep -Fq 'duplicate reservations allowed after failover = 0' /tmp/multihost-chaos.log
           grep -Fq 'lost acknowledged reservations after failover = 0' /tmp/multihost-chaos.log
+          grep -Fq 'S9 reserve into blackhole (gray failure) fail-closed' /tmp/multihost-chaos.log
+          grep -Fq 'S10 thundering herd: exactly one winner' /tmp/multihost-chaos.log
+          grep -Fq 'lost acknowledged reservations after crash recovery = 0' /tmp/multihost-chaos.log
+          grep -Fq 'duplicate reservations allowed after crash recovery = 0' /tmp/multihost-chaos.log
       - name: Chaos test wrapper (helpers + full run)
         env:
           PRAESIDIUM_MULTIHOST: '1'
