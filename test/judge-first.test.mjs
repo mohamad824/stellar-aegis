@@ -31,7 +31,8 @@ test('judge-first: README order is problem, solution, how, screenshot, quick sta
 });
 
 test('judge-first: landing hero, problem, how, demo, trust hierarchy', () => {
-  for (const s of ['Never Lose Track of a', 'Prevent duplicate payouts, investigate uncertain transactions, and verify settlement on Stellar.',
+  for (const s of ['Never Lose Track of a',
+    'was the seller paid or not? Payment assurance infrastructure for marketplace payout operators.',
     'Try Interactive Demo', 'How It Works', 'The problem', 'Duplicate payouts',
     'Uncertain outcomes', 'Unverifiable payments', 'How it works',
     'Demo scenario', 'Trust &amp; limitations', 'Non-custodial'])

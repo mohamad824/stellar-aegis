@@ -9,12 +9,21 @@ test('execution paths: judge demo JS-only, Rust authoritative spec, no runtime c
  assert.match(readme,/not\s+invoked by the demo/);
  assert.doesNotMatch(read('src/aegis.mjs'),/is the main engine; this JS/);
 });
-test('homepage hero has exactly two primary CTAs and three named pillars',()=>{
+test('homepage hero: one headline, one explanation, two CTAs, benefits stated once',()=>{
  const html=read('index.html'), hs=html.indexOf('<header class="hero">'), hero=html.slice(hs,html.indexOf('</header>',hs));
  const buttons=[...hero.matchAll(/<button/g)].length;
  assert.equal(buttons,2);
  assert.match(hero,/Try Interactive Demo/); assert.match(hero,/How It Works/);
- for(const p of ['PROTECT','RECOVER','VERIFY']) assert.match(hero,new RegExp(p));
+ // One headline and exactly one explanation paragraph; the three
+ // benefits appear once, inside that paragraph — no tagline, no
+ // repeated lede, no benefit cards restating them in the hero.
+ assert.equal([...hero.matchAll(/<h1/g)].length,1);
+ assert.equal([...hero.matchAll(/class="lede"/g)].length,1);
+ assert.doesNotMatch(hero,/class="tag"|Three primary benefits|Stop duplicate payouts|Resolve uncertain payments|Prove settlement/);
+ for(const w of ['duplicate','uncertain','settlement'])
+  assert.equal([...hero.toLowerCase().matchAll(new RegExp('\\b'+w+'\\b','g'))].length,1,w+' stated once in hero');
+ // Pillars are named below the hero, not repeated inside it.
+ assert.match(html,/PROTECT → RECOVER → VERIFY/);
  assert.match(html,/More ways in, when you want them/);
 });
 test('every npm script classified exactly once in docs/SCRIPTS.md',()=>{

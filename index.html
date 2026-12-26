@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Never Lose Track of a Stellar Payout. Prevent duplicate marketplace payouts, resolve uncertain payment outcomes, and verify every settlement with ledger-backed evidence.">
+<meta name="description" content="Never Lose Track of a Stellar Payout — payment assurance infrastructure for marketplace payout operators.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230b1020%27/%3E%3Cpath d=%27M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4z%27 fill=%27%236ee7a0%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/praesidium.css">
 <title>Stellar Praesidium — Never Lose Track of a Stellar Payout</title>
@@ -104,16 +104,8 @@ footer{margin-top:40px;color:var(--mut);font-size:13.5px;line-height:1.7;border-
 </svg>
 <div>
 <h1>Never Lose Track of a <span class="grad">Stellar Payout.</span></h1>
-<p class="tag">Prevent duplicate payouts, investigate uncertain transactions, and verify settlement on Stellar.</p>
-<p class="lede"><strong>Prevent duplicate Stellar payouts. Recover uncertain outcomes. Verify what actually settled.</strong></p>
 <p class="lede">A marketplace pays hundreds of sellers. One network timeout creates uncertainty: was the seller paid or not? Payment assurance infrastructure for marketplace payout operators. It prevents duplicate payouts, safely recovers uncertain payment outcomes, and provides verifiable settlement evidence on Stellar.</p>
 <p><button onclick="location.href='dashboard.html'">Try Interactive Demo</button><button class="alt" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">How It Works</button></p>
-<p class="flow-note" id="how"><b>PROTECT → RECOVER → VERIFY</b> — check and stop duplicates before signing, investigate uncertain outcomes without blind retries, and prove settlement with ledger-backed evidence. Simulation, testnet evidence, and production evidence are always labeled separately; production pilot evidence does not exist yet (pilot 0).</p>
-<div class="grid" aria-label="Three primary benefits">
-<div class="card"><span class="k">PROTECT</span><h2>Stop duplicate payouts</h2><p>The same payout presented again is blocked before signing.</p></div>
-<div class="card"><span class="k">RECOVER</span><h2>Resolve uncertain payments without blind retries</h2><p>UNKNOWN is investigated by transaction hash — never blindly resubmitted.</p></div>
-<div class="card"><span class="k">VERIFY</span><h2>Prove settlement using Stellar ledger evidence</h2><p>Ledger-backed receipts verify offline, without trusting our backend.</p></div>
-</div>
 <div class="chips">
 <span class="chip"><span class="dot">●</span> Version <b>0.2.0</b></span>
 <span class="chip">JS suite: <b>611 pass / 0 fail / 31 skipped</b> (PostgreSQL suites run in CI)</span>
@@ -146,7 +138,7 @@ and the live demo. Prevented, attempted, failed, and confirmed are never mixed.<
 Developer quickstart (10 minutes): <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/DEVELOPER-QUICKSTART.md">docs/DEVELOPER-QUICKSTART.md</a> ·
 Market-fit report: <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/FINAL-MARKET-FIT-REPORT.md">docs/FINAL-MARKET-FIT-REPORT.md</a></p>
 
-<h2>How it works — the 60-second judge flow</h2>
+<h2 id="how">How it works — the 60-second judge flow</h2>
 <p class="sub">One click runs the whole closed loop through the production modules
 (<code>src/assurance.mjs</code>, <code>src/chain.mjs</code>, <code>src/verifier.mjs</code> —
 the same code the test suite exercises). Every verdict below is computed from
