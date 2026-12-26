@@ -1,9 +1,9 @@
 <!-- docs-consistency: v1
 status: current
-commit: 53d11b3
+commit: 7558a03
 timestamp: 2026-12-26
 reproduction: node --test test/ux-ui.test.mjs test/ux-onboarding.test.mjs && npm run docs:check
-result: synchronized to anchor 53d11b3; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 7558a03; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 # UX/UI Redesign Report — 26 Dec 2026

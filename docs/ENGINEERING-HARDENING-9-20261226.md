@@ -1,6 +1,6 @@
 <!-- docs-consistency: v1
 status: current
-commit: 53d11b3
+commit: 7558a03
 timestamp: 2026-12-26
 reproduction: npm test; AEGIS_PG_URL=<postgres> AEGIS_PG_REQUIRE=1 node --test test/postgres-final-hardening.test.mjs test/multi-instance-failure.test.mjs; cargo test --manifest-path rust/Cargo.toml; npm run judge:path; npm run docs:check
 result: JS 569 pass / 0 fail / 31 skipped without AEGIS_PG_URL; JS PostgreSQL 28/28 and multi-instance PG executed against embedded PostgreSQL locally (CI: postgres:17); Rust 62 pass / 0 fail, Rust PostgreSQL 15/15; judge:path 4/4 PASS; pilot 0, independent reviewer 0, security audit 0, production HA not proven
@@ -9,7 +9,7 @@ validation: operator-run
 
 # Mission Hardening 9/10 — 26 Dec 2026
 
-Anchor `53d11b3`. Canonical workflow: **VALIDATE → PROTECT →
+Anchor `7558a03`. Canonical workflow: **VALIDATE → PROTECT →
 RECOVER → VERIFY**. Operator-run evidence only: pilot 0,
 independent reviewer 0, security audit 0 (none performed or
 claimed), production HA not proven, not production-ready. Video

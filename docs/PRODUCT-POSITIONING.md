@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 53d11b3
+commit: 7558a03
 timestamp: 2026-12-26
 reproduction: npm ci && npm run demo:market-fit && npm run judge:path
-result: canonical metadata block at anchor 53d11b3; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
+result: canonical metadata block at anchor 7558a03; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, independent reviewer 0, no customer validation claimed
 validation: operator-run
 -->
 
