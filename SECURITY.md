@@ -18,6 +18,7 @@ engine) → Praesidium Execute (unsigned handoff) → Praesidium Recover
 Status, stated plainly (synchronized 26 Dec 2026 to `778d38d`):
 **no security audit, no independent reviewer, no independent
 validation, customer pilot 0, traction 0, not production-ready.**
+Production high availability does not exist yet: promotion is manual, automated failover is not implemented (fencing is tested in chaos runs, not automated in production), and the two-VM chaos evidence is not HA. Pilot 0, independent reviewer 0, security audit 0.
 
 **Evidence environments — never conflated.** Each result below is
 labelled with the environment that produced it; evidence from one
@@ -27,7 +28,7 @@ environment is never presented as evidence from another.
 |---|---|---|
 | In-process | Logic/durability on one VM (SQLite, child-process SIGKILL) | judge-ready-9 crash/restore, in-process concurrency ladder 1/8/32/100/200, benchmark |
 | PostgreSQL CI | Concurrency/failover against real PostgreSQL in GitHub Actions | PostgreSQL multi-process races 8/32/100/200 clients, multihost chaos, two-VM physical chaos |
-| Simulation | Behaviour under injected faults/fixtures, labelled SIMULATION | disk-full ENOSPC, demo:60-7, operator pilot sim, MPP fixtures |
+| Simulation | Behaviour under injected faults/fixtures, labelled SIMULATION | simulated disk-full ENOSPC (simulation, not physical disk validation), demo:60-7, operator pilot sim, MPP fixtures |
 | Testnet | Real Stellar testnet execution/ledger evidence | operator:100, SDP 7.2.0 ledger 6434451, x402 settle ledger 6443840, Soroban anchor |
 
 Concurrency evidence is reported separately by environment and the

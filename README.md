@@ -95,9 +95,9 @@ evidence (operator:100, SDP ledger 6434451, x402 ledger 6443840) is separate.
 
 | Environment | What it proves | Examples |
 |---|---|---|
-| In-process | Logic/durability on one VM (SQLite, child-process SIGKILL) | judge-ready-9 crash/restore, in-process concurrency ladder 1/8/32/100/200, benchmark |
-| PostgreSQL CI | Concurrency/failover against real PostgreSQL in GitHub Actions | PostgreSQL multi-process races 8/32/100/200 clients, backup/restore/recovery logical-export test, multihost chaos, two-VM physical chaos |
-| Simulation | Behaviour under injected faults/fixtures, labelled SIMULATION | disk-full ENOSPC, demo:60-7, operator pilot sim, MPP fixtures |
+| In-process | Logic/durability on one VM (SQLite, child-process SIGKILL) | judge-ready-9 crash/restore, in-process concurrency ladder 1/8/32/100/200, in-process benchmark (not PostgreSQL, not production) |
+| PostgreSQL CI | Concurrency/failover against real PostgreSQL in GitHub Actions | PostgreSQL multi-process races 8/32/100/200 clients, backup/restore/recovery logical-export test, PostgreSQL reserve benchmark p50/p95/p99 in CI log (`JS PG BENCHMARK`, CI numbers, not a production SLO), multihost chaos, two-VM physical chaos |
+| Simulation | Behaviour under injected faults/fixtures, labelled SIMULATION | simulated disk-full ENOSPC (simulation, not physical disk validation), demo:60-7, operator pilot sim, MPP fixtures |
 | Testnet | Real Stellar testnet execution/ledger evidence | operator:100, SDP 7.2.0 ledger 6434451, x402 settle ledger 6443840, Soroban anchor |
 
 Concurrency evidence is reported separately by environment and the
@@ -718,7 +718,7 @@ Out-of-band signing bypassing Praesidium cannot be prevented
    check every testnet hash on Horizon/stellar.expert. An internal
    receipt is not proof of payment — the ledger transaction is.
 7. **What are the limits?** Pilot 0, no independent reviewer or
-   security audit, traction 0/0, not production-ready. PostgreSQL
+   security audit, traction 0/0, not production-ready. Production high availability does not exist yet: promotion is manual, automated failover is not implemented (fencing is tested in chaos runs, not automated in production), and the two-VM chaos evidence is not HA. Pilot 0, independent reviewer 0, security audit 0. PostgreSQL
    evidence is CI multi-client races on one server plus one
    operator-run physical two-VM chaos PASS (run 51739053477,
    verdict 16/16;

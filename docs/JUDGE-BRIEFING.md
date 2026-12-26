@@ -94,8 +94,16 @@ Real testnet counterparts (10 scenarios, hash-chained, anchored):
 
 ## Honest limits (read before scoring)
 
-- **Pilot 0, independent reviewer 0, traction 0.** This proves controls
-  compose and fail closed; it does not prove market adoption.
+- **Pilot 0, independent reviewer 0, security audit 0, traction 0.**
+  This proves controls compose and fail closed; it does not prove
+  market adoption. Production high availability does not exist yet:
+  promotion is manual, automated failover is not implemented
+  (fencing is tested in chaos runs, not automated in production),
+  and the two-VM chaos evidence is not HA. Simulated disk-full
+  ENOSPC is simulation, not physical disk validation. The
+  judge-ready benchmark is in-process, not PostgreSQL production;
+  the PostgreSQL reserve benchmark p50/p95/p99 runs in CI
+  (`JS PG BENCHMARK` log line), CI numbers, not a production SLO.
 - **Testnet only.** No mainnet deployment, no live funds moved in the
   judge demo, anchor instance frozen at one anchor (ephemeral deployer
   discarded). An anchor proves commitment, not evidence correctness.

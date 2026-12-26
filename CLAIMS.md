@@ -27,7 +27,7 @@ GateCheck + SettleBack = Stellar Praesidium
 Known gaps, stated plainly (synchronized 26 Dec 2026 to `778d38d`):
 customer pilot 0 (highest impact), no independent reviewer, no
 independent validation, no security audit, traction 0 stars / 0 forks,
-not production-ready. Physical multi-host evidence is one operator-run
+not production-ready. Production high availability does not exist yet: promotion is manual, automated failover is not implemented (fencing is tested in chaos runs, not automated in production), and the two-VM chaos evidence is not HA. Pilot 0, independent reviewer 0, security audit 0. Physical multi-host evidence is one operator-run
 two-VM chaos PASS (GitHub Actions run 51739053477, verdict 16/16,
 standby 63/63, duplicate=0, lostAcked=0/18, lostSyncAcked=0/10,
 3 partition cycles, fencing epoch 1→2; strengthened over run

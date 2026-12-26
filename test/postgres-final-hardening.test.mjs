@@ -321,6 +321,22 @@ maybe('backup/restore/recovery: logical export, loss, restore, full verification
   const dup = await guard.reserve(payout(`${tag}-backup-0`), 'backup-w2', { binding: { network: 'testnet' } });
   assert.equal(dup.reserved, false);
   console.log('JS PG BACKUP-RESTORE-RECOVERY EXECUTED');
+  // PostgreSQL-path benchmark (CI only, separate from the in-process
+  // judge-ready benchmark): 100 sequential reservations against real
+  // PostgreSQL, per-request latency percentiles from actual timings.
+  // CI numbers, not a production SLO.
+  const lat = [];
+  for (let i = 0; i < 100; i++) {
+    const t0 = performance.now();
+    const r = await guard.reserve(payout(`${tag}-bench-${i}`), 'bench-w', { binding: { network: 'testnet' } });
+    lat.push(performance.now() - t0);
+    assert.equal(r.reserved, true);
+  }
+  lat.sort((a, b) => a - b);
+  const pct = (q) => lat[Math.min(lat.length - 1, Math.floor(q * lat.length))];
+  const [p50, p95, p99] = [pct(0.5), pct(0.95), pct(0.99)];
+  assert.ok([p50, p95, p99].every(Number.isFinite) && p50 <= p95 && p95 <= p99);
+  console.log(`JS PG BENCHMARK reserve n=100 p50=${p50.toFixed(2)}ms p95=${p95.toFixed(2)}ms p99=${p99.toFixed(2)}ms (PostgreSQL CI, not production SLO)`);
 });
 
 maybe('teardown', async () => { await pool.end(); });
