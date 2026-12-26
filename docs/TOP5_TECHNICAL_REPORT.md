@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 7558a03
+commit: 3a6c643
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && ./verify.sh && npm test
-result: synchronized to anchor 7558a03; JS 569 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, BUIDL not submitted
+result: synchronized to anchor 3a6c643; JS 569 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, BUIDL not submitted
 validation: operator-run
 -->
 
@@ -19,7 +19,7 @@ Before (22952bd): closed loop, Rust kernel, RIVF verifier, live testnet
 demo, operator-100 evidence — but no operator CSV import, no signed
 webhook delivery, no MPP adapter, competitive analysis was 8 lines, and
 the five differentiators were not stated in one judge-readable report.
-After (through anchor `646d028`; counts below re-synced to current anchor `7558a03`): `src/operator.mjs` (RFC4180 CSV,
+After (through anchor `646d028`; counts below re-synced to current anchor `3a6c643`): `src/operator.mjs` (RFC4180 CSV,
 explainable SAFE/WARNING/BLOCKED/UNVERIFIED batch risk, HMAC webhooks
 with replay window and bounded retry, 100-row sample), operator CSV
 journey CLI, durable signing authorization registry, pilot feedback +
@@ -57,7 +57,7 @@ parity Rust–JS 10,000 vectors, differential 100,000 zero mismatch;
 PostgreSQL races 8/32/100/200 clients in CI; physical multi-host two
 GitHub VMs 13/13→16/16 (anti-affinity not guaranteed; not production HA).
 
-## Canonical claims at anchor 7558a03 (same wording as the sync set)
+## Canonical claims at anchor 3a6c643 (same wording as the sync set)
 Operator key rotation/revocation registry shipped: append-only
 hash-chained, pinned registry admin key, proof of possession;
 operator-run ceremony drill with ephemeral keys run 25 Dec 2026
@@ -69,6 +69,7 @@ signing authorization registry (pinned authorizer key, nonce + expiry)
 may be consumed exactly once cross-process on one host/shared
 filesystem, not multi-host; a serialized token alone never authorizes
 signing. Dual-Horizon: two distinct-origin sources must agree exactly,
+
 disagreement is UNKNOWN/UNVERIFIED, no single-source fallback,
 corroborates the indexer view not consensus, mock sources in tests,
 live dual-source run recorded operator-run. Physical two-VM chaos run
@@ -76,9 +77,30 @@ live dual-source run recorded operator-run. Physical two-VM chaos run
 production multi-server deployment. Pilot 0, independent reviewer 0,
 no security audit, not production-ready.
 
+**Signing authorization forms (A/B/C, verified against
+`src/signing-gate.mjs` + `src/shared-registry.mjs` +
+`src/stores/postgres-registries.mjs`):** A. In-memory unsigned
+authorization — object identity, in-process only, never serialized.
+B. File-backed durable authorization — signed (pinned authorizer
+key, nonce + expiry), registered in the durable signing
+authorization registry, consumed exactly once cross-process on one
+host/shared filesystem, not multi-host. C. PostgreSQL-backed signed
+authorization — the same signed record in PostgreSQL
+(`PostgresSecurityRegistries.signingAuthorizations`,
+`consumeSigningAuthorizationAsync`), consumed exactly once across
+hosts sharing one PostgreSQL database; expiry, revocation and
+replay are refused, a database outage fails closed with no
+in-memory fallback, and one PostgreSQL server (or an operator-run
+HA pair) is the arbiter — not production HA proof. A serialized
+token alone never authorizes signing in any form. The
+duplicate-signing burn follows the same split: file burn registry
+on one host/shared filesystem (not multi-host), PostgreSQL burn
+registry shared
+across hosts sharing one PostgreSQL database.
+
 ## Remaining weaknesses (not hidden)
 Pilot 0, independent reviewer 0, traction 0, testnet only, signing
-authorization in-process (operator outside Praesidium uncontrolled),
+authorization forms A/B/C above (operator outside Praesidium uncontrolled),
 video held and BUIDL not submitted at report time — without submission
 competition odds are 0%. Estimated Top 5 if video released and BUIDL
 submitted before 30 Dec 2026 03:00 WIB: **10–20%** (field 791 builds,

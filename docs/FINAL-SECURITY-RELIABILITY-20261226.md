@@ -1,6 +1,6 @@
 <!-- docs-consistency: v1
 status: current
-commit: 7558a03
+commit: 3a6c643
 timestamp: 2026-12-26T05:30:00Z
 reproduction: node --test test/final-security-reliability.test.mjs; npm test; cargo test --manifest-path rust/Cargo.toml; npm run judge:path; RIVF_SEED=final-security-20261226 ./verify.sh; JS 569 pass / 0 fail / 31 skipped
 result: dashboard XSS closed (safe-integer count + escaped fields), API key HTTPS-remote/HTTP-loopback only, G/M UX aligned, durable PostgreSQL fencing authority; pilot 0, independent reviewer 0, not production HA
@@ -9,7 +9,7 @@ validation: operator-run
 
 # Final security & reliability remediation — 26 Dec 2026
 
-Anchor `7558a03`. JS **569 pass / 0 fail / 31 skipped** (skipped =
+Anchor `3a6c643`. JS **569 pass / 0 fail / 31 skipped** (skipped =
 PostgreSQL tests without a local server; they run in CI with
 required EXECUTED markers, now 20). Rust 62 pass. judge:path 4/4.
 Independent verifier `./verify.sh` fresh seed: RESULT PASS

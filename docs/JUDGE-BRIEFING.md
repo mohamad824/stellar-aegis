@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 7558a03
+commit: 3a6c643
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm run judge:path (plus paths in body)
-result: synchronized to anchor 7558a03; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 3a6c643; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -21,7 +21,7 @@ JS suite: 569 pass / 0 fail / 31 skipped (PostgreSQL suites run in CI).
 Rust 62 pass / 0 fail; Rust↔JS parity 10,000 vectors; PostgreSQL races
 8/32/100/200 clients in CI (PostgreSQL multi-process races, separate
 from the in-process concurrency ladder 1/8/32/100/200). Anchor
-`7558a03`. Canonical workflow:
+`3a6c643`. Canonical workflow:
 VALIDATE → PROTECT → RECOVER → VERIFY
 (authorize/execute-handoff/monitor-reconcile are stages inside
 PROTECT/RECOVER, not a second headline). Pilot kit now carries structured feedback +
@@ -98,9 +98,11 @@ Real testnet counterparts (10 scenarios, hash-chained, anchored):
 - **Pilot 0, independent reviewer 0, security audit 0, traction 0.**
   This proves controls compose and fail closed; it does not prove
   market adoption. Production high availability does not exist yet:
-  promotion is manual, automated failover is not implemented
-  (fencing is tested in chaos runs, not automated in production),
-  and the two-VM chaos evidence is not HA. Simulated disk-full
+  an automated failover controller (fencing epoch, quorum,
+  split-brain protection) is tested in-process plus a durable
+  PostgreSQL fencing authority in CI, but no real multi-host
+  orchestrator deployment exists and the two-VM chaos evidence
+  is not HA. Simulated disk-full
   ENOSPC is simulation, not physical disk validation. The
   judge-ready benchmark is in-process, not PostgreSQL production;
   the PostgreSQL reserve benchmark p50/p95/p99 runs in CI
@@ -123,12 +125,34 @@ Real testnet counterparts (10 scenarios, hash-chained, anchored):
   duplicate-signing burn is shared cross-process on one
   host/shared filesystem via the locked file registry when
   supplied, not multi-host. Dual-Horizon: two distinct-origin
+
   sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED,
   no single-source fallback, corroborates the indexer view not
   consensus, mock sources in tests, live dual-source run recorded
   operator-run (docs/DUAL-HORIZON-LIVE-20261225.md). Operator key rotation/revocation registry shipped
   (append-only hash-chained, pinned registry admin key, proof of
   possession; operator-run ceremony drill with ephemeral keys run 25 Dec 2026 (19/19, testnet-anchored, docs/KEY-ROTATION-CEREMONY-20261225.md), not a production ceremony).
+
+**Signing authorization forms (A/B/C, verified against
+`src/signing-gate.mjs` + `src/shared-registry.mjs` +
+`src/stores/postgres-registries.mjs`):** A. In-memory unsigned
+authorization — object identity, in-process only, never serialized.
+B. File-backed durable authorization — signed (pinned authorizer
+key, nonce + expiry), registered in the durable signing
+authorization registry, consumed exactly once cross-process on one
+host/shared filesystem, not multi-host. C. PostgreSQL-backed signed
+authorization — the same signed record in PostgreSQL
+(`PostgresSecurityRegistries.signingAuthorizations`,
+`consumeSigningAuthorizationAsync`), consumed exactly once across
+hosts sharing one PostgreSQL database; expiry, revocation and
+replay are refused, a database outage fails closed with no
+in-memory fallback, and one PostgreSQL server (or an operator-run
+HA pair) is the arbiter — not production HA proof. A serialized
+token alone never authorizes signing in any form. The
+duplicate-signing burn follows the same split: file burn registry
+on one host/shared filesystem (not multi-host), PostgreSQL burn
+registry shared
+across hosts sharing one PostgreSQL database.
 - Simulations are labelled per scenario above; anything not labelled
   real did not touch a network.
 

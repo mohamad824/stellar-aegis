@@ -2,14 +2,14 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 7558a03
+commit: 3a6c643
 timestamp: 2026-12-25T20:40:00Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
-result: synchronized to anchor 7558a03 (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 569 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
+result: synchronized to anchor 3a6c643 (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 569 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
-**Canonical current count (26 Dec 2026, anchor `7558a03`, re-run
+**Canonical current count (26 Dec 2026, anchor `3a6c643`, re-run
 `npm test`): JS 569 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.**
 Every other count in this file is a dated historical checkpoint,
 labelled as such in its section heading — not the current result.
@@ -24,6 +24,23 @@ One-command reproduction: `npm run validate` (expected judge:path
 0 fail, exit 0, `validation-report.json` written; see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)
 and its publication checklist).
+
+## Final consistency & release hardening — 26 Dec 2026 (current)
+
+Operator-run re-verification at baseline `21bc9d7` / anchor
+`3a6c643`: `npm test` JS 569 pass / 0 fail / 31 skipped (skipped =
+PostgreSQL/environment-gated, executed in CI, never counted as
+passed), Rust 62 pass / 0 fail, judge:path 4/4 PASS. PostgreSQL
+regression: CI run 51907077531 all jobs success (required EXECUTED
+markers) + Database Integrity dispatch run 51912239612 success
+(receipt race/storm/barrier-32/identity conflicts/crash-mid-register/
+fencing authority/multi-process markers present). Signing
+authorization A/B/C, strict-mode opt-in default, and failover
+wording synchronized across the sync set; `npm run validate`
+verifier step fixed to pin the sample head externally (unanchored
+run is UNANCHORED by design). Report:
+docs/FINAL-CONSISTENCY-RELEASE-20261226.md. Pilot 0, independent
+reviewer 0, not production-ready; video held, BUIDL not submitted.
 
 ## Production failure expansion + final judge demo — 26 Dec 2026 (current)
 
@@ -41,7 +58,7 @@ SETTLEMENT_PROOF, 7 SIMULATION steps (wrong-amount ledger
 evidence rejected in step 5) + TESTNET anchor read-back VERIFIED
 (ledger 6427279, proves commitment only, not demo settlement),
 ~1.1 s. Pilot 0, independent reviewer 0, not production-ready;
-manual promotion only, no automated failover claimed.
+manual promotion only at that stage (automated failover controller + PostgreSQL fencing authority landed later the same day; still no production HA).
 
 ## Eliminate Top5 gaps at `a538a07` — 26 Dec 2026 (current)
 Evidence provenance manifest (23 artifacts, sha256/commit/timestamp/

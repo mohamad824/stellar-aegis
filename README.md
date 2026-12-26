@@ -72,14 +72,14 @@ Market fit: [docs/MARKET-FIT.md](docs/MARKET-FIT.md)
 
 <!-- docs-consistency: v1
 status: current
-commit: 7558a03
+commit: 3a6c643
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 7558a03; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 3a6c643; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
-> **Canonical test count (26 Dec 2026, anchor `7558a03`, `npm test` re-run): JS 569 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
+> **Canonical test count (26 Dec 2026, anchor `3a6c643`, `npm test` re-run): JS 569 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
 
 **The one demo — one problem, one flow, one proof:**
 *Problem:* a marketplace payout times out; the operator cannot tell whether
@@ -108,12 +108,43 @@ registry) has a PostgreSQL shared-storage backend
 (`src/stores/postgres-registries.mjs`, multi-process exactly-one-winner
 proven in CI); file registries remain and are labelled single-host
 (`shared: false`). Permissive single-operator mode now returns
-structured high-severity warnings on every evaluation;
-`deploymentMode: 'strict'`, `PRAESIDIUM_STRICT_DEFAULT=1`, or
-`requireExplicitDeploymentMode` prevent a multi-operator deployment
-silently running the weak configuration. Detail:
+structured high-severity warnings on every evaluation. Strict mode
+is **opt-in, not automatic**: with nothing configured the actual
+default is permissive `single-operator` (local/demo use, warned on
+every evaluation); `deploymentMode: 'strict'`/`'multi-operator'`,
+`PRAESIDIUM_DEPLOYMENT_MODE`, `PRAESIDIUM_STRICT_DEFAULT=1`, or
+`requireExplicitDeploymentMode` /
+`PRAESIDIUM_REQUIRE_EXPLICIT_DEPLOYMENT_MODE=1` (unconfigured =
+DENY) prevent a multi-operator deployment silently running the weak
+configuration, and a deployment declaring production
+(`PRAESIDIUM_PRODUCTION=1` or `NODE_ENV=production`) refuses REST
+startup unless multi-operator/strict is explicit. Production
+instructions must set the mode explicitly and use the PostgreSQL
+registries; if PostgreSQL is unavailable those paths fail closed
+with no in-memory fallback. File registries are single-host only. Detail:
 docs/SHARED-REGISTRIES-STRICT-DEFAULT-20261226.md. Pilot 0,
 independent reviewer 0, WTP not measured.
+
+**Signing authorization forms (A/B/C, verified against
+`src/signing-gate.mjs` + `src/shared-registry.mjs` +
+`src/stores/postgres-registries.mjs`):** A. In-memory unsigned
+authorization — object identity, in-process only, never serialized.
+B. File-backed durable authorization — signed (pinned authorizer
+key, nonce + expiry), registered in the durable signing
+authorization registry, consumed exactly once cross-process on one
+host/shared filesystem, not multi-host. C. PostgreSQL-backed signed
+authorization — the same signed record in PostgreSQL
+(`PostgresSecurityRegistries.signingAuthorizations`,
+`consumeSigningAuthorizationAsync`), consumed exactly once across
+hosts sharing one PostgreSQL database; expiry, revocation and
+replay are refused, a database outage fails closed with no
+in-memory fallback, and one PostgreSQL server (or an operator-run
+HA pair) is the arbiter — not production HA proof. A serialized
+token alone never authorizes signing in any form. The
+duplicate-signing burn follows the same split: file burn registry
+on one host/shared filesystem (not multi-host), PostgreSQL burn
+registry shared
+across hosts sharing one PostgreSQL database.
 
 Concurrency evidence is reported separately by environment and the
 two results are not interchangeable: the in-process ladder
@@ -609,8 +640,9 @@ serialized token alone never authorizes signing; the
 duplicate-signing burn is shared cross-process on one
 host/shared filesystem via the lockfile burn registry
 (`src/shared-registry.mjs`, fail-closed) when that registry is
-supplied; it is not multi-host — multi-host signers still need a
-transactional store behind the same interface.
+supplied (file form, not multi-host); the PostgreSQL burn registry
+is shared across hosts sharing one PostgreSQL database (form C
+above), which is not production HA proof.
 Out-of-band signing bypassing Praesidium cannot be prevented
 (no custody). See CLAIMS.md, SECURITY.md and THREAT-MODEL.md.
 
@@ -747,7 +779,7 @@ Out-of-band signing bypassing Praesidium cannot be prevented
    check every testnet hash on Horizon/stellar.expert. An internal
    receipt is not proof of payment — the ledger transaction is.
 7. **What are the limits?** Pilot 0, no independent reviewer or
-   security audit, traction 0/0, not production-ready. Production high availability does not exist yet: promotion is manual, automated failover is not implemented (fencing is tested in chaos runs, not automated in production), and the two-VM chaos evidence is not HA. Pilot 0, independent reviewer 0, security audit 0. PostgreSQL
+   security audit, traction 0/0, not production-ready. Production high availability does not exist yet: an automated failover controller with fencing epoch/quorum/split-brain protection is implemented and tested in-process plus a durable PostgreSQL fencing authority in CI, but there is no real multi-host orchestrator deployment, so production promotion remains an operator/orchestrator responsibility and the two-VM chaos evidence is not HA. Pilot 0, independent reviewer 0, security audit 0. PostgreSQL
    evidence is CI multi-client races on one server plus one
    operator-run physical two-VM chaos PASS (run 51739053477,
    verdict 16/16;

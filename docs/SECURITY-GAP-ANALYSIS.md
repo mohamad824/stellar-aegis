@@ -2,15 +2,17 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 7558a03
+commit: 3a6c643
 timestamp: 2026-12-26T03:05:00Z
 reproduction: npm ci && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 7558a03; JS 569 pass / 0 fail / 31 skipped operator-run; no security audit, pilot 0, independent reviewer 0
+result: synchronized to anchor 3a6c643; JS 569 pass / 0 fail / 31 skipped operator-run; no security audit, pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
-Synchronized 26 Dec 2026 to `7558a03`. JS 525 pass / 0 fail / 19
-skipped (operator-run; PostgreSQL suites execute in CI).
+Synchronized 26 Dec 2026 to `3a6c643`. JS 569 pass / 0 fail / 31
+skipped (operator-run, re-run 26 Dec 2026; skipped are
+PostgreSQL/environment-gated suites that execute in CI, never
+counted as passed). Rust 62 pass / 0 fail.
 
 This document separates **closed gaps** (mechanism shipped and
 regression-tested) from **remaining risks** (not closed, stated
@@ -42,12 +44,18 @@ and there has been **no security audit**.
   reviewer 0, security audit none. All evidence is operator-run or
   CI-run; clean-room reproduction is author-run, not independent
   validation.
-- **Default mode is permissive by design.** Without
-  `deploymentMode: 'multi-operator'` (or the individual switches),
-  `evaluateFirewall`/`evaluatePolicy` still accept plain policies
-  and optional replay registries for single-operator/local use. A
-  deployment that forgets to set the mode gets the weaker contract;
-  nothing detects that misconfiguration from outside.
+- **Default mode is permissive by design; strict is opt-in.**
+  Without `deploymentMode: 'multi-operator'`/`'strict'` (or env
+  equivalents / individual switches), `evaluateFirewall`/
+  `evaluatePolicy` still accept plain policies and optional replay
+  registries for single-operator/local use, now with structured
+  high-severity warnings on every permissive evaluation, and
+  `requireExplicitDeploymentMode` makes unconfigured = DENY.
+  Declaring production (`PRAESIDIUM_PRODUCTION=1` /
+  `NODE_ENV=production`) refuses REST startup without explicit
+  multi-operator/strict. Residual risk: a non-production-declaring
+  multi-operator deployment that forgets the mode still gets the
+  weaker (warned) contract.
 - **Timestamps are issuer-asserted.** Policy/approval/certificate
   issuance times are signed claims, not trusted time. A compromised
   key can backdate into its validity window; revocation and
@@ -56,12 +64,20 @@ and there has been **no security audit**.
   and registry-admin private keys live outside the repo; whoever
   holds the registry admin key can register/rotate/revoke. Cold
   custody is an operator procedure, not enforced by code.
-- **File registries are single-host.** `FileApprovalReplayRegistry`
-  and the burn registry are cross-process on one host (file lock);
-  multi-host deployments need shared durable storage (PostgreSQL
-  paths exist for reservations/recovery, not for every registry).
-- **No production HA proof.** Standby promotion is manual;
-  automated failover is not implemented. Two-VM chaos results are
+- **File registries are single-host.** File approval-replay, burn
+  and signing-authorization registries are cross-process on one
+  host/shared filesystem only (`shared: false`). Every security
+  registry also has a PostgreSQL shared-storage backend
+  (`src/stores/postgres-registries.mjs`, `shared: true`) shared
+  across hosts sharing one database; database outage fails closed
+  with no in-memory fallback. One PostgreSQL server (or an
+  operator-run HA pair) remains the arbiter and a trust boundary.
+- **No production HA proof.** An automated failover controller
+  (fencing epoch, quorum, split-brain protection, no unsafe
+  promotion) is tested in-process plus a durable PostgreSQL
+  fencing authority in CI, but there is no real multi-host
+  orchestrator deployment; production promotion remains an
+  operator/orchestrator responsibility. Two-VM chaos results are
   not production high-availability evidence, and anti-affinity of
   CI runners is not guaranteed.
 - **Horizon/indexer trust.** Settlement verification trusts the

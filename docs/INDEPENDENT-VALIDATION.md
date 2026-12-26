@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 7558a03
+commit: 3a6c643
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test (full: npm run validate)
 result: JS 569 pass / 0 fail / 31 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
@@ -111,6 +111,27 @@ is to make the unsafe state unmissable and the evidence
 tamper-evident — it cannot prevent out-of-band signing (no custody,
 by design). On-chain sequence consumption is the only backstop.
 
+**Signing authorization forms (A/B/C, verified against
+`src/signing-gate.mjs` + `src/shared-registry.mjs` +
+`src/stores/postgres-registries.mjs`):** A. In-memory unsigned
+authorization — object identity, in-process only, never serialized.
+B. File-backed durable authorization — signed (pinned authorizer
+key, nonce + expiry), registered in the durable signing
+authorization registry, consumed exactly once cross-process on one
+host/shared filesystem, not multi-host. C. PostgreSQL-backed signed
+authorization — the same signed record in PostgreSQL
+(`PostgresSecurityRegistries.signingAuthorizations`,
+`consumeSigningAuthorizationAsync`), consumed exactly once across
+hosts sharing one PostgreSQL database; expiry, revocation and
+replay are refused, a database outage fails closed with no
+in-memory fallback, and one PostgreSQL server (or an operator-run
+HA pair) is the arbiter — not production HA proof. A serialized
+token alone never authorizes signing in any form. The
+duplicate-signing burn follows the same split: file burn registry
+on one host/shared filesystem (not multi-host), PostgreSQL burn
+registry shared
+across hosts sharing one PostgreSQL database.
+
 ---
 
 ## What landed since the previous revision (P0/P1/P2, 25 Dec 2026)
@@ -173,8 +194,9 @@ pilot, an audit, or production traffic. JS suite grew 308 → 336
   docs/KEY-ROTATION-CEREMONY-20261225.md) — mechanism +
   drill, not a production ceremony, operator-run.
 
-Residual limits, stated plainly: burn registry is one host/shared
-filesystem, not multi-host; unsigned authorization is in-process
+Residual limits, stated plainly: file burn registry is one host/shared
+filesystem, not multi-host; PostgreSQL burn registry is shared
+across hosts sharing one PostgreSQL database, not production HA proof; unsigned authorization is in-process
 only, signed authorization requires the durable signing authorization
 registry (pinned authorizer key, one host/shared filesystem, not
 multi-host), and a serialized token alone never authorizes signing;
@@ -592,8 +614,9 @@ audit, two-VM chaos proven but no production deployment —
 promising, unproven.**
 
 ## TOP5 verification addendum
-`node bin/aegis-verify.mjs docs/TESTNET-EVIDENCE.json` (exit 0, head
-published in file); open verify.html and tamper one character (must
+`node bin/aegis-verify.mjs docs/TESTNET-EVIDENCE.json` (UNANCHORED,
+exit 3, without an externally pinned `--expected-head`; VERIFIED
+only against a head pinned outside the document); open verify.html and tamper one character (must
 fail); re-check each testnet hash on Horizon/stellar.expert;
 `node --test test/top5-assurance.test.mjs test/top5-adversarial.test.mjs
 test/top5-parity.test.mjs`; Rust parity `cargo test --test top5_parity`.

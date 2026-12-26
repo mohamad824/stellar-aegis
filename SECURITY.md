@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 7558a03
+commit: 3a6c643
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 7558a03; JS 569 pass / 0 fail / 31 skipped operator-run; no security audit, pilot 0, independent reviewer 0
+result: synchronized to anchor 3a6c643; JS 569 pass / 0 fail / 31 skipped operator-run; no security audit, pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -15,10 +15,10 @@ GateCheck + SettleBack = Stellar Praesidium. Praesidium Validate (GateCheck
 engine) → Praesidium Execute (unsigned handoff) → Praesidium Recover
 (SettleBack engine) → Praesidium Verify (cryptographic evidence).
 
-Status, stated plainly (synchronized 26 Dec 2026 to `7558a03`):
+Status, stated plainly (synchronized 26 Dec 2026 to `3a6c643`):
 **no security audit, no independent reviewer, no independent
 validation, customer pilot 0, traction 0, not production-ready.**
-Production high availability does not exist yet: promotion is manual, automated failover is not implemented (fencing is tested in chaos runs, not automated in production), and the two-VM chaos evidence is not HA. Pilot 0, independent reviewer 0, security audit 0.
+Production high availability does not exist yet: an automated failover controller (fencing epoch, quorum, split-brain protection) is tested in-process plus a durable PostgreSQL fencing authority in CI, but no real multi-host orchestrator deployment exists, so production promotion remains an operator/orchestrator responsibility and the two-VM chaos evidence is not HA. Pilot 0, independent reviewer 0, security audit 0.
 
 **Evidence environments — never conflated.** Each result below is
 labelled with the environment that produced it; evidence from one
@@ -60,7 +60,7 @@ feedback/timing kit (pilot 0, no data yet); since then x402 has a
 live testnet facilitator settle (OpenZeppelin Channels, ledger
 6443840, 26 Dec 2026), while MPP remains mapping-only (fixture E2E
 is simulation-only, no wire protocol/facilitator/peer interop
-claimed). Operator-run at the current anchor `7558a03`: JS suite:
+claimed). Operator-run at the current anchor `3a6c643`: JS suite:
 569 pass / 0 fail / 31 skipped, Rust 62/0, judge:path 4/4, judge
 8 PASS / 1 UNVERIFIED / 0 FAIL (TEST-RESULTS.md; the earlier
 clean-clone run at `2c23fd5` was 336/0/18 and is recorded there as
@@ -172,8 +172,10 @@ a cross-process file lock (atomic O_EXCL + rename, not NFS) before
 the wallet call, so a second process on that host refuses the same
 envelope, and a registry conflict or failure refuses signing
 (fail closed). Without a supplied registry the burn scope is the
-single process. It is not a multi-host registry — multi-host needs a transactional store
-behind the same interface. Neither mechanism can stop an operator
+single process. The file registry is not multi-host; the
+PostgreSQL burn/authorization registries are shared across hosts
+sharing one PostgreSQL database (form C above), with database
+outage failing closed — still not production HA proof. Neither mechanism can stop an operator
 who signs the same envelope directly in a wallet, bypassing
 Praesidium entirely. Stellar sequence numbers make
 the second submission fail on-chain once the first lands, but Praesidium
@@ -184,6 +186,27 @@ layer binds envelope bytes. A Rust-only consumer must not sign on a
 kernel verdict alone — run the JS XDR binding (or an equivalent)
 first. That boundary is deliberate and stated here so it is not
 discovered by accident.
+
+**Signing authorization forms (A/B/C, verified against
+`src/signing-gate.mjs` + `src/shared-registry.mjs` +
+`src/stores/postgres-registries.mjs`):** A. In-memory unsigned
+authorization — object identity, in-process only, never serialized.
+B. File-backed durable authorization — signed (pinned authorizer
+key, nonce + expiry), registered in the durable signing
+authorization registry, consumed exactly once cross-process on one
+host/shared filesystem, not multi-host. C. PostgreSQL-backed signed
+authorization — the same signed record in PostgreSQL
+(`PostgresSecurityRegistries.signingAuthorizations`,
+`consumeSigningAuthorizationAsync`), consumed exactly once across
+hosts sharing one PostgreSQL database; expiry, revocation and
+replay are refused, a database outage fails closed with no
+in-memory fallback, and one PostgreSQL server (or an operator-run
+HA pair) is the arbiter — not production HA proof. A serialized
+token alone never authorizes signing in any form. The
+duplicate-signing burn follows the same split: file burn registry
+on one host/shared filesystem (not multi-host), PostgreSQL burn
+registry shared
+across hosts sharing one PostgreSQL database.
 
 ## Recovery states
 
@@ -266,7 +289,17 @@ for `'multi-operator'`; `PRAESIDIUM_DEPLOYMENT_MODE`,
 `PRAESIDIUM_REQUIRE_EXPLICIT_DEPLOYMENT_MODE=1` (unconfigured =
 DENY) make the weak configuration impossible to enter silently;
 permissive single-operator/plain-policy evaluations always carry
-structured high-severity warnings. All security registries have
+structured high-severity warnings. Strict mode is opt-in, not
+automatic: with nothing configured the actual default is permissive
+`single-operator` (local/demo, warned); production deployments must
+configure `deploymentMode: 'multi-operator'`/`'strict'` (or the env
+equivalents) explicitly, and declaring production
+(`PRAESIDIUM_PRODUCTION=1` or `NODE_ENV=production`) makes REST
+startup refuse anything else. PostgreSQL registry paths fail closed
+when the database is unavailable — there is no silent fallback to
+in-memory or file registries; file registries are single-host only
+(`shared: false`), PostgreSQL registries are shared across hosts
+sharing one database (`shared: true`, scope `postgres-shared`). All security registries have
 PostgreSQL shared-storage backends
 (`src/stores/postgres-registries.mjs`); file registries are
 single-host only (`shared: false`) and must not be used multi-host. Policy-signer keys

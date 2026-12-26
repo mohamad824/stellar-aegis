@@ -1,4 +1,9 @@
-# Praesidium Engineering Audit — 25 Dec 2026
+# Praesidium Engineering Audit — 25 Dec 2026 (HISTORICAL baseline)
+
+> Current canonical evidence (26 Dec 2026): anchor `3a6c643`,
+> JS 569 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail — see
+> TEST-RESULTS.md and docs/FINAL-CONSISTENCY-RELEASE-20261226.md.
+> Counts below are the dated 25 Dec baseline, not current results.
 
 Baseline recorded before this upgrade's code change: commit `868bf7c`,
 JS `npm test` 448 pass / 0 fail / 18 skipped (466 tests, 156 s).
