@@ -1,8 +1,8 @@
 <!-- docs-consistency: v1
 status: current
-commit: ce6dfb9
+commit: 303a967
 timestamp: 2026-12-26T04:08:00Z
-reproduction: PostgreSQL tests in test/postgres-final-hardening.test.mjs (CI markers JS PG IDENTITY CONFLICTS EXECUTED, JS PG FAILURE-RECONNECT EXECUTED); npm run demo:60-7; JS 544 pass / 0 fail / 22 skipped
+reproduction: PostgreSQL tests in test/postgres-final-hardening.test.mjs (CI markers JS PG IDENTITY CONFLICTS EXECUTED, JS PG FAILURE-RECONNECT EXECUTED); npm run demo:60-7; JS 552 pass / 0 fail / 23 skipped
 result: PG connection termination/reconnect/restart/tx-rollback proven, four receipt identity conflicts rejected separately, production startup fails closed without explicit multi-operator/strict; pilot 0, independent reviewer 0
 validation: operator-run
 -->
@@ -88,5 +88,5 @@ lives in `npm run operator:100` and the x402 live run (ledger
 
 Honest limits unchanged: pilot operator 0, independent reviewer
 0, security audit none, WTP unmeasured, not production-ready,
-production HA unproven. JS 544 pass / 0 fail / 22 skipped
+production HA unproven. JS 552 pass / 0 fail / 23 skipped
 (PostgreSQL suites execute in CI).
