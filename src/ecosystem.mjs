@@ -117,6 +117,20 @@ export function evaluatePolicy(policy, instruction, context = {}) {
   // Signed policy (optional, fail-closed): never fall back to an
   // unverified policy body when a signed policy is supplied.
   let effectivePolicy = p;
+  // Deployment mode (P1, 26 Dec 2026), same contract as
+  // evaluateFirewall: 'multi-operator' requires a signed policy and,
+  // when approvals are required, a persistent approval replay
+  // registry. Each requirement is also individually switchable via
+  // context. Unknown modes fail closed.
+  const deploymentMode = context.deploymentMode ?? null;
+  if (deploymentMode != null && deploymentMode !== 'multi-operator')
+    deny('policy.deploymentMode',
+      `Unknown deployment mode ${deploymentMode}; failing closed.`);
+  const multiOperator = deploymentMode === 'multi-operator';
+  if ((multiOperator || context.requireSignedPolicy === true)
+      && !context.signedPolicy)
+    deny('policy.signedPolicyRequired',
+      'This deployment requires a signed policy; a plain policy object is not accepted.');
   if (context.signedPolicy) {
     const v = verifySignedPolicy(context.signedPolicy,
       { trustedPolicySigners: context.trustedPolicySigners ?? null,
@@ -134,6 +148,7 @@ export function evaluatePolicy(policy, instruction, context = {}) {
   const requireAuth = effectivePolicy.requireAuthenticatedApprovals === true
     || !!context.signedPolicy;
   const approvers = new Set(); let authenticatedApprovals = 0;
+  const authenticatedApprovalObjects = [];
   for (const a of approvals) {
     if (a && a.kind === 'praesidium-approval') {
       const v = verifyApproval(a, {
@@ -142,7 +157,8 @@ export function evaluatePolicy(policy, instruction, context = {}) {
         policyDigest: policyDigestOf(effectivePolicy),
         nowMs: context.nowMs ?? Date.now(),
         replayRegistry: context.approvalReplayRegistry ?? null });
-      if (v.ok) { approvers.add(v.approverId); authenticatedApprovals++; }
+      if (v.ok) { approvers.add(v.approverId); authenticatedApprovals++;
+        authenticatedApprovalObjects.push(a); }
       else deny('policy.approvalAuthentication',
         `Authenticated approval rejected: ${v.reason}.`);
     } else if (!requireAuth && a && isStr(a.approver)
@@ -158,9 +174,23 @@ export function evaluatePolicy(policy, instruction, context = {}) {
       && approvers.has(instruction.initiatedBy))
     deny('policy.roleSeparation',
       'Initiator cannot approve their own payment (role separation).');
+  if (required > 0
+      && (multiOperator
+        || context.requirePersistentApprovalReplayRegistry === true)
+      && !(context.approvalReplayRegistry?.persistent === true
+        && typeof context.approvalReplayRegistry.has === 'function'
+        && typeof context.approvalReplayRegistry.record === 'function'))
+    deny('policy.persistentApprovalReplayRegistry',
+      'This deployment requires approvals and a persistent approval replay registry; refusing to run without one (in-memory registries forget consumed nonces on restart).');
   if (approvers.size < required)
     deny('policy.requiredApprovals',
       `${approvers.size}/${required} distinct fingerprint-bound approvals present.`);
+  if (!reasons.length && context.approvalReplayRegistry
+      && authenticatedApprovalObjects.length)
+    for (const a of authenticatedApprovalObjects)
+      if (!context.approvalReplayRegistry.record(a))
+        deny('policy.approvalReplay',
+          'Approval nonce already consumed (replay); refusing.');
   const decision = {
     decision: reasons.length ? 'DENY' : 'ALLOW',
     policyVersion: p.version || null,

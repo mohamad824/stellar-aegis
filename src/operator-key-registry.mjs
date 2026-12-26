@@ -59,7 +59,7 @@ import * as S from '@stellar/stellar-sdk';
 import { canonicalJson } from './chain.mjs';
 import {
   ed25519PublicKeyHex, signOperatorPayload, verifyOperatorPayload,
-  verifySignedCertificate,
+  verifySignedCertificate, verifySignedPolicy,
 } from './operator-auth.mjs';
 import { atomicWriteJson, withFileLockSync } from './shared-registry.mjs';
 
@@ -77,6 +77,12 @@ export const KEY_ROLES = Object.freeze({
   // short expiry, revocation kills outstanding authorizations at
   // consumption time (see signingAuthorizerStatusCheck below).
   SIGNING_AUTHORIZER: 'signing-authorizer',
+  // P2 (26 Dec 2026): keys that sign firewall policies
+  // (signPolicy/verifySignedPolicy). Same lifecycle semantics as
+  // certificate issuers: validity window judged at policy issuance,
+  // revocation/compromise windows enforced, rotation preserves
+  // policies issued before the cutover.
+  POLICY_SIGNER: 'policy-signer',
 });
 
 /** Stable key id: first 16 hex of sha256(key value), as in operator-auth. */
@@ -412,6 +418,38 @@ export function verifyCertificateWithKeyRegistry(cert,
     nowMs });
   return { ...inner, reasons: [...inner.reasons, ...status.reasons],
     keyStatus: status.status };
+}
+
+/**
+ * Verify a signed firewall policy against the key registry instead
+ * of a static pinned-key map — the same lifecycle judgement receipt
+ * issuers get (verifyCertificateWithKeyRegistry): registry verified
+ * against the pinned admin, policy-signer key must have been trusted
+ * at signedPolicy.issuedAtMs (not-before / rotation / revocation /
+ * compromise windows), then the policy signature + expiry checked as
+ * before. Fail-closed on any gap.
+ */
+export function verifySignedPolicyWithKeyRegistry(signedPolicy,
+  { registry, trustedAdminPublicKeyHex = null, nowMs = Date.now() } = {}) {
+  const verified = verifyOperatorKeyRegistry(registry,
+    { trustedAdminPublicKeyHex });
+  if (!verified.ok)
+    return { ok: false, reason: verified.reason, policy: null };
+  if (!signedPolicy?.signature?.publicKeyHex || !signedPolicy.signerId)
+    return { ok: false, reason: 'MALFORMED_SIGNED_POLICY', policy: null };
+  const status = operatorKeyStatusAt(verified, {
+    role: KEY_ROLES.POLICY_SIGNER, subjectId: signedPolicy.signerId,
+    keyValue: signedPolicy.signature.publicKeyHex,
+    atMs: signedPolicy.issuedAtMs });
+  if (!status.trusted)
+    return { ok: false, reason: status.reasons[0], policy: null,
+      keyStatus: status.status };
+  const inner = verifySignedPolicy(signedPolicy, {
+    trustedPolicySigners: {
+      [signedPolicy.signerId]: signedPolicy.signature.publicKeyHex },
+    nowMs });
+  return { ...inner, keyStatus: status.status,
+    keyReasons: status.reasons };
 }
 
 /**

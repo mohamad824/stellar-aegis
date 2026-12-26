@@ -200,6 +200,7 @@ export class FileApprovalReplayRegistry {
   constructor({ file, lockTimeoutMs, staleLockMs } = {}) {
     if (!file) throw new TypeError('FileApprovalReplayRegistry requires a file path');
     this.file = file;
+    this.persistent = true;
     this.lockOpts = { lockTimeoutMs, staleLockMs };
     withFileLockSync(file, () => {
       const nonces = this.#read();

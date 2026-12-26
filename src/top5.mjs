@@ -110,7 +110,21 @@ export function preSigningDecision({ inspection, policy = null, alreadyExecuted 
 export function evaluateFirewall(policy, inspection,
   { recentPayments = [], nowMs = Date.now(), approvals = [],
     signedPolicy = null, trustedPolicySigners = null,
-    trustedApprovers = null, approvalReplayRegistry = null } = {}) {
+    trustedApprovers = null, approvalReplayRegistry = null,
+    deploymentMode = null, requireSignedPolicy = false,
+    requirePersistentApprovalReplayRegistry = false } = {}) {
+  // Deployment mode (P1, 26 Dec 2026): 'multi-operator' is the
+  // hardened configuration — a signed policy is mandatory (a plain
+  // policy object is never accepted) and, when the policy requires
+  // approvals, a PERSISTENT approval replay registry is mandatory
+  // (an in-memory registry forgets consumed nonces on restart, so
+  // approvals could be replayed after a crash). Each requirement can
+  // also be switched on individually. Unknown modes fail closed.
+  if (deploymentMode != null && deploymentMode !== 'multi-operator')
+    return { decision: 'DENY', reasons: ['UNKNOWN_DEPLOYMENT_MODE'] };
+  const multiOperator = deploymentMode === 'multi-operator';
+  if ((multiOperator || requireSignedPolicy) && !signedPolicy)
+    return { decision: 'DENY', reasons: ['SIGNED_POLICY_REQUIRED'] };
   if (signedPolicy) {
     const v = verifySignedPolicy(signedPolicy,
       { trustedPolicySigners, nowMs });
@@ -137,6 +151,12 @@ export function evaluateFirewall(policy, inspection,
   // missing approval never softens a DENY into REAPPROVAL_REQUIRED.
   if (reasons.length) return { decision: policy.holdOnViolation ? 'HOLD' : 'DENY', reasons };
   if (policy.requiredApprovals) {
+    if ((multiOperator || requirePersistentApprovalReplayRegistry)
+        && !(approvalReplayRegistry?.persistent === true
+          && typeof approvalReplayRegistry.has === 'function'
+          && typeof approvalReplayRegistry.record === 'function'))
+      return { decision: 'REAPPROVAL_REQUIRED',
+        reasons: ['PERSISTENT_APPROVAL_REPLAY_REGISTRY_REQUIRED'] };
     if (!trustedApprovers || !Object.keys(trustedApprovers).length)
       return { decision: 'REAPPROVAL_REQUIRED',
         reasons: ['TRUSTED_APPROVERS_NOT_CONFIGURED'] };
@@ -167,7 +187,9 @@ export function evaluateFirewall(policy, inspection,
   // genuine approval.
   if (approvalReplayRegistry && consumedApprovals)
     for (const approval of consumedApprovals)
-      approvalReplayRegistry.record(approval);
+      if (!approvalReplayRegistry.record(approval))
+        return { decision: 'REAPPROVAL_REQUIRED',
+          reasons: ['APPROVAL_REPLAYED'] };
   return { decision: 'ALLOW', reasons: ['POLICY_OK'] };
 }
 

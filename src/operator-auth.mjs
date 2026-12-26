@@ -272,7 +272,7 @@ export function verifyApproval(approval,
  * src/persistent-recovery.mjs.
  */
 export class ApprovalReplayRegistry {
-  constructor(nonces = []) { this.nonces = new Set(nonces); }
+  constructor(nonces = []) { this.nonces = new Set(nonces); this.persistent = false; }
   static keyOf(approval) {
     return `${approval?.approverId ?? ''}:${approval?.nonce ?? ''}`;
   }
@@ -296,6 +296,11 @@ export function signPolicy(policy,
   if (!signerId) throw new TypeError('signPolicy requires signerId');
   if (!policy || typeof policy !== 'object')
     throw new TypeError('signPolicy requires a policy object');
+  if (!Number.isFinite(issuedAtMs))
+    throw new TypeError('signPolicy requires a finite issuedAtMs');
+  if (expiresAtMs != null
+      && (!Number.isFinite(expiresAtMs) || expiresAtMs <= issuedAtMs))
+    throw new TypeError('signPolicy expiresAtMs must be after issuedAtMs');
   const body = { v: 1, kind: 'praesidium-signed-policy', signerId,
     policy, issuedAtMs, expiresAtMs };
   return { ...body,
@@ -313,13 +318,44 @@ export function verifySignedPolicy(signedPolicy,
   if (!signedPolicy || typeof signedPolicy !== 'object'
       || signedPolicy.kind !== 'praesidium-signed-policy')
     return { ok: false, reason: 'NOT_A_SIGNED_POLICY', policy: null };
-  const trusted = trustedPolicySigners?.[signedPolicy.signerId];
-  if (!trusted)
+  const entry = trustedPolicySigners?.[signedPolicy.signerId];
+  if (!entry)
     return { ok: false, reason: 'TRUSTED_POLICY_SIGNER_NOT_CONFIGURED',
       policy: null };
+  // Key lifecycle, same entry shape and semantics as receipt issuers
+  // (verifySignedReceipt): a pinned signer may be a plain public-key
+  // hex string, or { publicKeyHex, validFromMs, validUntilMs,
+  // revokedAtMs }. Validity window is judged at policy issuance;
+  // revocation is judged at verification time, so a revoked policy
+  // key stops authorizing immediately (fail-closed).
+  const trusted = typeof entry === 'string' ? entry : entry.publicKeyHex;
+  if (!Number.isFinite(signedPolicy.issuedAtMs))
+    return { ok: false, reason: 'SIGNED_POLICY_ISSUED_AT_UNKNOWN',
+      policy: null };
+  if (signedPolicy.issuedAtMs > nowMs)
+    return { ok: false, reason: 'SIGNED_POLICY_NOT_YET_VALID',
+      policy: null };
+  if (typeof entry === 'object') {
+    if (entry.revokedAtMs != null && nowMs >= entry.revokedAtMs)
+      return { ok: false, reason: 'POLICY_SIGNER_KEY_REVOKED',
+        policy: null };
+    if (entry.validFromMs != null
+        && signedPolicy.issuedAtMs < entry.validFromMs)
+      return { ok: false, reason: 'POLICY_ISSUED_BEFORE_KEY_VALIDITY',
+        policy: null };
+    if (entry.validUntilMs != null
+        && signedPolicy.issuedAtMs > entry.validUntilMs)
+      return { ok: false, reason: 'POLICY_ISSUED_AFTER_KEY_VALIDITY',
+        policy: null };
+  }
   const { signature, ...body } = signedPolicy;
   const v = verifyOperatorPayload(POLICY_DOMAIN, body, signature, trusted);
   if (!v.ok) return { ok: false, reason: v.reason, policy: null };
+  if (signedPolicy.expiresAtMs != null
+      && (!Number.isFinite(signedPolicy.expiresAtMs)
+        || signedPolicy.expiresAtMs <= signedPolicy.issuedAtMs))
+    return { ok: false, reason: 'SIGNED_POLICY_EXPIRY_MALFORMED',
+      policy: null };
   if (signedPolicy.expiresAtMs != null && nowMs > signedPolicy.expiresAtMs)
     return { ok: false, reason: 'SIGNED_POLICY_EXPIRED', policy: null };
   return { ok: true, reason: 'POLICY_SIGNATURE_VERIFIED',

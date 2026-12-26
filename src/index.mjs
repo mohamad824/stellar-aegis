@@ -50,7 +50,7 @@ export { generateOperatorKeyPair, ed25519PublicKeyHex, operatorPrivateKeyFromEnv
 // Operator key rotation/revocation registry (certificate issuer +
 // evidence authorizer lifecycle; file-backed variant lives in
 // src/operator-key-registry.mjs alongside these).
-export { KEY_ROLES, KEY_REGISTRY_DOMAIN, KEY_POSSESSION_DOMAIN, operatorKeyId, keyPossessionPayload, proveKeyPossession, createOperatorKeyRegistry, registerOperatorKey, rotateOperatorKey, revokeOperatorKey, verifyOperatorKeyRegistry, operatorKeyStatusAt, verifyCertificateWithKeyRegistry, verifyAuthorizerAnchor, signingAuthorizerStatusCheck } from './operator-key-registry.mjs';
+export { KEY_ROLES, KEY_REGISTRY_DOMAIN, KEY_POSSESSION_DOMAIN, operatorKeyId, keyPossessionPayload, proveKeyPossession, createOperatorKeyRegistry, registerOperatorKey, rotateOperatorKey, revokeOperatorKey, verifyOperatorKeyRegistry, operatorKeyStatusAt, verifyCertificateWithKeyRegistry, verifySignedPolicyWithKeyRegistry, verifyAuthorizerAnchor, signingAuthorizerStatusCheck } from './operator-key-registry.mjs';
 // Persistent Recovery Autopilot + file replay registry live outside
 // this entry (Node fs): src/persistent-recovery.mjs
 //   (PersistentRecoveryAutopilot, FileApprovalReplayRegistry).
