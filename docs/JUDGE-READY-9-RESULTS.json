@@ -1,0 +1,81 @@
+{
+  "generatedAt": "2026-12-26T01:34:55.706Z",
+  "classification": "AUTHOR-RUN SELF-VALIDATION (not independent, not pilot)",
+  "concurrency": [
+    {
+      "clients": 1,
+      "winners": 1,
+      "duplicatesRejected": 0,
+      "pass": true
+    },
+    {
+      "clients": 8,
+      "winners": 1,
+      "duplicatesRejected": 7,
+      "pass": true
+    },
+    {
+      "clients": 32,
+      "winners": 1,
+      "duplicatesRejected": 31,
+      "pass": true
+    },
+    {
+      "clients": 100,
+      "winners": 1,
+      "duplicatesRejected": 99,
+      "pass": true
+    },
+    {
+      "clients": 200,
+      "winners": 1,
+      "duplicatesRejected": 199,
+      "pass": true
+    }
+  ],
+  "failures": [
+    {
+      "name": "backup-restore",
+      "injectedFailure": "primary store replaced by backup copy",
+      "expected": "restored chain verifies, head identical",
+      "actual": "verify=true headMatch=true",
+      "duplicateSettlements": 0,
+      "lostAcknowledgedWrites": 0,
+      "pass": true,
+      "evidenceHash": "5804380cd258130331c1e18b880d980dcf3d37c453854050716dbdd1742672d6"
+    },
+    {
+      "name": "disk-full-simulated",
+      "injectedFailure": "durable store throws ENOSPC (simulated)",
+      "expected": "fail closed, nothing reserved",
+      "actual": "reserved=false outcome=store_unavailable",
+      "duplicateSettlements": 0,
+      "lostAcknowledgedWrites": 0,
+      "pass": true,
+      "evidenceHash": "941652c1bb97b924b33871b03aa36f4bb3f4ccb6940525283b61d2add1350db4"
+    },
+    {
+      "name": "crash-restart-reopen",
+      "injectedFailure": "process restart, store reopened",
+      "expected": "acknowledged entries survive and verify",
+      "actual": "verify=true",
+      "duplicateSettlements": 0,
+      "lostAcknowledgedWrites": 0,
+      "pass": true,
+      "evidenceHash": "9ebc7b43ba824eb49882f8a9b3b71b824ab34279829aa94e0b25c0b6ff09277e"
+    }
+  ],
+  "benchmark": {
+    "iterations": 2000,
+    "operation": "idempotent reservation (in-process guard)",
+    "p50Ms": 0.0437,
+    "p95Ms": 0.0758,
+    "p99Ms": 0.1715,
+    "throughputPerSec": 13512,
+    "cpuUserMs": 126.7,
+    "cpuSystemMs": 21.4,
+    "rssDeltaMiB": 37.23,
+    "note": "Local benchmark, single VM; not a production SLO."
+  },
+  "pass": true
+}

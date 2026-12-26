@@ -65,7 +65,8 @@
     "readiness:final": "node scripts/final-readiness.mjs",
     "x402:live": "node scripts/x402-live-testnet.mjs --write",
     "verify:receipt-standalone": "node scripts/verify-receipt-standalone.mjs",
-    "pilot:sim": "node scripts/operator-pilot-sim.mjs"
+    "pilot:sim": "node scripts/operator-pilot-sim.mjs",
+    "judge:ready9": "node scripts/judge-ready-9.mjs --write"
   },
   "engines": {
     "node": ">=22.13.0"
