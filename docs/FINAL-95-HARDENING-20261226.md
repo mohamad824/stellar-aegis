@@ -32,7 +32,7 @@ anchor optional).
   rejects generated evidence older than its generator script.
 - PostgreSQL reliability: backup/restore/recovery logical-export
   test plus a PostgreSQL reserve benchmark (n=100, p50/p95/p99 from
-  actual timings, `JS PG BENCHMARK` CI log line) — CI numbers,
+  actual timings; CI run 51885783096 measured p50=0.97 ms, p95=1.15 ms, p99=1.24 ms) — CI numbers,
   separate from the in-process benchmark, not a production SLO.
 - Honest labels everywhere: simulated disk-full ENOSPC is
   simulation, not physical disk validation. Production HA does not

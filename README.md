@@ -96,7 +96,7 @@ evidence (operator:100, SDP ledger 6434451, x402 ledger 6443840) is separate.
 | Environment | What it proves | Examples |
 |---|---|---|
 | In-process | Logic/durability on one VM (SQLite, child-process SIGKILL) | judge-ready-9 crash/restore, in-process concurrency ladder 1/8/32/100/200, in-process benchmark (not PostgreSQL, not production) |
-| PostgreSQL CI | Concurrency/failover against real PostgreSQL in GitHub Actions | PostgreSQL multi-process races 8/32/100/200 clients, backup/restore/recovery logical-export test, PostgreSQL reserve benchmark p50/p95/p99 in CI log (`JS PG BENCHMARK`, CI numbers, not a production SLO), multihost chaos, two-VM physical chaos |
+| PostgreSQL CI | Concurrency/failover against real PostgreSQL in GitHub Actions | PostgreSQL multi-process races 8/32/100/200 clients, backup/restore/recovery logical-export test, PostgreSQL reserve benchmark in CI (run 51885783096: p50 0.97 ms / p95 1.15 ms / p99 1.24 ms, n=100; CI numbers, not a production SLO), multihost chaos, two-VM physical chaos |
 | Simulation | Behaviour under injected faults/fixtures, labelled SIMULATION | simulated disk-full ENOSPC (simulation, not physical disk validation), demo:60-7, operator pilot sim, MPP fixtures |
 | Testnet | Real Stellar testnet execution/ledger evidence | operator:100, SDP 7.2.0 ledger 6434451, x402 settle ledger 6443840, Soroban anchor |
 
