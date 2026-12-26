@@ -1,5 +1,15 @@
 # Product Simplification Audit — 26 Dec 2026
 
+<!-- docs-consistency: v1
+status: historical
+commit: 1cb343c
+timestamp: 2026-12-26
+reproduction: npm test && node scripts/docs-consistency.mjs
+result: dated report; JS 581 pass / 0 fail / 31 skipped operator-run at anchor 1cb343c; pilot 0, no independent reviewer
+validation: operator-run
+historical-reason: dated stage report, counts describe this stage only
+-->
+
 Mode: audit first, then staged surface changes. **No module was deleted.**
 Dependency check showed the internal names are load-bearing (e.g.
 `recovery-intelligence.mjs` is imported by `auto-failover.mjs`,

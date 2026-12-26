@@ -4,10 +4,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: f619322
+commit: 1cb343c
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor f619322; JS 579 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 1cb343c; JS 581 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -81,7 +81,7 @@ labelled SIMULATION, not real transactions.*
 
 ## Proof and honest status
 
-- **Tests:** JS suite: 579 pass / 0 fail / 31 skipped (PostgreSQL suites
+- **Tests:** JS suite: 581 pass / 0 fail / 31 skipped (PostgreSQL suites
   run in CI); Rust 62 pass / 0 fail.
 - **Real testnet evidence** (operator-run, separate from simulation):
   100-payment operator run, an SDP 7.2.0 disbursement at ledger 6434451,
@@ -131,7 +131,7 @@ lives in [docs/TECHNICAL-REFERENCE.md](docs/TECHNICAL-REFERENCE.md),
 with [SECURITY.md](SECURITY.md) and [CLAIMS.md](CLAIMS.md) as the
 claim-by-claim record.
 
-> **Canonical test count (26 Dec 2026, anchor `f619322`, `npm test` re-run): JS 579 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
+> **Canonical test count (26 Dec 2026, anchor `1cb343c`, `npm test` re-run): JS 581 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
 
 **Signing authorization, in short:** A. In-memory unsigned authorization
 is single-process only. B. File-backed signed authorization and file
