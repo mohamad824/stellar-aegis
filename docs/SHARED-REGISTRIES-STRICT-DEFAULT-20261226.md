@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 0c45573
+commit: 0233a8f
 timestamp: 2026-12-26T03:35:00Z
 reproduction: npm test (JS 529 pass / 0 fail / 20 skipped locally, PostgreSQL tests skipped without AEGIS_PG_URL); CI PostgreSQL job requires JS PG SECURITY REGISTRIES EXECUTED marker
 result: all security registries have PostgreSQL shared-storage backends; permissive mode warns structured; pilot 0, reviewer 0, WTP not measured

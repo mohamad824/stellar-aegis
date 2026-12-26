@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 0c45573
+commit: 0233a8f
 timestamp: 2026-12-26T03:35:00Z
 reproduction: Gmail sent-mail and delivery-status records checked 26 Dec 2026 10:05 WIB; public contact pages cited below
 result: checked 26 Dec 2026 10:35 WIB — zero replies and zero bounces from Payd, Fiatsend, Beans, Digitpay, Anclap, CodeLn Pay and PeerPesa; Flyn email still NOT delivered (Gmail temporary-delay notice 25 Dec 21:58 WIB, retrying 67 hours); one additional personalised outreach sent 26 Dec 2026 to PayQin hello@payqin.com (public support address); pilot operator count remains 0, independent reviewer count remains 0, WTP not measured

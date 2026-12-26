@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 0c45573
+commit: 0233a8f
 timestamp: 2026-12-26
 reproduction: npm run judge:ready9 && npm run demo:60-7 && npm run pilot:sim && ./verify.sh
 result: workflow mapped, evidence freshness gate, PG CI benchmark, honest HA/ENOSPC labels; JS 529 pass / 0 fail / 20 skipped

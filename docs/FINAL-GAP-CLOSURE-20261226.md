@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 0c45573
+commit: 0233a8f
 timestamp: 2026-12-26T07:20:00+07:00
 reproduction: npm ci && node --test test/final-gap-closure.test.mjs && ./verify.sh
 result: authenticated ecosystem approvals + signed receipts + exact stroops + Python verifier; JS 529 pass / 0 fail / 20 skipped; pilot 0, independent reviewer 0

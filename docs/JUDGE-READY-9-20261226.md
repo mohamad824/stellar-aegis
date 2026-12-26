@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 0c45573
+commit: 0233a8f
 timestamp: 2026-12-26
 reproduction: npm run judge:ready9
 result: concurrency ladder 1/8/32/100/200 exactly one winner; backup/restore + simulated disk-full fail-closed + crash-restart PASS; benchmark p50/p95/p99 + CPU/RSS in JUDGE-READY-9-RESULTS.json; JS 529 pass / 0 fail / 20 skipped

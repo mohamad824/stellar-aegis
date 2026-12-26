@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 0c45573
+commit: 0233a8f
 timestamp: 2026-12-26T06:54:00+07:00
 reproduction: npm ci && npm run x402:live
 result: real x402 exact v2 settle through OpenZeppelin Channels testnet facilitator, 0.1 testnet USDC, Horizon ledger 6443840 successful, replay refused, Praesidium assurance around it; JS 529 pass / 0 fail / 20 skipped; pilot 0, independent reviewer 0
