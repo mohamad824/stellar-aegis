@@ -70,6 +70,8 @@ function result(status, fields) {
 // mirror of Rust build_evidence_bundle).
 export function buildEvidenceBundle(receipts, { network = 'testnet',
   exportedAtMs = Date.now() } = {}) {
+  if (!Number.isFinite(exportedAtMs) || exportedAtMs < 0)
+    throw new TypeError('buildEvidenceBundle requires a finite exportedAtMs');
   const passphrase = NETWORK_PASSPHRASES[network] ?? network;
   let prev = evidenceGenesisDigest(passphrase);
   const entries = receipts.map((receipt, seq) => {
@@ -277,6 +279,15 @@ function verifySingleReceipt(receipt, opts) {
 export function verifyEvidence(input, {
   nowMs = Date.now(), expectedHead = null, expectedCount = null,
   expectedNetwork = null, network = null, maxAgeMs = null } = {}) {
+  // NaN clock/TTL previously made every expiry comparison false and
+  // stale evidence verified. Malformed time inputs fail closed.
+  if (!Number.isFinite(nowMs))
+    return result('INVALID', { errors: ['malformed clock: finite nowMs required'] });
+  if (maxAgeMs != null && (!Number.isFinite(maxAgeMs) || maxAgeMs < 0))
+    return result('INVALID', { errors: ['malformed maxAgeMs: finite non-negative TTL required'] });
+  if (expectedCount != null
+      && (!Number.isSafeInteger(expectedCount) || expectedCount < 0))
+    return result('INVALID', { errors: ['malformed expectedCount'] });
   const opts = { nowMs, expectedHead, expectedCount, expectedNetwork,
     network, maxAgeMs };
   let doc = input;

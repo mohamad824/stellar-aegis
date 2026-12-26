@@ -1,8 +1,9 @@
 // Multi-instance failure tests (26 Dec 2026, Top5-gaps elimination).
 // Scope per docs/MULTI-HOST-SECURITY-BOUNDARY.md: file-store tests
 // prove one host/shared filesystem; the PostgreSQL variant proves
-// one server when AEGIS_PG_URL is set (CI) and asserts its not-run
-// label otherwise — never a silent skip, never production multi-host.
+// one server when AEGIS_PG_URL is set (CI) and is an honest skip
+// otherwise (hard failure under AEGIS_PG_REQUIRE=1), never a fake
+// pass and never production multi-host.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -110,13 +111,15 @@ test('failover: fencing restore never resurrects a fenced writer', () => {
   assert.equal(restored.validateWrite({ nodeId: 'node-b', token: t2 }).ok, true);
 });
 
-test('multi-instance PostgreSQL variant: real when AEGIS_PG_URL set, labelled not-run otherwise', async () => {
+test('multi-instance PostgreSQL variant: real when AEGIS_PG_URL set, honest skip otherwise', async (t) => {
   const url = process.env.AEGIS_PG_URL;
   if (!url) {
-    // Explicit label assertion instead of a silent skip: the skipped
-    // count stays meaningful and the boundary stays stated.
-    assert.equal(url, undefined);
-    console.log('MULTI-INSTANCE PG NOT-RUN: AEGIS_PG_URL unset (CI runs it against postgres:17)');
+    // Honest skip (hardening 9/10): previously this returned as a
+    // PASS, inflating the pass count with a variant that never ran.
+    // AEGIS_PG_REQUIRE=1 (CI) makes a missing URL a hard failure.
+    if (process.env.AEGIS_PG_REQUIRE === '1')
+      throw new Error('AEGIS_PG_REQUIRE=1 but AEGIS_PG_URL unset: multi-instance PG variant must run');
+    t.skip('AEGIS_PG_URL unset (CI runs it against postgres:17 with AEGIS_PG_REQUIRE=1)');
     return;
   }
   const pg = (await import('pg')).default;

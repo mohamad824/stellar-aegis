@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ROOT_REPORTS, checkCurrentDocCounts, checkJudgeReadyFreshness, checkReport, checkSemanticClaims, checkSyncDoc, checkSyncJson, isAnchorPath, parseHeader, runGate } from '../scripts/docs-consistency.mjs';
+import { ROOT_REPORTS, checkCurrentDocCounts, checkJudgeReadyFreshness, checkRealSuiteCount, checkReport, checkSemanticClaims, checkSyncDoc, checkSyncJson, isAnchorPath, parseHeader, runGate } from '../scripts/docs-consistency.mjs';
 
 const NOW = new Date('2026-12-25T12:00:00Z');
 
@@ -259,6 +259,26 @@ test('commit that is not an ancestor of HEAD is rejected', (t) => {
   assert.equal(isAnchorPath('src/operator-key-registry.mjs'), true);
   assert.equal(isAnchorPath('test/operator-key-rotation.test.mjs'), true);
   assert.equal(isAnchorPath('scripts/validate.mjs'), true);
+  // Hardening 9/10: every judge surface + workflows move the anchor.
+  for (const f of ['dashboard.html', 'start.html', 'judge.html',
+    'live.html', 'compare.html', '.github/workflows/ci.yml',
+    '.github/workflows/database-integrity.yml'])
+    assert.equal(isAnchorPath(f), true, f);
+  assert.equal(isAnchorPath('.github/workflows/docs-consistency.yml'), false);
+  // Comma-formatted counts parse; skipped is validated, not ignored.
+  assert.equal(checkCurrentDocCounts('docs/X.md',
+    { status: 'current', result: 'JS 1,234 pass' },
+    'JS suite: 1,234 pass / 0 fail / 23 skipped', 1234, null, 23).length, 0);
+  assert.ok(checkCurrentDocCounts('docs/X.md',
+    { status: 'current', result: 'JS 1,234 pass' },
+    'JS suite: 1,234 pass / 0 fail / 99 skipped', 1234, null, 23).length > 0,
+    'wrong skipped count must fail');
+  // Real suite count must equal the canonical claim exactly.
+  assert.deepEqual(checkRealSuiteCount(
+    { pass: 552, fail: 0, skipped: 23 },
+    { canonical: 552, canonicalSkipped: 23 }), []);
+  assert.ok(checkRealSuiteCount({ pass: 551, fail: 0, skipped: 24 },
+    { canonical: 552, canonicalSkipped: 23 }).length >= 2);
   const { summary, results } = gate(t, {
     'BOGUS-REPORT.md': header({ commit: 'deadbee' }),
   });

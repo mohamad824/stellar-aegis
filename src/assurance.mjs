@@ -56,7 +56,10 @@ export function validateAssurance(input = {}, evidence = {}, { nowMs = Date.now(
   const findings = [];
   const add = (code, severity, detail, remediation) => findings.push({ code, severity, detail, remediation });
   const fetchedAtMs = evidence.fetchedAtMs ?? null;
-  if (fetchedAtMs == null || nowMs - fetchedAtMs > maxEvidenceAgeMs || fetchedAtMs > nowMs)
+  if (!Number.isFinite(nowMs) || !Number.isFinite(maxEvidenceAgeMs)
+      || maxEvidenceAgeMs < 0 || fetchedAtMs == null
+      || !Number.isFinite(fetchedAtMs)
+      || nowMs - fetchedAtMs > maxEvidenceAgeMs || fetchedAtMs > nowMs)
     add('EVIDENCE_STALE_OR_MISSING', 'unverified', 'account evidence missing/stale', 're-read sender/destination/issuer from Horizon, then re-validate');
   const dest = validateDestination(input.destination || '');
   if (!dest.ok) add('DESTINATION_INVALID', 'fail', dest.errors.join('; '), 'use a valid G/M address; never a secret seed');

@@ -63,6 +63,9 @@ export function classifySubmission({
   payout = null, operations = null, operationIndex = null,
   expectedHash = null, maxTime = null, now = new Date(),
 } = {}) {
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
+    return verdict('UNKNOWN', 'malformed clock; outcome unproven (fail-closed)');
+  }
   if (submitted === false && !record) {
     return verdict('NOT_SUBMITTED', 'no submission attempt recorded');
   }
@@ -159,6 +162,10 @@ export class SubmissionTracker {
       return this.#reject(
         `duplicate submission refused: already ${this.state}; one payout, one submission`);
     }
+    if (hash != null && (typeof hash !== 'string' || !hash))
+      return this.#reject('submission hash must be a non-empty string when supplied');
+    if (maxTime != null && !Number.isFinite(Number(maxTime)))
+      return this.#reject('submission maxTime must be finite when supplied');
     this.hash = hash;
     this.maxTime = maxTime;
     return this.#move('SUBMITTED', 'submission recorded; outcome not yet known');
@@ -181,6 +188,18 @@ export class SubmissionTracker {
   // CONFIRMED only from ledger evidence. `evidence` is the
   // classifySubmission input shape ({record, operations, ...}); the
   // classifier must independently reach CONFIRMED.
+  // Evidence whitelist: only ledger-evidence fields may be supplied.
+  // Spreading caller evidence after payout/expectedHash previously
+  // let evidence override the bound payout, expected hash, or
+  // submitted flag and confirm a different payment.
+  #evidence(evidence) {
+    const e = evidence && typeof evidence === 'object' ? evidence : {};
+    const out = {};
+    for (const k of ['record', 'operations', 'operationIndex',
+        'lookup', 'maxTime', 'now'])
+      if (k in e) out[k] = e[k];
+    return out;
+  }
   confirm(evidence = {}) {
     if (this.terminal) {
       return this.#reject(`${this.state} is terminal; duplicate confirmation refused`);
@@ -188,9 +207,10 @@ export class SubmissionTracker {
     if (this.state === 'NOT_SUBMITTED') {
       return this.#reject('cannot confirm a payout that was never submitted');
     }
+    const ev = this.#evidence(evidence);
     const c = classifySubmission({
-      submitted: true, lookup: evidence.record ? 'found' : 'not_checked',
-      payout: this.payout, expectedHash: this.hash, ...evidence,
+      submitted: true, lookup: ev.record ? 'found' : 'not_checked',
+      payout: this.payout, expectedHash: this.hash, ...ev,
     });
     if (c.state !== 'CONFIRMED') {
       return this.#reject(`confirmation refused: evidence classifies as ${c.state} (${c.reason})`);
@@ -204,11 +224,12 @@ export class SubmissionTracker {
     if (this.state === 'NOT_SUBMITTED') {
       return this.#reject('cannot fail a payout that was never submitted');
     }
+    const ev = this.#evidence(evidence);
     const c = classifySubmission({
       submitted: true,
-      lookup: evidence.record ? 'found' : (evidence.lookup || 'not_found'),
+      lookup: ev.record ? 'found' : (ev.lookup || 'not_found'),
       payout: this.payout, expectedHash: this.hash,
-      maxTime: evidence.maxTime ?? this.maxTime, ...evidence,
+      maxTime: ev.maxTime ?? this.maxTime, ...ev,
     });
     if (c.state !== 'FAILED') {
       return this.#reject(`failure refused: evidence classifies as ${c.state} (${c.reason}); ` +

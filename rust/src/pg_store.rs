@@ -100,14 +100,14 @@ impl PgGuardStore {
         }
         // Serialize schema creation across hosts: concurrent
         // CREATE TABLE IF NOT EXISTS races on pg_type otherwise.
-        client.batch_execute("SELECT pg_advisory_lock(hashtext('aegis_reservations_schema'))")?;
+        client.batch_execute("SELECT pg_advisory_lock(hashtextextended('aegis_reservations_schema', 0))")?;
         let created = if Self::schema_ready(&mut client)? {
             Ok(())
         } else {
             client.batch_execute(POSTGRES_SCHEMA_SQL)
         };
         let _ = client
-            .batch_execute("SELECT pg_advisory_unlock(hashtext('aegis_reservations_schema'))");
+            .batch_execute("SELECT pg_advisory_unlock(hashtextextended('aegis_reservations_schema', 0))");
         created?;
         Ok(Self { client })
     }
@@ -295,7 +295,7 @@ impl PgGuardStore {
             Some(key) => format!("aegis:key:{}:{key}", payout.sender),
             None => format!("aegis:similar:{}", payout.fingerprint()),
         };
-        tx.execute("SELECT pg_advisory_xact_lock(hashtext($1))", &[&lock_key])?;
+        tx.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", &[&lock_key])?;
         let check = Self::check_with(&mut tx, payout, now_ms)?;
         let confirmed_similar = matches!(check, Check::NeedsConfirmation { .. });
         match &check {
@@ -754,7 +754,7 @@ impl PgGuardStore {
     ) -> Result<(), postgres::Error> {
         let mut tx = self.client.transaction()?;
         tx.execute(
-            "SELECT pg_advisory_xact_lock(hashtext($1))",
+            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
             &[&format!(
                 "aegis:key:{}:{}",
                 payout.sender,
@@ -836,7 +836,7 @@ impl PgGuardStore {
         at_ms: i64,
     ) -> Result<(i64, String), postgres::Error> {
         let mut tx = self.client.transaction()?;
-        tx.execute("SELECT pg_advisory_xact_lock(hashtext('aegis_chain'))", &[])?;
+        tx.execute("SELECT pg_advisory_xact_lock(hashtextextended('aegis_chain', 0))", &[])?;
         let rows = tx.query(
             "SELECT idx, hash FROM aegis_chain ORDER BY idx DESC LIMIT 1",
             &[],

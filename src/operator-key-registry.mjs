@@ -62,6 +62,7 @@ import {
   verifySignedCertificate, verifySignedPolicy,
 } from './operator-auth.mjs';
 import { atomicWriteJson, withFileLockSync } from './shared-registry.mjs';
+import { brandCapability } from './capability.mjs';
 
 const sha256 = s => createHash('sha256').update(s, 'utf8').digest('hex');
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -362,8 +363,15 @@ export function operatorKeyStatusAt(verifiedOrDoc,
   if (!verified.ok)
     return { trusted: false, status: 'registry-unverified',
       reasons: [verified.reason] };
-  const id = keyId ?? (keyValue != null ? operatorKeyId(
-    keyValue.length === 64 ? keyValue.toLowerCase() : keyValue) : null);
+  // Identity is derived from keyValue when present; a supplied
+  // keyId that does not recompute from it is tampering (e.g. dodging
+  // a revocation), refused rather than honoured.
+  const derivedId = keyValue != null ? operatorKeyId(
+    keyValue.length === 64 ? keyValue.toLowerCase() : keyValue) : null;
+  if (derivedId != null && keyId != null && keyId !== derivedId)
+    return { trusted: false, status: 'unknown',
+      reasons: ['KEY_ID_MISMATCH'] };
+  const id = derivedId ?? keyId;
   const st = verified.keys.get(`${role}|${subjectId}|${id}`);
   if (!st) return { trusted: false, status: 'unknown',
     reasons: ['KEY_NOT_IN_REGISTRY'] };
@@ -483,10 +491,11 @@ export function verifyAuthorizerAnchor(anchor,
  */
 export class FileOperatorKeyRegistry {
   #file;
-  // Single-host file document; multi-host: PostgresSecurityRegistries
-  // operator-key-registry CAS store (version-checked updates).
-  persistent = true; shared = false;
-  constructor(file) { this.#file = file; }
+  constructor(file) { this.#file = file;
+    // Single-host file document; multi-host: PostgresSecurityRegistries
+    // operator-key-registry CAS store (version-checked updates).
+    brandCapability(this, { persistent: true, durable: true,
+      scope: 'single-host-file' }); }
 
   static create(file, { registryId, adminId, adminPrivateKey,
     createdAtMs = Date.now() } = {}) {

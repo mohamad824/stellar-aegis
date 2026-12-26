@@ -4,6 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import pg from 'pg';
 import { PostgresGuardStore, AsyncDuplicateGuard } from '../src/stores/postgres-store.mjs';
 import { PostgresRecoveryRepository } from '../src/stores/postgres-recovery.mjs';
@@ -553,6 +556,179 @@ maybe('pg fencing authority: durable shared epoch, two instances arbitrate, rest
   assert.equal((await c.validateWrite({ nodeId: 'n1', token: 5 })).ok, false);
   console.log('JS PG FENCING AUTHORITY EXECUTED');
 });
+
+// --- Hardening 9/10 multi-process receipt matrix (A/C/D/E/F/H) ---
+const runReceiptChild = (variant, mode, barrierFile = null) =>
+  new Promise((resolve, reject) => {
+    const args = ['scripts/pg-receipt-child.mjs', tag, String(variant), mode];
+    if (barrierFile) args.push(barrierFile);
+    const child = spawn(process.execPath, args,
+      { env: { ...process.env, AEGIS_PG_URL: url } });
+    let out = '', err = '';
+    child.stdout.on('data', d => { out += d; });
+    child.stderr.on('data', d => { err += d; });
+    child.on('error', reject);
+    child.on('close', code => code === 0
+      ? resolve(JSON.parse(out.trim().split('\n').at(-1)))
+      : reject(new Error(`receipt child ${mode}/${variant} exit ${code}: ${out} ${err}`)));
+  });
+const registryRows = async (namespace, keys) => {
+  const { rows } = await pool.query(
+    `SELECT registry_key, record->>'owner' AS owner
+       FROM praesidium_security_registry
+      WHERE namespace=$1 AND registry_key = ANY($2)`, [namespace, keys]);
+  return rows;
+};
+
+maybe('A/H receipt replay storm: identical receipt, 16 processes, one winner', async () => {
+  const race = await Promise.all(
+    Array.from({ length: 16 }, (_, i) => runReceiptChild(i, 'same')));
+  assert.equal(race.filter(r => r.ok).length, 1,
+    `exactly one identical receipt registers: ${JSON.stringify(race)}`);
+  assert.equal(race.filter(r => !r.ok
+    && /replay|already|conflict/i.test(r.detail ?? '')).length, 15);
+  assert.equal(new Set(race.map(r => r.digest)).size, 1,
+    'identical receipt in every process');
+  console.log('JS PG RECEIPT SAME-RECEIPT STORM EXECUTED');
+});
+
+maybe('C receipt race: 32 processes, barrier-synchronized start, one winner', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'praesidium-barrier-'));
+  const barrier = join(dir, 'go');
+  const pending = Array.from({ length: 32 }, (_, i) =>
+    runReceiptChild(i, 'barrier', barrier));
+  // Let every child reach the barrier, then release them together.
+  await new Promise(r => setTimeout(r, 3000));
+  writeFileSync(barrier, 'go');
+  const race = await Promise.all(pending);
+  assert.equal(race.filter(r => r.ok).length, 1,
+    `exactly one of 32 barrier racers wins: ${JSON.stringify(race.filter(r => r.ok))}`);
+  assert.equal(race.filter(r => !r.ok).length, 31);
+  console.log('JS PG RECEIPT BARRIER 32 EXECUTED');
+});
+
+maybe('E receipt race losers leave no rows in any identity namespace', async () => {
+  const race = await Promise.all(
+    Array.from({ length: 8 }, (_, i) => runReceiptChild(i, 'payment-e')));
+  const winners = race.filter(r => r.ok);
+  assert.equal(winners.length, 1);
+  const loserDigests = race.filter(r => !r.ok).map(r => r.digest);
+  assert.deepEqual(await registryRows('receipt-digest', loserDigests), [],
+    'loser digest rows absent');
+  const loserOps = race.filter(r => !r.ok)
+    .map(r => `${r.transactionHash}:0`);
+  assert.deepEqual(await registryRows('receipt-operation', loserOps), [],
+    'loser operation rows absent');
+  const loserIdem = race.filter(r => !r.ok)
+    .map(r => `${SRC}\n${r.idempotencyKey}`);
+  assert.deepEqual(await registryRows('receipt-idempotency', loserIdem), [],
+    'loser idempotency rows absent');
+  console.log('JS PG RECEIPT LOSER ROWS ABSENT EXECUTED');
+});
+
+maybe('H same-operation and same-idempotency races: one winner each', async () => {
+  const opRace = await Promise.all(
+    Array.from({ length: 8 }, (_, i) => runReceiptChild(i, 'operation')));
+  assert.equal(opRace.filter(r => r.ok).length, 1,
+    'one ledger operation proves exactly one payment');
+  const idemRace = await Promise.all(
+    Array.from({ length: 8 }, (_, i) => runReceiptChild(i, 'idempotency')));
+  assert.equal(idemRace.filter(r => r.ok).length, 1,
+    'one sender+idempotency key proves exactly one payment');
+  console.log('JS PG RECEIPT OPERATION-IDEMPOTENCY RACE EXECUTED');
+});
+
+maybe('D disconnect mid-registerReceipt: rollback, no partial rows, retry wins', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'praesidium-crash-'));
+  const ready = join(dir, 'ready');
+  const child = spawn(process.execPath,
+    ['scripts/pg-receipt-child.mjs', tag, '0', 'crash-mid', ready],
+    { env: { ...process.env, AEGIS_PG_URL: url } });
+  const deadline = Date.now() + 15000;
+  while (!existsSync(ready)) {
+    if (Date.now() > deadline) throw new Error('crash child never ready');
+    await new Promise(r => setTimeout(r, 50));
+  }
+  child.kill('SIGKILL');
+  await new Promise(r => child.on('close', r));
+  // Give PostgreSQL a moment to roll back the dead connection.
+  await new Promise(r => setTimeout(r, 1000));
+  const reg = await new PostgresSecurityRegistries(pool).init();
+  const receipt = sealReceipt({ paymentId: `${tag}-crash-pay`,
+    sender: SRC, destination: DST, asset: 'XLM', amount: '1.0000000',
+    memo: 'crash', idempotencyKey: `${tag}-crash-idem`,
+    preflightVerdict: 'GO', finalGateResult: 'READY FOR HUMAN SIGNING',
+    status: 'VERIFIED', transactionHash: hashOf(`${tag}-crash-tx`),
+    operationIndex: 0, ledger: 424244, ledgerVerificationResult: 'proven',
+    recoveryActions: [], reconciliationResult: 'SETTLED',
+    issuedAtMs: 1700000000000, evidenceFetchedAtMs: 1700000000000,
+    evidenceFreshnessMs: 60000 });
+  const status = await reg.receiptRegistrationStatus(receipt);
+  assert.equal(status.state, 'not-registered',
+    `killed mid-transaction left no partial claims: ${JSON.stringify(status)}`);
+  assert.equal((await reg.registerReceipt(receipt)).ok, true,
+    'retry after crash registers cleanly');
+  assert.equal((await reg.receiptRegistrationStatus(receipt)).state,
+    'registered');
+  console.log('JS PG RECEIPT CRASH-MID-REGISTER EXECUTED');
+});
+
+maybe('F lock timeout is distinguishable from conflict; retry after release wins', async () => {
+  const reg = await new PostgresSecurityRegistries(pool).init();
+  const now = Date.now();
+  const receipt = sealReceipt({ paymentId: `${tag}-lock-pay`,
+    sender: SRC, destination: DST, asset: 'XLM', amount: '1.0000000',
+    memo: 'lock', idempotencyKey: `${tag}-lock-idem`,
+    preflightVerdict: 'GO', finalGateResult: 'READY FOR HUMAN SIGNING',
+    status: 'VERIFIED', transactionHash: hashOf(`${tag}-lock-tx`),
+    operationIndex: 0, ledger: 424245, ledgerVerificationResult: 'proven',
+    recoveryActions: [], reconciliationResult: 'SETTLED',
+    issuedAtMs: now, evidenceFetchedAtMs: now, evidenceFreshnessMs: 60000 });
+  const holder = await pool.connect();
+  try {
+    await holder.query('BEGIN');
+    await holder.query(
+      'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+      [`praesidium_receipt:receipt-digest:${receipt.integrityDigest}`]);
+    await assert.rejects(
+      reg.registerReceipt(receipt, { lockTimeoutMs: 300 }),
+      e => e.code === '55P03',
+      'lock timeout surfaces as 55P03, not a conflict verdict');
+  } finally {
+    await holder.query('ROLLBACK').catch(() => {});
+    holder.release();
+  }
+  assert.equal((await reg.registerReceipt(receipt)).ok, true,
+    'retry after lock release registers');
+  const conflict = await reg.registerReceipt(receipt);
+  assert.equal(conflict.ok, false);
+  assert.match(conflict.detail, /replay/,
+    'conflict verdict is distinguishable from the timeout error');
+  console.log('JS PG RECEIPT LOCK-TIMEOUT EXECUTED');
+});
+
+maybe('bare Client registerReceipt concurrency serializes (one winner)', async () => {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  try {
+    const reg = await new PostgresSecurityRegistries(client).init();
+    const now = Date.now();
+    const mk = i => sealReceipt({ paymentId: `${tag}-bare-pay`,
+      sender: SRC, destination: DST, asset: 'XLM', amount: '1.0000000',
+      memo: `bare-${i}`, idempotencyKey: `${tag}-bare-idem-${i}`,
+      preflightVerdict: 'GO', finalGateResult: 'READY FOR HUMAN SIGNING',
+      status: 'VERIFIED', transactionHash: hashOf(`${tag}-bare-tx-${i}`),
+      operationIndex: 0, ledger: 424246, ledgerVerificationResult: 'proven',
+      recoveryActions: [], reconciliationResult: 'SETTLED',
+      issuedAtMs: now, evidenceFetchedAtMs: now, evidenceFreshnessMs: 60000 });
+    const results = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => reg.registerReceipt(mk(i))));
+    assert.equal(results.filter(r => r.ok).length, 1,
+      `bare Client: exactly one winner, got ${JSON.stringify(results)}`);
+  } finally { await client.end(); }
+  console.log('JS PG BARE-CLIENT RECEIPT EXECUTED');
+});
+
 
 maybe('teardown', async () => { await pool.end(); });
 

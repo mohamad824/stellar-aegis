@@ -2,6 +2,9 @@ name: Docs Consistency
 on: [push, pull_request]
 # Least privilege: read-only, like ci.yml. Actions pinned to the same
 # immutable SHAs as ci.yml (actions/checkout v6.1.0, setup-node v6.5.0).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 permissions:
   contents: read
 jobs:

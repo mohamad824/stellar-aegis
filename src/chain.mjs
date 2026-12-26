@@ -14,6 +14,10 @@ export function chainEntryHash(entry) {
   return sha256Hex('stellar-aegis/chain/v1\n' + canonicalJson(rest));
 }
 export function appendEntry(chain, { type, payload, atMs = Date.now(), expiresAtMs = null }) {
+  if (!Number.isFinite(atMs))
+    throw new TypeError('appendEntry requires a finite atMs (fail-closed)');
+  if (expiresAtMs != null && !Number.isFinite(expiresAtMs))
+    throw new TypeError('appendEntry expiresAtMs must be finite or null (fail-closed)');
   const prev = chain.length ? chain[chain.length - 1] : null;
   const entry = { index: chain.length, prevHash: prev ? prev.hash : GENESIS_HASH,
     type, payload, atMs, expiresAtMs };
@@ -22,6 +26,10 @@ export function appendEntry(chain, { type, payload, atMs = Date.now(), expiresAt
 }
 export function verifyChain(chain, { nowMs = Date.now(), expectedHead = null, expectedLength = null } = {}) {
   const errors = [];
+  if (!Number.isFinite(nowMs)) errors.push('malformed clock: finite nowMs required');
+  if (expectedLength != null
+      && (!Number.isSafeInteger(expectedLength) || expectedLength < 0))
+    errors.push('malformed expectedLength');
   if (!Array.isArray(chain)) return { ok: false, errors: ['chain is not an array'] };
   const seen = new Set();
   chain.forEach((e, i) => {
@@ -37,7 +45,10 @@ export function verifyChain(chain, { nowMs = Date.now(), expectedHead = null, ex
     if (e.hash !== chainEntryHash(e)) errors.push(`entry ${i}: hash mismatch (tampered)`);
     if (seen.has(e.hash)) errors.push(`entry ${i}: replayed hash`);
     seen.add(e.hash);
-    if (e.expiresAtMs != null && e.expiresAtMs < nowMs) errors.push(`entry ${i}: evidence expired`);
+    if (e.expiresAtMs != null && !Number.isFinite(e.expiresAtMs))
+      errors.push(`entry ${i}: expiresAtMs malformed`);
+    else if (e.expiresAtMs != null && e.expiresAtMs < nowMs) errors.push(`entry ${i}: evidence expired`);
+    if (!Number.isFinite(e.atMs)) errors.push(`entry ${i}: atMs malformed`);
     if (i > 0 && prev && typeof prev === 'object' && e.atMs < prev.atMs)
       errors.push(`entry ${i}: timestamp goes backwards`);
   });

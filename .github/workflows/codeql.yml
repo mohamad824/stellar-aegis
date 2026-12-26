@@ -13,6 +13,9 @@ on:
   schedule:
     # Weekly, so new CodeQL queries run against unchanged code.
     - cron: '17 3 * * 1'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 permissions:
   contents: read
 jobs:

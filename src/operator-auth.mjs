@@ -26,6 +26,7 @@ import {
   randomUUID, sign as cryptoSign, verify as cryptoVerify,
 } from 'node:crypto';
 import { canonicalJson } from './chain.mjs';
+import { brandCapability, isBrandedAsync, isThenable, discardThenable } from './capability.mjs';
 
 const sha256 = s => createHash('sha256').update(s, 'utf8').digest('hex');
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -70,7 +71,7 @@ export function generateOperatorKeyPair() {
   return {
     privateKeyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }),
     publicKeyHex,
-    keyId: sha256(publicKeyHex).slice(0, 16),
+    keyId: operatorKeyIdOf(publicKeyHex),
   };
 }
 
@@ -91,6 +92,12 @@ export const operatorSigningMessage = (domain, payload) =>
   `stellar-praesidium/${domain}/v1\n` + canonicalJson(payload);
 
 /** Sign a payload; returns the signature block embedded in documents. */
+/** keyId is DERIVED from the public key, never caller-asserted:
+ *  sha256(publicKeyHex).slice(0,16). A signature block whose keyId
+ *  does not recompute from its publicKeyHex is tampered. */
+export const operatorKeyIdOf = publicKeyHex =>
+  sha256(String(publicKeyHex ?? '').toLowerCase()).slice(0, 16);
+
 export function signOperatorPayload(domain, payload, privateKey) {
   const key = privateKeyObject(privateKey);
   const publicKeyHex = ed25519PublicKeyHex(key);
@@ -98,7 +105,7 @@ export function signOperatorPayload(domain, payload, privateKey) {
     null, Buffer.from(operatorSigningMessage(domain, payload), 'utf8'), key)
     .toString('hex');
   return { algorithm: 'Ed25519', publicKeyHex, signatureHex,
-    keyId: sha256(publicKeyHex).slice(0, 16) };
+    keyId: operatorKeyIdOf(publicKeyHex) };
 }
 
 /**
@@ -118,6 +125,13 @@ export function verifyOperatorPayload(domain, payload, signature, trustedPublicK
     return { ok: false, reason: 'TRUSTED_PUBLIC_KEY_NOT_CONFIGURED' };
   if (signature.publicKeyHex !== trustedPublicKeyHex.toLowerCase())
     return { ok: false, reason: 'SIGNER_KEY_NOT_TRUSTED' };
+  // keyId must recompute from publicKeyHex; a tampered/foreign keyId
+  // (e.g. swapped to dodge a revocation list) is refused, never
+  // trusted as an identity. Absent keyId is tolerated only because
+  // identity is derived from the key itself everywhere downstream.
+  if (signature.keyId != null
+      && signature.keyId !== operatorKeyIdOf(signature.publicKeyHex))
+    return { ok: false, reason: 'KEY_ID_MISMATCH' };
   let valid = false;
   try {
     valid = cryptoVerify(null,
@@ -182,6 +196,8 @@ export function verifySignedCertificate(cert,
   const { signature, digest, ...body } = cert;
   if (sha256(canonicalJson(body)) !== digest)
     return { result: 'INVALID', reasons: ['TAMPERED_DIGEST_MISMATCH'] };
+  if (!Number.isFinite(nowMs))
+    return { result: 'INVALID', reasons: ['MALFORMED_CLOCK'] };
   const trusted = trustedIssuers?.[cert.issuerId];
   if (!trusted)
     return { result: 'INVALID',
@@ -189,7 +205,8 @@ export function verifySignedCertificate(cert,
   const v = verifyOperatorPayload(
     CERTIFICATE_DOMAIN, { ...body, digest }, signature, trusted);
   if (!v.ok) return { result: 'INVALID', reasons: [v.reason] };
-  if (cert.expiresAtMs != null && nowMs > cert.expiresAtMs)
+  if (cert.expiresAtMs != null && (!Number.isFinite(cert.expiresAtMs)
+      || nowMs > cert.expiresAtMs))
     return { result: 'INVALID', reasons: ['CERTIFICATE_EXPIRED'] };
   return { result: 'VERIFIED',
     reasons: ['ED25519_SIGNATURE_VERIFIED', 'DIGEST_MATCHES'],
@@ -221,7 +238,8 @@ export function issueApproval(
   if (!approverId) throw new TypeError('issueApproval requires approverId');
   if (!subjectFingerprint)
     throw new TypeError('issueApproval requires subjectFingerprint (approvals are bound to one subject, never blanket)');
-  if (!Number.isFinite(expiresAtMs) || expiresAtMs <= issuedAtMs)
+  if (!Number.isFinite(issuedAtMs)
+      || !Number.isFinite(expiresAtMs) || expiresAtMs <= issuedAtMs)
     throw new TypeError('issueApproval requires expiresAtMs after issuedAtMs (approvals must expire)');
   const body = { v: 1, kind: 'praesidium-approval', approverId,
     subjectFingerprint, policyDigest, decision, issuedAtMs,
@@ -245,6 +263,10 @@ export function verifyApproval(approval,
     return { ok: false, reason: 'NOT_AN_AUTHENTICATED_APPROVAL' };
   if (approval.decision !== 'APPROVE')
     return { ok: false, reason: 'APPROVAL_DECISION_NOT_APPROVE' };
+  if (!Number.isFinite(nowMs))
+    return { ok: false, reason: 'MALFORMED_CLOCK' };
+  if (replayRegistry != null && isBrandedAsync(replayRegistry))
+    return { ok: false, reason: 'ASYNC_REPLAY_REGISTRY_REQUIRES_ASYNC_API' };
   const trusted = trustedApprovers?.[approval.approverId];
   if (!trusted)
     return { ok: false, reason: 'TRUSTED_APPROVER_NOT_CONFIGURED' };
@@ -260,10 +282,42 @@ export function verifyApproval(approval,
     return { ok: false, reason: 'APPROVAL_EXPIRED' };
   if (Number.isFinite(approval.issuedAtMs) && approval.issuedAtMs > nowMs)
     return { ok: false, reason: 'APPROVAL_NOT_YET_VALID' };
-  if (replayRegistry?.has(approval))
-    return { ok: false, reason: 'APPROVAL_REPLAYED' };
+  if (replayRegistry != null) {
+    if (typeof replayRegistry.has !== 'function')
+      return { ok: false, reason: 'REPLAY_REGISTRY_MALFORMED' };
+    let seen;
+    try { seen = replayRegistry.has(approval); }
+    catch { return { ok: false, reason: 'REPLAY_REGISTRY_UNAVAILABLE' }; }
+    if (isThenable(seen)) {
+      discardThenable(seen);
+      return { ok: false, reason: 'ASYNC_REPLAY_REGISTRY_REQUIRES_ASYNC_API' };
+    }
+    if (seen) return { ok: false, reason: 'APPROVAL_REPLAYED' };
+  }
   return { ok: true, reason: 'APPROVAL_VERIFIED',
-    approverId: approval.approverId, nonce: approval.nonce };
+    approverId: approval.approverId, nonce: approval.nonce,
+    keyId: operatorKeyIdOf(approval.signature.publicKeyHex) };
+}
+
+/** Async twin of verifyApproval for PostgreSQL (async) replay
+ *  registries: identical checks, registry has() is awaited. The sync
+ *  verifyApproval refuses async registries fail-closed instead of
+ *  treating a pending Promise as a replay verdict. */
+export async function verifyApprovalAsync(approval, opts = {}) {
+  const { replayRegistry = null } = opts;
+  if (!replayRegistry) return verifyApproval(approval, opts);
+  if (typeof replayRegistry.has !== 'function')
+    return { ok: false, reason: 'REPLAY_REGISTRY_MALFORMED' };
+  // Run every non-registry check synchronously first (registry
+  // omitted), then await the replay check: a rejected approval
+  // never touches registry state.
+  const v = verifyApproval(approval, { ...opts, replayRegistry: null });
+  if (!v.ok) return v;
+  let seen;
+  try { seen = await replayRegistry.has(approval); }
+  catch { return { ok: false, reason: 'REPLAY_REGISTRY_UNAVAILABLE' }; }
+  if (seen) return { ok: false, reason: 'APPROVAL_REPLAYED' };
+  return v;
 }
 
 /**
@@ -272,7 +326,8 @@ export function verifyApproval(approval,
  * src/persistent-recovery.mjs.
  */
 export class ApprovalReplayRegistry {
-  constructor(nonces = []) { this.nonces = new Set(nonces); this.persistent = false; }
+  constructor(nonces = []) { this.nonces = new Set(nonces);
+    brandCapability(this, { scope: 'in-process-memory' }); }
   static keyOf(approval) {
     return `${approval?.approverId ?? ''}:${approval?.nonce ?? ''}`;
   }
@@ -318,6 +373,8 @@ export function verifySignedPolicy(signedPolicy,
   if (!signedPolicy || typeof signedPolicy !== 'object'
       || signedPolicy.kind !== 'praesidium-signed-policy')
     return { ok: false, reason: 'NOT_A_SIGNED_POLICY', policy: null };
+  if (!Number.isFinite(nowMs))
+    return { ok: false, reason: 'MALFORMED_CLOCK', policy: null };
   const entry = trustedPolicySigners?.[signedPolicy.signerId];
   if (!entry)
     return { ok: false, reason: 'TRUSTED_POLICY_SIGNER_NOT_CONFIGURED',
@@ -336,6 +393,10 @@ export function verifySignedPolicy(signedPolicy,
     return { ok: false, reason: 'SIGNED_POLICY_NOT_YET_VALID',
       policy: null };
   if (typeof entry === 'object') {
+    if ([entry.revokedAtMs, entry.validFromMs, entry.validUntilMs]
+        .some(v => v != null && !Number.isFinite(v)))
+      return { ok: false, reason: 'POLICY_SIGNER_KEY_WINDOW_MALFORMED',
+        policy: null };
     if (entry.revokedAtMs != null && nowMs >= entry.revokedAtMs)
       return { ok: false, reason: 'POLICY_SIGNER_KEY_REVOKED',
         policy: null };

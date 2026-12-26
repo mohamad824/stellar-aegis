@@ -153,6 +153,10 @@ const ANCHOR_PREFIXES = ['src/', 'rust/', 'contracts/', 'bin/', 'demo/', 'ts/', 
 const ANCHOR_FILES = new Set([
   'package.json', 'package-lock.json',
   'index.html', 'verify.html', 'evidence.html',
+  // Hardening 9/10: every judge-facing surface moves the anchor,
+  // not only index/verify/evidence.
+  'dashboard.html', 'start.html', 'judge.html', 'live.html',
+  'compare.html',
 ]);
 const NON_ANCHOR_FILES = new Set([
   'scripts/docs-consistency.mjs',
@@ -164,6 +168,10 @@ export function isAnchorPath(path) {
   if (NON_ANCHOR_FILES.has(path)) return false;
   if (ANCHOR_FILES.has(path)) return true;
   if (path.startsWith('test/') || path.startsWith('scripts/')) return true;
+  // Workflow changes alter what CI actually proves (markers,
+  // REQUIRE flags, pins), so they move the anchor too; only this
+  // gate's own workflow is exempt (NON_ANCHOR_FILES above).
+  if (path.startsWith('.github/workflows/')) return true;
   return ANCHOR_PREFIXES.some((p) => path.startsWith(p));
 }
 
@@ -351,26 +359,59 @@ export function gitAnchor(root) {
 // Canonical JS pass count: anchor subject "(JS N)" and/or the
 // expected count scripts/validate.mjs states. Both present must
 // agree; neither present is an error, never a guess.
+const parseCount = (v) => Number(String(v).replace(/,/g, ''));
 export function canonicalJsCount(root, anchor) {
   const sources = [];
-  const fromSubject = anchor?.subject.match(/\(JS (\d+)\)|\bJS (\d+)\b/);
-  if (fromSubject) sources.push({ from: `anchor subject "${anchor.subject}"`, count: Number(fromSubject[1] ?? fromSubject[2]) });
+  let skipped = null;
+  const fromSubject = anchor?.subject.match(/\(JS ([\d,]+)\)|\bJS ([\d,]+)\b/);
+  if (fromSubject) sources.push({ from: `anchor subject "${anchor.subject}"`, count: parseCount(fromSubject[1] ?? fromSubject[2]) });
   const validatePath = join(root, 'scripts/validate.mjs');
   if (existsSync(validatePath)) {
-    const m = readFileSync(validatePath, 'utf8').match(/expect (\d+) pass/);
-    if (m) sources.push({ from: 'scripts/validate.mjs expected count', count: Number(m[1]) });
+    const text = readFileSync(validatePath, 'utf8');
+    const m = text.match(/expect ([\d,]+) pass \/ ([\d,]+) fail \/ ([\d,]+) skipped/);
+    if (m) {
+      sources.push({ from: 'scripts/validate.mjs expected count', count: parseCount(m[1]) });
+      // Canonical skipped (hardening 9/10): headline skipped counts
+      // were never validated, so a doc could hide not-run suites
+      // behind a wrong skipped number while pass matched.
+      skipped = parseCount(m[3]);
+      if (parseCount(m[2]) !== 0)
+        return { count: null, skipped, errors: ['scripts/validate.mjs expected fail count must be 0'] };
+    } else {
+      const m2 = text.match(/expect ([\d,]+) pass/);
+      if (m2) sources.push({ from: 'scripts/validate.mjs expected count', count: parseCount(m2[1]) });
+    }
   }
   if (!sources.length) {
-    return { count: null, errors: ['canonical JS count unknown: anchor subject states no "(JS N)" and scripts/validate.mjs states no expected count; state one so sync docs can be checked against it'] };
+    return { count: null, skipped, errors: ['canonical JS count unknown: anchor subject states no "(JS N)" and scripts/validate.mjs states no expected count; state one so sync docs can be checked against it'] };
   }
   const counts = [...new Set(sources.map((s) => s.count))];
   if (counts.length > 1) {
-    return { count: null, errors: [`canonical JS count disagreement: ${sources.map((s) => `${s.from} = ${s.count}`).join('; ')}`] };
+    return { count: null, skipped, errors: [`canonical JS count disagreement: ${sources.map((s) => `${s.from} = ${s.count}`).join('; ')}`] };
   }
-  return { count: counts[0], errors: [] };
+  return { count: counts[0], skipped, errors: [] };
 }
 
-const JS_HEADLINE_RE = /JS(?: suite)?:?\s*\**(\d+) pass \/ (\d+) fail \/ (\d+) skipped/g;
+// Real-count assertion (hardening 9/10): canonical counts above are
+// claims in a commit subject / validate label. When a real suite
+// run result is supplied (PRAESIDIUM_JS_RESULT_FILE, JSON
+// {pass, fail, skipped} written by the runner that actually ran
+// `npm test`), it must equal the canonical claim exactly — a
+// headline number nobody measured cannot pass this gate in CI.
+export function checkRealSuiteCount(result, { canonical, canonicalSkipped }) {
+  const errors = [];
+  if (!result || typeof result !== 'object')
+    return ['real JS suite result missing/not an object; run npm test and supply {pass, fail, skipped}'];
+  if (result.pass !== canonical)
+    errors.push(`real JS suite pass ${result.pass} != canonical JS ${canonical}; re-measure and re-sync docs/validate/anchor subject`);
+  if (result.fail !== 0)
+    errors.push(`real JS suite fail ${result.fail} != 0`);
+  if (canonicalSkipped != null && result.skipped !== canonicalSkipped)
+    errors.push(`real JS suite skipped ${result.skipped} != canonical skipped ${canonicalSkipped}; skipped suites must be stated honestly, not hidden`);
+  return errors;
+}
+
+const JS_HEADLINE_RE = /JS(?: suite)?:?\s*\**([\d,]+) pass \/ ([\d,]+) fail \/ ([\d,]+) skipped/g;
 const STALE_BURN_RES = [
   /burn\** is in-process by default/i,
   /duplicate-signing burn is in-process/i,
@@ -565,7 +606,7 @@ function checkBurnClaim(name, text, errors) {
   }
 }
 
-export function checkSyncDoc({ file, countScope, burn, semantic = [] }, text, { anchor, canonical }) {
+export function checkSyncDoc({ file, countScope, burn, semantic = [] }, text, { anchor, canonical, canonicalSkipped = null }) {
   const errors = [];
   const parsed = parseHeader(text);
   if (!parsed) {
@@ -578,10 +619,10 @@ export function checkSyncDoc({ file, countScope, burn, semantic = [] }, text, { 
   if (!meta.commit || !anchor.sha.startsWith(meta.commit)) {
     errors.push(`${file}: stale sync metadata: header commit ${meta.commit ?? '(missing)'} != anchor ${anchor.sha.slice(0, 7)} (latest product commit "${anchor.subject}"); re-sync this doc to the anchor in a docs-only commit`);
   }
-  const headerCount = meta.result?.match(/JS (\d+) pass/);
+  const headerCount = meta.result?.match(/JS ([\d,]+) pass/);
   if (!headerCount) {
     errors.push(`${file}: header result states no "JS N pass" count to check against canonical ${canonical}`);
-  } else if (Number(headerCount[1]) !== canonical) {
+  } else if (parseCount(headerCount[1]) !== canonical) {
     errors.push(`${file}: header result JS ${headerCount[1]} pass != canonical JS ${canonical} pass at anchor ${anchor.sha.slice(0, 7)}`);
   }
   const headlines = [...text.matchAll(JS_HEADLINE_RE)];
@@ -590,8 +631,9 @@ export function checkSyncDoc({ file, countScope, burn, semantic = [] }, text, { 
   }
   const checked = countScope === 'first' ? headlines.slice(0, 1) : headlines;
   for (const m of checked) {
-    if (Number(m[1]) !== canonical || Number(m[2]) !== 0) {
-      errors.push(`${file}: stale JS headline "${m[0].replace(/\s+/g, ' ')}" != canonical JS ${canonical} pass / 0 fail at anchor ${anchor.sha.slice(0, 7)}${countScope === 'first' ? ' (first headline is the current claim; dated history belongs below it)' : ''}`);
+    if (parseCount(m[1]) !== canonical || parseCount(m[2]) !== 0
+        || (canonicalSkipped != null && parseCount(m[3]) !== canonicalSkipped)) {
+      errors.push(`${file}: stale JS headline "${m[0].replace(/\s+/g, ' ')}" != canonical JS ${canonical} pass / 0 fail${canonicalSkipped != null ? ` / ${canonicalSkipped} skipped` : ''} at anchor ${anchor.sha.slice(0, 7)}${countScope === 'first' ? ' (first headline is the current claim; dated history belongs below it)' : ''}`);
     }
   }
   for (const m of text.matchAll(/synchronized[^)\n]*?`([0-9a-f]{7,40})`/gi)) {
@@ -617,16 +659,17 @@ export function checkSyncDoc({ file, countScope, burn, semantic = [] }, text, { 
 // sync set — must state the canonical JS count in its header result
 // (when it states one) and in its first body JS headline (when it
 // has one). Dated snapshots must be status: historical instead.
-export function checkCurrentDocCounts(file, meta, text, canonical, anchorSha = null) {
+export function checkCurrentDocCounts(file, meta, text, canonical, anchorSha = null, canonicalSkipped = null) {
   const errors = [];
   if (meta?.status !== 'current' || !canonical) return errors;
-  const headerCount = meta.result?.match(/JS (\d+) pass/);
-  if (headerCount && Number(headerCount[1]) !== canonical) {
+  const headerCount = meta.result?.match(/JS ([\d,]+) pass/);
+  if (headerCount && parseCount(headerCount[1]) !== canonical) {
     errors.push(`${file}: current header result JS ${headerCount[1]} pass != canonical JS ${canonical} pass; sync the count or relabel the doc historical with a dated reason`);
   }
   const first = [...text.matchAll(JS_HEADLINE_RE)][0];
-  if (first && Number(first[1]) !== canonical) {
-    errors.push(`${file}: current first JS headline "${first[0].replace(/\s+/g, ' ')}" != canonical JS ${canonical} pass; sync it or label that section historical above the headline`);
+  if (first && (parseCount(first[1]) !== canonical || parseCount(first[2]) !== 0
+      || (canonicalSkipped != null && parseCount(first[3]) !== canonicalSkipped))) {
+    errors.push(`${file}: current first JS headline "${first[0].replace(/\s+/g, ' ')}" != canonical JS ${canonical} pass / 0 fail${canonicalSkipped != null ? ` / ${canonicalSkipped} skipped` : ''}; sync it or label that section historical above the headline`);
   }
   // Evidence-sync audit (26 Dec 2026): a bulk count update rewrote
   // JS 489 -> 513 in 22 current docs but left "anchor a07e01d"
@@ -648,10 +691,10 @@ export function checkCurrentDocCounts(file, meta, text, canonical, anchorSha = n
     // pairings carry their stage count (!= canonical) and pass.
     const flat = text.replace(/\s+/g, ' ');
     const pairings = [
-      ...[...flat.matchAll(/anchor\s+`?([0-9a-f]{7,40})`?[^.]{0,120}?JS(?: suite)?:?\s*\**(\d+) pass/gi)]
-        .map((m) => ({ sha: m[1], count: Number(m[2]), text: m[0] })),
-      ...[...flat.matchAll(/JS(?: suite)?:?\s*\**(\d+) pass[^.]{0,120}?anchor\s+`?([0-9a-f]{7,40})`?/gi)]
-        .map((m) => ({ sha: m[2], count: Number(m[1]), text: m[0] })),
+      ...[...flat.matchAll(/anchor\s+`?([0-9a-f]{7,40})`?[^.]{0,120}?JS(?: suite)?:?\s*\**([\d,]+) pass/gi)]
+        .map((m) => ({ sha: m[1], count: parseCount(m[2]), text: m[0] })),
+      ...[...flat.matchAll(/JS(?: suite)?:?\s*\**([\d,]+) pass[^.]{0,120}?anchor\s+`?([0-9a-f]{7,40})`?/gi)]
+        .map((m) => ({ sha: m[2], count: parseCount(m[1]), text: m[0] })),
     ];
     for (const { sha, count, text: claim } of pairings) {
       if (count === canonical && sha && !anchorSha.startsWith(sha)
@@ -913,7 +956,7 @@ export function runSyncChecks(root, { anchor, syncDocs = SYNC_DOCS } = {}) {
   if (!resolvedAnchor) {
     return [{ file: '(sync)', outcome: 'fail', errors: ['sync check: no anchor product commit reachable from HEAD (shallow clone? fetch-depth: 0 required); failing closed'] }];
   }
-  const { count: canonical, errors: canonicalErrors } = canonicalJsCount(root, resolvedAnchor);
+  const { count: canonical, skipped: canonicalSkipped, errors: canonicalErrors } = canonicalJsCount(root, resolvedAnchor);
   if (canonicalErrors.length) {
     return [{ file: '(sync)', outcome: 'fail', errors: canonicalErrors.map((e) => `sync check: ${e}`) }];
   }
@@ -925,7 +968,7 @@ export function runSyncChecks(root, { anchor, syncDocs = SYNC_DOCS } = {}) {
       continue;
     }
     const errors = checkSyncDoc(spec, readFileSync(path, 'utf8'),
-      { anchor: resolvedAnchor, canonical });
+      { anchor: resolvedAnchor, canonical, canonicalSkipped });
     results.push({ file: spec.file, outcome: errors.length ? 'fail' : 'pass', errors, via: 'sync' });
   }
   const jsonPath = join(root, SYNC_JSON);
@@ -976,6 +1019,17 @@ export function runSyncChecks(root, { anchor, syncDocs = SYNC_DOCS } = {}) {
     results.push({ file: 'docs/JUDGE-READY-9-RESULTS.json',
       outcome: errors.length ? 'fail' : 'pass', errors, via: 'sync' });
   }
+  if (process.env.PRAESIDIUM_JS_RESULT_FILE) {
+    let errors = [];
+    try {
+      const result = JSON.parse(readFileSync(
+        process.env.PRAESIDIUM_JS_RESULT_FILE, 'utf8'));
+      errors = checkRealSuiteCount(result, { canonical, canonicalSkipped });
+    } catch (e) {
+      errors = [`PRAESIDIUM_JS_RESULT_FILE unreadable: ${e.message}`];
+    }
+    results.push({ file: '(real-js-suite-count)', outcome: errors.length ? 'fail' : 'pass', errors, via: 'sync' });
+  }
   const ivErrors = checkIndependentValidationPackage(root, { anchor: resolvedAnchor });
   results.push({ file: 'independent-validation/', outcome: ivErrors.length ? 'fail' : 'pass', errors: ivErrors, via: 'sync' });
   // Evidence provenance manifest (26 Dec 2026): catalogued artifacts
@@ -996,7 +1050,8 @@ export function runSyncChecks(root, { anchor, syncDocs = SYNC_DOCS } = {}) {
 export function runGate({ root, now = new Date(), maxAgeDays = 30, isAncestor, exemptions = HISTORICAL_EXEMPTIONS, anchor, syncDocs = SYNC_DOCS } = {}) {
   const ancestor = isAncestor ?? gitIsAncestor(root);
   const resolvedAnchor = anchor ?? gitAnchor(root);
-  const canonical = resolvedAnchor ? canonicalJsCount(root, resolvedAnchor).count : null;
+  const canonicalInfo = resolvedAnchor ? canonicalJsCount(root, resolvedAnchor) : { count: null, skipped: null };
+  const canonical = canonicalInfo.count;
   const results = [];
   for (const rel of collectReports(root)) {
     const path = join(root, rel);
@@ -1009,7 +1064,7 @@ export function runGate({ root, now = new Date(), maxAgeDays = 30, isAncestor, e
       const text = readFileSync(path, 'utf8');
       const errors = [...parsed.errors.map((e) => `${rel}: ${e}`),
         ...checkReport(rel, parsed.meta, { now, maxAgeDays, isAncestor: ancestor }),
-        ...checkCurrentDocCounts(rel, parsed.meta, text, canonical, resolvedAnchor?.sha)];
+        ...checkCurrentDocCounts(rel, parsed.meta, text, canonical, resolvedAnchor?.sha, canonicalInfo.skipped)];
       results.push({
         file: rel,
         outcome: errors.length ? 'fail' : (parsed.meta.status === 'historical' ? 'exempt' : 'pass'),

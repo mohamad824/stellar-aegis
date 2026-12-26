@@ -2,7 +2,8 @@
 // One signed intent authorizes exactly one payment: sender, destination,
 // asset+issuer, exact amount, network, expiry, idempotency key.
 import { randomUUID } from 'node:crypto';
-import { signOperatorPayload, verifyOperatorPayload } from './operator-auth.mjs';
+import { signOperatorPayload, verifyOperatorPayload, operatorKeyIdOf } from './operator-auth.mjs';
+import { brandCapability } from './capability.mjs';
 import { fetchHorizonSettlement } from './ledger-settlement.mjs';
 
 export const INTENT_DOMAIN = 'payment-intent';
@@ -40,7 +41,15 @@ export function verifyPaymentIntent(signed, payment = {}, {
   const reject = reason => ({ ok: false, reason });
   if (!signed?.intent || !wellFormed(signed.intent)) return reject('MALFORMED_PAYMENT_INTENT');
   const i = signed.intent;
-  if (revokedKeyIds.includes(signed.signature?.keyId)) return reject('SIGNING_KEY_REVOKED');
+  if (!Number.isFinite(nowMs)) return reject('MALFORMED_CLOCK');
+  if (!Array.isArray(revokedKeyIds)) return reject('MALFORMED_REVOCATION_LIST');
+  // Revocation identity is DERIVED from publicKeyHex, never the
+  // caller-asserted signature.keyId: swapping keyId cannot dodge a
+  // revocation, and verifyOperatorPayload refuses a mismatched keyId.
+  const derivedKeyId = signed.signature?.publicKeyHex
+    ? operatorKeyIdOf(signed.signature.publicKeyHex) : null;
+  if (derivedKeyId && revokedKeyIds.includes(derivedKeyId))
+    return reject('SIGNING_KEY_REVOKED');
   const sig = verifyOperatorPayload(INTENT_DOMAIN, i, signed.signature, trustedPublicKeyHex);
   if (!sig.ok) return reject(sig.reason);
   if (Date.parse(i.expiresAt) <= nowMs) return reject('INTENT_EXPIRED');
@@ -53,12 +62,13 @@ export function verifyPaymentIntent(signed, payment = {}, {
   if (p.amount !== i.amount) return reject('AMOUNT_SUBSTITUTION');
   if (p.network !== i.network) return reject('NETWORK_MISMATCH');
   if (p.idempotencyKey !== i.idempotencyKey) return reject('IDEMPOTENCY_KEY_MISMATCH');
-  return { ok: true, reason: 'INTENT_BOUND', intentId: i.intentId };
+  return { ok: true, reason: 'INTENT_BOUND', intentId: i.intentId, keyId: derivedKeyId };
 }
 
 /** Atomic single-use consumption: concurrent same intent -> one winner. */
 export class IntentReplayRegistry {
   #used = new Set();
+  constructor() { brandCapability(this, { scope: 'in-process-memory' }); }
   consume(intentId) {
     if (this.#used.has(intentId)) return { ok: false, reason: 'INTENT_REPLAYED' };
     this.#used.add(intentId); // synchronous check-and-set: no await gap

@@ -26,15 +26,23 @@ else if (cmd === 'rest') {
   // own in-memory guard and the same payout reserves once PER
   // INSTANCE (chaos probe: 3 instances, 3 reservations) — say so.
   let guard;
-  if (process.env.AEGIS_GUARD_DB) {
+  const guardDb = process.env.AEGIS_GUARD_DB;
+  if (guardDb) {
     const { SqliteGuardStore } = await import('../src/stores/sqlite-store.mjs');
     const { DuplicateGuard } = await import('../src/engines/guard.mjs');
-    guard = new DuplicateGuard(new SqliteGuardStore(process.env.AEGIS_GUARD_DB));
+    guard = new DuplicateGuard(new SqliteGuardStore(guardDb));
   }
+  // ':memory:' is in-process only: never shared, never durable,
+  // and the production REST gate refuses it. Label it honestly.
+  const guardLabel = !guard
+    ? 'IN-MEMORY single-instance only — duplicates across instances are NOT prevented; set AEGIS_GUARD_DB=/path/guard.db for multi-instance'
+    : guardDb === ':memory:'
+      ? 'SQLite :memory: IN-PROCESS ONLY — not shared, not durable; duplicates across instances/restarts are NOT prevented; set AEGIS_GUARD_DB=/path/guard.db'
+      : `shared SQLite file ${guardDb} (single-host)`;
   const corsOrigins = (process.env.PRAESIDIUM_CORS_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
   const server = createAegisServer({ apiKey: process.env.AEGIS_API_KEY || null, guard, corsOrigins });
   server.listen(port, host, () => console.log(
-    `Stellar Praesidium REST on http://${host}:${port} (GET /health; no sign/submit endpoint; AEGIS_API_KEY ${process.env.AEGIS_API_KEY ? 'required' : 'not set — local use only'}; guard ${guard ? `shared SQLite ${process.env.AEGIS_GUARD_DB}` : 'IN-MEMORY single-instance only — duplicates across instances are NOT prevented; set AEGIS_GUARD_DB for multi-instance'})`));
+    `Stellar Praesidium REST on http://${host}:${port} (GET /health; no sign/submit endpoint; AEGIS_API_KEY ${process.env.AEGIS_API_KEY ? 'required' : 'not set — local use only'}; guard ${guardLabel})`));
 }
 else if (cmd === 'benchmark') {
   // Critical-path benchmarks (operator-run, synthetic fixtures):

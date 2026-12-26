@@ -2,6 +2,9 @@ name: API Security
 on:
   workflow_dispatch:
   schedule: [{ cron: '19 4 * * 1' }]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 permissions: { contents: read }
 jobs:
   run:

@@ -53,12 +53,71 @@ import { verifyReceipt } from './evidence-receipt.mjs';
 import { verifySettlement } from './engines/settlement.mjs';
 import { assertNoSecret } from './integrations.mjs';
 import { assertProductionDeployment } from './deployment-mode.mjs';
+import { capabilityOf, isBrandedPersistent, isBrandedAsync }
+  from './capability.mjs';
 
 export const REST_ROUTES = Object.freeze([
   'GET /health', 'GET /v1/payments', 'POST /v1/validate', 'POST /v1/reserve', 'POST /v1/gate',
   'POST /v1/recover', 'POST /v1/reconcile', 'POST /v1/receipt/verify',
   'POST /v1/settlement/verify',
 ]);
+
+const HANDLER_OPTIONS = new Set(['guard', 'provider', 'apiKey',
+  'tenants', 'tenantRateLimit', 'idempotency', 'nowMs',
+  'deploymentMode', 'env', 'production', 'rateLimit']);
+const SERVER_OPTIONS = new Set([...HANDLER_OPTIONS, 'corsOrigins',
+  'maxBodyBytes', 'logger', 'requestTimeoutMs', 'headersTimeoutMs']);
+function assertKnownOptions(opts, allowed, where) {
+  if (!opts || typeof opts !== 'object' || Array.isArray(opts))
+    throw new TypeError(`${where} options must be an object`);
+  for (const k of Object.keys(opts))
+    if (!allowed.has(k))
+      throw new TypeError(
+        `unknown ${where} option "${k}" (refusing: a misspelled `
+        + 'security option must never be silently ignored)');
+}
+/** Production REST gate (hardening 9/10): in production the handler
+ *  itself (not only the HTTP server wrapper) refuses to start
+ *  without authentication, a branded persistent (durable) guard,
+ *  idempotency enforcement, and active rate limiting. A memory
+ *  guard — including SQLite ':memory:' — is not durable/shared and
+ *  never satisfies this gate, whatever the caller labels it. */
+function assertProductionRestGate({ production, deploymentMode, env,
+    apiKey, tenantMap, guard, idempotency, tenantRateLimit, rateLimit }) {
+  const declared = production === true;
+  if (production != null && typeof production !== 'boolean')
+    throw new TypeError('production option must be a boolean when provided');
+  const gate = assertProductionDeployment({
+    deploymentMode: deploymentMode ?? null,
+    env: declared
+      ? { ...(env ?? process.env), PRAESIDIUM_PRODUCTION: '1' }
+      : (env ?? process.env) });
+  if (!gate.production) return gate;
+  const refuse = why => {
+    const e = new TypeError(`refusing production REST startup: ${why}`);
+    e.code = 'PRODUCTION_REST_GATE';
+    throw e;
+  };
+  if (!apiKey && !tenantMap)
+    refuse('authentication is mandatory (apiKey or tenants); an unauthenticated state-changing surface is never a production default');
+  const guardOk = g => isBrandedPersistent(g) && !isBrandedAsync(g)
+    && typeof g.reserve === 'function';
+  if (tenantMap) {
+    for (const t of tenantMap.values()) {
+      if (!guardOk(t.guard))
+        refuse(`tenant ${t.id} guard must be a branded persistent/durable guard (file/SQLite file; memory and ':memory:' are not durable or shared)`);
+      if (t.rateLimit === false)
+        refuse(`tenant ${t.id} rate limit must be active in production`);
+    }
+  } else if (!guardOk(guard)) {
+    refuse('guard must be a branded persistent/durable guard (file/SQLite file; the default in-memory guard and SQLite :memory: are not durable or shared across instances)');
+  }
+  if (idempotency === false)
+    refuse('idempotency enforcement must be active in production (idempotency:false is loopback-development only)');
+  if (tenantRateLimit === false || rateLimit === false)
+    refuse('rate limiting must be active in production');
+  return gate;
+}
 
 function assertNoSecretDeep(value, path = 'body', depth = 0) {
   if (depth > 12) throw new Error(`${path}: nesting too deep`);
@@ -120,6 +179,10 @@ export function assertRestExposure(host, apiKey, tenants = null) {
 
 function validateRateLimit(rl, where) {
   if (rl === false) return false;
+  if (rl && typeof rl === 'object')
+    for (const k of Object.keys(rl))
+      if (!['max', 'windowMs'].includes(k))
+        throw new TypeError(`${where} rateLimit unknown option "${k}"`);
   if (!rl || typeof rl !== 'object'
       || !Number.isSafeInteger(rl.max) || rl.max <= 0
       || !Number.isSafeInteger(rl.windowMs) || rl.windowMs <= 0)
@@ -150,6 +213,9 @@ export function validateTenants(tenants) {
     if (map.has(id)) throw new TypeError(`duplicate tenant id: ${id}`);
     if (!cfg || typeof cfg !== 'object')
       throw new TypeError(`tenant ${id}: config object with apiKey is required`);
+    for (const k of Object.keys(cfg))
+      if (!['id', 'apiKey', 'guard', 'rateLimit'].includes(k))
+        throw new TypeError(`tenant ${id}: unknown option "${k}"`);
     const apiKey = validateApiKey(cfg.apiKey ?? null);
     if (!apiKey)
       throw new TypeError(`tenant ${id}: apiKey is required (tenants are always authenticated, fail-closed)`);
@@ -183,9 +249,20 @@ const headerOf = (headers, name) => {
   return undefined;
 };
 
-export function createRestHandler({ guard, provider, apiKey = null,
-  tenants = null, tenantRateLimit = { max: 120, windowMs: 10000 },
-  idempotency = {}, nowMs = () => Date.now() } = {}) {
+export function createRestHandler(opts = {}) {
+  assertKnownOptions(opts, HANDLER_OPTIONS, 'createRestHandler');
+  let { guard, provider, apiKey = null,
+    tenants = null, tenantRateLimit = { max: 120, windowMs: 10000 },
+    idempotency = {}, nowMs = () => Date.now(),
+    deploymentMode = null, env = undefined, production = null,
+    rateLimit = undefined } = opts;
+  if (typeof nowMs !== 'function')
+    throw new TypeError('nowMs must be a function returning epoch milliseconds');
+  if (idempotency !== false && idempotency != null
+      && typeof idempotency === 'object')
+    for (const k of Object.keys(idempotency))
+      if (!['ttlMs', 'maxEntries'].includes(k))
+        throw new TypeError(`idempotency unknown option "${k}"`);
   apiKey = validateApiKey(apiKey);
   const tenantMap = tenants == null ? null : validateTenants(tenants);
   if (tenantMap && apiKey)
@@ -194,6 +271,11 @@ export function createRestHandler({ guard, provider, apiKey = null,
     throw new TypeError('a shared guard with tenants would break tenant isolation; give each tenant its own guard (or none)');
   const defaultTenantLimit = tenantRateLimit === false ? false
     : validateRateLimit(tenantRateLimit, 'tenant');
+  if (rateLimit !== undefined && rateLimit !== false)
+    validateRateLimit(rateLimit, 'server');
+  assertProductionRestGate({ production, deploymentMode, env,
+    apiKey, tenantMap, guard, idempotency,
+    tenantRateLimit: defaultTenantLimit, rateLimit });
   // Each tenant gets isolated guard state unless the operator injects
   // a per-tenant guard explicitly.
   if (tenantMap) for (const t of tenantMap.values())
@@ -224,6 +306,8 @@ export function createRestHandler({ guard, provider, apiKey = null,
         return reply(200, { ok: true, product: 'Stellar Praesidium', tagline: TAGLINE,
           modules: MODULES, routes: REST_ROUTES,
           custody: 'none', keys: 'never enter Aegis',
+          guardCapability: tenantMap ? 'per-tenant'
+            : (capabilityOf(sharedGuard)?.scope ?? 'unbranded'),
           execution: 'none — unsigned XDR, human signer outside Aegis; no sign/submit endpoint exists' });
       }
       // --- authentication + tenant resolution (fail-closed) ---
@@ -434,12 +518,13 @@ export function createRestHandler({ guard, provider, apiKey = null,
 }
 
 export function createAegisServer(opts = {}) {
-  // Production deployments fail closed at startup when the mandatory
-  // multi-operator/strict mode is not explicitly configured
-  // (PRAESIDIUM_PRODUCTION=1 / NODE_ENV=production). No-op locally.
-  assertProductionDeployment({
-    deploymentMode: opts.deploymentMode ?? null,
-    env: opts.env ?? process.env });
+  assertKnownOptions(opts, SERVER_OPTIONS, 'createAegisServer');
+  // Production deployments fail closed at startup: mandatory
+  // multi-operator/strict mode (assertProductionDeployment) plus
+  // auth + durable guard + idempotency + rate limiting, enforced
+  // in createRestHandler below so the handler cannot bypass it.
+  // No-op locally (loopback development defaults stay available,
+  // labelled as such).
   const apiKey = validateApiKey(opts.apiKey ?? null);
   const tenantMap = opts.tenants == null ? null : validateTenants(opts.tenants);
   // CORS is opt-in exact-origin allowlist only (dashboard on another
@@ -449,7 +534,8 @@ export function createAegisServer(opts = {}) {
   if (!Array.isArray(corsOrigins) || corsOrigins.some(o =>
       typeof o !== 'string' || !/^https?:\/\/[^/\s]+$/.test(o)))
     throw new TypeError('corsOrigins must be an array of exact origins like https://example.com');
-  const handle = createRestHandler(opts);
+  const handle = createRestHandler(Object.fromEntries(
+    Object.entries(opts).filter(([k]) => HANDLER_OPTIONS.has(k))));
   const maxBodyBytes = opts.maxBodyBytes ?? 1024 * 1024;
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0)
     throw new TypeError('maxBodyBytes must be a positive integer');
@@ -566,6 +652,10 @@ export function createAegisServer(opts = {}) {
       send(500, { ok: false, error: 'internal error' });
     }
   });
+  for (const [name, value] of [['requestTimeoutMs', opts.requestTimeoutMs],
+      ['headersTimeoutMs', opts.headersTimeoutMs]])
+    if (value != null && (!Number.isSafeInteger(value) || value <= 0))
+      throw new TypeError(`${name} must be a positive integer`);
   server.requestTimeout = opts.requestTimeoutMs ?? 30000;
   server.headersTimeout = opts.headersTimeoutMs ?? 10000;
   server.keepAliveTimeout = 5000;

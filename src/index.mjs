@@ -31,7 +31,7 @@ export { runBenchmarks, formatBenchmarkMarkdown, summarize, checkBenchmarks, BEN
 // Signing security: XDR-to-plan binding + one-time signing authorization
 // (nonce + expiry + tx fingerprint; signed durable authorizations are
 // registered/consumed via src/shared-registry.mjs, outside this entry).
-export { inspectUnsignedXdr, bindPlanXdr, issueSigningAuthorization, consumeSigningAuthorization, isLiveSigningAuthorization, verifySigningAuthorization, registerSigningAuthorization, signingAuthorizationRecord, signingTxFingerprint, SIGNING_AUTHORIZATION_DOMAIN, DEFAULT_SIGNING_AUTHORIZATION_TTL_MS, MAX_SIGNING_AUTHORIZATION_TTL_MS } from './signing-gate.mjs';
+export { inspectUnsignedXdr, bindPlanXdr, issueSigningAuthorization, consumeSigningAuthorization, consumeSigningAuthorizationAsync, isLiveSigningAuthorization, verifySigningAuthorization, registerSigningAuthorization, registerSigningAuthorizationAsync, signingAuthorizationRecord, signingTxFingerprint, SIGNING_AUTHORIZATION_DOMAIN, DEFAULT_SIGNING_AUTHORIZATION_TTL_MS, MAX_SIGNING_AUTHORIZATION_TTL_MS } from './signing-gate.mjs';
 // Explicit submission/recovery outcome states (uncertain != confirmed).
 export { SUBMISSION_STATES, TERMINAL_STATES, classifySubmission, SubmissionTracker } from './engines/submission-state.mjs';
 // TOP5 assurance engine + Monitor + hash chain + P0-A/B/C.
@@ -43,10 +43,10 @@ export { runSimulator } from './simulator12.mjs';
 export { verifyEvidence, buildEvidenceBundle, VERIFIER_STATUSES } from './verifier.mjs';
 export { aggregateRisk } from './assurance.mjs';
 export { sha256Hex } from './sha256.mjs';
-export { inspectTransaction, transactionFingerprint, preSigningDecision, evaluateFirewall, detectThreats, RecoveryAutopilot, issueCertificate, verifyCertificate, multiNodeSimulation, redTeamScenarios, DECISIONS } from './top5.mjs';
+export { inspectTransaction, transactionFingerprint, preSigningDecision, evaluateFirewall, evaluateFirewallAsync, detectThreats, RecoveryAutopilot, issueCertificate, verifyCertificate, multiNodeSimulation, redTeamScenarios, DECISIONS } from './top5.mjs';
 // P0 authenticated surfaces: Ed25519-signed certificates, approvals,
 // policies (keys held outside the repo; verification pins public keys).
-export { generateOperatorKeyPair, ed25519PublicKeyHex, operatorPrivateKeyFromEnv, signOperatorPayload, verifyOperatorPayload, issueSignedCertificate, verifySignedCertificate, issueApproval, verifyApproval, ApprovalReplayRegistry, signPolicy, verifySignedPolicy, policyDigestOf } from './operator-auth.mjs';
+export { generateOperatorKeyPair, ed25519PublicKeyHex, operatorPrivateKeyFromEnv, signOperatorPayload, verifyOperatorPayload, issueSignedCertificate, verifySignedCertificate, issueApproval, verifyApproval, verifyApprovalAsync, operatorKeyIdOf, ApprovalReplayRegistry, signPolicy, verifySignedPolicy, policyDigestOf } from './operator-auth.mjs';
 // Operator key rotation/revocation registry (certificate issuer +
 // evidence authorizer lifecycle; file-backed variant lives in
 // src/operator-key-registry.mjs alongside these).
@@ -89,7 +89,7 @@ export { MARKET_FIT_POSITIONING, buildMarketFitDemo, formatMarketFitDemo } from 
 // idempotency, independent reconciliation, verifiable receipts,
 // execution authorization gate, SDP-shaped adapter (mapping-and-local
 // engine; not tested against an actual SDP deployment).
-export { ECOSYSTEM_POSITIONING, normalizePaymentInstruction, instructionWellFormed, evaluatePolicy, CrossSystemIdempotencyGuard, reconcileIndependent, issueVerifiableReceipt, verifyVerifiableReceipt, ExecutionAuthorizationGate, createSdpAdapter, runComparativeValidation, stroopsOf } from './ecosystem.mjs';
+export { ECOSYSTEM_POSITIONING, normalizePaymentInstruction, instructionWellFormed, evaluatePolicy, evaluatePolicyAsync, CrossSystemIdempotencyGuard, reconcileIndependent, issueVerifiableReceipt, verifyVerifiableReceipt, ExecutionAuthorizationGate, MAX_EXECUTION_AUTHORIZATION_TTL_MS, createSdpAdapter, runComparativeValidation, stroopsOf } from './ecosystem.mjs';
 // Self-service pilot recovery check: operator brings own tx hash(es),
 // read-only Horizon classification CONFIRMED/FAILED/UNKNOWN/HOLD.
 // Running it is not a pilot (pilot 0); no custody/signing/submission.
@@ -98,5 +98,9 @@ export { SELF_SERVICE_PILOT_NETWORKS, SELF_SERVICE_HORIZON_BASES, SELF_SERVICE_P
 // disbursement + signing; Praesidium assures recovery/reconcile).
 export { EXTERNAL_SUCCESS_STATUSES, EXTERNAL_FAILURE_STATUSES, classifyExternalStatus, mapExternalPaymentRecord, mapExternalPaymentRecords } from './external-payment-adapter.mjs';
 
-export { DEPLOYMENT_MODES, resolveDeploymentMode, permissiveWarnings, assertProductionDeployment }
+export { DEPLOYMENT_MODES, resolveDeploymentMode, permissiveWarnings, assertProductionDeployment, parseEnvBoolean, isProductionEnv }
   from './deployment-mode.mjs';
+// Capability branding: honest registry/store scope (memory is not
+// shared/durable; only branded persistent registries satisfy gates).
+export { capabilityOf, isBrandedPersistent, isBrandedAsync, CAPABILITY_SCOPES }
+  from './capability.mjs';

@@ -15,22 +15,58 @@
 //     when no mode is configured at all — explicit config or DENY.
 export const DEPLOYMENT_MODES = ['single-operator', 'multi-operator', 'strict'];
 
+/** Strict env boolean (hardening 9/10): '1'/'true' (trimmed,
+ *  case-insensitive) is true; '0'/'false'/''/unset is false;
+ *  anything else ('yes', 'on', '2', ...) is MALFORMED and fails
+ *  closed — previously PRAESIDIUM_PRODUCTION=true, NODE_ENV=
+ *  Production, or surrounding whitespace silently disabled the
+ *  production gate. Returns true/false, throws TypeError on junk. */
+export function parseEnvBoolean(value, name = 'env boolean') {
+  if (value == null) return false;
+  if (typeof value === 'boolean') return value;
+  if (typeof value !== 'string')
+    throw new TypeError(`${name} must be '1'/'true'/'0'/'false', got ${typeof value} (fail-closed)`);
+  const v = value.trim().toLowerCase();
+  if (v === '' || v === '0' || v === 'false') return false;
+  if (v === '1' || v === 'true') return true;
+  throw new TypeError(`${name}="${value}" is not a recognized boolean ('1'/'true'/'0'/'false'); refusing to guess (fail-closed)`);
+}
+
+/** Production declaration: PRAESIDIUM_PRODUCTION strict boolean, or
+ *  NODE_ENV=production (trimmed, case-insensitive). */
+export function isProductionEnv(env = process.env) {
+  return parseEnvBoolean(env?.PRAESIDIUM_PRODUCTION, 'PRAESIDIUM_PRODUCTION')
+    || String(env?.NODE_ENV ?? '').trim().toLowerCase() === 'production';
+}
+
 export function resolveDeploymentMode({
   deploymentMode = null, requireExplicitDeploymentMode = false,
   env = process.env,
 } = {}) {
-  const explicit = deploymentMode ?? env.PRAESIDIUM_DEPLOYMENT_MODE ?? null;
+  let requireExplicitEnv, strictDefaultEnv;
+  try {
+    requireExplicitEnv = parseEnvBoolean(
+      env.PRAESIDIUM_REQUIRE_EXPLICIT_DEPLOYMENT_MODE,
+      'PRAESIDIUM_REQUIRE_EXPLICIT_DEPLOYMENT_MODE');
+    strictDefaultEnv = parseEnvBoolean(
+      env.PRAESIDIUM_STRICT_DEFAULT, 'PRAESIDIUM_STRICT_DEFAULT');
+  } catch (e) {
+    return { ok: false, reason: 'MALFORMED_ENV_BOOLEAN', mode: null,
+      multiOperator: false, source: 'env', detail: e.message };
+  }
+  const explicitRaw = deploymentMode ?? env.PRAESIDIUM_DEPLOYMENT_MODE ?? null;
+  const explicit = typeof explicitRaw === 'string'
+    ? explicitRaw.trim().toLowerCase() : explicitRaw;
   if (explicit != null && !DEPLOYMENT_MODES.includes(explicit))
     return { ok: false, reason: 'UNKNOWN_DEPLOYMENT_MODE', mode: null,
       multiOperator: false, source: 'explicit' };
   if (explicit != null)
     return { ok: true, mode: explicit,
       multiOperator: explicit !== 'single-operator', source: 'explicit' };
-  if (requireExplicitDeploymentMode
-      || env.PRAESIDIUM_REQUIRE_EXPLICIT_DEPLOYMENT_MODE === '1')
+  if (requireExplicitDeploymentMode || requireExplicitEnv)
     return { ok: false, reason: 'DEPLOYMENT_MODE_NOT_CONFIGURED',
       mode: null, multiOperator: false, source: 'none' };
-  if (env.PRAESIDIUM_STRICT_DEFAULT === '1')
+  if (strictDefaultEnv)
     return { ok: true, mode: 'strict', multiOperator: true,
       source: 'strict-default' };
   return { ok: true, mode: 'single-operator', multiOperator: false,
@@ -74,8 +110,7 @@ export function permissiveWarnings({ mode, source, signedPolicy }) {
 export function assertProductionDeployment({
   deploymentMode = null, env = process.env,
 } = {}) {
-  const production = env.PRAESIDIUM_PRODUCTION === '1'
-    || env.NODE_ENV === 'production';
+  const production = isProductionEnv(env);
   const resolved = resolveDeploymentMode({
     deploymentMode, requireExplicitDeploymentMode: production, env });
   if (!production) return { production: false, ...resolved };

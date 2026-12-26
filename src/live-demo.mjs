@@ -5,7 +5,9 @@
 // product path — the demo signer is the operator's own wallet or an
 // ephemeral testnet-only key generated in the visitor's browser.
 
+import { brandCapability } from './capability.mjs';
 export class LiveIdempotencyRegistry {
+  constructor() { brandCapability(this, { scope: 'in-process-memory' }); }
   #seen = new Map();
   reserve(key, fingerprint) {
     if (!key) return { ok: false, reason: 'missing_idempotency_key' };

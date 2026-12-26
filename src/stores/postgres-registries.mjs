@@ -19,9 +19,10 @@
 // the synchronous file/memory registries remain for single-host
 // deployments and are labelled single-host wherever they are offered.
 // Nothing here is production-HA proof.
-import { withTransaction } from './postgres-store.mjs';
+import { withTransaction, serializeOnClient } from './postgres-store.mjs';
 import { ApprovalReplayRegistry } from '../operator-auth.mjs';
-import { verifyReceipt } from '../evidence-receipt.mjs';
+import { verifyReceipt, normalizeTransactionHash } from '../evidence-receipt.mjs';
+import { brandCapability } from '../capability.mjs';
 import { signingAuthorizationTransitions } from '../shared-registry.mjs';
 import { attachPoolErrorHandler } from '../observability.mjs';
 
@@ -41,14 +42,20 @@ CREATE TABLE IF NOT EXISTS praesidium_operator_key_registry (
 );`;
 
 const advisory = (q, key) =>
-  q('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
+  q('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key]);
+const pgBrand = obj => brandCapability(obj, { persistent: true,
+  shared: true, durable: true, async: true, scope: 'postgres-shared' });
 
 export class PostgresSecurityRegistries {
   constructor(client, { logger = null } = {}) {
     if (!client?.query) throw new TypeError('PostgresSecurityRegistries requires a pg Pool/Client');
     this.client = client;
-    this.persistent = true;
-    this.shared = true; // multi-process / multi-host via one database
+    pgBrand(this);
+    // Each registry surface is branded async so synchronous
+    // consumers refuse it before any write (see capability.mjs).
+    for (const surface of [this.approvalReplay, this.signingBurn,
+        this.intentReplay, this.signingAuthorizations])
+      pgBrand(surface);
     attachPoolErrorHandler(client, logger);
   }
   async init() {
@@ -63,43 +70,43 @@ export class PostgresSecurityRegistries {
   async #claim(namespace, key, record = {}) {
     if (typeof key !== 'string' || !key)
       throw new TypeError('registry key must be a non-empty string (fail-closed)');
-    const { rowCount } = await this.client.query(
+    const { rowCount } = await serializeOnClient(this.client, () =>
+      this.client.query(
       `INSERT INTO praesidium_security_registry
          (namespace, registry_key, record, created_at_ms)
        VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
-      [namespace, key, JSON.stringify(record), Date.now()]);
+      [namespace, key, JSON.stringify(record), Date.now()]));
     return rowCount === 1;
   }
   async #has(namespace, key) {
-    const { rows } = await this.client.query(
+    const { rows } = await serializeOnClient(this.client, () =>
+      this.client.query(
       'SELECT 1 FROM praesidium_security_registry WHERE namespace=$1 AND registry_key=$2',
-      [namespace, key]);
+      [namespace, key]));
     return rows.length === 1;
   }
   async #export(namespace) {
-    const { rows } = await this.client.query(
+    const { rows } = await serializeOnClient(this.client, () =>
+      this.client.query(
       'SELECT registry_key FROM praesidium_security_registry WHERE namespace=$1 ORDER BY registry_key',
-      [namespace]);
+      [namespace]));
     return rows.map(r => r.registry_key);
   }
 
   // --- Approval replay (async twin of FileApprovalReplayRegistry) ---
   approvalReplay = {
-    persistent: true, shared: true,
     has: approval => this.#has('approval-replay', ApprovalReplayRegistry.keyOf(approval)),
     record: approval => this.#claim('approval-replay', ApprovalReplayRegistry.keyOf(approval)),
     export: () => this.#export('approval-replay'),
   };
   // --- Signing-envelope burn (async twin of FileSigningBurnRegistry) ---
   signingBurn = {
-    persistent: true, shared: true,
     has: key => this.#has('signing-burn', key),
     burn: key => this.#claim('signing-burn', key),
     export: () => this.#export('signing-burn'),
   };
   // --- Payment-intent replay (async twin of IntentReplayRegistry) ---
   intentReplay = {
-    persistent: true, shared: true,
     has: id => this.#has('intent-replay', String(id ?? '')),
     consume: async id => (await this.#claim('intent-replay', String(id ?? '')))
       ? { ok: true, reason: 'INTENT_CONSUMED' }
@@ -109,7 +116,7 @@ export class PostgresSecurityRegistries {
   // --- Receipt replay/conflicts (async twin of ReceiptReplayRegistry).
   // All four identities claim in ONE transaction: a conflict on any
   // rolls back every claim, so a rejected receipt burns nothing.
-  async registerReceipt(r) {
+  async registerReceipt(r, { lockTimeoutMs = 10_000 } = {}) {
     const verdict = verifyReceipt(r);
     if (!verdict.ok) return verdict;
     // Every identity this receipt claims, computed BEFORE locking.
@@ -120,7 +127,7 @@ export class PostgresSecurityRegistries {
     // CONFLICT DO NOTHING was silently ignored (rowCount unchecked),
     // so BOTH returned ok:true (critical finding, 26 Dec 2026).
     const opKey = r.transactionHash && Number.isInteger(r.operationIndex)
-      ? `${r.transactionHash}:${r.operationIndex}` : null;
+      ? `${normalizeTransactionHash(r.transactionHash)}:${r.operationIndex}` : null;
     const idemKey = r.idempotencyKey ? `${r.sender}\n${r.idempotencyKey}` : null;
     const claims = [['receipt-digest', r.integrityDigest, r.paymentId],
       ['receipt-payment', String(r.paymentId), r.integrityDigest]];
@@ -171,13 +178,55 @@ export class PostgresSecurityRegistries {
         }
       }
       return { ok: true, digest: r.integrityDigest };
-    });
+    }, { lockTimeoutMs });
     } catch (e) {
       if (e?.code === 'RECEIPT_IDENTITY_CONFLICT')
         return { ok: false,
           detail: `conflicting evidence: ${e.namespace} identity already bound to a different receipt (transaction rolled back, nothing claimed)` };
       throw e;
     }
+  }
+
+  /** Reconciliation lookup for ambiguous COMMIT outcomes: reports
+   *  exactly which of this receipt's identities are claimed and by
+   *  whom, so a caller whose registerReceipt threw COMMIT_AMBIGUOUS
+   *  can distinguish "landed" (all identities owned by this receipt)
+   *  from "not landed" (none) from "conflict" (owned by another)
+   *  before deciding to retry. Read-only. */
+  async receiptRegistrationStatus(r) {
+    const verdict = verifyReceipt(r);
+    if (!verdict.ok) return { state: 'invalid', detail: verdict.detail };
+    const opKey = r.transactionHash && Number.isInteger(r.operationIndex)
+      ? `${normalizeTransactionHash(r.transactionHash)}:${r.operationIndex}` : null;
+    const idemKey = r.idempotencyKey ? `${r.sender}\n${r.idempotencyKey}` : null;
+    const claims = [['receipt-digest', r.integrityDigest, r.paymentId],
+      ['receipt-payment', String(r.paymentId), r.integrityDigest]];
+    if (opKey) claims.push(['receipt-operation', opKey, r.paymentId]);
+    if (idemKey) claims.push(['receipt-idempotency', idemKey, r.paymentId]);
+    const identities = {};
+    for (const [ns, key, expectedOwner] of claims) {
+      const { rows } = await serializeOnClient(this.client, () =>
+        this.client.query(
+          `SELECT record->>'owner' AS owner FROM praesidium_security_registry
+            WHERE namespace=$1 AND registry_key=$2`, [ns, key]));
+      const owner = rows[0]?.owner ?? null;
+      identities[ns] = owner == null ? 'absent'
+        : owner === expectedOwner ? 'owned-by-this-receipt' : 'owned-by-other';
+    }
+    const states = Object.values(identities);
+    const state = states.every(v => v === 'owned-by-this-receipt')
+      ? 'registered'
+      : states.every(v => v === 'absent') ? 'not-registered'
+      : states.some(v => v === 'owned-by-other') ? 'conflict'
+      : 'partial';
+    return { state, identities, digest: r.integrityDigest,
+      detail: state === 'registered'
+        ? 'all identities claimed by this receipt (the ambiguous commit landed)'
+        : state === 'not-registered'
+          ? 'no identity claimed (the ambiguous commit did not land; safe to retry registerReceipt)'
+          : state === 'conflict'
+            ? 'an identity is owned by a different receipt; do not retry, investigate'
+            : 'partial identity claims (legacy/foreign writer); investigate before retrying' };
   }
 
   // --- Durable signing authorizations: same pure transitions as the
@@ -204,7 +253,6 @@ export class PostgresSecurityRegistries {
     });
   }
   signingAuthorizations = {
-    persistent: true, shared: true,
     register: (record, { nowMs = Date.now() } = {}) =>
       this.#mutateAuthorizations(rs =>
         signingAuthorizationTransitions.registerIn(rs, record, nowMs)),
@@ -225,15 +273,17 @@ export class PostgresSecurityRegistries {
       return out;
     },
     get: async nonce => {
-      const { rows } = await this.client.query(
+      const { rows } = await serializeOnClient(this.client, () =>
+        this.client.query(
         `SELECT record FROM praesidium_security_registry
-          WHERE namespace='signing-authorization' AND registry_key=$1`, [nonce]);
+          WHERE namespace='signing-authorization' AND registry_key=$1`, [nonce]));
       return rows[0]?.record ?? null;
     },
     export: async () => {
-      const { rows } = await this.client.query(
+      const { rows } = await serializeOnClient(this.client, () =>
+        this.client.query(
         `SELECT record FROM praesidium_security_registry
-          WHERE namespace='signing-authorization' ORDER BY registry_key`);
+          WHERE namespace='signing-authorization' ORDER BY registry_key`));
       return rows.map(r => r.record);
     },
   };
@@ -245,19 +295,21 @@ export class PostgresSecurityRegistries {
     const id = document?.registryId;
     if (!id || document?.kind !== 'praesidium-operator-key-registry')
       throw new TypeError('operator key registry document malformed (fail-closed)');
-    const { rowCount } = await this.client.query(
+    const { rowCount } = await serializeOnClient(this.client, () =>
+      this.client.query(
       `INSERT INTO praesidium_operator_key_registry
          (registry_id, version, document, updated_at_ms)
        VALUES ($1,1,$2,$3) ON CONFLICT DO NOTHING`,
-      [id, JSON.stringify(document), Date.now()]);
+      [id, JSON.stringify(document), Date.now()]));
     if (rowCount !== 1)
       throw new Error(`operator key registry already exists (refusing to overwrite history): ${id}`);
     return { registryId: id, version: 1 };
   }
   async operatorKeyRegistryDocument(registryId) {
-    const { rows } = await this.client.query(
+    const { rows } = await serializeOnClient(this.client, () =>
+      this.client.query(
       'SELECT version, document FROM praesidium_operator_key_registry WHERE registry_id=$1',
-      [registryId]);
+      [registryId]));
     if (!rows.length)
       throw new Error(`operator key registry not found (fail-closed): ${registryId}`);
     return { version: Number(rows[0].version), document: rows[0].document };
@@ -266,11 +318,12 @@ export class PostgresSecurityRegistries {
     if (document?.registryId !== registryId
         || document?.kind !== 'praesidium-operator-key-registry')
       throw new TypeError('operator key registry document malformed (fail-closed)');
-    const { rowCount } = await this.client.query(
+    const { rowCount } = await serializeOnClient(this.client, () =>
+      this.client.query(
       `UPDATE praesidium_operator_key_registry
           SET version = version + 1, document = $3, updated_at_ms = $4
         WHERE registry_id = $1 AND version = $2`,
-      [registryId, expectedVersion, JSON.stringify(document), Date.now()]);
+      [registryId, expectedVersion, JSON.stringify(document), Date.now()]));
     if (rowCount !== 1)
       return { ok: false, reason: 'VERSION_CONFLICT',
         detail: 'another writer updated the key registry first; re-read and retry (history is never overwritten blindly)' };
@@ -307,8 +360,7 @@ export class PostgresFencingAuthority {
       throw new TypeError('authorityId must be a non-empty string');
     this.client = client;
     this.authorityId = authorityId;
-    this.persistent = true;
-    this.shared = true;
+    pgBrand(this);
     attachPoolErrorHandler(client, logger);
   }
   async init() {
@@ -353,9 +405,10 @@ export class PostgresFencingAuthority {
     });
   }
   async #read() {
-    const { rows } = await this.client.query(
+    const { rows } = await serializeOnClient(this.client, () =>
+      this.client.query(
       `SELECT highest_token, fenced, holder FROM praesidium_fencing_authority
-        WHERE authority_id=$1`, [this.authorityId]);
+        WHERE authority_id=$1`, [this.authorityId]));
     if (rows.length !== 1)
       throw new Error('PostgresFencingAuthority not initialized — call init() first (fail-closed)');
     return { highestToken: Number(rows[0].highest_token),

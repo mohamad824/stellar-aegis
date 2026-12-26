@@ -166,6 +166,20 @@ export function verifyIndependentBundle(input, opts = {}) {
   const nowMs = opts.nowMs ?? Date.now();
   const maxEvidenceAgeMs = opts.maxEvidenceAgeMs ?? DEFAULT_MAX_EVIDENCE_AGE_MS;
   const findings = [];
+  // NaN clock/TTL fail closed (every staleness comparison against
+  // NaN is false, which previously let stale evidence pass).
+  if (!Number.isFinite(nowMs))
+    findings.push({ category: 'format', code: 'MALFORMED_CLOCK',
+      detail: 'finite nowMs required', path: null, kind: 'invalid' });
+  if (!Number.isFinite(maxEvidenceAgeMs) || maxEvidenceAgeMs < 0)
+    findings.push({ category: 'format', code: 'MALFORMED_TTL',
+      detail: 'finite non-negative maxEvidenceAgeMs required',
+      path: null, kind: 'invalid' });
+  if (opts.maxAgeMs != null
+      && (!Number.isFinite(opts.maxAgeMs) || opts.maxAgeMs < 0))
+    findings.push({ category: 'format', code: 'MALFORMED_TTL',
+      detail: 'finite non-negative maxAgeMs required',
+      path: null, kind: 'invalid' });
   const add = (category, code, detail, path = null, kind = 'invalid') =>
     findings.push({ category, code, detail, path, kind });
   const bad = (category, code, detail, path) => add(category, code, detail, path, 'invalid');

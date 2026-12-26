@@ -26,6 +26,15 @@ export const RECOVERY_TRANSITIONS = Object.freeze({
 });
 export class RecoveryMachine {
   constructor({ id, payout, file = null, nowMs = Date.now() }) {
+    if (!id) throw new TypeError('RecoveryMachine requires an id');
+    if (!Number.isFinite(nowMs))
+      throw new TypeError('RecoveryMachine requires a finite nowMs (fail-closed)');
+    // Refuse to overwrite an existing state file: constructing a
+    // fresh machine over a live recovery file previously reset it
+    // to NOT_SUBMITTED, resurrecting a possibly-submitted payout
+    // for reissue. Resume explicitly, or use a new file.
+    if (file && existsSync(file))
+      throw new Error(`recovery state file already exists (refusing to overwrite; use RecoveryMachine.resume): ${file}`);
     this.id = id; this.payout = payout; this.file = file;
     this.state = 'NOT_SUBMITTED'; this.chain = [];
     this.createdAtMs = nowMs; this.updatedAtMs = nowMs; this.reissueCount = 0;
@@ -54,14 +63,29 @@ export class RecoveryMachine {
     if (created.type !== 'created' || created.payload?.id !== doc.id) fail('created entry id mismatch');
     if (created.payload.payout !== undefined &&
         canonicalJson(created.payload.payout) !== canonicalJson(doc.payout)) fail('payout mismatch');
+    if (created.payload.state !== 'NOT_SUBMITTED')
+      fail(`created state ${created.payload.state} != NOT_SUBMITTED`);
     let chainState = created.payload.state, reissues = 0;
     for (const e of doc.chain.slice(1)) {
+      if (!Number.isFinite(e.atMs)) fail('chain entry atMs malformed');
       if (e.type === 'transition') {
         if (e.payload?.from !== chainState) fail(`transition from ${e.payload?.from} != chain state ${chainState}`);
+        // Every recorded transition must be LEGAL: a forged chain
+        // (hashes recomputed) previously could jump NOT_SUBMITTED ->
+        // REISSUE_ELIGIBLE directly and resume() honoured it.
+        if (!RECOVERY_TRANSITIONS[chainState]?.includes(e.payload.to))
+          fail(`illegal transition ${chainState} -> ${e.payload.to} in audit chain`);
         chainState = e.payload.to;
         if (chainState === 'REISSUE_PROPOSED') reissues++;
-      } else if (e.type === 'restart_uncertain') chainState = 'UNKNOWN';
+      } else if (e.type === 'restart_uncertain') {
+        if (!['SUBMITTED', 'PENDING', 'REISSUE_PROPOSED'].includes(chainState))
+          fail(`restart_uncertain from non-in-flight state ${chainState}`);
+        chainState = 'UNKNOWN';
+      } else fail(`unknown audit entry type ${e.type}`);
     }
+    if (reissues > 1) fail(`reissueCount ${reissues} exceeds the single-reissue limit`);
+    if (!RECOVERY_MACHINE_STATES.includes(doc.state))
+      fail(`unknown state ${doc.state}`);
     if (doc.state !== chainState) fail(`state ${doc.state} != chain state ${chainState}`);
     if ((doc.reissueCount ?? 0) !== reissues) fail(`reissueCount ${doc.reissueCount} != chain ${reissues}`);
     const m = Object.create(RecoveryMachine.prototype);
@@ -75,6 +99,10 @@ export class RecoveryMachine {
     return m;
   }
   transition(to, evidence = {}, nowMs = Date.now()) {
+    if (!Number.isFinite(nowMs))
+      return { ok: false, reason: 'finite nowMs required (fail-closed)' };
+    if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence))
+      return { ok: false, reason: 'evidence must be an object' };
     if (!RECOVERY_TRANSITIONS[this.state]?.includes(to))
       return { ok: false, reason: `illegal recovery transition ${this.state} -> ${to}` };
     if (to === 'CONFIRMED' && evidence.ledgerProven !== true)

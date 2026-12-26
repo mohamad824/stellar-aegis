@@ -21,6 +21,9 @@ import { assertNoSecret } from './integrations.mjs';
 import { resolveDeploymentMode, permissiveWarnings, emitWarnings }
   from './deployment-mode.mjs';
 import { verifyApproval, verifySignedPolicy, policyDigestOf } from './operator-auth.mjs';
+import { brandCapability, capabilityOf, isBrandedPersistent, isBrandedAsync, isThenable, discardThenable }
+  from './capability.mjs';
+import { randomBytes } from 'node:crypto';
 
 export const ECOSYSTEM_POSITIONING = Object.freeze({
   category: 'Independent Payment Assurance for the Stellar Ecosystem',
@@ -148,8 +151,19 @@ export function evaluatePolicy(policy, instruction, context = {}) {
     if (!v.ok) deny('policy.signedPolicy', `Signed policy rejected: ${v.reason}.`);
     else effectivePolicy = v.policy;
   }
+  const nowMs = context.nowMs ?? Date.now();
+  if (!Number.isFinite(nowMs))
+    deny('policy.clock', 'A finite nowMs is required; expiry cannot be checked against NaN (fail-closed).');
   const approvals = Array.isArray(context.approvals) ? context.approvals : [];
-  const required = effectivePolicy.requiredApprovals ?? p.requiredApprovals ?? 0;
+  const requiredRaw = effectivePolicy.requiredApprovals ?? p.requiredApprovals ?? 0;
+  // NaN/non-integer requiredApprovals previously compared false
+  // everywhere (approvers.size < NaN === false) and ALLOWed with no
+  // approvals. Malformed policy numbers fail closed.
+  const required = Number.isSafeInteger(requiredRaw) && requiredRaw >= 0
+    ? requiredRaw : null;
+  if (required === null)
+    deny('policy.requiredApprovals',
+      `requiredApprovals must be a non-negative integer, got ${String(requiredRaw)}; failing closed.`);
   // Authenticated approvals: Ed25519-signed objects verified against
   // pinned approver keys, bound to fingerprint + policy digest, expiry
   // and replay registry. Legacy {approver} objects are caller-asserted
@@ -165,7 +179,7 @@ export function evaluatePolicy(policy, instruction, context = {}) {
         trustedApprovers: context.trustedApprovers ?? null,
         subjectFingerprint: instruction?.fingerprint ?? null,
         policyDigest: policyDigestOf(effectivePolicy),
-        nowMs: context.nowMs ?? Date.now(),
+        nowMs,
         replayRegistry: context.approvalReplayRegistry ?? null });
       if (v.ok) { approvers.add(v.approverId); authenticatedApprovals++;
         authenticatedApprovalObjects.push(a); }
@@ -184,23 +198,39 @@ export function evaluatePolicy(policy, instruction, context = {}) {
       && approvers.has(instruction.initiatedBy))
     deny('policy.roleSeparation',
       'Initiator cannot approve their own payment (role separation).');
+  if (context.approvalReplayRegistry != null
+      && isBrandedAsync(context.approvalReplayRegistry))
+    deny('policy.asyncApprovalReplayRegistry',
+      'Async (PostgreSQL) approval replay registry supplied to synchronous evaluatePolicy; use evaluatePolicyAsync (refused before any registry write).');
   if (required > 0
       && (multiOperator
         || context.requirePersistentApprovalReplayRegistry === true)
-      && !(context.approvalReplayRegistry?.persistent === true
+      && !(isBrandedPersistent(context.approvalReplayRegistry)
         && typeof context.approvalReplayRegistry.has === 'function'
         && typeof context.approvalReplayRegistry.record === 'function'))
     deny('policy.persistentApprovalReplayRegistry',
       'This deployment requires approvals and a persistent approval replay registry; refusing to run without one (in-memory registries forget consumed nonces on restart).');
-  if (approvers.size < required)
+  if (required !== null && approvers.size < required)
     deny('policy.requiredApprovals',
       `${approvers.size}/${required} distinct fingerprint-bound approvals present.`);
   if (!reasons.length && context.approvalReplayRegistry
       && authenticatedApprovalObjects.length)
-    for (const a of authenticatedApprovalObjects)
-      if (!context.approvalReplayRegistry.record(a))
+    for (const a of authenticatedApprovalObjects) {
+      let recorded;
+      try { recorded = context.approvalReplayRegistry.record(a); }
+      catch { recorded = false; }
+      if (isThenable(recorded)) {
+        discardThenable(recorded);
+        deny('policy.asyncApprovalReplayRegistry',
+          'Approval replay registry returned a Promise to synchronous evaluatePolicy; use evaluatePolicyAsync (fail-closed).');
+        break;
+      }
+      if (!recorded) {
         deny('policy.approvalReplay',
           'Approval nonce already consumed (replay); refusing.');
+        break;
+      }
+    }
   const decision = {
     decision: reasons.length ? 'DENY' : 'ALLOW',
     policyVersion: p.version || null,
@@ -209,12 +239,70 @@ export function evaluatePolicy(policy, instruction, context = {}) {
     approvers: [...approvers].sort(),
     warnings,
     deploymentMode: resolvedMode.mode,
-    approvalAssurance: authenticatedApprovals > 0 && authenticatedApprovals >= required && required > 0 ? 'authenticated' : required > 0 ? 'caller-asserted' : 'none-required',
+    approvalAssurance: required !== null && authenticatedApprovals > 0 && authenticatedApprovals >= required && required > 0 ? 'authenticated' : required > 0 ? 'caller-asserted' : 'none-required',
     reasons,
-    evaluatedAtMs: context.nowMs ?? Date.now(),
+    evaluatedAtMs: nowMs,
   };
   return Object.freeze({ ...decision,
     decisionDigest: digest('policy-decision', decision) });
+}
+
+/** Async twin of evaluatePolicy for PostgreSQL approval replay
+ *  registries. Phase 1 runs the identical synchronous evaluation
+ *  with an in-memory shim seeded from awaited has() checks (so every
+ *  policy rule, approval signature and binding is checked exactly
+ *  once, and a DENY touches no registry state). Phase 2, only on
+ *  ALLOW, awaits record() for each authenticated approval; a lost
+ *  race (record false / registry error) flips the result to a fresh
+ *  synchronous DENY evaluation whose decisionDigest recomputes —
+ *  approvals already recorded stay burned (fail-closed direction). */
+export async function evaluatePolicyAsync(policy, instruction, context = {}) {
+  const registry = context.approvalReplayRegistry ?? null;
+  if (!registry) return evaluatePolicy(policy, instruction, context);
+  const approvals = Array.isArray(context.approvals) ? context.approvals : [];
+  const seen = new Map();
+  for (const a of approvals) {
+    if (a?.kind !== 'praesidium-approval') continue;
+    try { seen.set(a, await registry.has(a)); }
+    catch {
+      return evaluatePolicy(policy, instruction, {
+        ...context,
+        approvalReplayRegistry: {
+          has: () => true, record: () => false } });
+    }
+  }
+  const recordedHere = [];
+  const shim = {
+    has: a => seen.get(a) === true,
+    record: a => { recordedHere.push(a); return true; },
+  };
+  // When persistent replay is mandatory, phase 1 must see a branded
+  // persistent registry. The shim is backed by the real registry's
+  // awaited has() results and phase-2 record() is the atomic
+  // arbiter, so it carries the real registry's capability (internal
+  // object, never exported). An unbranded real registry delegates to
+  // the synchronous evaluation, which denies as before.
+  const persistentRequired = context.requirePersistentApprovalReplayRegistry === true
+    || ['multi-operator', 'strict'].includes(context.deploymentMode);
+  if (persistentRequired && !isBrandedPersistent(registry))
+    return evaluatePolicy(policy, instruction, context);
+  if (isBrandedPersistent(registry)) {
+    const cap = capabilityOf(registry);
+    brandCapability(shim, { persistent: true, durable: cap.durable,
+      shared: cap.shared, scope: cap.scope });
+  }
+  const decision = evaluatePolicy(policy, instruction, {
+    ...context, approvalReplayRegistry: shim });
+  if (decision.decision !== 'ALLOW') return decision;
+  for (const a of recordedHere) {
+    let ok = false;
+    try { ok = await registry.record(a); } catch { ok = false; }
+    if (!ok)
+      return evaluatePolicy(policy, instruction, {
+        ...context,
+        approvalReplayRegistry: { has: () => true, record: () => false } });
+  }
+  return decision;
 }
 
 // ---------------------------------------------------------------------
@@ -239,6 +327,11 @@ export class CrossSystemIdempotencyGuard {
     } catch (e) {
       return { reserved: false, blocked: true, outcome: 'store_unavailable',
         detail: `Idempotency store unavailable (${e.message}); failing closed, nothing reserved.` };
+    }
+    if (isThenable(r)) {
+      discardThenable(r);
+      return { reserved: false, blocked: true, outcome: 'async_guard_requires_async_api',
+        detail: 'Guard reserve() returned a Promise (async/PostgreSQL guard) to the synchronous CrossSystemIdempotencyGuard; refusing fail-closed — use the async guard API.' };
     }
     return { ...r, paymentIdentity: instruction.paymentIdentity,
       outcome: r.reserved ? 'reserved' : 'duplicate_instruction' };
@@ -376,16 +469,37 @@ export function verifyVerifiableReceipt(receipt, ledgerEvidence = null) {
 // instruction fingerprint + network + policy decision, with expiry
 // and atomic consumption. Praesidium never holds signing keys; the
 // gate authorizes an external signer to sign exactly this content.
+export const MAX_EXECUTION_AUTHORIZATION_TTL_MS = 60 * 60_000;
 export class ExecutionAuthorizationGate {
-  #live = new Map(); #consumed = new Set(); #seq = 0;
+  #live = new Map(); #consumed = new Set();
   issue({ instruction, policyDecision, ttlMs = 5 * 60_000,
       nowMs = Date.now() }) {
+    if (!Number.isFinite(nowMs))
+      return { issued: false, outcome: 'malformed_clock',
+        detail: 'A finite nowMs is required; expiry cannot be checked against NaN.' };
+    if (!Number.isFinite(ttlMs) || ttlMs <= 0
+        || ttlMs > MAX_EXECUTION_AUTHORIZATION_TTL_MS)
+      return { issued: false, outcome: 'malformed_ttl',
+        detail: `ttlMs must be finite, positive and <= ${MAX_EXECUTION_AUTHORIZATION_TTL_MS}ms; a gate verdict is fresh evidence, not a standing permission.` };
     if (policyDecision?.decision !== 'ALLOW'
         || policyDecision.instructionFingerprint !== instruction?.fingerprint)
       return { issued: false, outcome: 'policy_not_allow',
         detail: 'No ALLOW policy decision bound to this exact instruction.' };
-    const nonce = digest('authorization-nonce',
-      { seq: ++this.#seq, fp: instruction.fingerprint, nowMs }).slice(0, 32);
+    // decisionDigest must recompute from the decision body: a forged
+    // {decision:'ALLOW', instructionFingerprint} object with an
+    // invented digest previously issued a live authorization.
+    const { decisionDigest, ...decisionBody } = policyDecision;
+    if (!decisionDigest
+        || digest('policy-decision', decisionBody) !== decisionDigest)
+      return { issued: false, outcome: 'decision_digest_mismatch',
+        detail: 'Policy decision digest does not recompute from the decision body (forged or tampered ALLOW); refusing.' };
+    if (policyDecision.paymentIdentity != null
+        && policyDecision.paymentIdentity !== instruction?.paymentIdentity)
+      return { issued: false, outcome: 'policy_not_allow',
+        detail: 'Policy decision is bound to a different payment identity.' };
+    // Random nonce (was deterministic seq+fingerprint+nowMs:
+    // predictable, and identical after a restart at the same ms).
+    const nonce = randomBytes(32).toString('hex');
     const auth = { nonce, paymentIdentity: instruction.paymentIdentity,
       instructionFingerprint: instruction.fingerprint,
       network: instruction.network,
@@ -397,6 +511,9 @@ export class ExecutionAuthorizationGate {
     return { issued: true, authorization: Object.freeze({ ...auth }) };
   }
   consume(authorization, instruction, { nowMs = Date.now() } = {}) {
+    if (!Number.isFinite(nowMs))
+      return { consumed: false, outcome: 'malformed_clock',
+        detail: 'A finite nowMs is required; expiry cannot be checked against NaN.' };
     const a = authorization || {};
     const live = this.#live.get(a.nonce);
     if (!live || this.#consumed.has(a.nonce))
@@ -408,6 +525,9 @@ export class ExecutionAuthorizationGate {
         || a.network !== instruction?.network)
       return { consumed: false, outcome: 'binding_mismatch',
         detail: 'Authorization is bound to different content or network.' };
+    if (nowMs < live.issuedAtMs - 60_000)
+      return { consumed: false, outcome: 'not_yet_valid',
+        detail: 'Authorization issued in the future beyond clock skew; refusing.' };
     if (nowMs > live.expiresAtMs)
       return { consumed: false, outcome: 'expired',
         detail: 'Authorization expired; re-evaluate policy and re-issue.' };

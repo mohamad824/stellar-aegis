@@ -69,7 +69,9 @@ import { NETWORK } from './horizon.mjs';
 import { normalizeAssetLabel } from './engines/guard.mjs';
 import { validateNetworkPassphrase } from './validate.mjs';
 import { canonicalJson } from './chain.mjs';
-import { signOperatorPayload, verifyOperatorPayload } from './operator-auth.mjs';
+import { signOperatorPayload, verifyOperatorPayload, operatorKeyIdOf }
+  from './operator-auth.mjs';
+import { isBrandedAsync, isThenable, discardThenable } from './capability.mjs';
 
 export const SIGNING_AUTHORIZATION_DOMAIN = 'signing-authorization';
 export const DEFAULT_SIGNING_AUTHORIZATION_TTL_MS = 15 * 60 * 1000;
@@ -518,7 +520,33 @@ export function registerSigningAuthorization(authorization, registry,
     throw new Error('unsigned authorization cannot be registered durably; supply authorizerId + authorizerPrivateKey at issuance so other processes can verify it against a pinned key');
   if (typeof registry?.register !== 'function')
     throw new TypeError('authorization registry is malformed (no register(record)); refusing');
+  if (isBrandedAsync(registry))
+    throw new TypeError('async (PostgreSQL) authorization registry cannot be used from the synchronous registerSigningAuthorization; use registerSigningAuthorizationAsync (refusing before any registry write)');
   const result = registry.register(
+    signingAuthorizationRecord(auth), { nowMs });
+  if (isThenable(result)) {
+    discardThenable(result);
+    throw new TypeError('authorization registry returned a Promise to the synchronous registerSigningAuthorization; use registerSigningAuthorizationAsync (fail-closed)');
+  }
+  if (result?.ok) record.registered = true;
+  return result;
+}
+
+/** Async twin of registerSigningAuthorization for PostgreSQL
+ *  registries: identical live/signed preconditions, registry
+ *  register() is awaited and its verdict honoured. */
+export async function registerSigningAuthorizationAsync(authorization, registry,
+    { nowMs = Date.now() } = {}) {
+  const auth = authorization?.kind === 'aegis-signing-authorization'
+    ? authorization : authorization?.authorization;
+  const record = auth ? liveAuthorizations.get(auth) : null;
+  if (!record)
+    throw new Error('only a live authorization issued in this process can be registered durably');
+  if (!auth.signature)
+    throw new Error('unsigned authorization cannot be registered durably; supply authorizerId + authorizerPrivateKey at issuance so other processes can verify it against a pinned key');
+  if (typeof registry?.register !== 'function')
+    throw new TypeError('authorization registry is malformed (no register(record)); refusing');
+  const result = await registry.register(
     signingAuthorizationRecord(auth), { nowMs });
   if (result?.ok) record.registered = true;
   return result;
@@ -540,7 +568,9 @@ function keyStatusRefusal(keyStatusCheck, auth, nowMs) {
   //    issued before the cutover.
   const base = { role: 'signing-authorizer', subjectId: auth.authorizerId,
     keyValue: auth.signature?.publicKeyHex ?? null,
-    keyId: auth.signature?.keyId ?? null, authorization: auth };
+    keyId: auth.signature?.publicKeyHex
+      ? operatorKeyIdOf(auth.signature.publicKeyHex) : null,
+    authorization: auth };
   let atIssue, atNow;
   try {
     atIssue = keyStatusCheck({ ...base, atMs: auth.issuedAtMs, nowMs });
@@ -548,6 +578,11 @@ function keyStatusRefusal(keyStatusCheck, auth, nowMs) {
   } catch {
     return { code: 'AUTHORIZER_KEY_STATUS_UNAVAILABLE',
       reason: 'authorizer key status check failed (fail-closed); refusing to sign' };
+  }
+  if (isThenable(atIssue) || isThenable(atNow)) {
+    discardThenable(atIssue); discardThenable(atNow);
+    return { code: 'AUTHORIZER_KEY_STATUS_UNAVAILABLE',
+      reason: 'authorizer key status check returned a Promise to a synchronous consumer (fail-closed); refusing to sign' };
   }
   const trustedOf = r => r === true || r?.trusted === true;
   if (!trustedOf(atIssue))
@@ -581,9 +616,10 @@ export function verifySigningAuthorization(value, {
     keyStatusCheck = null, nowMs = Date.now(), clockSkewMs = 60_000 } = {}) {
   const auth = value?.kind === 'aegis-signing-authorization' ? value : value?.authorization;
   const refuse = (code, reason) => ({ ok: false, code, reason });
-  if (!Number.isFinite(nowMs))
+  if (!Number.isFinite(nowMs) || !Number.isFinite(clockSkewMs)
+      || clockSkewMs < 0)
     return refuse('MALFORMED_AUTHORIZATION',
-      'a finite nowMs is required (expiry cannot be checked against NaN)');
+      'a finite nowMs and non-negative clockSkewMs are required (expiry cannot be checked against NaN)');
   if (!auth || auth.v !== 2 || typeof auth.id !== 'string' || !auth.id
       || !HEX64.test(auth.nonce ?? '')
       || !HEX64.test(auth.digest ?? '') || !auth.networkPassphrase
@@ -676,20 +712,30 @@ export function verifySigningAuthorization(value, {
 //    supplied, so revocation is honoured in-process too.
 //  * burnRegistry (P1-2 legacy): shared envelope burn, recorded
 //    after the authorization registry when both are supplied. The
-//    two files cannot be updated atomically together; the order is
+//    two stores cannot be updated atomically together; the order is
 //    chosen so every failure direction burns more, never less
 //    (authorization consumed + burn conflict = refused, envelope
 //    dead in the durable registry). Prefer the authorization
 //    registry alone for multi-process signers.
 //  * neither: in-process only (nonce + expiry + envelope burn).
-export function consumeSigningAuthorization(value, {
+//
+// Synchronous vs async registries (hardening 9/10): the synchronous
+// consumeSigningAuthorization REFUSES branded-async (PostgreSQL)
+// registries before any registry call, and fails closed if an
+// unbranded registry returns a Promise (an un-awaited burn() Promise
+// is truthy and previously read as "burned OK", letting a duplicate
+// envelope through; an un-awaited consume() would burn durable
+// state while the sync call refused). Async registries go through
+// consumeSigningAuthorizationAsync, which runs the identical
+// preparation checks first (nothing is consumed on a local refusal)
+// and only then awaits the registry writes in the same order.
+function prepareConsumption(value, {
     xdr, networkPassphrase = null, burnRegistry = null,
     authorizationRegistry = null, trustedAuthorizers = null,
-    keyStatusCheck = null, nowMs = Date.now() } = {}) {
+    keyStatusCheck = null, nowMs = Date.now() } = {}, { allowAsync }) {
   const auth = value?.kind === 'aegis-signing-authorization' ? value : value?.authorization;
   const record = auth ? liveAuthorizations.get(auth) : null;
-  const refuse = (code, reason) => ({ ok: false, code, reason });
-
+  const refuse = (code, reason) => ({ refusal: { ok: false, code, reason } });
   if (!record && authorizationRegistry == null) {
     return refuse('NO_LIVE_AUTHORIZATION',
       'no live signing authorization: a plain {ok:true} verdict, ' +
@@ -702,8 +748,6 @@ export function consumeSigningAuthorization(value, {
   if (!Number.isFinite(nowMs))
     return refuse('MALFORMED_CONSUMPTION',
       'a finite nowMs is required (expiry cannot be checked against NaN)');
-  // Registry shapes are validated before anything is consumed, so a
-  // malformed second registry cannot burn the first one's state.
   if (authorizationRegistry != null
       && typeof authorizationRegistry.consume !== 'function')
     return refuse('AUTHORIZATION_REGISTRY_MALFORMED',
@@ -711,8 +755,11 @@ export function consumeSigningAuthorization(value, {
   if (burnRegistry != null && typeof burnRegistry.burn !== 'function')
     return refuse('BURN_REGISTRY_MALFORMED',
       'shared burn registry is malformed (no burn(key)); refusing to sign without a recorded burn');
+  if (!allowAsync
+      && (isBrandedAsync(authorizationRegistry) || isBrandedAsync(burnRegistry)))
+    return refuse('ASYNC_REGISTRY_REQUIRES_ASYNC_API',
+      'async (PostgreSQL) registry supplied to synchronous consumeSigningAuthorization; use consumeSigningAuthorizationAsync (refused before any registry write, nothing burned)');
   const xdrHash = sha256(xdr);
-
   let step, digest, authNetwork, nonce, authorizerId, expiresAtMs;
   if (record) {
     if (networkPassphrase && networkPassphrase !== record.networkPassphrase)
@@ -731,9 +778,6 @@ export function consumeSigningAuthorization(value, {
         '(XDR tampered after validation, or a different envelope substituted)');
     ({ digest, nonce, authorizerId, expiresAtMs } = record);
     authNetwork = record.networkPassphrase;
-    // Caller-configured trust is never bypassed by holding the live
-    // object: unsigned + trust config, or a revoked authorizer key,
-    // refuses even in the issuing process.
     if (trustedAuthorizers != null || keyStatusCheck != null) {
       const v = verifySigningAuthorization(auth, { xdr, networkPassphrase,
         trustedAuthorizers, keyStatusCheck, nowMs });
@@ -750,50 +794,120 @@ export function consumeSigningAuthorization(value, {
     authorizerId = v.authorizerId; expiresAtMs = v.expiresAtMs;
     authNetwork = v.networkPassphrase;
   }
-
   const burnKey = `${authNetwork}|${xdrHash}`;
   if (consumedEnvelopes.has(burnKey)) {
     return refuse('DUPLICATE_SIGNING',
       'duplicate signing refused: this exact envelope was already consumed for signing in this process');
   }
+  return { ctx: { step, digest, authNetwork, nonce, authorizerId,
+    expiresAtMs, xdrHash, burnKey, nowMs,
+    authorizationRegistry, burnRegistry } };
+}
 
-  if (authorizationRegistry != null) {
+const consumptionRefusal = (code, reason) => ({ ok: false, code, reason });
+function finishConsumption(ctx) {
+  consumedEnvelopes.add(ctx.burnKey);
+  return { ok: true, step: ctx.step, digest: ctx.digest,
+    nonce: ctx.nonce, authorizerId: ctx.authorizerId,
+    expiresAtMs: ctx.expiresAtMs,
+    txFingerprint: ctx.step.txFingerprint,
+    networkPassphrase: ctx.authNetwork,
+    burnScope: ctx.authorizationRegistry ? 'durable-authorization-registry'
+      : ctx.burnRegistry ? 'shared-registry' : 'in-process' };
+}
+function authorizationConsumptionRefusal(ctx, consumed) {
+  if (consumed?.reason === 'FINGERPRINT_ALREADY_CONSUMED')
+    consumedEnvelopes.add(ctx.burnKey);
+  return consumptionRefusal(
+    consumed?.reason ?? 'AUTHORIZATION_CONSUMPTION_REFUSED',
+    `durable authorization consumption refused (${consumed?.reason ?? 'unknown'}): ${consumed?.detail ?? 'replay or unregistered authorization'}`);
+}
+
+export function consumeSigningAuthorization(value, opts = {}) {
+  const { refusal, ctx } = prepareConsumption(value, opts,
+    { allowAsync: false });
+  if (refusal) return refusal;
+  if (ctx.authorizationRegistry != null) {
     let consumed;
     try {
-      consumed = authorizationRegistry.consume({
-        nonce, txFingerprint: step.txFingerprint, xdrHash,
-        networkPassphrase: authNetwork, digest, nowMs });
+      consumed = ctx.authorizationRegistry.consume({
+        nonce: ctx.nonce, txFingerprint: ctx.step.txFingerprint,
+        xdrHash: ctx.xdrHash, networkPassphrase: ctx.authNetwork,
+        digest: ctx.digest, nowMs: ctx.nowMs });
     } catch {
-      return refuse('AUTHORIZATION_REGISTRY_UNAVAILABLE',
+      return consumptionRefusal('AUTHORIZATION_REGISTRY_UNAVAILABLE',
         'durable authorization registry unavailable (lock/corruption); refusing to sign without atomically recorded consumption (fail-closed)');
     }
-    if (!consumed?.ok) {
-      if (consumed?.reason === 'FINGERPRINT_ALREADY_CONSUMED')
-        consumedEnvelopes.add(burnKey); // align local view with durable truth
-      return refuse(consumed?.reason ?? 'AUTHORIZATION_CONSUMPTION_REFUSED',
-        `durable authorization consumption refused (${consumed?.reason ?? 'unknown'}): ${consumed?.detail ?? 'replay or unregistered authorization'}`);
+    if (isThenable(consumed)) {
+      discardThenable(consumed);
+      consumedEnvelopes.add(ctx.burnKey);
+      return consumptionRefusal('ASYNC_REGISTRY_REQUIRES_ASYNC_API',
+        'authorization registry returned a Promise to the synchronous consumer; use consumeSigningAuthorizationAsync (fail-closed, envelope burned locally)');
     }
+    if (!consumed?.ok) return authorizationConsumptionRefusal(ctx, consumed);
   }
-
-  if (burnRegistry != null) {
+  if (ctx.burnRegistry != null) {
     let burned;
-    try { burned = burnRegistry.burn(burnKey); }
+    try { burned = ctx.burnRegistry.burn(ctx.burnKey); }
     catch {
-      consumedEnvelopes.add(burnKey);
-      return refuse('BURN_REGISTRY_UNAVAILABLE',
+      consumedEnvelopes.add(ctx.burnKey);
+      return consumptionRefusal('BURN_REGISTRY_UNAVAILABLE',
         'shared burn registry unavailable (lock/corruption); ' +
         'refusing to sign without a durably recorded burn (fail-closed)');
     }
+    if (isThenable(burned)) {
+      discardThenable(burned);
+      consumedEnvelopes.add(ctx.burnKey);
+      return consumptionRefusal('ASYNC_REGISTRY_REQUIRES_ASYNC_API',
+        'burn registry returned a Promise to the synchronous consumer; use consumeSigningAuthorizationAsync (fail-closed, envelope burned locally)');
+    }
     if (!burned) {
-      consumedEnvelopes.add(burnKey); // align local view with shared truth
-      return refuse('DUPLICATE_SIGNING',
+      consumedEnvelopes.add(ctx.burnKey);
+      return consumptionRefusal('DUPLICATE_SIGNING',
         'duplicate signing refused: this exact envelope was ' +
         'already burned in the shared signing-burn registry (another instance/process consumed it)');
     }
   }
-  consumedEnvelopes.add(burnKey);
-  return { ok: true, step, digest, nonce, authorizerId, expiresAtMs,
-    txFingerprint: step.txFingerprint, networkPassphrase: authNetwork,
-    burnScope: authorizationRegistry ? 'durable-authorization-registry'
-      : burnRegistry ? 'shared-registry' : 'in-process' };
+  return finishConsumption(ctx);
+}
+
+/** Async twin of consumeSigningAuthorization for PostgreSQL
+ *  registries. Identical preparation/refusal semantics; registry
+ *  consume()/burn() are awaited and their verdicts honoured. A
+ *  registry error after preparation burns the envelope locally and
+ *  refuses (fail-closed: the durable write may have landed). */
+export async function consumeSigningAuthorizationAsync(value, opts = {}) {
+  const { refusal, ctx } = prepareConsumption(value, opts,
+    { allowAsync: true });
+  if (refusal) return refusal;
+  if (ctx.authorizationRegistry != null) {
+    let consumed;
+    try {
+      consumed = await ctx.authorizationRegistry.consume({
+        nonce: ctx.nonce, txFingerprint: ctx.step.txFingerprint,
+        xdrHash: ctx.xdrHash, networkPassphrase: ctx.authNetwork,
+        digest: ctx.digest, nowMs: ctx.nowMs });
+    } catch {
+      consumedEnvelopes.add(ctx.burnKey);
+      return consumptionRefusal('AUTHORIZATION_REGISTRY_UNAVAILABLE',
+        'durable authorization registry unavailable; refusing to sign without atomically recorded consumption (fail-closed, envelope burned locally)');
+    }
+    if (!consumed?.ok) return authorizationConsumptionRefusal(ctx, consumed);
+  }
+  if (ctx.burnRegistry != null) {
+    let burned;
+    try { burned = await ctx.burnRegistry.burn(ctx.burnKey); }
+    catch {
+      consumedEnvelopes.add(ctx.burnKey);
+      return consumptionRefusal('BURN_REGISTRY_UNAVAILABLE',
+        'shared burn registry unavailable; refusing to sign without a durably recorded burn (fail-closed, envelope burned locally)');
+    }
+    if (!burned) {
+      consumedEnvelopes.add(ctx.burnKey);
+      return consumptionRefusal('DUPLICATE_SIGNING',
+        'duplicate signing refused: this exact envelope was ' +
+        'already burned in the shared signing-burn registry (another instance/process consumed it)');
+    }
+  }
+  return finishConsumption(ctx);
 }

@@ -11,6 +11,8 @@ import { resolveDeploymentMode, permissiveWarnings, emitWarnings }
 import { issueSignedCertificate, verifySignedCertificate,
   verifyApproval, verifySignedPolicy, policyDigestOf }
   from './operator-auth.mjs';
+import { brandCapability, capabilityOf, isBrandedPersistent,
+  isBrandedAsync, isThenable, discardThenable } from './capability.mjs';
 
 const sha256 = s => createHash('sha256').update(s).digest('hex');
 // Exact stroop arithmetic (BigInt, 7 decimals) — never floats in
@@ -31,6 +33,7 @@ function assetOf(a) {
 /** Parse + inspect a Stellar envelope XDR against expected intent. */
 export function inspectTransaction(xdr, { networkPassphrase, intent = null, policy = null, currentLedger = null, nowMs = Date.now() } = {}) {
   const findings = [];
+  if (!Number.isFinite(nowMs)) return { ok: false, decision: 'UNKNOWN', findings: ['MALFORMED_CLOCK'] };
   if (!xdr || typeof xdr !== 'string') return { ok: false, decision: 'UNKNOWN', findings: ['MISSING_XDR'] };
   if (!networkPassphrase) return { ok: false, decision: 'UNKNOWN', findings: ['MISSING_NETWORK_PASSPHRASE'] };
   let tx;
@@ -124,6 +127,12 @@ export function evaluateFirewall(policy, inspection,
   // (an in-memory registry forgets consumed nonces on restart, so
   // approvals could be replayed after a crash). Each requirement can
   // also be switched on individually. Unknown modes fail closed.
+  if (!Number.isFinite(nowMs))
+    return { decision: 'DENY', reasons: ['MALFORMED_CLOCK'], warnings: [] };
+  if (approvalReplayRegistry != null && isBrandedAsync(approvalReplayRegistry))
+    return { decision: 'DENY',
+      reasons: ['ASYNC_APPROVAL_REPLAY_REGISTRY_REQUIRES_ASYNC_API'],
+      warnings: [] };
   const resolvedMode = resolveDeploymentMode(
     { deploymentMode, requireExplicitDeploymentMode, env });
   if (!resolvedMode.ok)
@@ -152,17 +161,28 @@ export function evaluateFirewall(policy, inspection,
     if (policy.assetAllowlist && o.asset && !policy.assetAllowlist.includes(o.asset)) reasons.push('ASSET_NOT_ALLOWLISTED');
     if (policy.maxAmount != null && (() => { const a = stroopsExactTop5(o.amount ?? o.startingBalance); const cap = stroopsExactTop5(policy.maxAmount); return a == null || cap == null || a > cap; })()) reasons.push('AMOUNT_OVER_LIMIT');
   }
-  if (policy.velocityLimit) {
-    const { count, windowMs } = policy.velocityLimit;
-    if (recentPayments.filter(t => nowMs - t < windowMs).length >= count) reasons.push('VELOCITY_LIMIT');
+  if (policy.velocityLimit != null) {
+    const { count, windowMs } = policy.velocityLimit ?? {};
+    if (!Number.isSafeInteger(count) || count <= 0
+        || !Number.isFinite(windowMs) || windowMs <= 0)
+      reasons.push('VELOCITY_LIMIT_MALFORMED');
+    else if (recentPayments.filter(t => Number.isFinite(t)
+        && nowMs - t < windowMs).length >= count) reasons.push('VELOCITY_LIMIT');
   }
+  if (policy.validUntilMs != null && !Number.isFinite(policy.validUntilMs))
+    return { decision: 'DENY', reasons: ['POLICY_EXPIRY_MALFORMED'], warnings };
   if (policy.validUntilMs && nowMs > policy.validUntilMs) return { decision: 'REAPPROVAL_REQUIRED', reasons: ['POLICY_EXPIRED'], warnings };
+  if (policy.requiredApprovals != null
+      && (!Number.isSafeInteger(policy.requiredApprovals)
+        || policy.requiredApprovals < 0))
+    return { decision: 'DENY',
+      reasons: ['REQUIRED_APPROVALS_MALFORMED'], warnings };
   // Hard violations deny outright; approvals never mask them and a
   // missing approval never softens a DENY into REAPPROVAL_REQUIRED.
   if (reasons.length) return { decision: policy.holdOnViolation ? 'HOLD' : 'DENY', reasons, warnings };
   if (policy.requiredApprovals) {
     if ((multiOperator || requirePersistentApprovalReplayRegistry)
-        && !(approvalReplayRegistry?.persistent === true
+        && !(isBrandedPersistent(approvalReplayRegistry)
           && typeof approvalReplayRegistry.has === 'function'
           && typeof approvalReplayRegistry.record === 'function'))
       return { decision: 'REAPPROVAL_REQUIRED',
@@ -196,12 +216,63 @@ export function evaluateFirewall(policy, inspection,
   // upon (final ALLOW); a rejected attempt must not consume a
   // genuine approval.
   if (approvalReplayRegistry && consumedApprovals)
-    for (const approval of consumedApprovals)
-      if (!approvalReplayRegistry.record(approval))
+    for (const approval of consumedApprovals) {
+      let recorded;
+      try { recorded = approvalReplayRegistry.record(approval); }
+      catch { recorded = false; }
+      if (isThenable(recorded)) {
+        discardThenable(recorded);
+        return { decision: 'DENY',
+          reasons: ['ASYNC_APPROVAL_REPLAY_REGISTRY_REQUIRES_ASYNC_API'],
+          warnings };
+      }
+      if (!recorded)
         return { decision: 'REAPPROVAL_REQUIRED',
           reasons: ['APPROVAL_REPLAYED'], warnings };
+    }
   return { decision: 'ALLOW', reasons: ['POLICY_OK'], warnings,
     deploymentMode: resolvedMode.mode };
+}
+
+/** Async twin of evaluateFirewall for PostgreSQL approval replay
+ *  registries: identical synchronous evaluation over a shim seeded
+ *  from awaited has() checks; on ALLOW, record() is awaited per
+ *  approval and a lost race flips to REAPPROVAL_REQUIRED (approvals
+ *  already recorded stay burned — fail-closed direction). A DENY /
+ *  REAPPROVAL phase-1 result touches no registry state. */
+export async function evaluateFirewallAsync(policy, inspection, opts = {}) {
+  const registry = opts.approvalReplayRegistry ?? null;
+  if (!registry) return evaluateFirewall(policy, inspection, opts);
+  const approvals = Array.isArray(opts.approvals) ? opts.approvals : [];
+  const seen = new Map();
+  for (const a of approvals) {
+    try { seen.set(a, await registry.has(a)); }
+    catch {
+      return { decision: 'DENY',
+        reasons: ['APPROVAL_REPLAY_REGISTRY_UNAVAILABLE'], warnings: [] };
+    }
+  }
+  const recordedHere = [];
+  const shim = {
+    has: a => seen.get(a) === true,
+    record: a => { recordedHere.push(a); return true; },
+  };
+  if (isBrandedPersistent(registry)) {
+    const cap = capabilityOf(registry);
+    brandCapability(shim, { persistent: true, durable: cap.durable,
+      shared: cap.shared, scope: cap.scope });
+  }
+  const decision = evaluateFirewall(policy, inspection,
+    { ...opts, approvalReplayRegistry: shim });
+  if (decision.decision !== 'ALLOW') return decision;
+  for (const a of recordedHere) {
+    let ok = false;
+    try { ok = await registry.record(a); } catch { ok = false; }
+    if (!ok)
+      return { decision: 'REAPPROVAL_REQUIRED',
+        reasons: ['APPROVAL_REPLAYED'], warnings: decision.warnings ?? [] };
+  }
+  return decision;
 }
 
 /** Deterministic threat detection with risk score + explanation. */

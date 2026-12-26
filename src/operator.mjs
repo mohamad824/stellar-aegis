@@ -51,13 +51,15 @@ const AMOUNT_RE = /^\d+(\.\d{1,7})?$/;
 // absent evidence is UNVERIFIED for non-native assets, never SAFE.
 export function classifyOperatorBatch(rows, { evidenceByDestination = {}, nowMs = Date.now(),
   maxEvidenceAgeMs = 120000, largeAmountThreshold = 10000 } = {}) {
+  const clockOk = Number.isFinite(nowMs)
+    && Number.isFinite(maxEvidenceAgeMs) && maxEvidenceAgeMs >= 0;
   const seenKey = new Map(), seenIntent = new Map(), seenDest = new Map();
   const out = rows.map(r => {
     const findings = [];
     const add = (rule, cls, reason, evidence) =>
       findings.push({ rule, class: cls, reason, evidence: evidence ?? null,
         ledger: (evidenceByDestination[`${r.destination}|${r.asset}:${r.issuer || ''}`] ?? evidenceByDestination[r.destination])?.ledger ?? null,
-        timestamp: new Date(nowMs).toISOString(),
+        timestamp: clockOk ? new Date(nowMs).toISOString() : null,
         confidence: 'deterministic rule on supplied evidence; not a guarantee' });
     const dest = validateDestination(r.destination || '');
     if (!dest.ok) add('DESTINATION_INVALID', 'BLOCKED', dest.errors.join('; '));
@@ -91,7 +93,8 @@ export function classifyOperatorBatch(rows, { evidenceByDestination = {}, nowMs 
       if (!ev) add('TRUSTLINE_UNVERIFIED', 'UNVERIFIED', 'no Horizon evidence supplied for trustline');
       else if (ev.trustline === false) add('TRUSTLINE_MISSING', 'BLOCKED', 'recipient has no trustline', ev);
     }
-    if (ev && (ev.fetchedAtMs == null || nowMs - ev.fetchedAtMs > maxEvidenceAgeMs))
+    if (!clockOk) add('CLOCK_MALFORMED', 'UNVERIFIED', 'finite nowMs/maxEvidenceAgeMs required; evidence freshness unproven');
+    if (ev && (ev.fetchedAtMs == null || !Number.isFinite(ev.fetchedAtMs) || nowMs - ev.fetchedAtMs > maxEvidenceAgeMs))
       add('EVIDENCE_STALE', 'UNVERIFIED', 'ledger evidence stale or undated', ev);
     if (ev && ev.exists === false && r.asset === 'XLM')
       add('DESTINATION_UNFUNDED', 'WARNING', 'destination account does not exist yet', ev);
@@ -114,10 +117,18 @@ export function classifyOperatorBatch(rows, { evidenceByDestination = {}, nowMs 
 // retries with backoff, injectable fetch for tests. Receiver verifies
 // with verifyWebhookSignature; replay window enforced there.
 export function signWebhookPayload(body, secret, timestampSec) {
+  if (!secret) throw new TypeError('signWebhookPayload: signing secret required');
+  if (!Number.isFinite(Number(timestampSec)))
+    throw new TypeError('signWebhookPayload: finite timestampSec required');
   return createHmac('sha256', secret).update(`${timestampSec}.${body}`).digest('hex');
 }
 export function verifyWebhookSignature(body, secret, timestampSec, signature,
   { nowSec = Math.floor(Date.now() / 1000), toleranceSec = 300 } = {}) {
+  // NaN clock/tolerance/timestamp: every comparison is false, which
+  // previously disabled the replay window entirely. Fail closed.
+  if (!secret || !Number.isFinite(nowSec) || !Number.isFinite(toleranceSec)
+      || toleranceSec < 0 || !Number.isFinite(Number(timestampSec))
+      || String(timestampSec).trim() === '') return false;
   if (Math.abs(nowSec - Number(timestampSec)) > toleranceSec) return false;
   const want = Buffer.from(signWebhookPayload(body, secret, timestampSec));
   const got = Buffer.from(String(signature || ''));

@@ -5,6 +5,12 @@
 // vice versa. The Rust kernel remains the authoritative decision
 // engine; this module only binds and verifies evidence records.
 import { sha256Hex } from './sha256.mjs';
+import { brandCapability } from './capability.mjs';
+
+/** Stellar tx hashes are 64-hex; normalize case so the same ledger
+ *  operation cannot claim two identities via upper/lowercase. */
+export const normalizeTransactionHash = h =>
+  typeof h === 'string' && /^[0-9a-fA-F]{64}$/.test(h) ? h.toLowerCase() : h;
 
 export const RECEIPT_STATUSES = ['PROPOSED', 'EXECUTED', 'VERIFIED', 'FAILED', 'UNKNOWN'];
 
@@ -50,7 +56,8 @@ export function sealReceipt(r) {
           || r.recoveryActions.some(a => typeof a !== 'string'))))
     throw new TypeError(
       'receipt must be an object with recoveryActions as an array of strings');
-  const sealed = { ...r, recoveryActions: [...(r.recoveryActions || [])] };
+  const sealed = { ...r, recoveryActions: [...(r.recoveryActions || [])],
+    transactionHash: normalizeTransactionHash(r.transactionHash ?? null) };
   sealed.integrityDigest = receiptDigest(sealed);
   return sealed;
 }
@@ -145,10 +152,17 @@ export class ReceiptReplayRegistry {
     this.byPayment = new Map();
     this.byOperation = new Map();
     this.byIdempotency = new Map();
+    // Honest label: in-process memory only — not shared, not durable.
+    brandCapability(this, { scope: 'in-process-memory' });
   }
   register(r) {
     const verdict = verifyReceipt(r);
     if (!verdict.ok) return verdict;
+    // Check EVERY identity before mutating any (parity with the
+    // PostgreSQL registerReceipt transaction): a rejected receipt
+    // burns nothing. Previously byOperation was written before the
+    // idempotency check, so a conflicting receipt partially claimed
+    // the ledger operation and blocked the genuine receipt.
     if (this.digests.has(r.integrityDigest)) {
       return { ok: false, detail: 'replay: this exact receipt was already registered' };
     }
@@ -156,24 +170,25 @@ export class ReceiptReplayRegistry {
     if (existing && existing !== r.integrityDigest) {
       return { ok: false, detail: 'conflicting evidence: payment id already bound to a different receipt' };
     }
-    if (r.transactionHash && Number.isInteger(r.operationIndex)) {
-      const key = `${r.transactionHash}:${r.operationIndex}`;
-      const owner = this.byOperation.get(key);
+    const opKey = r.transactionHash && Number.isInteger(r.operationIndex)
+      ? `${normalizeTransactionHash(r.transactionHash)}:${r.operationIndex}` : null;
+    if (opKey) {
+      const owner = this.byOperation.get(opKey);
       if (owner && owner !== r.paymentId) {
         return { ok: false, detail: 'duplicate settlement evidence: one ledger operation cannot prove two payments' };
       }
-      this.byOperation.set(key, r.paymentId);
     }
-    if (r.idempotencyKey) {
-      const identity = `${r.sender}\n${r.idempotencyKey}`;
-      const owner = this.byIdempotency.get(identity);
+    const idemKey = r.idempotencyKey ? `${r.sender}\n${r.idempotencyKey}` : null;
+    if (idemKey) {
+      const owner = this.byIdempotency.get(idemKey);
       if (owner && owner !== r.paymentId) {
         return { ok: false, detail: 'idempotency conflict: one sender+idempotency key cannot prove two payments' };
       }
-      this.byIdempotency.set(identity, r.paymentId);
     }
     this.digests.add(r.integrityDigest);
     this.byPayment.set(r.paymentId, r.integrityDigest);
+    if (opKey) this.byOperation.set(opKey, r.paymentId);
+    if (idemKey) this.byIdempotency.set(idemKey, r.paymentId);
     return { ok: true, digest: r.integrityDigest };
   }
 }
@@ -197,6 +212,8 @@ export function signReceipt(r, { issuerId, privateKey } = {}) {
     signature: signOperatorPayload(RECEIPT_SIGNATURE_DOMAIN, payload, privateKey) };
 }
 export function verifySignedReceipt(r, { trustedIssuers = null, nowMs = Date.now() } = {}) {
+  if (!Number.isFinite(nowMs))
+    return { ok: false, result: 'FAIL', detail: 'MALFORMED_CLOCK' };
   const base = verifyReceipt(r);
   if (!base.ok) return { ok: false, result: 'FAIL', detail: base.detail };
   if (!r.issuerId || !r.signature)
@@ -205,6 +222,9 @@ export function verifySignedReceipt(r, { trustedIssuers = null, nowMs = Date.now
   if (!entry) return { ok: false, result: 'INCONCLUSIVE', detail: 'issuer key not pinned out-of-band' };
   const pub = typeof entry === 'string' ? entry : entry.publicKeyHex;
   if (typeof entry === 'object') {
+    if ([entry.revokedAtMs, entry.validFromMs, entry.validUntilMs]
+        .some(v => v != null && !Number.isFinite(v)))
+      return { ok: false, result: 'FAIL', detail: 'issuer key window malformed' };
     if (entry.revokedAtMs != null && nowMs >= entry.revokedAtMs)
       return { ok: false, result: 'FAIL', detail: 'issuer key revoked' };
     if (entry.validFromMs != null && r.issuedAtMs < entry.validFromMs)

@@ -2,9 +2,17 @@ name: Database Integrity
 on:
   workflow_dispatch:
   schedule: [{ cron: '53 3 * * 1' }]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 permissions: { contents: read }
 jobs:
   run:
+    # Real PostgreSQL 17 with AEGIS_PG_REQUIRE=1 (hardening 9/10):
+    # previously this workflow ran the PG suites with no database,
+    # so they skipped while the workflow name claimed database
+    # integrity. Now a missing/unreachable database is a hard
+    # failure and EXECUTED markers are required.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -14,5 +22,35 @@ jobs:
         with: { node-version: '24', cache: npm, cache-dependency-path: package-lock.json }
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with: { toolchain: stable, components: 'rustfmt, clippy' }
+      - name: Start PostgreSQL 17 (max_connections=300)
+        run: |
+          docker run -d --name aegis-postgres \
+            -e POSTGRES_PASSWORD=aegis -e POSTGRES_DB=aegis \
+            -p 5432:5432 postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57 -c max_connections=300
+          for i in $(seq 1 30); do
+            docker exec aegis-postgres pg_isready -U postgres -d aegis && break
+            sleep 2
+          done
+          docker exec aegis-postgres pg_isready -U postgres -d aegis
       - run: npm ci
-      - run: node --test test/postgres-final-hardening.test.mjs test/chaos-observability.test.mjs
+      - name: PostgreSQL suites (REQUIRE + EXECUTED markers, no silent skip)
+        env:
+          AEGIS_PG_URL: postgres://postgres:aegis@localhost:5432/aegis
+          AEGIS_PG_REQUIRE: '1'
+        run: |
+          set -o pipefail
+          node --test test/postgres-final-hardening.test.mjs test/multi-instance-failure.test.mjs test/chaos-observability.test.mjs 2>&1 | tee /tmp/database-integrity.log
+          for marker in \
+            "JS PG SECURITY REGISTRIES EXECUTED" \
+            "JS PG RECEIPT SAME-RECEIPT STORM EXECUTED" \
+            "JS PG RECEIPT BARRIER 32 EXECUTED" \
+            "JS PG RECEIPT LOSER ROWS ABSENT EXECUTED" \
+            "JS PG RECEIPT OPERATION-IDEMPOTENCY RACE EXECUTED" \
+            "JS PG RECEIPT CRASH-MID-REGISTER EXECUTED" \
+            "JS PG RECEIPT LOCK-TIMEOUT EXECUTED" \
+            "JS PG BARE-CLIENT RECEIPT EXECUTED" \
+            "MULTI-INSTANCE PG EXECUTED: exactly 1/8 winners"
+          do
+            grep -Fq "$marker" /tmp/database-integrity.log || { echo "MISSING EXECUTED MARKER: $marker"; exit 1; }
+          done
+          echo "All 9 required database-integrity EXECUTED markers present"

@@ -20,11 +20,13 @@
 // validation, not a claim. Anyone holding DB credentials is inside
 // the trust boundary.
 import { payoutDigest, payoutKey, DEFAULT_RESERVATION_TTL_MS, reservationExpired,
-  validateBinding } from '../engines/guard.mjs';
+  validateBinding, validReservationTtl } from '../engines/guard.mjs';
 import { validateLedgerEvidence } from '../engines/settlement-evidence.mjs';
 import { verifyChain, chainEntryHash, GENESIS_HASH } from '../chain.mjs';
 import { randomUUID } from 'node:crypto';
 import { attachPoolErrorHandler } from '../observability.mjs';
+import { brandCapability } from '../capability.mjs';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 export const POSTGRES_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settleback_reservations (
@@ -61,29 +63,121 @@ CREATE TABLE IF NOT EXISTS settleback_chain (
   at_ms BIGINT NOT NULL
 );`;
 
-// Run fn(q) inside one transaction on one connection. Pool clients
-// are checked out and always released; a bare Client is used as-is.
-export async function withTransaction(client, fn) {
-  const conn = typeof client.connect === 'function' ? await client.connect() : client;
-  const q = (text, params) => conn.query(text, params);
-  try {
-    await q('BEGIN');
-    const out = await fn(q);
-    await q('COMMIT');
-    return out;
-  } catch (e) {
-    try { await q('ROLLBACK'); } catch {}
-    throw e;
-  } finally {
-    if (conn !== client) conn.release?.();
+// Bare-Client serialization (hardening 9/10): a single pg Client is
+// ONE connection. Concurrent withTransaction calls on it previously
+// interleaved BEGIN/COMMIT on the same connection — the second BEGIN
+// was a no-op warning, its statements joined the first transaction,
+// and the first COMMIT committed both (or the first ROLLBACK erased
+// both), so e.g. concurrent registerReceipt calls on a bare Client
+// could both report ok or silently lose claims. Pool clients are
+// checked out per transaction and need no queue; a bare Client is
+// serialized through a per-client mutex shared with direct queries
+// (serializeOnClient), so a direct claim can never join an open
+// transaction on the same connection either. Nested transactions on
+// the same bare Client are refused instead of deadlocking.
+const bareClientQueues = new WeakMap();
+/** Pool vs bare Client: BOTH expose connect() (Client.connect opens
+ *  its single connection), so connect-presence alone misclassifies a
+ *  bare Client as a pool — the original bug: withTransaction called
+ *  client.connect() on an already-connected Client and concurrent
+ *  transactions interleaved on one connection. A Pool carries
+ *  _clients/totalCount; a Client carries connectionParameters. */
+export function isPgPool(client) {
+  if (!client || typeof client.connect !== 'function') return false;
+  if (Array.isArray(client._clients)
+      || typeof client.totalCount === 'number') return true;
+  if (client.connectionParameters !== undefined
+      || client._queryQueue !== undefined) return false;
+  return true; // pool-like test double: connect() checkout, no Client state
+}
+const txContext = new AsyncLocalStorage();
+
+export function serializeOnClient(client, fn) {
+  if (!client || isPgPool(client)) return fn();
+  if (txContext.getStore()?.has(client)) {
+    const e = new Error('nested transaction/serialized operation on the same bare pg Client refused (would deadlock or join the outer transaction); use a Pool');
+    e.code = 'NESTED_BARE_CLIENT_TRANSACTION';
+    return Promise.reject(e);
+  }
+  const prior = bareClientQueues.get(client) ?? Promise.resolve();
+  const run = prior.then(() => txContext.run(
+    new Set([...(txContext.getStore() ?? []), client]), fn));
+  // Queue tail never rejects, so one failure cannot wedge the client.
+  bareClientQueues.set(client, run.then(() => {}, () => {}));
+  return run;
+}
+
+/** Distinguishable ambiguous-commit error: COMMIT was sent but its
+ *  outcome is unknown (connection lost mid-commit). The transaction
+ *  may or may not have landed — callers must reconcile by lookup
+ *  (e.g. PostgresSecurityRegistries.receiptRegistrationStatus)
+ *  before retrying, never blind-retry. */
+export class CommitAmbiguousError extends Error {
+  constructor(cause) {
+    super(`COMMIT outcome unknown (connection lost during commit; transaction may or may not have landed — reconcile by lookup before retrying): ${cause?.message ?? cause}`);
+    this.name = 'CommitAmbiguousError';
+    this.code = 'COMMIT_AMBIGUOUS';
+    this.outcomeUnknown = true;
+    this.cause = cause;
   }
 }
+
+// Run fn(q) inside one transaction on one connection. Pool clients
+// are checked out and always released (destroyed via release(err)
+// when the connection is broken, so a dead connection never returns
+// to the pool); a bare Client is serialized (see above).
+// lock_timeout bounds advisory/row lock waits inside the
+// transaction: a wedged lock holder fails the waiter closed with a
+// distinguishable 55P03 instead of hanging forever.
+export async function withTransaction(client, fn, {
+  lockTimeoutMs = 10_000, statementTimeoutMs = null,
+} = {}) {
+  if (!Number.isSafeInteger(lockTimeoutMs) || lockTimeoutMs <= 0)
+    throw new TypeError('withTransaction lockTimeoutMs must be a positive integer');
+  if (statementTimeoutMs != null
+      && (!Number.isSafeInteger(statementTimeoutMs) || statementTimeoutMs <= 0))
+    throw new TypeError('withTransaction statementTimeoutMs must be a positive integer or null');
+  const run = async () => {
+    const isPool = isPgPool(client);
+    const conn = isPool ? await client.connect() : client;
+    const q = (text, params) => conn.query(text, params);
+    let broken = null;
+    try {
+      await q('BEGIN');
+      await q(`SET LOCAL lock_timeout = ${lockTimeoutMs}`);
+      if (statementTimeoutMs != null)
+        await q(`SET LOCAL statement_timeout = ${statementTimeoutMs}`);
+      const out = await fn(q);
+      try {
+        await q('COMMIT');
+      } catch (e) {
+        broken = e;
+        throw new CommitAmbiguousError(e);
+      }
+      return out;
+    } catch (e) {
+      if (!(e instanceof CommitAmbiguousError)) {
+        try { await q('ROLLBACK'); }
+        catch (rollbackError) { broken = rollbackError; }
+      }
+      throw e;
+    } finally {
+      if (isPool) conn.release?.(broken ?? undefined);
+    }
+  };
+  return isPgPool(client) ? run() : serializeOnClient(client, run);
+}
+// 64-bit advisory lock keys (hashtextextended): 32-bit hashtext
+// collisions made unrelated identities serialize (and, for
+// lock-ordering arguments, weakened the distinct-lock reasoning).
 const advisoryLock = (q, key) =>
-  q('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
+  q('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key]);
 
 export class PostgresGuardStore {
   constructor(client, { logger = null } = {}) {
     this.client = client;
+    brandCapability(this, { persistent: true, shared: true,
+      durable: true, async: true, scope: 'postgres-shared' });
     // Idle pool connections dying in a partition must be a logged
     // event, not an unhandled-'error' process crash.
     attachPoolErrorHandler(client, logger);
@@ -101,7 +195,7 @@ export class PostgresGuardStore {
       'SELECT record FROM settleback_reservations WHERE store_key = $1', [storeKey]);
     return rows[0]?.record ?? null;
   }
-  async getByKey(storeKey) { return this.#getByKey((t, p) => this.client.query(t, p), storeKey); }
+  async getByKey(storeKey) { return serializeOnClient(this.client, () => this.#getByKey((t, p) => this.client.query(t, p), storeKey)); }
   async #findSimilar(q, fingerprint, sender) {
     const { rows } = await q(
       'SELECT record FROM settleback_reservations WHERE fingerprint = $1', [fingerprint]);
@@ -109,7 +203,7 @@ export class PostgresGuardStore {
       .filter(e => !sender || !e.payout?.sender || e.payout.sender === sender);
   }
   async findSimilar(fingerprint, sender) {
-    return this.#findSimilar((t, p) => this.client.query(t, p), fingerprint, sender);
+    return serializeOnClient(this.client, () => this.#findSimilar((t, p) => this.client.query(t, p), fingerprint, sender));
   }
   async #insert(q, record) {
     const { rowCount } = await q(
@@ -122,7 +216,7 @@ export class PostgresGuardStore {
        JSON.stringify(record)]);
     return rowCount === 1;
   }
-  async insert(record) { return this.#insert((t, p) => this.client.query(t, p), record); }
+  async insert(record) { return serializeOnClient(this.client, () => this.#insert((t, p) => this.client.query(t, p), record)); }
   async #getByReservationId(q, id) {
     if (!id || typeof id !== 'string') return null;
     const { rows } = await q(
@@ -130,7 +224,7 @@ export class PostgresGuardStore {
     return rows[0]?.record ?? null;
   }
   async getByReservationId(id) {
-    return this.#getByReservationId((t, p) => this.client.query(t, p), id);
+    return serializeOnClient(this.client, () => this.#getByReservationId((t, p) => this.client.query(t, p), id));
   }
   // Check inside a caller transaction (q), purging expired leases of
   // the identities being checked. Settled records never expire.
@@ -163,7 +257,7 @@ export class PostgresGuardStore {
       detail: `No idempotency key: ${similar.length} similar prior payout(s) (same destination/asset/amount/memo) exist. ` +
         'This may be a legitimate recurring payout or a duplicate — operator confirmation required; not hard-blocked.' };
   }
-  async check(payout) { return this.#check((t, p) => this.client.query(t, p), payout); }
+  async check(payout) { return serializeOnClient(this.client, () => this.#check((t, p) => this.client.query(t, p), payout)); }
 
   // Atomic reserve: advisory xact lock on the hard identity (or the
   // similarity fingerprint when unkeyed) serializes check+insert
@@ -172,6 +266,9 @@ export class PostgresGuardStore {
     confirmSimilar = false, confirmedBy = null,
     ttlMs = DEFAULT_RESERVATION_TTL_MS, binding = null,
   } = {}) {
+    if (!validReservationTtl(ttlMs))
+      return { reserved: false, blocked: true,
+        detail: 'Malformed reservation ttlMs (finite positive, or null for no expiry); refusing fail-closed.' };
     const vb = validateBinding(binding);
     if (!vb.ok) return { reserved: false, blocked: true,
       detail: `Malformed reservation binding (${vb.detail}); refusing fail-closed.` };
@@ -242,10 +339,11 @@ export class PostgresGuardStore {
     } catch (err) {
       if (err?.code === '23505') { // evidence identity unique index
         const { core } = settlement;
-        const { rows } = await this.client.query(
+        const { rows } = await serializeOnClient(this.client, () =>
+          this.client.query(
           `SELECT record FROM settleback_reservations WHERE settlement_network=$1
              AND settlement_hash=$2 AND settlement_operation_index=$3`,
-          [core.network, core.hash, core.operationIndex]);
+          [core.network, core.hash, core.operationIndex]));
         return { outcome: 'reused', record: await this.getByReservationId(id),
           other: rows[0]?.record ?? null };
       }
@@ -254,14 +352,17 @@ export class PostgresGuardStore {
   }
   // TEST-ONLY bare-hash settle; never a production path.
   async settle(id, hash) {
-    const e = await this.getByReservationId(id);
+    return serializeOnClient(this.client, () => this.#settle(id, hash));
+  }
+  async #settle(id, hash) {
+    const e = await this.#getByReservationId((t, p) => this.client.query(t, p), id);
     if (!e) return { outcome: 'unknown', record: null };
     if (e.status === 'settled') return { outcome: 'already', record: e };
     const next = { ...e, status: 'settled', hash, settledAt: new Date().toISOString() };
     const { rowCount } = await this.client.query(
       `UPDATE settleback_reservations SET status='settled', record=$2
        WHERE reservation_id=$1 AND status='reserved'`, [id, JSON.stringify(next)]);
-    if (rowCount === 0) { const cur = await this.getByReservationId(id);
+    if (rowCount === 0) { const cur = await this.#getByReservationId((t, p) => this.client.query(t, p), id);
       return { outcome: cur?.status === 'settled' ? 'already' : 'unknown', record: cur }; }
     return { outcome: 'settled', record: next };
   }
@@ -275,7 +376,7 @@ export class PostgresGuardStore {
       return { outcome: cur?.status === 'settled' ? 'settled' : 'unknown', record: cur }; }
     return { outcome: 'released', record: e };
   }
-  async release(id) { return this.#release((t, p) => this.client.query(t, p), id); }
+  async release(id) { return serializeOnClient(this.client, () => this.#release((t, p) => this.client.query(t, p), id)); }
 
   // Fork-proof hash chain append (parity with Rust pg_store):
   // advisory xact lock serializes writers, UNIQUE(prev_hash) makes a
@@ -301,8 +402,9 @@ export class PostgresGuardStore {
     });
   }
   async chainEntries() {
-    const { rows } = await this.client.query(
-      'SELECT idx, prev_hash, hash, type, payload, at_ms FROM settleback_chain ORDER BY idx');
+    const { rows } = await serializeOnClient(this.client, () =>
+      this.client.query(
+      'SELECT idx, prev_hash, hash, type, payload, at_ms FROM settleback_chain ORDER BY idx'));
     return rows.map(r => ({ index: Number(r.idx), prevHash: r.prev_hash,
       hash: r.hash, type: r.type, payload: r.payload, atMs: Number(r.at_ms),
       expiresAtMs: null }));
@@ -319,7 +421,9 @@ export class PostgresGuardStore {
 
 // Async twin of DuplicateGuard over a PostgresGuardStore.
 export class AsyncDuplicateGuard {
-  constructor(store) { this.store = store; }
+  constructor(store) { this.store = store;
+    brandCapability(this, { persistent: true, shared: true,
+      durable: true, async: true, scope: 'postgres-shared' }); }
   async check(payout) { return this.store.check(payout); }
   async reserve(payout, reservedBy = 'operator', opts = {}) {
     return this.store.reserve(payout, reservedBy, opts);

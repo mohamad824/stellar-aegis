@@ -2,6 +2,9 @@ name: CI
 on: [push, pull_request]
 # Least privilege: CI only reads the repository. No job pushes,
 # publishes, or comments, so no write scope is granted.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 permissions:
   contents: read
 # Every third-party action is pinned to an immutable commit SHA
@@ -252,11 +255,18 @@ jobs:
             "JS PG RECEIPT RACE EXECUTED" \
             "JS PG IDENTITY CONFLICTS EXECUTED" \
             "JS PG FAILURE-RECONNECT EXECUTED" \
-            "JS PG FENCING AUTHORITY EXECUTED"
+            "JS PG FENCING AUTHORITY EXECUTED" \
+            "JS PG RECEIPT SAME-RECEIPT STORM EXECUTED" \
+            "JS PG RECEIPT BARRIER 32 EXECUTED" \
+            "JS PG RECEIPT LOSER ROWS ABSENT EXECUTED" \
+            "JS PG RECEIPT OPERATION-IDEMPOTENCY RACE EXECUTED" \
+            "JS PG RECEIPT CRASH-MID-REGISTER EXECUTED" \
+            "JS PG RECEIPT LOCK-TIMEOUT EXECUTED" \
+            "JS PG BARE-CLIENT RECEIPT EXECUTED"
           do
             grep -Fq "$marker" /tmp/js-postgres-tests.log || { echo "MISSING EXECUTED MARKER: $marker"; exit 1; }
           done
-          echo "All 20 required JS PostgreSQL EXECUTED markers present"
+          echo "All 27 required JS PostgreSQL EXECUTED markers present"
           node --test test/multi-instance-failure.test.mjs 2>&1 | tee /tmp/js-multi-instance.log
           grep -Fq "MULTI-INSTANCE PG EXECUTED: exactly 1/8 winners" /tmp/js-multi-instance.log
           node scripts/benchmark-postgres.mjs --quick --json > /tmp/bench-postgres.json

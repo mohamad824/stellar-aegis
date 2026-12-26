@@ -25,7 +25,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { canonicalJson, chainEntryHash, GENESIS_HASH } from '../chain.mjs';
 import { RECOVERY_TRANSITIONS } from '../recovery-machine.mjs';
-import { withTransaction } from './postgres-store.mjs';
+import { withTransaction, serializeOnClient } from './postgres-store.mjs';
+import { brandCapability } from '../capability.mjs';
 import { attachPoolErrorHandler } from '../observability.mjs';
 
 export const RECOVERY_SCHEMA_SQL = `
@@ -84,11 +85,13 @@ function evidenceGate(to, evidence = {}) {
 export class PostgresRecoveryRepository {
   constructor(client, { logger = null } = {}) {
     this.client = client;
+    brandCapability(this, { persistent: true, shared: true,
+      durable: true, async: true, scope: 'postgres-shared' });
     attachPoolErrorHandler(client, logger);
   }
   async init() {
     await withTransaction(this.client, async q => {
-      await q("SELECT pg_advisory_xact_lock(hashtext('aegis_recovery_schema'))");
+      await q("SELECT pg_advisory_xact_lock(hashtextextended('aegis_recovery_schema', 0))");
       await q(RECOVERY_SCHEMA_SQL);
     });
   }
@@ -137,8 +140,9 @@ export class PostgresRecoveryRepository {
       prevHash, atMs: nowMs };
   }
   async getCase(caseId) {
-    const { rows } = await this.client.query(
-      'SELECT * FROM aegis_recovery_cases WHERE case_id=$1', [caseId]);
+    const { rows } = await serializeOnClient(this.client, () =>
+      this.client.query(
+      'SELECT * FROM aegis_recovery_cases WHERE case_id=$1', [caseId]));
     if (!rows.length) return null;
     const r = rows[0];
     return { caseId: r.case_id, payout: r.payout, state: r.state,
@@ -146,10 +150,11 @@ export class PostgresRecoveryRepository {
       createdAtMs: Number(r.created_at_ms), updatedAtMs: Number(r.updated_at_ms) };
   }
   async auditTrail(caseId) {
-    const { rows } = await this.client.query(
+    const { rows } = await serializeOnClient(this.client, () =>
+      this.client.query(
       `SELECT seq, prev_hash, hash, type, from_state, to_state, action_key,
               receipt_digest, payload, at_ms
-       FROM aegis_recovery_audit WHERE case_id=$1 ORDER BY seq`, [caseId]);
+       FROM aegis_recovery_audit WHERE case_id=$1 ORDER BY seq`, [caseId]));
     return rows.map(r => ({ seq: Number(r.seq), prevHash: r.prev_hash, hash: r.hash,
       type: r.type, from: r.from_state, to: r.to_state, actionKey: r.action_key,
       receiptDigest: r.receipt_digest, payload: r.payload, atMs: Number(r.at_ms) }));

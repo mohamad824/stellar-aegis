@@ -12,6 +12,7 @@
 // where the identical UNIQUE constraint arbitrates across hosts — SQLite
 // over NFS/SMB is not a multi-host database.
 import { DatabaseSync } from 'node:sqlite';
+import { brandCapability } from '../capability.mjs';
 
 export const GUARD_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settleback_reservations (
@@ -33,6 +34,14 @@ const SETTLEMENT_COLUMNS = [
 
 export class SqliteGuardStore {
   constructor(path) {
+    this.path = path;
+    // ':memory:' is in-process only — never shared, never durable,
+    // however it is labelled by the caller. A file path is
+    // single-host persistent (shared filesystem), not multi-host.
+    if (path === ':memory:' || path === '' || path == null)
+      brandCapability(this, { scope: 'in-process-memory' });
+    else brandCapability(this, { persistent: true, durable: true,
+      scope: 'single-host-sqlite-file' });
     this.db = new DatabaseSync(path);
     // busy_timeout FIRST: switching journal mode / creating schema needs a
     // write lock, and several hosts opening a fresh DB at once must queue

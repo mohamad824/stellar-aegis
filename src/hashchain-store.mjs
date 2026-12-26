@@ -5,6 +5,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import { GENESIS_HASH, chainEntryHash, verifyChain } from './chain.mjs';
 import { attachPoolErrorHandler } from './observability.mjs';
+import { brandCapability } from './capability.mjs';
+import { withTransaction, serializeOnClient }
+  from './stores/postgres-store.mjs';
 
 export const CHAIN_SCHEMA_SQLITE = `CREATE TABLE IF NOT EXISTS aegis_chain (
   idx INTEGER PRIMARY KEY, prev_hash TEXT NOT NULL UNIQUE, hash TEXT NOT NULL UNIQUE,
@@ -20,6 +23,11 @@ const entry = (idx, prevHash, type, payload, atMs, expiresAtMs) => {
 
 export class SqliteChainStore {
   constructor(path) {
+    this.path = path;
+    if (path === ':memory:' || path === '' || path == null)
+      brandCapability(this, { scope: 'in-process-memory' });
+    else brandCapability(this, { persistent: true, durable: true,
+      scope: 'single-host-sqlite-file' });
     this.db = new DatabaseSync(path);
     this.db.exec('PRAGMA busy_timeout = 10000; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;');
     this.db.exec(CHAIN_SCHEMA_SQLITE);
@@ -54,22 +62,26 @@ export class SqliteChainStore {
 export class PostgresChainStore {
   constructor(client, { logger = null } = {}) {
     this.client = client;
+    brandCapability(this, { persistent: true, shared: true,
+      durable: true, async: true, scope: 'postgres-shared' });
     attachPoolErrorHandler(client, logger);
   }
-  async init() { await this.client.query(CHAIN_SCHEMA_PG); }
+  async init() {
+    await serializeOnClient(this.client,
+      () => this.client.query(CHAIN_SCHEMA_PG));
+  }
   async append(type, payload, atMs = Date.now(), expiresAtMs = null) {
-    // One checked-out connection for the whole transaction. Issuing
-    // BEGIN/lock/INSERT/COMMIT as separate Pool.query calls spreads
-    // them across connections: the advisory lock and transaction
-    // then guard nothing (chaos probe: 32 concurrent appends via a
-    // Pool -> 23 errors, 4 rows, broken chain). A bare Client (no
-    // connect()) is used as-is, as before.
-    const conn = typeof this.client.connect === 'function'
-      ? await this.client.connect() : this.client;
-    const q = (text, params) => conn.query(text, params);
-    try {
-      await q('BEGIN');
-      await q("SELECT pg_advisory_xact_lock(hashtext('aegis_chain'))");
+    if (!Number.isFinite(atMs))
+      throw new TypeError('append requires a finite atMs (fail-closed)');
+    if (expiresAtMs != null && !Number.isFinite(expiresAtMs))
+      throw new TypeError('append expiresAtMs must be finite or null');
+    // One transaction on one connection via withTransaction: Pool
+    // checkout, bare-Client serialization, lock_timeout,
+    // release(err) on a broken connection, COMMIT_AMBIGUOUS on a
+    // lost commit. Advisory lock (64-bit) serializes writers AND
+    // UNIQUE(prev_hash) makes a fork impossible if locking is bypassed.
+    return withTransaction(this.client, async q => {
+      await q("SELECT pg_advisory_xact_lock(hashtextextended('aegis_chain', 0))");
       const { rows } = await q('SELECT hash, idx, at_ms FROM aegis_chain ORDER BY idx DESC LIMIT 1');
       const head = rows[0] ? { hash: rows[0].hash, index: Number(rows[0].idx), atMs: Number(rows[0].at_ms) }
         : { hash: GENESIS_HASH, index: -1, atMs: null };
@@ -78,16 +90,12 @@ export class PostgresChainStore {
       await q(
         'INSERT INTO aegis_chain (idx,prev_hash,hash,type,payload,at_ms,expires_at_ms) VALUES ($1,$2,$3,$4,$5,$6,$7)',
         [e.index, e.prevHash, e.hash, e.type, JSON.stringify(e.payload), e.atMs, e.expiresAtMs]);
-      await q('COMMIT'); return e;
-    } catch (err) {
-      try { await q('ROLLBACK'); } catch {}
-      throw err;
-    } finally {
-      if (conn !== this.client) conn.release?.();
-    }
+      return e;
+    });
   }
   async all() {
-    const { rows } = await this.client.query('SELECT * FROM aegis_chain ORDER BY idx');
+    const { rows } = await serializeOnClient(this.client, () =>
+      this.client.query('SELECT * FROM aegis_chain ORDER BY idx'));
     return rows.map(r => ({ index: Number(r.idx), prevHash: r.prev_hash, hash: r.hash, type: r.type,
       payload: typeof r.payload === 'string' ? JSON.parse(r.payload) : r.payload,
       atMs: Number(r.at_ms), expiresAtMs: r.expires_at_ms == null ? null : Number(r.expires_at_ms) }));

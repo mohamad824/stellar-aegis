@@ -32,6 +32,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { appendEntry, canonicalJson, verifyChain } from './chain.mjs';
 import { ApprovalReplayRegistry } from './operator-auth.mjs';
+import { brandCapability } from './capability.mjs';
 import { atomicWriteJson, withFileLockSync } from './shared-registry.mjs';
 
 export const AUTOPILOT_STATES = ['UNKNOWN', 'CONFIRMED', 'FAILED'];
@@ -200,16 +201,20 @@ export class FileApprovalReplayRegistry {
   constructor({ file, lockTimeoutMs, staleLockMs } = {}) {
     if (!file) throw new TypeError('FileApprovalReplayRegistry requires a file path');
     this.file = file;
-    this.persistent = true;
-    this.shared = false; // single-host file; multi-host: PostgresSecurityRegistries.approvalReplay
+    brandCapability(this, { persistent: true, durable: true,
+      scope: 'single-host-file' });
     this.lockOpts = { lockTimeoutMs, staleLockMs };
     withFileLockSync(file, () => {
-      const nonces = this.#read();
+      const nonces = this.#read(false);
       if (!existsSync(file)) this.#persist(nonces);
     }, this.lockOpts);
   }
-  #read() {
-    if (!existsSync(this.file)) return [];
+  #read(mustExist = true) {
+    if (!existsSync(this.file)) {
+      if (mustExist) throw new Error(
+        `approval replay registry file missing (deleted after startup? fail-closed): ${this.file}`);
+      return [];
+    }
     let doc;
     try { doc = JSON.parse(readFileSync(this.file, 'utf8')); }
     catch { throw new Error(`approval replay registry unreadable (fail-closed): ${this.file}`); }

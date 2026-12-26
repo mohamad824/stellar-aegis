@@ -52,6 +52,7 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { brandCapability } from './capability.mjs';
 
 export function atomicWriteJson(file, doc) {
   mkdirSync(dirname(file), { recursive: true });
@@ -127,8 +128,15 @@ export function withFileLockSync(file, fn, {
 
 const BURN_FORMAT = 'stellar-praesidium/signing-burn-registry/v1';
 
-function readBurnFile(file) {
-  if (!existsSync(file)) return [];
+function readBurnFile(file, { mustExist = false } = {}) {
+  // A registry file deleted after startup must be DETECTED, never
+  // silently reset to empty (that would resurrect every burned
+  // envelope). Only the constructor may see a missing file (create).
+  if (!existsSync(file)) {
+    if (mustExist) throw new Error(
+      `signing burn registry file missing (deleted after startup? fail-closed): ${file}`);
+    return [];
+  }
   let doc;
   try { doc = JSON.parse(readFileSync(file, 'utf8')); }
   catch { throw new Error(`signing burn registry unreadable (fail-closed): ${file}`); }
@@ -152,8 +160,9 @@ export class FileSigningBurnRegistry {
   constructor({ file, lockTimeoutMs, staleLockMs } = {}) {
     if (!file) throw new TypeError('FileSigningBurnRegistry requires a file path');
     this.file = file;
-    this.persistent = true;
-    this.shared = false; // single-host file; multi-host: PostgresSecurityRegistries.signingBurn
+    // Single-host file: persistent, NOT multi-host shared.
+    brandCapability(this, { persistent: true, durable: true,
+      scope: 'single-host-file' });
     this.lockOpts = { lockTimeoutMs, staleLockMs };
     // Validate/create eagerly so corruption surfaces at startup,
     // not at signing time.
@@ -165,27 +174,28 @@ export class FileSigningBurnRegistry {
   }
   has(key) {
     if (typeof key !== 'string' || !key) return false;
-    return readBurnFile(this.file).includes(key);
+    return readBurnFile(this.file, { mustExist: true }).includes(key);
   }
   /** Atomically burn `key` across processes. False = already burned. */
   burn(key) {
     if (typeof key !== 'string' || !key)
       throw new TypeError('burn(key) requires a non-empty string key');
     return withFileLockSync(this.file, () => {
-      const burned = readBurnFile(this.file); // fresh, under lock
+      const burned = readBurnFile(this.file, { mustExist: true }); // fresh, under lock
       if (burned.includes(key)) return false;
       burned.push(key);
       atomicWriteJson(this.file, { format: BURN_FORMAT, burned });
       return true;
     }, this.lockOpts);
   }
-  export() { return readBurnFile(this.file); }
+  export() { return readBurnFile(this.file, { mustExist: true }); }
 }
 
 /** In-memory burn registry with the same interface (single process;
  *  the default in-process Set behaviour, made explicit/injectable). */
 export class MemorySigningBurnRegistry {
-  constructor(keys = []) { this.burned = new Set(keys); }
+  constructor(keys = []) { this.burned = new Set(keys);
+    brandCapability(this, { scope: 'in-process-memory' }); }
   has(key) { return this.burned.has(key); }
   burn(key) {
     if (typeof key !== 'string' || !key)
@@ -267,8 +277,12 @@ function validateStoredAuthorization(rec) {
     revokeReason: rec.revokeReason ?? null };
 }
 
-function readAuthorizationFile(file) {
-  if (!existsSync(file)) return [];
+function readAuthorizationFile(file, { mustExist = false } = {}) {
+  if (!existsSync(file)) {
+    if (mustExist) throw new Error(
+      `signing authorization registry file missing (deleted after startup? fail-closed): ${file}`);
+    return [];
+  }
   let doc;
   try { doc = JSON.parse(readFileSync(file, 'utf8')); }
   catch { throw new Error(`signing authorization registry unreadable (fail-closed): ${file}`); }
@@ -397,8 +411,8 @@ export class FileSigningAuthorizationRegistry {
   constructor({ file, lockTimeoutMs, staleLockMs } = {}) {
     if (!file) throw new TypeError('FileSigningAuthorizationRegistry requires a file path');
     this.file = file;
-    this.persistent = true;
-    this.shared = false; // single-host file; multi-host: PostgresSecurityRegistries.signingAuthorizations
+    brandCapability(this, { persistent: true, durable: true,
+      scope: 'single-host-file' });
     this.lockOpts = { lockTimeoutMs, staleLockMs };
     withFileLockSync(file, () => {
       const records = readAuthorizationFile(file);
@@ -408,7 +422,7 @@ export class FileSigningAuthorizationRegistry {
   }
   #mutate(fn) {
     return withFileLockSync(this.file, () => {
-      const records = readAuthorizationFile(this.file); // fresh, under lock
+      const records = readAuthorizationFile(this.file, { mustExist: true }); // fresh, under lock
       const result = fn(records);
       if (result.ok) atomicWriteJson(this.file,
         { format: AUTH_FORMAT, authorizations: records });
@@ -424,7 +438,7 @@ export class FileSigningAuthorizationRegistry {
   }
   pruneExpired({ nowMs = Date.now() } = {}) {
     return withFileLockSync(this.file, () => {
-      const records = readAuthorizationFile(this.file);
+      const records = readAuthorizationFile(this.file, { mustExist: true });
       const { kept, pruned } = pruneIn(records, nowMs);
       if (pruned) atomicWriteJson(this.file,
         { format: AUTH_FORMAT, authorizations: kept });
@@ -432,10 +446,10 @@ export class FileSigningAuthorizationRegistry {
     }, this.lockOpts);
   }
   get(nonce) {
-    return readAuthorizationFile(this.file).find(r => r.nonce === nonce) ?? null;
+    return readAuthorizationFile(this.file, { mustExist: true }).find(r => r.nonce === nonce) ?? null;
   }
   has(nonce) { return this.get(nonce) != null; }
-  export() { return readAuthorizationFile(this.file); }
+  export() { return readAuthorizationFile(this.file, { mustExist: true }); }
 }
 
 /** In-memory authorization registry, same transitions/interface
@@ -443,6 +457,7 @@ export class FileSigningAuthorizationRegistry {
 export class MemorySigningAuthorizationRegistry {
   constructor(records = []) {
     this.records = records.map(validateStoredAuthorization);
+    brandCapability(this, { scope: 'in-process-memory' });
   }
   register(record, { nowMs = Date.now() } = {}) {
     return registerIn(this.records, record, nowMs);

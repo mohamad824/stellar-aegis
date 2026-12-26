@@ -35,6 +35,7 @@ import { validateLedgerEvidence, evidenceIdentity, SETTLEMENT_NETWORKS,
   resolveNetworkName, HASH_RE } from './settlement-evidence.mjs';
 export { normalizeAssetLabel } from './settlement-evidence.mjs';
 import { readFileSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync, renameSync, statSync } from 'node:fs';
+import { brandCapability, capabilityOf } from '../capability.mjs';
 // SHA-256 here binds public plan/payout data for integrity.
 // Aegis holds no keys and stores no passwords.
 const sha = s => createHash('sha256').update(s).digest('hex');
@@ -59,7 +60,13 @@ export function payoutKey(payout) {
 }
 export const DEFAULT_RESERVATION_TTL_MS = 24 * 60 * 60 * 1000;
 export const reservationExpired = (e, now = Date.now()) =>
-  !!e && e.status === 'reserved' && !!e.expiresAt && Date.parse(e.expiresAt) <= now;
+  !!e && e.status === 'reserved' && !!e.expiresAt
+  && Number.isFinite(now) && Date.parse(e.expiresAt) <= now;
+/** Reservation TTL: null = no expiry (explicit), otherwise finite
+ *  positive. NaN TTL previously produced an Invalid Date expiry
+ *  that never expired and never errored. */
+export const validReservationTtl = ttlMs =>
+  ttlMs === null || (Number.isFinite(ttlMs) && ttlMs > 0);
 export const senderOf = r => r?.sender ?? r?.source ?? r?.from ?? null;
 // Malformed payouts are never reservable (Rust Payout::is_well_formed
 // parity): empty/oversized/whitespace identity, non-positive or
@@ -149,7 +156,8 @@ export function validateBinding(binding) {
 // database use SqliteGuardStore (reference, WAL + UNIQUE constraint, tested
 // multi-process) or PostgresGuardStore (same semantics, async driver).
 export class MemoryGuardStore {
-  constructor() { this.state = {}; }
+  constructor() { this.state = {};
+    brandCapability(this, { scope: 'in-process-memory' }); }
   transact(fn) { return fn(); }
   getByKey(k) { return this.state[k] ?? null; }
   findSimilar(fp, sender) { return Object.values(this.state).filter(e => e.fingerprint === fp &&
@@ -199,13 +207,25 @@ export class MemoryGuardStore {
 // token. NOT multi-host: use a transactional store for that.
 export class FileGuardStore extends MemoryGuardStore {
   constructor(file, { staleLockMs = 30000 } = {}) { super(); this.file = file;
-    this.staleLockMs = staleLockMs; this.state = this.#load(); }
-  #load() { const st = this.file && existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : {};
+    this.staleLockMs = staleLockMs;
+    brandCapability(this, { persistent: true, durable: true,
+      scope: 'single-host-file' });
+    this.state = this.#load();
+    // After construction the file must exist (created on first
+    // write; an absent file at startup is a fresh store). Once a
+    // write has landed, a missing file means deletion — detected,
+    // never silently reset to an empty guard.
+    this._fileSeen = existsSync(file); }
+  #load() {
+    if (this._fileSeen && !existsSync(this.file))
+      throw new Error(`guard store file missing (deleted after startup? fail-closed): ${this.file}`);
+    const st = this.file && existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : {};
     for (const [k, e] of Object.entries(st)) e.storeKey ??= k; // legacy records
     return st; }
   refresh() { this.state = this.#load(); }
   #save() { const tmp = `${this.file}.tmp-${process.pid}`;
-    writeFileSync(tmp, JSON.stringify(this.state, null, 2)); renameSync(tmp, this.file); }
+    writeFileSync(tmp, JSON.stringify(this.state, null, 2)); renameSync(tmp, this.file);
+    this._fileSeen = true; }
   insert(record) { const ok = super.insert(record); if (ok) this.#save(); return ok; }
   settle(id, hash) { const r = super.settle(id, hash); if (r.outcome === 'settled') this.#save(); return r; }
   settleVerified(id, settlement, nowMs) { const r = super.settleVerified(id, settlement, nowMs);
@@ -251,7 +271,12 @@ export class DuplicateGuard {
       : typeof fileOrStore === 'string' ? new FileGuardStore(fileOrStore, { staleLockMs })
       : fileOrStore;
     this.file = typeof fileOrStore === 'string' ? fileOrStore : null;
+    const cap = capabilityOf(this.store);
+    if (cap) brandCapability(this, { persistent: cap.persistent,
+      shared: cap.shared, durable: cap.durable, async: cap.async,
+      scope: cap.scope });
   }
+  get capability() { return capabilityOf(this.store); }
   check(payout) {
     if (!payoutWellFormed(payout)) return { key: null, digest: null, fingerprint: null,
       allowed: false, blocked: true, requiresConfirmation: false,
@@ -277,6 +302,9 @@ export class DuplicateGuard {
         'This may be a legitimate recurring payout or a duplicate — operator confirmation required; not hard-blocked.' };
   }
   reserve(payout, reservedBy = 'operator', { confirmSimilar = false, confirmedBy = null, ttlMs = DEFAULT_RESERVATION_TTL_MS, binding = null } = {}) {
+    if (!validReservationTtl(ttlMs))
+      return { reserved: false, blocked: true,
+        detail: 'Malformed reservation ttlMs (finite positive, or null for no expiry); refusing fail-closed.' };
     const vb = validateBinding(binding);
     if (!vb.ok) return { reserved: false, blocked: true,
       detail: `Malformed reservation binding (${vb.detail}); refusing fail-closed.` };
