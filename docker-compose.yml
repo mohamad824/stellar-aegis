@@ -1,0 +1,20 @@
+# One-command PostgreSQL for the Praesidium test suites.
+# Image pinned by manifest digest — the SAME digest CI uses
+# (.github/workflows/ci.yml), so a judge runs the exact PostgreSQL
+# the evidence was produced on. Test-only credentials, loopback only.
+services:
+  postgres:
+    image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    container_name: praesidium-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: aegis
+      POSTGRES_DB: aegis
+    ports:
+      - "127.0.0.1:5432:5432"
+    command: ["postgres", "-c", "max_connections=300"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d aegis"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

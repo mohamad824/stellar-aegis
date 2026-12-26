@@ -121,7 +121,7 @@ stays <b>inconclusive</b>; it is never upgraded to “paid”, and nothing is re
 <label class="f" for="tx-hash">Testnet transaction hash (64 hex characters)</label>
 <input type="text" id="tx-hash" name="tx-hash" autocomplete="off" spellcheck="false"
   placeholder="e.g. 14b03bbb…" aria-describedby="tx-hash-hint">
-<p class="hint" id="tx-hash-hint">This queries horizon-testnet.stellar.org. A settled result proves that
+<p class="hint" id="tx-hash-hint">This queries horizon-testnet.stellar.org, falling back to a second operator (Tatum testnet) if the first is down; cached evidence is labelled UNVERIFIED_STALE_CACHE, never a fresh pass. A settled result proves that
 transaction succeeded on testnet; matching it to a payout still requires checking its operations.</p>
 <button class="btn" type="button" id="investigate-real">Investigate on Horizon (real testnet)</button>
 <div id="horizon-result" aria-live="polite"></div>
@@ -322,7 +322,7 @@ $('investigate-real').addEventListener('click', async () => {
   btn.disabled = true;
   $('horizon-result').innerHTML = '<p><span class="status info">Asking Horizon…</span></p>';
   try {
-    const r = await investigateHorizonTransaction($('tx-hash').value);
+    const r = await investigateHorizonTransaction($('tx-hash').value, { cache: window.__praesidiumEvidenceCache ??= new Map() });
     const meta = r.state === 'settled' ? ['ok', 'Settled on testnet']
       : r.state === 'failed' ? ['bad', 'Failed on testnet']
       : ['unknown', 'Inconclusive — outcome unproven'];

@@ -125,38 +125,55 @@ export function filterPayments(payments, { query = '', status = 'all', sort = 'n
 //                  that does not match the hash asked about.
 // Inconclusive is never upgraded to settled, and nothing here
 // resends or retries a payment.
+export const HORIZON_TESTNET_SOURCES = Object.freeze([
+  'https://horizon-testnet.stellar.org',
+  'https://stellar-testnet.gateway.tatum.io',
+]);
+
 export async function investigateHorizonTransaction(hash, {
   fetchFn = globalThis.fetch,
-  baseUrl = 'https://horizon-testnet.stellar.org',
+  baseUrl = null,
+  sources = null,
+  cache = null,
+  nowMs = Date.now(),
   timeoutMs = 8000,
 } = {}) {
   const env = 'REAL TESTNET';
   const h = String(hash ?? '').trim().toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(h))
     return { state: 'inconclusive', env, reason: 'That is not a transaction hash (64 hex characters). Nothing was looked up, and nothing should be resent.' };
-  let res;
-  try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  const list = sources ?? (baseUrl ? [baseUrl] : HORIZON_TESTNET_SOURCES);
+  let saw404 = false;
+  for (const [i, base] of list.entries()) {
+    let res;
     try {
-      res = await fetchFn(`${baseUrl}/transactions/${h}`, { signal: ctrl.signal });
-    } finally { clearTimeout(t); }
-  } catch {
-    return { state: 'inconclusive', env, hash: h, reason: 'Horizon could not be reached, so the outcome is still unknown. Do not resend — check again when the network is back.' };
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        res = await fetchFn(`${base}/transactions/${h}`, { signal: ctrl.signal });
+      } finally { clearTimeout(t); }
+    } catch { continue; } // source down: try the next operator
+    if (res.status === 404) { saw404 = true; continue; }
+    if (!res.ok) continue;
+    let body;
+    try { body = await res.json(); } catch { continue; }
+    if (!body || body.hash !== h || typeof body.successful !== 'boolean' || !Number.isInteger(body.ledger))
+      continue; // mismatched evidence from this source proves nothing
+    const via = i > 0 ? ` (via fallback source ${base}; the primary Horizon was unavailable)` : '';
+    const result = body.successful === false
+      ? { state: 'failed', env, hash: h, ledger: body.ledger, source: base, reason: `Horizon reports this transaction FAILED in ledger ${body.ledger}${via}. A failed transaction moved no money; a corrected payment needs a new reference and a fresh safety check.` }
+      : { state: 'settled', env, hash: h, ledger: body.ledger, source: base, reason: `Horizon reports this transaction succeeded in ledger ${body.ledger} on Stellar Testnet${via}. This proves the transaction settled; matching it to a specific payout still requires checking its operations against the payment intent.` };
+    cache?.set(h, { result, fetchedAtMs: nowMs });
+    return result;
   }
-  if (res.status === 404)
-    return { state: 'inconclusive', env, hash: h, reason: 'Horizon has no record of this hash. It may not have been submitted, or may not be visible yet — either way the outcome is unproven. Do not resend on this evidence alone.' };
-  if (!res.ok)
-    return { state: 'inconclusive', env, hash: h, reason: `Horizon answered HTTP ${res.status}, so the outcome is still unknown. Do not resend.` };
-  let body;
-  try { body = await res.json(); } catch {
-    return { state: 'inconclusive', env, hash: h, reason: 'Horizon returned unreadable evidence, so the outcome is still unknown. Do not resend.' };
-  }
-  if (!body || body.hash !== h || typeof body.successful !== 'boolean' || !Number.isInteger(body.ledger))
-    return { state: 'inconclusive', env, hash: h, reason: 'Horizon evidence did not match the hash asked about, so it proves nothing. Do not resend.' };
-  if (body.successful === false)
-    return { state: 'failed', env, hash: h, ledger: body.ledger, reason: `Horizon reports this transaction FAILED in ledger ${body.ledger}. A failed transaction moved no money; a corrected payment needs a new reference and a fresh safety check.` };
-  return { state: 'settled', env, hash: h, ledger: body.ledger, reason: `Horizon reports this transaction succeeded in ledger ${body.ledger} on Stellar Testnet. This proves the transaction settled; matching it to a specific payout still requires checking its operations against the payment intent.` };
+  const cached = cache?.get(h);
+  if (cached && !saw404)
+    return { state: 'inconclusive', env, hash: h, stale: true,
+      label: 'UNVERIFIED_STALE_CACHE',
+      reason: `Every Horizon source is unreachable. Earlier evidence (ledger ${cached.result.ledger}, fetched ${Math.max(0, nowMs - cached.fetchedAtMs)}ms ago) is shown as UNVERIFIED_STALE_CACHE for context only — it is not a fresh verification. Do not resend.` };
+  return { state: 'inconclusive', env, hash: h, reason: saw404
+    ? 'No Horizon source has a record of this hash. It may not have been submitted, or may not be visible yet — either way the outcome is unproven. Do not resend on this evidence alone.'
+    : 'Every Horizon source could not be reached, so the outcome is still unknown. Do not resend — check again when the network is back.' };
 }
 
 // --- Guided demo scenario (SIMULATION end to end) ---------------

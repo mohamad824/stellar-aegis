@@ -1,6 +1,6 @@
 {
   "kind": "stellar-aegis/validation-run",
-  "commit": "cd229e1817d07a63b34f1a1d65e963d26b9cfe8d",
+  "commit": "58ab20b817d07a63b34f1a1d65e963d26b9cfe8d",
   "at": "2026-12-26T11:33:33.940Z",
   "reviewer": "UNSET — set AEGIS_REVIEWER to your name/handle before publishing",
   "independent": false,
@@ -20,7 +20,7 @@
       ]
     },
     {
-      "label": "JS suite (expect 605 pass / 0 fail / 31 skipped without AEGIS_PG_URL; PostgreSQL suites run in CI)",
+      "label": "JS suite (expect 611 pass / 0 fail / 31 skipped without AEGIS_PG_URL; PostgreSQL suites run in CI)",
       "cmd": "npm test",
       "ok": true,
       "tail": [

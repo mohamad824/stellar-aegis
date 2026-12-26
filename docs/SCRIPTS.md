@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: cd229e1
+commit: 58ab20b
 timestamp: 2026-12-26T11:23:00Z
 reproduction: npm run demo:60 && npm test && node scripts/docs-consistency.mjs
-result: JS 605 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: JS 611 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -87,4 +87,6 @@ one group, so this map cannot silently drift.
 - `npm run demo:e2e-testnet` — `node scripts/judge-testnet-e2e.mjs`
 - `npm run verify:e2e` — `node scripts/verify-judge-e2e.mjs`
 - `npm run sdp:smoke` — `node scripts/sdp-live-smoke.mjs`
+- `npm run test:postgres:docker` — `node scripts/pg-docker.mjs`
+- `npm run setup:guided` — `node scripts/guided-setup.mjs`
 - `npm run x402:live` — `node scripts/x402-live-testnet.mjs --write`

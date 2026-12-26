@@ -75,6 +75,7 @@ export { validateApiKey, assertRestExposure, validateTenants } from './rest.mjs'
 // P1 dual-Horizon corroboration (two independent ledger sources,
 // disagreement = UNKNOWN/UNVERIFIED, never pick the favourable one).
 export { fetchDualLedgerEvidence, settleWithDualLedgerProof, validateDualSources, DUAL_HORIZON_LABELS, LIVE_HORIZON_SOURCES } from './dual-horizon.mjs';
+export { fetchLedgerEvidenceWithFallback, createEvidenceCache, STALE_CACHE_LABEL } from './horizon-fallback.mjs';
 // P1 shared signing-burn registry + Fase 4 durable signing
 // authorization registry live outside this browser-safe entry
 // (Node fs + cross-process lock): src/shared-registry.mjs

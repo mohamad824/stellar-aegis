@@ -68,7 +68,9 @@
     "x402:live": "node scripts/x402-live-testnet.mjs --write",
     "verify:receipt-standalone": "node scripts/verify-receipt-standalone.mjs",
     "pilot:sim": "node scripts/operator-pilot-sim.mjs",
-    "judge:ready9": "node scripts/judge-ready-9.mjs --write"
+    "judge:ready9": "node scripts/judge-ready-9.mjs --write",
+    "test:postgres:docker": "node scripts/pg-docker.mjs",
+    "setup:guided": "node scripts/guided-setup.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

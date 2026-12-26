@@ -34,7 +34,17 @@ node scripts/docs-consistency.mjs
 ```
 
 PostgreSQL-gated tests skip without a database and run in CI; skipped
-is never counted as passed.
+is never counted as passed. With Docker, one command runs them against
+the same digest-pinned PostgreSQL CI uses — no manual install:
+
+```bash
+npm run test:postgres:docker   # compose up --wait, PG suite (fail, never skip), teardown
+npm run setup:guided           # probe x402/SDP testnet prerequisites, exact next command
+```
+
+Horizon investigation falls back to a second operator source when the
+primary is down; if every source is down, previously fetched evidence is
+labelled `UNVERIFIED_STALE_CACHE` — never a fresh pass.
 
 ## 3. Try the operator demo
 
