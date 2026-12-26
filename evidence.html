@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery. VALIDATE, PROTECT, RECOVER, VERIFY. Evidence page: live-fetched receipts checked in your browser; ledger hashes link out for independent checking.">
+<meta name="description" content="Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery. PROTECT, RECOVER, VERIFY. Evidence page: live-fetched receipts checked in your browser; ledger hashes link out for independent checking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230b1020%27/%3E%3Cpath d=%27M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4z%27 fill=%27%236ee7a0%27/%3E%3C/svg%3E">
 <title>Stellar Praesidium evidence — Secure Every Payment. Recover Every Failure.</title>
 <style>body{font-family:system-ui;background:#0b1020;color:#e8ecf8;margin:0;padding:32px;max-width:1000px;margin:auto}
@@ -9,9 +9,23 @@ td,th{border-bottom:1px solid #2a3468;padding:7px;text-align:left;vertical-align
 a{color:#8ab4ff}pre{background:#141a33;padding:16px;border-radius:10px;white-space:pre-wrap;word-break:break-word}
 a:focus-visible{outline:3px solid #ffd166;outline-offset:2px}</style>
 </head><body><main>
+<nav aria-label="Primary" style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:20px">
+<a href="dashboard.html">Overview</a>
+<a href="dashboard.html#protect">Protect</a>
+<a href="dashboard.html#recovery">Recover</a>
+<a href="dashboard.html#verify">Verify</a>
+<details><summary>Advanced details</summary>
+<a href="dashboard.html#integrations">Integrations</a> ·
+<a href="dashboard.html#security">Security</a> ·
+<a href="evidence.html">Settlement evidence</a> ·
+<a href="start.html">Documentation</a> ·
+<a href="dashboard.html#settings">Settings</a>
+</details>
+</nav>
+
 <h1>Stellar Praesidium — evidence</h1>
 <p class="tag"><b>Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery.</b></p>
-<p><b>VALIDATE → PROTECT → RECOVER → VERIFY.</b> Simulated results are labelled simulation; testnet results below are operator-run testnet evidence.</p>
+<p><b>PROTECT → RECOVER → VERIFY</b> (validation is the first step inside Protect). Simulated results are labelled simulation; testnet results below are operator-run testnet evidence.</p>
 <p><b>Payment Assurance Infrastructure</b> — Stellar Praesidium — payment assurance for payout operators.
 Rows below are fetched live from the committed evidence files and checked
 with the production verifier in your browser — nothing hardcoded.

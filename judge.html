@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery. Judge page: problem, four stages, one-command reproduction, honest limits. Pilot 0.">
+<meta name="description" content="Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery. Judge page: problem, three pillars, one-command reproduction, honest limits. Pilot 0.">
 <title>Stellar Praesidium — Judge Page</title>
 <style>
 :root{--bg:#070b18;--card:#111833;--line:#27336b;--fg:#e9edfb;--mut:#9aa7cc;--acc:#6ee7a0;--acc2:#8ab4ff;--warn:#ffd166}
@@ -13,6 +13,20 @@ b,code{color:var(--fg)}a{color:var(--acc2)}
 pre{background:#0a0f24;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;color:var(--fg)}
 .warn{color:var(--warn)} .stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px} .stage{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px} .stage b{color:var(--acc);letter-spacing:.04em} details{border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:14px 0;background:var(--card)} summary{cursor:pointer;font-weight:700;color:var(--fg)}
 </style></head><body><main>
+<nav aria-label="Primary" style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:20px">
+<a href="dashboard.html">Overview</a>
+<a href="dashboard.html#protect">Protect</a>
+<a href="dashboard.html#recovery">Recover</a>
+<a href="dashboard.html#verify">Verify</a>
+<details><summary>Advanced details</summary>
+<a href="dashboard.html#integrations">Integrations</a> ·
+<a href="dashboard.html#security">Security</a> ·
+<a href="evidence.html">Settlement evidence</a> ·
+<a href="start.html">Documentation</a> ·
+<a href="dashboard.html#settings">Settings</a>
+</details>
+</nav>
+
 <h1>Stellar Praesidium</h1>
 <p class="tag">Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery.</p>
 <p><b>Who needs it:</b> marketplace payout operators paying many sellers
@@ -24,14 +38,13 @@ whether a payment actually settled, and provides verifiable evidence.
 It <b>complements</b> Stellar infrastructure (SDK, Horizon/RPC, SDP,
 wallets, signers) and replaces none of it: it
 <b>never holds keys, never signs, never submits, never custodies</b>.</p>
-<div class="stages" aria-label="Four stages">
-<div class="stage"><b>1 · VALIDATE</b><p>Check payments before execution — recipient, asset, trustline, balance.</p></div>
-<div class="stage"><b>2 · PROTECT</b><p>Prevent duplicate and unauthorized payment execution.</p></div>
-<div class="stage"><b>3 · RECOVER</b><p>Resolve uncertain and failed payments safely — never blind-retry.</p></div>
-<div class="stage"><b>4 · VERIFY</b><p>Prove payment outcomes with verifiable, ledger-backed evidence.</p></div>
+<div class="stages" aria-label="Three pillars">
+<div class="stage"><b>1 · PROTECT</b><p>Validate first (recipient, asset, trustline, balance), then prevent duplicate and unauthorized payment execution.</p></div>
+<div class="stage"><b>2 · RECOVER</b><p>Resolve uncertain and failed payments safely — never blind-retry.</p></div>
+<div class="stage"><b>3 · VERIFY</b><p>Prove payment outcomes with verifiable, ledger-backed evidence.</p></div>
 </div>
 <p><b>Judge journey:</b> 0–30 seconds — this screen (problem + who).
-30–120 seconds — the four stages above. 2–5 minutes — the
+30–120 seconds — the three pillars above. 2–5 minutes — the
 <a href="live.html">live testnet demo</a> or <code>npm run demo:core</code>
 (SIMULATED, labelled). 5–10 minutes — technical proof and reproduction
 below (<code>./verify.sh</code>). Simulated results are labelled
@@ -54,8 +67,8 @@ lets evidence heads be anchored on-chain. Praesidium is the assurance
 layer beside SDP, wallets and x402 facilitators, not a replacement.</p>
 
 <h2>Technical layer</h2>
-<details><summary>Architecture — internal components mapped to the four stages</summary><ul>
-<li><b>VALIDATE — Praesidium Validate</b> — GO / RISKY / WILL FAIL verdicts with
+<details><summary>Architecture — internal components mapped to the three pillars</summary><ul>
+<li><b>PROTECT, step 1 (validate) — Praesidium Validate</b> — GO / RISKY / WILL FAIL verdicts with
 reasons, repair plans as unsigned XDR per signer, risk-monitoring policy
 firewall (false ALLOW 0 on the adversarial corpus).</li>
 <li><b>PROTECT — Praesidium Execute</b> — exactly-once reservation
@@ -73,7 +86,7 @@ pure-Python verifier that shares no code with the main implementation.</li>
 
 <h2>What is different</h2>
 <ul>
-<li>One closed loop — VALIDATE → PROTECT → RECOVER → VERIFY — for batch
+<li>One closed loop — PROTECT (validate first) → RECOVER → VERIFY — for batch
 payout operators, not only agent spending caps.</li>
 <li>Rust decision kernel with JS parity (10,000 vectors; 100,000
 differential vectors, zero mismatch, operator-run).</li>
@@ -118,7 +131,7 @@ claimed) in
 <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/PAIN-EVIDENCE.md">docs/PAIN-EVIDENCE.md</a>;
 pilot kit one command: <code>npm ci &amp;&amp; npm run pilot</code>.</li>
 <li>Live demo: <a href="https://mohamad824.github.io/stellar-praesidium/">mohamad824.github.io/stellar-praesidium</a>
-— 60-second VALIDATE → PROTECT (duplicate rejected) → RECOVER UNKNOWN → VERIFY flow.</li>
+— 60-second PROTECT (validate, then duplicate rejected) → RECOVER UNKNOWN → VERIFY flow.</li>
 <li>Judge path (offline, Node): <code>npm ci &amp;&amp; npm run judge:path</code> — 4/4 PASS.</li>
 <li>Testnet anchor read-back and judge E2E evidence are linked from
 <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/JUDGE-BRIEFING.md">docs/JUDGE-BRIEFING.md</a>.</li>

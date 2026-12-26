@@ -15,6 +15,11 @@ GateCheck + SettleBack = Stellar Praesidium. Praesidium Validate (GateCheck
 engine) → Praesidium Execute (unsigned handoff) → Praesidium Recover
 (SettleBack engine) → Praesidium Verify (cryptographic evidence).
 
+> GateCheck and SettleBack are historical engine names, not separate active
+> products. The one product is Stellar Praesidium — PROTECT → RECOVER →
+> VERIFY, with validation as the first step inside Protect.
+
+
 Status, stated plainly (synchronized 26 Dec 2026 to `c9d24b0`):
 **no security audit, no independent reviewer, no independent
 validation, customer pilot 0, traction 0, not production-ready.**

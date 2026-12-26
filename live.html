@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery. VALIDATE, PROTECT, RECOVER, VERIFY. Live end-to-end testnet demo: Freighter or one-click disposable, duplicate rejected, UNKNOWN investigated, recovery with ledger proof. Testnet only, pilot 0.">
+<meta name="description" content="Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery. PROTECT, RECOVER, VERIFY. Live end-to-end testnet demo: Freighter or one-click disposable, duplicate rejected, UNKNOWN investigated, recovery with ledger proof. Testnet only, pilot 0.">
 <title>Stellar Praesidium — Live End-to-End Testnet Demo</title>
 <style>
 :root{--bg:#070b18;--card:#111833;--line:#27336b;--fg:#e9edfb;--mut:#9aa7cc;--acc:#6ee7a0;--acc2:#8ab4ff;--warn:#ffd166;--bad:#ff7b7b}
@@ -18,9 +18,23 @@ input{font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--line
 .UNKNOWN,.warn{color:var(--warn);font-weight:700}
 .honest{border:1px solid rgba(255,209,102,.45);background:rgba(255,209,102,.06);border-radius:14px;padding:16px 18px;line-height:1.6;color:var(--mut)}
 </style></head><body><main>
+<nav aria-label="Primary" style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:20px">
+<a href="dashboard.html">Overview</a>
+<a href="dashboard.html#protect">Protect</a>
+<a href="dashboard.html#recovery">Recover</a>
+<a href="dashboard.html#verify">Verify</a>
+<details><summary>Advanced details</summary>
+<a href="dashboard.html#integrations">Integrations</a> ·
+<a href="dashboard.html#security">Security</a> ·
+<a href="evidence.html">Settlement evidence</a> ·
+<a href="start.html">Documentation</a> ·
+<a href="dashboard.html#settings">Settings</a>
+</details>
+</nav>
+
 <h1>Live end-to-end — Stellar testnet</h1>
 <p class="tag">Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery.</p>
-<p><b>VALIDATE → PROTECT → RECOVER → VERIFY</b> on Stellar testnet (operator-run evidence, pilot 0): connect a wallet, pay, see the ledger result, recover a failure.</p>
+<p><b>PROTECT → RECOVER → VERIFY</b> (validation is the first step inside Protect) on Stellar testnet (operator-run evidence, pilot 0): connect a wallet, pay, see the ledger result, recover a failure.</p>
 <p>This page runs the real closed loop against <b>Stellar testnet</b>
 (Horizon <code>horizon-testnet.stellar.org</code>, passphrase
 <code>Test SDF Network ; September 2015</code>): live validation from
@@ -35,7 +49,7 @@ Operator-run demo, pilot 0:</b> running it is not a customer pilot.</p>
 <div class="card">
 <h2 style="margin-top:0">Path A — disposable testnet, one click (no wallet)</h2>
 <p>Creates ephemeral sender/recipient/issuer accounts in your browser,
-funds them from friendbot, then runs all four stages: payment succeeds,
+funds them from friendbot, then runs all three pillars (validate inside Protect): payment succeeds,
 duplicate rejected, UNKNOWN (response discarded, labelled) investigated
 without reissue, and a missing-trustline payment stopped at the gate
 (<span class="WILL_FAIL">DO NOT SIGN</span>) then repaired — trustline

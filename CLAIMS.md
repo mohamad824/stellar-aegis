@@ -15,6 +15,11 @@ validation: operator-run
 
 GateCheck + SettleBack = Stellar Praesidium
 
+
+> GateCheck and SettleBack are historical engine names, not separate active
+> products. The one product is Stellar Praesidium — PROTECT → RECOVER →
+> VERIFY, with validation as the first step inside Protect.
+
 | Module | Claim | Evidence | Limit |
 |---|---|---|---|
 | Praesidium Validate — GateCheck engine | Preflight verdict GO/RISKY/WILL FAIL + unsigned repair | stellar-gatecheck@2.1.7 dependency; verdict aggregation in Rust kernel `rust/src/verdict.rs` | GO is not a guarantee; re-check before signing |

@@ -119,14 +119,16 @@ test('buyer/pilot/market docs: assumptions labelled, pilot 0, falsifiers stated'
 });
 
 test('judge surfaces: 30-second story, three pillars, honest limits consistent', () => {
-  // README presents three pillars (validation inside Protect); judge.html and
-  // the 60-second demo keep the internal four-stage flow.
+  // Three pillars everywhere (26 Dec 2026 final consistency): validation is
+  // the first step inside Protect, never a separate pillar on judge surfaces.
   for (const f of ['judge.html', 'docs/JUDGE-60-SECOND-DEMO.md']) {
     const text = read(f);
-    for (const v of ['VALIDATE', 'PROTECT', 'RECOVER', 'VERIFY'])
+    for (const v of ['PROTECT', 'RECOVER', 'VERIFY'])
       assert.ok(text.includes(v), `${f} missing ${v}`);
     assert.match(text, /pilot 0/i, f);
   }
+  assert.ok(!read('judge.html').includes('VALIDATE → PROTECT'),
+    'judge.html must not present VALIDATE as a separate pillar');
   const readme = read('README.md');
   for (const v of ['PROTECT', 'RECOVER', 'VERIFY']) assert.ok(readme.includes(v), `README missing ${v}`);
   assert.match(readme, /pilot 0/i);
