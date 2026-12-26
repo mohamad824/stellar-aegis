@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T02:09:28.845Z",
+  "generatedAt": "2026-12-26T02:32:04.257Z",
   "classification": "AUTHOR-RUN SELF-VALIDATION (not independent, not pilot)",
   "concurrency": [
     {
@@ -86,12 +86,12 @@
     "iterations": 2000,
     "operation": "idempotent reservation (in-process guard)",
     "p50Ms": 0.0445,
-    "p95Ms": 0.0957,
-    "p99Ms": 0.1604,
-    "throughputPerSec": 14915,
-    "cpuUserMs": 144.9,
-    "cpuSystemMs": 32.2,
-    "rssDeltaMiB": 40.55,
+    "p95Ms": 0.0844,
+    "p99Ms": 0.9683,
+    "throughputPerSec": 7853,
+    "cpuUserMs": 144.1,
+    "cpuSystemMs": 27.7,
+    "rssDeltaMiB": 40.59,
     "note": "Local benchmark, single VM; not a production SLO."
   },
   "pass": true

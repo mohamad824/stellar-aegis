@@ -267,4 +267,60 @@ maybe('recovery: audit tamper detected; crash mid-transaction rolls back', async
   console.log('JS PG RECOVERY CRASH EXECUTED');
 });
 
+maybe('backup/restore/recovery: logical export, loss, restore, full verification', async () => {
+  // Seed acknowledged state: 3 reservations + 3 chain entries.
+  const ids = [];
+  for (let i = 0; i < 3; i++) {
+    const r = await guard.reserve(payout(`${tag}-backup-${i}`), 'backup-w', { binding: { network: 'testnet' } });
+    assert.equal(r.reserved, true);
+    ids.push(r.reservationId);
+    await store.appendChain('backup-probe', { tag, i }, Date.now() + 200_000 + i);
+  }
+  // Logical backup: export every row that recovery must reproduce.
+  const res = (await pool.query(
+    'SELECT * FROM settleback_reservations WHERE reservation_id = ANY($1) ORDER BY reservation_id', [ids])).rows;
+  const chain = (await pool.query(
+    "SELECT * FROM settleback_chain WHERE type='backup-probe' AND payload->>'tag'=$1 ORDER BY idx", [tag])).rows;
+  assert.equal(res.length, 3);
+  assert.equal(chain.length, 3);
+  const backup = JSON.parse(JSON.stringify({ reservations: res, chain }));
+  const headBefore = (await store.verifyChain({ nowMs: Date.now() + 300_000 }));
+  assert.equal(headBefore.ok, true, headBefore.errors.join(';'));
+  // Simulated loss of exactly the backed-up state.
+  await pool.query('DELETE FROM settleback_reservations WHERE reservation_id = ANY($1)', [ids]);
+  await pool.query("DELETE FROM settleback_chain WHERE type='backup-probe' AND payload->>'tag'=$1", [tag]);
+  assert.equal((await pool.query(
+    'SELECT count(*)::int AS n FROM settleback_reservations WHERE reservation_id = ANY($1)', [ids])).rows[0].n, 0);
+  // Restore from the backup artifact only.
+  for (const r of backup.reservations)
+    await pool.query(`INSERT INTO settleback_reservations
+      (reservation_id, store_key, sender, idempotency_key, fingerprint, status, record,
+       settlement_network, settlement_hash, settlement_operation_index, settlement_digest, settled_at_ms)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+      [r.reservation_id, r.store_key, r.sender, r.idempotency_key, r.fingerprint, r.status,
+       JSON.stringify(r.record), r.settlement_network, r.settlement_hash,
+       r.settlement_operation_index, r.settlement_digest, r.settled_at_ms]);
+  for (const c of backup.chain)
+    await pool.query(`INSERT INTO settleback_chain (idx, prev_hash, hash, type, payload, at_ms)
+      VALUES ($1,$2,$3,$4,$5,$6)`,
+      [c.idx, c.prev_hash, c.hash, c.type, JSON.stringify(c.payload), c.at_ms]);
+  // Verify: counts, every record field-by-field, and the full hash-chain.
+  const restored = (await pool.query(
+    'SELECT * FROM settleback_reservations WHERE reservation_id = ANY($1) ORDER BY reservation_id', [ids])).rows;
+  assert.equal(restored.length, backup.reservations.length);
+  for (let i = 0; i < restored.length; i++) {
+    assert.equal(restored[i].fingerprint, backup.reservations[i].fingerprint);
+    assert.equal(restored[i].status, backup.reservations[i].status);
+    assert.deepEqual(restored[i].record, backup.reservations[i].record);
+  }
+  const v = await store.verifyChain({ nowMs: Date.now() + 300_000 });
+  assert.equal(v.ok, true, v.errors.join(';'));
+  assert.equal(v.length, headBefore.length);
+  assert.equal(v.head, headBefore.head);
+  // Recovery behaviour after restore: duplicate of a restored payout is blocked.
+  const dup = await guard.reserve(payout(`${tag}-backup-0`), 'backup-w2', { binding: { network: 'testnet' } });
+  assert.equal(dup.reserved, false);
+  console.log('JS PG BACKUP-RESTORE-RECOVERY EXECUTED');
+});
+
 maybe('teardown', async () => { await pool.end(); });

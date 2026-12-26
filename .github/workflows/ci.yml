@@ -246,11 +246,12 @@ jobs:
             "JS PG RECOVERY SUCCESS-LOST EXECUTED" \
             "JS PG RECOVERY TWO-WORKER EXECUTED" \
             "JS PG RECOVERY RESTART EXECUTED" \
-            "JS PG RECOVERY CRASH EXECUTED"
+            "JS PG RECOVERY CRASH EXECUTED" \
+            "JS PG BACKUP-RESTORE-RECOVERY EXECUTED"
           do
             grep -Fq "$marker" /tmp/js-postgres-tests.log || { echo "MISSING EXECUTED MARKER: $marker"; exit 1; }
           done
-          echo "All 14 required JS PostgreSQL EXECUTED markers present"
+          echo "All 15 required JS PostgreSQL EXECUTED markers present"
           node --test test/multi-instance-failure.test.mjs 2>&1 | tee /tmp/js-multi-instance.log
           grep -Fq "MULTI-INSTANCE PG EXECUTED: exactly 1/8 winners" /tmp/js-multi-instance.log
           node scripts/benchmark-postgres.mjs --quick --json > /tmp/bench-postgres.json

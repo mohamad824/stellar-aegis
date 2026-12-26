@@ -80,12 +80,23 @@ validation: operator-run
 
 > **Canonical test count (26 Dec 2026, anchor `f817855`, `npm test` re-run): JS 519 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
 
+**The one demo — one problem, one flow, one proof:**
+*Problem:* a marketplace payout times out; the operator cannot tell whether
+the seller was paid, and retrying can pay twice.
+*Flow:* `npm run demo:60-7` — payout validated → duplicate attempt blocked →
+outcome UNKNOWN → blind retry refused → ledger evidence checked → settled.
+*Proof:* the run prints a signed receipt that verifies, and the same receipt
+tampered is rejected; `--testnet` read-back checks the real Soroban anchor
+on Stellar testnet. Simulated steps are labelled SIMULATION; real testnet
+evidence (operator:100, SDP ledger 6434451, x402 ledger 6443840) is separate.
+
+
 **Evidence environments — never conflated:**
 
 | Environment | What it proves | Examples |
 |---|---|---|
 | In-process | Logic/durability on one VM (SQLite, child-process SIGKILL) | judge-ready-9 crash/restore, in-process concurrency ladder 1/8/32/100/200, benchmark |
-| PostgreSQL CI | Concurrency/failover against real PostgreSQL in GitHub Actions | PostgreSQL multi-process races 8/32/100/200 clients, multihost chaos, two-VM physical chaos |
+| PostgreSQL CI | Concurrency/failover against real PostgreSQL in GitHub Actions | PostgreSQL multi-process races 8/32/100/200 clients, backup/restore/recovery logical-export test, multihost chaos, two-VM physical chaos |
 | Simulation | Behaviour under injected faults/fixtures, labelled SIMULATION | disk-full ENOSPC, demo:60-7, operator pilot sim, MPP fixtures |
 | Testnet | Real Stellar testnet execution/ledger evidence | operator:100, SDP 7.2.0 ledger 6434451, x402 settle ledger 6443840, Soroban anchor |
 
