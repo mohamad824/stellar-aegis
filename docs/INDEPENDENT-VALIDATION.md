@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 3a6c643
+commit: 9797949
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test (full: npm run validate)
 result: JS 569 pass / 0 fail / 31 skipped locally; judge:path 4/4 PASS; no independent reproduction published yet
@@ -101,9 +101,11 @@ authorization registered in the durable signing authorization
 registry (pinned authorizer key, nonce + expiry) may be consumed
 exactly once cross-process on one host/shared filesystem, not
 multi-host; a serialized token alone never authorizes signing. The
-shared signing-burn registry extends duplicate-signing refusal
+file signing-burn registry extends duplicate-signing refusal
 cross-process on one host/shared filesystem — one host only, not
-multi-host. The human operator and
+multi-host; the PostgreSQL burn registry is shared across hosts
+using the same PostgreSQL database (form C), not proof of
+production HA. The human operator and
 their signer live **outside Praesidium** and are not controlled by
 this application: an operator who signs a DRAFT, signs out-of-band,
 or reissues manually bypasses every control here. Praesidium's duty
@@ -197,9 +199,11 @@ pilot, an audit, or production traffic. JS suite grew 308 → 336
 Residual limits, stated plainly: file burn registry is one host/shared
 filesystem, not multi-host; PostgreSQL burn registry is shared
 across hosts sharing one PostgreSQL database, not production HA proof; unsigned authorization is in-process
-only, signed authorization requires the durable signing authorization
-registry (pinned authorizer key, one host/shared filesystem, not
-multi-host), and a serialized token alone never authorizes signing;
+only, signed authorization requires a durable signing authorization
+registry (pinned authorizer key; file form one host/shared
+filesystem, not multi-host; PostgreSQL form shared across hosts
+using the same PostgreSQL database, not proof of production HA),
+and a serialized token alone never authorizes signing;
 dual-Horizon corroborates the indexer view, not consensus, its
 tests use mock sources, live dual-source run recorded operator-run
 (docs/DUAL-HORIZON-LIVE-20261225.md);

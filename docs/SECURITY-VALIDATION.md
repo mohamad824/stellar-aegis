@@ -51,6 +51,10 @@ customer adoption, or production-readiness claim.
   (`npm run adversarial:exceptional -- --write`).
 
 ## Limitations
-Single-host stores for burn/authorization registries; in-process
-authorization is not a multi-host security boundary; no independent
+File stores for burn/authorization registries are single-host;
+PostgreSQL forms are shared across hosts using the same PostgreSQL
+database, not proof of production HA; in-process authorization is
+not a multi-host security boundary; no independent
 audit; testnet evidence is not mainnet evidence.
+
+Signing scope (A/B/C): A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; this is not proof of production HA.

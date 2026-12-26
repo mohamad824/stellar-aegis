@@ -1,10 +1,11 @@
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 3a6c643
 timestamp: 2026-12-26
 reproduction: node --test test/ux-ui.test.mjs test/ux-onboarding.test.mjs && npm run docs:check
 result: synchronized to anchor 3a6c643; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
+historical-reason: dated stage report at anchor 3a6c643 (26 Dec 2026); superseded as current claim by anchor 9797949 truth audit, body preserved as dated evidence
 -->
 # UX/UI Redesign Report — 26 Dec 2026
 

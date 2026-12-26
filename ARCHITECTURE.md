@@ -25,7 +25,7 @@ flowchart TD
         VAL[Praesidium Validate<br/>GateCheck engine<br/>GO / RISKY / WILL FAIL + unsigned repair]
         RES[Duplicate Guard reservation<br/>sender + idempotency_key<br/>PostgreSQL UNIQUE arbiter]
         GATE[Final gate verifyBeforeSigning<br/>sequence freshness + simulation<br/>+ reservation binding + XDR binding]
-        AUTH[One-time signing authorization<br/>in-process, envelope burned on consume]
+        AUTH[One-time signing authorization A/B/C<br/>envelope burned on consume]
         DET[Monitor / detector<br/>NOT_SUBMITTED SUBMITTED PENDING<br/>CONFIRMED FAILED UNKNOWN]
         REC[Praesidium Recover<br/>SettleBack engine: diagnose per op<br/>staged repair verification<br/>unsigned recovery plan]
         RECON[Reconciliation<br/>expected vs on-chain one-to-one]
@@ -51,7 +51,7 @@ operator payout (+ idempotency key)
   -> Duplicate Guard reservation (sender+key; PostgreSQL UNIQUE)
   -> Final gate: sequence freshness + simulation + reservation binding
                  + XDR-to-plan binding under pinned network
-  -> one-time signing authorization (envelope burned on consume)
+  -> one-time signing authorization, forms A/B/C below (envelope burned on consume)
   -> human signer / wallet OUTSIDE Praesidium signs + submits
   -> Monitor: NOT_SUBMITTED/SUBMITTED/PENDING/CONFIRMED/FAILED/UNKNOWN
        CONFIRMED -> reconcile -> Praesidium Verify receipt
@@ -202,3 +202,5 @@ claim beyond that run). See
 docs/ECOSYSTEM-COMPATIBILITY.md, docs/SDP-INTEGRATION.md,
 docs/IDEMPOTENCY-DESIGN.md, docs/RECONCILIATION-DESIGN.md,
 docs/RECEIPT-VERIFICATION.md, docs/COMPARATIVE-VALIDATION.md.
+
+Signing scope (A/B/C): A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; this is not proof of production HA.

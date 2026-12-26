@@ -15,7 +15,7 @@ Rust 58 / parity 5,000 and does not describe the current anchor
 `5529e69` (JS 391 pass / 0 fail / 18 skipped, Rust 62, parity
 10,000; see TEST-RESULTS.md and docs/TOP5_TECHNICAL_REPORT.md).
 Scores below are the dated record, not current readiness.
-Current canonical evidence (26 Dec 2026): anchor `3a6c643`, JS 569
+Current canonical evidence (26 Dec 2026): anchor `9797949`, JS 569
 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail (TEST-RESULTS.md);
 pilot 0, independent reviewer 0, not production-ready.
 

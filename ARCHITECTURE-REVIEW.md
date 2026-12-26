@@ -1,5 +1,7 @@
 # Architecture Review — Stellar Praesidium (25 Dec 2026, base `f63df66`)
 
+> **HISTORICAL — superseded snapshot** (base `f63df66`). Statements below describe that stage only and are not current claims; current signing scope is A/B/C in SECURITY.md and current counts are in TEST-RESULTS.md.
+
 Review of the architecture as built. Design description lives in
 ARCHITECTURE.md; this document judges it. Status throughout: pilot 0,
 independent reviewer 0, no security audit, not production-ready.

@@ -268,7 +268,7 @@ length + UTF-8 bytes per field. All digests SHA-256, lowercase hex.
 | `stellar-praesidium/recovery-audit/v1/genesis`, `…/event` | Rust recovery case | Audit-event hash chain over transitions (accepted and rejected) |
 | `stellar-praesidium/plan/v2` | `planDigest` (JS guard) | SHA256(domain + `\n` + canonical(plan binding incl. network when plan carries passphrase)); reservation binding fields: network, planDigest, envelopeDigest, operationIndex, receiptDigest |
 | Certificate body `v:1` | `issueCertificate` → `verifyCertificate` | `{v, certificateId, txHash, network, ledger, reservationId, asset, amount, destinationHash, status, evidenceHash, verifiedAtMs, digest}`; digest = SHA256(canonical(body)); **unsigned** — consistency only (audit P0-3) |
-| Signing authorization (in-process only) | `verifyBeforeSigning` → `walletAdapter` | Live frozen object `{kind: 'aegis-signing-authorization', id, digest, networkPassphrase, reservationIds, steps, consumableInProcessOnly: true}` registered by identity (WeakMap); serialized copies never authorize; digest over `{v:1, networkPassphrase, sorted reservationIds, steps:[step, signer, sequenceUsed, txHash, xdrHash]}` |
+| Signing authorization, unsigned form (in-process only) | `verifyBeforeSigning` → `walletAdapter` | Live frozen object `{kind: 'aegis-signing-authorization', id, digest, networkPassphrase, reservationIds, steps, consumableInProcessOnly: true}` registered by identity (WeakMap); serialized copies never authorize; digest over `{v:1, networkPassphrase, sorted reservationIds, steps:[step, signer, sequenceUsed, txHash, xdrHash]}` |
 | `stellar-praesidium/parity-vectors/v1` | `scripts/generate-parity-vectors.mjs` → JS + Rust harnesses | `{format, seed, generator, count: 2000, categories, cases}`; generator `--check` drift gate in CI |
 | `stellar-praesidium/sample-receipt/v1` | docs sample | Wrapper `{format, note, network, reservationId, horizon, explorer, receipt}` around a sealed receipt |
 | Testnet evidence docs | `demo/testnet-demo*.mjs` → docs/TESTNET-EVIDENCE*.json | Scenarios with real testnet hashes where a tx was involved; local/simulated parts labelled per scenario; hash-chain head anchored on Soroban testnet (below) |
@@ -386,3 +386,5 @@ All exported from `src/index.mjs` and declared in `types/aegis.d.ts`:
 
 *End. When an interface changes, update this file in the same change —
 an undocumented interface change is a breaking change.*
+
+Signing scope (A/B/C): A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; this is not proof of production HA.

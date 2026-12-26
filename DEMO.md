@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 3a6c643
+commit: 9797949
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm run judge:path && npm run demo && node scripts/docs-consistency.mjs
-result: synchronized to anchor 3a6c643; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 9797949; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -145,4 +145,6 @@ includes operator-run physical two-VM chaos PASSes (latest run
 chassis/AZ anti-affinity not guaranteed) and one-host chaos
 48/48 (CI run 51877068480: gray blackhole, thundering herd,
 same-node crash recovery), not a production multi-server
-deployment; promotion is manual, no automated failover.
+deployment; an automated failover controller with durable
+PostgreSQL fencing authority is tested, but there is no real
+multi-host orchestrator and production HA is not proven.

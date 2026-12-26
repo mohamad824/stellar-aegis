@@ -15,9 +15,9 @@ local Rust needs cargo. Pilot 0, reviewer 0, not production-ready.
 
 <!-- docs-consistency: v1
 status: current
-commit: 3a6c643
+commit: 9797949
 timestamp: 2026-12-26
 reproduction: npm ci && ./verify.sh && npm run demo:core && npm run verify:e2e
-result: synchronized to anchor 3a6c643; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 9797949; JS 569 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->

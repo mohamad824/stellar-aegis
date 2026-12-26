@@ -1,10 +1,11 @@
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 3a6c643
 timestamp: 2026-12-26T04:08:00Z
 reproduction: PostgreSQL tests in test/postgres-final-hardening.test.mjs (CI markers JS PG IDENTITY CONFLICTS EXECUTED, JS PG FAILURE-RECONNECT EXECUTED); npm run demo:60-7; JS 569 pass / 0 fail / 31 skipped
 result: PG connection termination/reconnect/restart/tx-rollback proven, four receipt identity conflicts rejected separately, production startup fails closed without explicit multi-operator/strict; pilot 0, independent reviewer 0
 validation: operator-run
+historical-reason: dated stage report at anchor 3a6c643 (26 Dec 2026); superseded as current claim by anchor 9797949 truth audit, body preserved as dated evidence
 -->
 
 # PostgreSQL failure, identity conflicts, strict deployment (26 Dec 2026)

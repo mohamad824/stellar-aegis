@@ -1,5 +1,7 @@
 # Security Gap Analysis — Stellar Praesidium (25 Dec 2026, base `f63df66`)
 
+> **HISTORICAL — superseded snapshot** (base `f63df66`). Statements below describe that stage only and are not current claims; current signing scope is A/B/C in SECURITY.md and current counts are in TEST-RESULTS.md.
+
 Gaps between the security design (SECURITY.md, THREAT-MODEL.md) and a
 production-grade posture. **No security audit and no independent
 reviewer exist; pilot is 0.** Severities are operator-assessed for a

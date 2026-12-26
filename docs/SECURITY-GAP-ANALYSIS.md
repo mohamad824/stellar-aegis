@@ -2,14 +2,14 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 3a6c643
+commit: 9797949
 timestamp: 2026-12-26T03:05:00Z
 reproduction: npm ci && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 3a6c643; JS 569 pass / 0 fail / 31 skipped operator-run; no security audit, pilot 0, independent reviewer 0
+result: synchronized to anchor 9797949; JS 569 pass / 0 fail / 31 skipped operator-run; no security audit, pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
-Synchronized 26 Dec 2026 to `3a6c643`. JS 569 pass / 0 fail / 31
+Synchronized 26 Dec 2026 to `9797949`. JS 569 pass / 0 fail / 31
 skipped (operator-run, re-run 26 Dec 2026; skipped are
 PostgreSQL/environment-gated suites that execute in CI, never
 counted as passed). Rust 62 pass / 0 fail.
@@ -100,3 +100,5 @@ temporary-delay, retrying). Gmail acceptance is not proof of
 delivery or reading. Pilot operator count remains **0** and
 independent reviewer count remains **0** until someone actually
 replies and runs the pilot or the validation package.
+
+Signing scope (A/B/C): A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; this is not proof of production HA.

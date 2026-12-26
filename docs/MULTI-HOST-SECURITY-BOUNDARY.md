@@ -20,8 +20,8 @@ not claimed.
 |---|---|---|
 | Duplicate Guard reservation | Exactly one winner across clients/processes sharing **one PostgreSQL server** (unique constraint + advisory lock); races at 8/32/100/200 clients in CI | docs/POSTGRESQL-CHAOS-REPORT.md, docs/DISTRIBUTED-RELIABILITY.json |
 | Duplicate Guard (file store) | Exactly one winner across processes on **one host / shared filesystem** (lockfile + reload-inside-lock) | test/multi-instance-failure.test.mjs |
-| Signing authorization consumption | Signed authorization consumed exactly once cross-process on **one host/shared filesystem** (durable registry); unsigned authorization is in-process only; a serialized token alone never authorizes | docs/INDEPENDENT-VALIDATION.md, SECURITY.md |
-| Duplicate-signing burn | Shared cross-process on one host/shared filesystem via the locked file registry; **not multi-host** | SECURITY.md |
+| Signing authorization consumption | A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization consumed exactly once cross-process on **one host/shared filesystem**, not multi-host. C. PostgreSQL-backed signed authorization consumed exactly once **across hosts using the same PostgreSQL database**, not proof of production HA; a serialized token alone never authorizes | docs/INDEPENDENT-VALIDATION.md, SECURITY.md |
+| Duplicate-signing burn | File burn registry shared cross-process on one host/shared filesystem, **not multi-host**; PostgreSQL burn registry shared **across hosts using the same PostgreSQL database**, not proof of production HA | SECURITY.md |
 | Physical two-VM chaos | One operator-run pass on two separate GitHub Actions runner VMs (verdict in docs/DISTRIBUTED-RELIABILITY.json), duplicate=0, lostSyncAcked=0 | docs/PHYSICAL-MULTIHOST-CHAOS-20261225.md |
 | Fencing | Stale-primary writes rejected by monotonic fencing tokens; restore can never resurrect a fenced writer | test/multi-instance-failure.test.mjs, src/recovery-intelligence.mjs |
 | Dual-Horizon corroboration | Two distinct-origin sources must agree exactly; disagreement is UNKNOWN/UNVERIFIED; no single-source fallback; corroborates the indexer view, not consensus | docs/dual-horizon-live-evidence.json |
@@ -34,7 +34,9 @@ not claimed.
   runner VMs; "two VMs" is proven, "two failure domains" is not.
 - **The burn/authorization file registries are not multi-host.**
   Two hosts without a shared filesystem do not share them; the
-  multi-host arbiter is PostgreSQL, and only for reservations.
+  PostgreSQL-backed forms are the cross-host arbiter for
+  reservations, signing authorization, and burn when hosts share
+  the same PostgreSQL database — not proof of production HA.
 - **Async-replication failover can lose a committed reservation.**
   Synchronous replication / failover without loss is not proven;
   an operator who fails over asynchronously must reconcile before
@@ -53,8 +55,11 @@ not claimed.
 ## Deployment rule that follows
 
 Run exactly one arbiter per payout stream: one PostgreSQL primary
-for reservations (synchronous standby if failover loss is
-unacceptable), file registries only on one host/shared filesystem,
+for reservations, signing authorization, and burn (synchronous
+standby if failover loss is unacceptable), file registries only
+on one host/shared filesystem,
 and treat every UNKNOWN as investigate-by-hash. A second
 independent arbiter for the same stream voids the exactly-once
 claim — that configuration is outside the proven boundary.
+
+Signing scope (A/B/C): A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; this is not proof of production HA.

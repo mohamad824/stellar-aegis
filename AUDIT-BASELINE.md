@@ -1,5 +1,7 @@
 # Audit Baseline — Stellar Praesidium (25 Dec 2026, base `f63df66`)
 
+> **HISTORICAL — superseded snapshot** (base `f63df66`). Statements below describe that stage only and are not current claims; current signing scope is A/B/C in SECURITY.md and current counts are in TEST-RESULTS.md.
+
 Operator-run baseline for an outside auditor. This is **not an audit
 result**: customer pilot is 0, independent reviewer is 0, there is no
 security audit, traction is 0 stars / 0 forks (see CLAIMS.md). Every

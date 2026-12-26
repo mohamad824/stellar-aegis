@@ -33,7 +33,7 @@ accept it.
 |---|---|---|---|
 | T1 | Duplicate submission: retry, double-click, queue redelivery, racing workers | Reservation `(sender, idempotency_key)`; PostgreSQL `UNIQUE` arbiter, 8/32/100-client and multi-process races exactly one winner (CI, real server); intra-plan duplicates blocked; settled never released | Caller minting a fresh key per retry defeats identity (caller bug; missing-key similarity warning is a partial mitigation). Two independent stores = two winners. Async-replication failover can lose a committed reservation. |
 | T2 | XDR tamper after validation: swapped destination/amount/asset/memo, extra operation (accountMerge/setOptions), inflated fee | Final gate parses and binds envelope bytes to plan metadata field-for-field; unclaimed operation types refused; fee cap default 100/op (`test/signing-and-recovery-states.test.mjs`) | A signer who signs outside Praesidium, or a compromised wallet displaying different bytes than it signs, is beyond Praesidium. |
-| T3 | Gate bypass: forged `{ok:true}`, serialized/replayed verdict, signing without gate | One-time in-process authorization registered by identity; wallet adapter consumes it for the exact envelope; serialized/forged verdicts refused | In-process only: a second process must re-run the gate; out-of-band signing cannot be prevented (no custody). |
+| T3 | Gate bypass: forged `{ok:true}`, serialized/replayed verdict, signing without gate | One-time authorization (A in-memory unsigned, single-process only; B file-backed signed, one host/shared filesystem, not multi-host; C PostgreSQL-backed signed, shared across hosts using the same PostgreSQL database, not proof of production HA); wallet adapter consumes it exactly once for the exact envelope; serialized/forged verdicts refused | Unsigned form is in-process only: a second process must re-run the gate or use a signed durable form; out-of-band signing cannot be prevented (no custody). |
 | T4 | Duplicate signing of the same envelope | Consumption burns network+XDR hash before the wallet call; re-issued authorization still refused; concurrent attempts: exactly one wins; wallet failure keeps the burn | Burn registry is per-process (see T3). On-chain sequence consumption is the backstop once the first submission lands. |
 | T5 | Wrong network: testnet envelope signed as mainnet or vice versa | Gate pins expected passphrase (default PUBLIC), plan label must match pin, wallet pins its network, authorization carries the network; tx hash is network-bound | Operator explicitly pinning the wrong network everywhere is an operator error Praesidium cannot distinguish from intent. |
 | T6 | Wrong account / sequence: envelope source ≠ signer, stale sequence, missing sequence metadata | Source/sender/operation-source binding; envelope sequence == `sequenceUsed+1`; freshness vs live sequence, consecutive per signer; missing metadata = UNVERIFIED fail-closed | Live sequence evidence is only as fresh as the caller's Horizon read; a race between gate and signing can stale the envelope (it then fails on-chain, safely, rather than paying wrongly). |
@@ -64,8 +64,10 @@ accept it.
 2. Idempotency keys are stable per intended payout.
 3. All workers for a payout share one logical reservation store.
 4. Ledger evidence is eventually readable from Horizon or equivalent.
-5. The signing process runs the gate in-process (authorization is
-   not transferable) and the wallet signs the bytes it displays.
+5. The signing process runs the gate (unsigned authorization is
+   in-process and not transferable; signed authorization is
+   consumed exactly once from the file or PostgreSQL registry)
+   and the wallet signs the bytes it displays.
 
 ## TOP5 additions
 Forged Horizon evidence (hash mismatch rejected), chain fork by
@@ -110,3 +112,5 @@ See docs/SECURITY-TEST-RESULTS.md.
   ledger-verified 1/1), not a third-party tenant or production;
   claiming more than that run would be a documentation-integrity
   failure, guarded by the docs consistency gate.
+
+Signing scope (A/B/C): A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; this is not proof of production HA.

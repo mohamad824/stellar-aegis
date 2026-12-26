@@ -82,9 +82,12 @@ facilitators rather than replacing them.
 5. **Mainnet / live value zero; anchor testnet-only and frozen.**
    Missing proof: mainnet deployment or a retained-operator anchor
    registry — both need decisions and funding that do not exist yet.
-6. **Multi-host story simulated.** PostgreSQL/multi-node results are
-   single-host; async replication can lose acknowledged commits
-   (window = lag at kill). Missing proof: multi-host failover run.
+6. **Production multi-host proof missing.** PostgreSQL-backed
+   registries are shared across hosts using the same PostgreSQL
+   database (not proof of production HA), but the chaos evidence
+   is one-host/two-CI-VM; async replication can lose acknowledged
+   commits (window = lag at kill). Missing proof: real multi-host
+   orchestrator/failover run.
 7. **Single Horizon view trusted** for sequence/settlement evidence
    (G4). Missing proof: dual-source evidence with disagreement →
    UNKNOWN.

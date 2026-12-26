@@ -1,4 +1,6 @@
 # Competitive Analysis (honest, no invented competitor scores)
+
+> **HISTORICAL — superseded snapshot** (base `2480274`). Statements below describe that stage only and are not current claims; current signing scope is A/B/C in SECURITY.md and current counts are in TEST-RESULTS.md.
 Field sampled 23 Dec: ~95 unique builds of 791; ~15-20 at/above our class
 (Veil, Stellar Policy Pay, KLYRO, Tella, Navline...). Competitors stronger:
 on-chain enforcement, mainnet value, consumer surface, ZK, live fund demos.

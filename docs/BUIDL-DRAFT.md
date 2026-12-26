@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 3a6c643
+commit: 9797949
 timestamp: 2026-12-26
 reproduction: npm run judge:path (judge path); currency checked by node scripts/docs-consistency.mjs
-result: synchronized to anchor 3a6c643; JS 569 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, NOT submitted
+result: synchronized to anchor 9797949; JS 569 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, NOT submitted
 validation: operator-run
 -->
 
@@ -74,7 +74,7 @@ Submit only after Zul preview + explicit confirmation.
 - Video: held by Zul, not attached. Submit only after Zul preview +
   explicit confirmation. Deadline 30 Dec 2026 03:00 WIB.
 
-## Final competition hardening update (counts re-synced 26 Dec 2026 to anchor 3a6c643, draft only — NOT submitted)
+## Final competition hardening update (counts re-synced 26 Dec 2026 to anchor 9797949, draft only — NOT submitted)
 - Canonical workflow: VALIDATE → AUTHORIZE → EXECUTE (unsigned
   handoff) → MONITOR/RECONCILE → RECOVER → VERIFY. GateCheck +
   SettleBack = Stellar Praesidium.
@@ -104,3 +104,5 @@ Submit only after Zul preview + explicit confirmation.
 - Video: held by Zul, not attached. This BUIDL is NOT submitted.
   Submit only after Zul preview + explicit confirmation. Deadline
   30 Dec 2026 03:00 WIB.
+
+Signing scope (A/B/C): A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; this is not proof of production HA.

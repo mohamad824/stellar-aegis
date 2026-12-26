@@ -1,13 +1,13 @@
 {
   "kind": "stellar-praesidium/validation-results",
-  "generatedAt": "2026-12-25T19:44:43.105Z",
-  "commit": "cefdc9ad138652f8584f39cdd671bdc4b1f1e4ba",
+  "generatedAt": "2026-12-26T07:19:34.208Z",
+  "commit": "8b4afb724faf7b12c0730f2a47260f6ba3e53e10",
   "runner": "project operator (NOT an independent reviewer)",
   "note": "Aggregated from committed evidence + one offline demo A-G re-run. Author/CI evidence is not external validation; external, pilot, and production stay NOT_PROVEN until real evidence exists. Publish pass or fail.",
   "categories": {
     "author": {
       "status": "PROVEN_OPERATOR_RUN",
-      "jsSuiteExpectedPass": 456,
+      "jsSuiteExpectedPass": 569,
       "demoAG": {
         "ok": true,
         "label": "SIMULATION (A-G offline fixture evidence; nothing signed, submitted, or settled)",
@@ -69,12 +69,12 @@
           "physical two-VM PostgreSQL chaos (two separate GitHub Actions runner VMs)",
           "PostgreSQL multi-client reservation races in CI (8/32/100/200 clients, one server)",
           "network-namespace isolation chaos on one VM/kernel",
-          "duplicate-signing burn + signed authorization consumption shared cross-process"
+          "duplicate-signing burn + signed authorization consumption shared cross-process (file form) and across hosts sharing one PostgreSQL database (PostgreSQL form)"
         ],
         "notProven": [
           "production multi-host/multi-server deployment",
           "chassis/AZ anti-affinity of the two CI runner VMs",
-          "multi-host shared burn/authorization registry",
+          "production HA / real multi-host orchestrator proof for the PostgreSQL-backed burn/authorization registries",
           "async-replication failover without committed-reservation loss",
           "customer pilot (0), independent reviewer (0), security audit"
         ]

@@ -37,7 +37,7 @@ function fixtureRepo(t) {
   // Living sync docs must cite the anchor, state the canonical
   // count, keep pilot/reviewer limits, and (where they claim it)
   // state the cross-process one-host burn registry form.
-  const burn = 'Duplicate-signing burn shared cross-process on one host / shared filesystem via the locked file registry, not multi-host; PostgreSQL burn registry shared across hosts sharing one PostgreSQL database; not production HA proof. Unsigned authorization is in-process only; signed authorization in the durable signing authorization registry (pinned authorizer key) consumable exactly once cross-process on one host/shared filesystem, not multi-host; PostgreSQL-backed signed authorization consumable exactly once across hosts sharing one PostgreSQL database; a serialized token alone never authorizes signing. Pilot 0, no independent reviewer.';
+  const burn = 'A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; not proof of production HA. Duplicate-signing burn shared cross-process on one host / shared filesystem via the locked file registry, not multi-host; PostgreSQL burn registry shared across hosts sharing one PostgreSQL database; not production HA proof. Unsigned authorization is in-process only; signed authorization in the durable signing authorization registry (pinned authorizer key) consumable exactly once cross-process on one host/shared filesystem, not multi-host; PostgreSQL-backed signed authorization consumable exactly once across hosts sharing one PostgreSQL database; a serialized token alone never authorizes signing. Strict mode is opt-in, not automatic; the unconfigured default is permissive single-operator. Pilot 0, no independent reviewer.';
   // Canonical semantic claims (SEMANTIC_CLAIMS): every sync doc
   // fixture carries the shipped meaning, so the gate's required
   // patterns pass and only injected contradictions fail.
@@ -210,6 +210,21 @@ test('commit that is not an ancestor of HEAD is rejected', (t) => {
     ['two-vm', 'Chassis/AZ anti-affinity guaranteed; production multi-server deployment proven.'],
     ['honest-status', 'Customer pilot: 1. Independent reviewer has validated this. It is production-ready.'],
     ['honest-status', 'Praesidium signs and submits payments itself.'],
+    // Truth audit (26 Dec 2026): A/B/C ceiling contradictions,
+    // strict-default and production-HA upgrades.
+    ['abc-scope', 'Signing authorization + duplicate-signing burn are in-process only.'],
+    ['abc-scope', 'The burn/authorization registry is one host/shared filesystem, not multi-host.'],
+    ['abc-scope', 'Single-host stores for burn/authorization registries.'],
+    ['abc-scope', 'The shared signing-burn registry is single-host/shared-filesystem.'],
+    ['abc-scope', 'Signing authorization (in-process only) via verifyBeforeSigning.'],
+    ['abc-scope', 'Not proven: multi-host shared burn/authorization registry.'],
+    ['abc-scope', 'The multi-host arbiter is PostgreSQL, and only for reservations.'],
+    ['abc-scope', 'PostgreSQL-backed signed authorization is not multi-host.'],
+    ['abc-scope', 'The file burn registry is shared across hosts.'],
+    ['strict-default', 'Strict mode is automatic and strict by default.'],
+    ['strict-default', 'The default mode is strict.'],
+    ['production-ha', 'Production HA proven; automated failover is not implemented.'],
+    ['production-ha', 'Promotion is manual, no automated failover.'],
   ];
   for (const [id, sentence] of injected) {
     const errors = checkSemanticClaims('INJECTED.md', sentence, []);
@@ -218,6 +233,22 @@ test('commit that is not an ancestor of HEAD is rejected', (t) => {
   }
   assert.deepEqual(checkSemanticClaims('HISTORY.md',
     'Historical: at that stage there was no key rotation/revocation registry yet.', []), []);
+  // Canonical A/B/C + strict + HA forms pass required checks;
+  // a doc stating only the file ceiling fails them.
+  const abc = 'A. In-memory unsigned authorization is single-process only. '
+    + 'B. File-backed signed authorization and the file burn registry are '
+    + 'cross-process on one host/shared filesystem, not multi-host. '
+    + 'C. PostgreSQL-backed signed authorization and the PostgreSQL burn '
+    + 'registry are shared across hosts using the same PostgreSQL database; '
+    + 'not proof of production HA. Strict mode is opt-in, not automatic; '
+    + 'the unconfigured default is permissive single-operator.';
+  assert.deepEqual(checkSemanticClaims('ABC.md', abc,
+    ['abc-scope', 'strict-default', 'production-ha']), []);
+  assert.ok(checkSemanticClaims('CEILING.md',
+    'File-backed signed authorization on one host/shared filesystem, not multi-host.',
+    ['abc-scope']).length >= 3, 'file-ceiling-only doc must fail A/B/C required checks');
+  assert.deepEqual(checkSemanticClaims('HISTORY2.md',
+    'Historical snapshot: signing authorization + duplicate-signing burn are in-process only.', []), []);
   const jsonStale = checkSyncJson(JSON.stringify({
     product: { currentCommit: 'f051500' },
     honestStatus: { customerPilot: 1, independentReviewer: true,
@@ -305,7 +336,12 @@ test('report-like document may not dodge with n/a; reference doc may', (t) => {
       commit: '__SHA__',
       reproduction: 'n/a — living reference document',
       result: 'n/a — no measured result claimed',
-    }),
+    }) + 'A. In-memory unsigned authorization is single-process only. '
+      + 'B. File-backed signed authorization and the file burn registry are '
+      + 'cross-process on one host/shared filesystem, not multi-host. '
+      + 'C. PostgreSQL-backed signed authorization and the PostgreSQL burn '
+      + 'registry are shared across hosts using the same PostgreSQL database; '
+      + 'not proof of production HA.\n',
   });
   assert.equal(results.find((r) => r.file === 'docs/RUN-REPORT.md').outcome, 'fail');
   assert.equal(results.find((r) => r.file === 'docs/INTERFACES.md').outcome, 'pass');

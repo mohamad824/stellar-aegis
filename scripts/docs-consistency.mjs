@@ -486,6 +486,73 @@ export const SEMANTIC_CLAIMS = {
         allowIf: /\b(?:never|not|refused|does not)\b/i },
     ],
   },
+  'abc-scope': {
+    // Truth audit (26 Dec 2026): duplicated signing/burn scope
+    // statements outside the sync set still stated the file form
+    // (or the in-process form) as the ceiling after the
+    // PostgreSQL form shipped. Exact A/B/C distinctions:
+    canonical: 'A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; not proof of production HA',
+    required: [
+      [/in-memory[^.]{0,80}(?:single-process|in-process) only/i, 'A: in-memory unsigned authorization is single-process only'],
+      [/file-backed.{0,280}one host\/shared filesystem[^.]{0,60}not multi-host/i, 'B: file-backed form one host/shared filesystem, not multi-host'],
+      [/PostgreSQL-backed.{0,280}across hosts (?:using|sharing) (?:one|the same) PostgreSQL/i, 'C: PostgreSQL-backed form shared across hosts using the same PostgreSQL database'],
+      [/file burn[^.]{0,100}one host/i, 'file burn registry one host/shared filesystem'],
+      [/PostgreSQL burn[^.]{0,100}across hosts/i, 'PostgreSQL burn registry shared across hosts'],
+      [/not proof of production HA|not production HA proof/i, 'C is not proof of production HA'],
+    ],
+    forbidden: [
+      { re: /\bsigning authorization \+ (?:duplicate-signing )?burn are in-process only\b/i },
+      { re: /\bsigning authorization and duplicate-signing burn are in-process\b/i },
+      { re: /\bburn\/authorization (?:registry|registries|stores)\b[^.|]{0,100}\b(?:one host|single-host)\b[^.|]{0,60}\bnot multi-host\b/i,
+        allowIf: /\b(?:file|PostgreSQL)\b/i },
+      { re: /\bsingle-host stores for burn\/authorization\b/i },
+      { re: /\bshared signing-burn registry is single-host\b/i,
+        allowIf: /\bfile\b/i },
+      { re: /\bsigning authorization \(in-process only\)/i },
+      { re: /\bsigning authorization (?:one-time )?in-process\b/i,
+        allowIf: /\bunsigned\b/i },
+      { re: /\bone-time in-process authorization\b/i,
+        allowIf: /\bunsigned\b/i },
+      { re: /\bmulti-host shared burn\/authorization registry\b/i },
+      { re: /\bmulti-host arbiter is PostgreSQL, and only for reservations\b/i },
+      { re: /\bPostgreSQL-backed\b[^.|]{0,100}\b(?:not multi-host|single-host only|one host only)\b/i },
+      { re: /\bfile (?:burn|authorization) registry\b[^.|]{0,80}\bshared across hosts\b/i,
+        allowIf: /\b(?:not|never)\b/i },
+      { re: /\bsigned authorization requires\b[^.|]{0,160}\bone host\/shared filesystem, not multi-host\b/i,
+        allowIf: /\bPostgreSQL\b/i },
+      { re: /\bduplicate-signing burn\b[^.|]{0,160}\bone host\/shared filesystem\b[^.|]{0,80}\bnot multi-host\b/i,
+        allowIf: /\b(?:file|PostgreSQL)\b/i },
+    ],
+  },
+  'strict-default': {
+    canonical: 'strict mode is opt-in, not automatic; the unconfigured default is permissive single-operator (warned); production must configure strict/multi-operator explicitly',
+    required: [
+      [/strict (?:mode )?is \**opt-in/i, 'strict mode is opt-in'],
+      [/default (?:mode )?is permissive/i, 'unconfigured default is permissive'],
+    ],
+    forbidden: [
+      { re: /\bstrict mode is automatic\b/i, allowIf: /\b(?:not|never)\b/i },
+      { re: /\bdefault (?:mode )?is strict\b/i },
+      { re: /\bstrict by default\b/i,
+        allowIf: /PRAESIDIUM_STRICT_DEFAULT|\bopt-in\b|\bnot automatic\b/i },
+    ],
+  },
+  'production-ha': {
+    canonical: 'automated failover controller + durable PostgreSQL fencing authority exist and are tested; production HA / real multi-host orchestrator proof does not exist',
+    required: [
+      [/not proof of production HA|production HA (?:is )?not proven|not production HA/i, 'production HA not proven'],
+    ],
+    forbidden: [
+      { re: /\bproduction HA (?:is )?(?:proven|ready|complete)\b/i,
+        allowIf: /\b(?:not|never|no)\b/i },
+      { re: /\bautomated failover (?:is )?not implemented\b/i,
+        allowIf: /\b(?:described as|historical|previously)\b/i },
+      { re: /\bno automated failover\b/i,
+        allowIf: /\b(?:claimed|historical|previously)\b/i },
+      { re: /\bpromotion is manual\b/i,
+        allowIf: /\b(?:historical|previously|manual promotion)\b/i },
+    ],
+  },
   'dual-horizon': {
     canonical: 'dual-Horizon: >=2 distinct-origin sources must agree exactly, disagreement is UNKNOWN/UNVERIFIED, no single-source fallback, corroborates the indexer view not consensus, mock-source tests, live dual-source run recorded operator-run',
     required: [
@@ -566,11 +633,14 @@ export const SEMANTIC_CLAIMS = {
 
 const HISTORICAL_SENTENCE_RE = /\b(?:historical|previously|superseded|dated snapshot|at that (?:stage|checkpoint)|before the anchor)\b/i;
 
-export function checkSemanticClaims(name, text, requiredIds = []) {
+export const TRUTH_CLAIM_IDS = ['burn', 'signing-auth', 'abc-scope', 'strict-default', 'production-ha'];
+
+export function checkSemanticClaims(name, text, requiredIds = [], forbiddenIds = null) {
   const errors = [];
   const flat = text.replace(/\s+/g, ' ');
   const sentences = flat.split(/(?<=[.!?])\s+/);
   for (const [id, claim] of Object.entries(SEMANTIC_CLAIMS)) {
+    if (forbiddenIds && !forbiddenIds.includes(id)) continue;
     for (const sentence of sentences) {
       if (HISTORICAL_SENTENCE_RE.test(sentence)) continue;
       for (const { re, allowIf } of claim.forbidden) {
@@ -956,6 +1026,69 @@ export function checkJudgeReadyFreshness(jsonText, scriptCommitIso) {
   return errors;
 }
 
+
+// Truth-audit surfaces (26 Dec 2026): documents that duplicate the
+// signing/burn scope claim must carry the exact A/B/C form, and
+// living no-header documents + evidence JSON are scanned for the
+// same contradictions as the sync set. Historical snapshots are
+// exempt (labelled, dated); current documents are not.
+export const TRUTH_DOCS = [
+  { file: 'README.md', required: ['abc-scope', 'strict-default'] },
+  { file: 'SECURITY.md', required: ['abc-scope', 'strict-default'] },
+  { file: 'CLAIMS.md', required: ['abc-scope'] },
+  { file: 'docs/INDEPENDENT-VALIDATION.md', required: ['abc-scope'] },
+  { file: 'docs/JUDGE-BRIEFING.md', required: ['abc-scope'] },
+  { file: 'docs/TOP5_TECHNICAL_REPORT.md', required: ['abc-scope'] },
+  { file: 'docs/BUIDL-DRAFT.md', required: ['abc-scope'] },
+  { file: 'docs/DEMO-SCRIPT.md', required: ['abc-scope'] },
+  { file: 'docs/MULTI-HOST-SECURITY-BOUNDARY.md', required: ['abc-scope'] },
+  { file: 'docs/FINAL-READINESS-AUDIT.md', required: ['abc-scope'] },
+  { file: 'docs/DISTRIBUTED-RELIABILITY.md', required: ['abc-scope'] },
+  { file: 'docs/INTERFACES.md', required: ['abc-scope'] },
+  { file: 'docs/SECURITY-VALIDATION.md', required: ['abc-scope'] },
+  { file: 'docs/SECURITY-GAP-ANALYSIS.md', required: ['abc-scope', 'strict-default'] },
+  { file: 'ARCHITECTURE.md', required: ['abc-scope'] },
+  { file: 'LIMITATIONS.md', required: ['abc-scope'] },
+  { file: 'THREAT-MODEL.md', required: ['abc-scope'] },
+  { file: 'docs/SECURITY_MODEL.md', required: ['abc-scope'] },
+  { file: 'docs/SECURITY-MODEL.md', required: ['abc-scope'] },
+];
+export const TRUTH_JSON = [
+  'docs/DISTRIBUTED-RELIABILITY.json',
+  'docs/VALIDATION-RESULTS.json',
+  'docs/EVIDENCE-METRICS.json',
+];
+export const LIVING_NO_HEADER = [
+  'ARCHITECTURE.md', 'DEPLOYMENT.md', 'LIMITATIONS.md',
+  'THREAT-MODEL.md', 'PRAESIDIUM-ENGINEERING-AUDIT.md',
+  'independent-validation/README.md',
+  'independent-validation/RIVF.md',
+  'independent-validation/THREAT-MODEL.md',
+  'independent-validation/VALIDATION-PROTOCOL.md',
+];
+
+export function checkTruthSurfaces(root) {
+  const results = [];
+  const seen = new Set();
+  for (const { file, required } of TRUTH_DOCS) {
+    const path = join(root, file);
+    if (!existsSync(path)) continue;
+    seen.add(file);
+    const errors = checkSemanticClaims(file, readFileSync(path, 'utf8'),
+      required, TRUTH_CLAIM_IDS);
+    results.push({ file, outcome: errors.length ? 'fail' : 'pass', errors, via: 'truth' });
+  }
+  for (const file of [...LIVING_NO_HEADER, ...TRUTH_JSON]) {
+    if (seen.has(file)) continue;
+    const path = join(root, file);
+    if (!existsSync(path)) continue;
+    const errors = checkSemanticClaims(file, readFileSync(path, 'utf8'),
+      [], TRUTH_CLAIM_IDS);
+    results.push({ file, outcome: errors.length ? 'fail' : 'pass', errors, via: 'truth' });
+  }
+  return results;
+}
+
 export function runSyncChecks(root, { anchor, syncDocs = SYNC_DOCS } = {}) {
   const resolvedAnchor = anchor ?? gitAnchor(root);
   if (!resolvedAnchor) {
@@ -1049,6 +1182,7 @@ export function runSyncChecks(root, { anchor, syncDocs = SYNC_DOCS } = {}) {
     catch (e) { errors = [`${MANIFEST_REL}: unreadable (${e.message})`]; }
     results.push({ file: MANIFEST_REL, outcome: errors.length ? 'fail' : 'pass', errors, via: 'sync' });
   }
+  results.push(...checkTruthSurfaces(root));
   return results;
 }
 
@@ -1069,7 +1203,9 @@ export function runGate({ root, now = new Date(), maxAgeDays = 30, isAncestor, e
       const text = readFileSync(path, 'utf8');
       const errors = [...parsed.errors.map((e) => `${rel}: ${e}`),
         ...checkReport(rel, parsed.meta, { now, maxAgeDays, isAncestor: ancestor }),
-        ...checkCurrentDocCounts(rel, parsed.meta, text, canonical, resolvedAnchor?.sha, canonicalInfo.skipped)];
+        ...checkCurrentDocCounts(rel, parsed.meta, text, canonical, resolvedAnchor?.sha, canonicalInfo.skipped),
+        ...(parsed.meta.status === 'current' && !SYNC_DOCS.some((s) => s.file === rel)
+          ? checkSemanticClaims(rel, text, [], TRUTH_CLAIM_IDS) : [])];
       results.push({
         file: rel,
         outcome: errors.length ? 'fail' : (parsed.meta.status === 'historical' ? 'exempt' : 'pass'),
@@ -1089,7 +1225,7 @@ export function runGate({ root, now = new Date(), maxAgeDays = 30, isAncestor, e
   for (const sync of runSyncChecks(root, { anchor, syncDocs })) {
     const existing = results.find((r) => r.file === sync.file);
     if (existing && sync.file !== SYNC_JSON) {
-      existing.errors.push(...sync.errors);
+      for (const e of sync.errors) if (!existing.errors.includes(e)) existing.errors.push(e);
       if (existing.errors.length) existing.outcome = 'fail';
     } else {
       results.push(sync);

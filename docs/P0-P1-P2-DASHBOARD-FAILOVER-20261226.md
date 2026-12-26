@@ -1,10 +1,11 @@
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 3a6c643
 timestamp: 2026-12-26T04:55:00Z
 reproduction: node --test test/p0-p1-p2-dashboard-failover.test.mjs; axe-core + keyboard in headless Chromium (operator-run); JS 569 pass / 0 fail / 31 skipped
 result: StrKey checksum dashboard, demo UNKNOWN vs real Horizon investigation, axe zero violations, authenticated dashboard backend, automated failover fencing epoch; payment-type expansion skipped per Zul; pilot 0, independent reviewer 0, not production HA
 validation: operator-run
+historical-reason: dated stage report at anchor 3a6c643 (26 Dec 2026); superseded as current claim by anchor 9797949 truth audit, body preserved as dated evidence
 -->
 
 # P0/P1/P2 — Dashboard trust, accessibility, backend, failover (26 Dec 2026)

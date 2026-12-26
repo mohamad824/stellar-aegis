@@ -1,5 +1,7 @@
 # Competitive Advantage — Stellar Praesidium (25 Dec 2026, base `f63df66`)
 
+> **HISTORICAL — superseded snapshot** (base `f63df66`). Statements below describe that stage only and are not current claims; current signing scope is A/B/C in SECURITY.md and current counts are in TEST-RESULTS.md.
+
 Honest positioning, no invented competitor scores. Field context from
 COMPETITIVE-ANALYSIS.md (sampled 23 Dec: ~95 unique builds of 791,
 ~15–20 at/above our class) and TOP-5-READINESS-REPORT.md. Pilot 0,

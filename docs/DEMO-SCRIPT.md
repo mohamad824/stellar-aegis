@@ -80,3 +80,5 @@ production-ready; two-VM chaos proven, not production HA; video held
 by Zul and BUIDL not submitted at recording time. What exists is a
 closed loop you can verify end-to-end today. Secure Every Payment.
 Recover Every Failure."
+
+Signing scope (A/B/C): A. In-memory unsigned authorization is single-process only. B. File-backed signed authorization and the file burn registry are cross-process on one host/shared filesystem, not multi-host. C. PostgreSQL-backed signed authorization and the PostgreSQL burn registry are shared across hosts using the same PostgreSQL database; this is not proof of production HA.

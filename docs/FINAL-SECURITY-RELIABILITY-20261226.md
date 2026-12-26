@@ -1,10 +1,11 @@
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 3a6c643
 timestamp: 2026-12-26T05:30:00Z
 reproduction: node --test test/final-security-reliability.test.mjs; npm test; cargo test --manifest-path rust/Cargo.toml; npm run judge:path; RIVF_SEED=final-security-20261226 ./verify.sh; JS 569 pass / 0 fail / 31 skipped
 result: dashboard XSS closed (safe-integer count + escaped fields), API key HTTPS-remote/HTTP-loopback only, G/M UX aligned, durable PostgreSQL fencing authority; pilot 0, independent reviewer 0, not production HA
 validation: operator-run
+historical-reason: dated stage report at anchor 3a6c643 (26 Dec 2026); superseded as current claim by anchor 9797949 truth audit, body preserved as dated evidence
 -->
 
 # Final security & reliability remediation — 26 Dec 2026

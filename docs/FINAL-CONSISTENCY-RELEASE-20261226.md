@@ -1,12 +1,13 @@
 # Final Consistency & Release Hardening — 26 Dec 2026
 
 <!-- docs-consistency: v1
-status: current
+status: historical
 commit: 3a6c643
 timestamp: 2026-12-26T06:52:00Z
 reproduction: npm ci && npm run judge:path && npm test && cargo test --manifest-path rust/Cargo.toml && npm run docs:check
 result: final consistency pass at anchor 3a6c643 baseline 21bc9d7; JS 569 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail, judge:path 4/4 PASS; pilot 0, independent reviewer 0, not production-ready
 validation: operator-run
+historical-reason: dated stage report at anchor 3a6c643 (26 Dec 2026); superseded as current claim by anchor 9797949 truth audit, body preserved as dated evidence
 -->
 
 Scope freeze honoured: no new product modules; the workflow stays
