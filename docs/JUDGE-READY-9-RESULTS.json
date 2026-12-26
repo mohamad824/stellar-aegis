@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T01:34:55.706Z",
+  "generatedAt": "2026-12-26T02:09:28.845Z",
   "classification": "AUTHOR-RUN SELF-VALIDATION (not independent, not pilot)",
   "concurrency": [
     {
@@ -36,45 +36,62 @@
   "failures": [
     {
       "name": "backup-restore",
+      "environment": "in-process (SQLite file copy)",
       "injectedFailure": "primary store replaced by backup copy",
-      "expected": "restored chain verifies, head identical",
-      "actual": "verify=true headMatch=true",
+      "expected": "all records, transaction count and hash-chain identical to acknowledged originals",
+      "actual": "records=5/5 tx=5 verifyOk=true mismatches=0 headMatch=true",
+      "pass": true,
+      "verifyOk": true,
+      "verifyErrors": [],
+      "expectedRecords": 5,
+      "actualRecords": 5,
+      "transactionCount": 5,
+      "recordMismatches": [],
       "duplicateSettlements": 0,
       "lostAcknowledgedWrites": 0,
-      "pass": true,
-      "evidenceHash": "5804380cd258130331c1e18b880d980dcf3d37c453854050716dbdd1742672d6"
+      "head": "dcb0f6bfe150b25eef9bbf1408db32e3547477cad2f4296e3b2b091e39c08fe2",
+      "evidenceHash": "883d8ec0c1e772eab842d94de7148f094832e2ef30b44136f573ae368a4a201c"
     },
     {
       "name": "disk-full-simulated",
+      "environment": "simulation (injected ENOSPC throw)",
       "injectedFailure": "durable store throws ENOSPC (simulated)",
       "expected": "fail closed, nothing reserved",
       "actual": "reserved=false outcome=store_unavailable",
+      "pass": true,
       "duplicateSettlements": 0,
       "lostAcknowledgedWrites": 0,
-      "pass": true,
-      "evidenceHash": "941652c1bb97b924b33871b03aa36f4bb3f4ccb6940525283b61d2add1350db4"
+      "evidenceHash": "fecf2832e96df02ee4a6884925de5a4d25a688519759fc689932334234e20bf4"
     },
     {
       "name": "crash-restart-reopen",
-      "injectedFailure": "process restart, store reopened",
-      "expected": "acknowledged entries survive and verify",
-      "actual": "verify=true",
+      "environment": "in-process (child SIGKILL, SQLite reopen)",
+      "injectedFailure": "writer process SIGKILLed after acknowledged appends, store reopened",
+      "expected": "every acknowledged record survives; count and hash-chain verify",
+      "actual": "childSignal=SIGKILL records=4/4 tx=4 verifyOk=true mismatches=0",
+      "pass": true,
+      "verifyOk": true,
+      "verifyErrors": [],
+      "expectedRecords": 4,
+      "actualRecords": 4,
+      "transactionCount": 4,
+      "recordMismatches": [],
       "duplicateSettlements": 0,
       "lostAcknowledgedWrites": 0,
-      "pass": true,
-      "evidenceHash": "9ebc7b43ba824eb49882f8a9b3b71b824ab34279829aa94e0b25c0b6ff09277e"
+      "head": "a5b89afb220583c84cb25aff13fab1162bc7d6f23f2399bb0b77e7fa0c919aed",
+      "evidenceHash": "726952c7da162fbefae327cc207239bb289f94ff98a288ed21c74073d452f227"
     }
   ],
   "benchmark": {
     "iterations": 2000,
     "operation": "idempotent reservation (in-process guard)",
-    "p50Ms": 0.0437,
-    "p95Ms": 0.0758,
-    "p99Ms": 0.1715,
-    "throughputPerSec": 13512,
-    "cpuUserMs": 126.7,
-    "cpuSystemMs": 21.4,
-    "rssDeltaMiB": 37.23,
+    "p50Ms": 0.0445,
+    "p95Ms": 0.0957,
+    "p99Ms": 0.1604,
+    "throughputPerSec": 14915,
+    "cpuUserMs": 144.9,
+    "cpuSystemMs": 32.2,
+    "rssDeltaMiB": 40.55,
     "note": "Local benchmark, single VM; not a production SLO."
   },
   "pass": true

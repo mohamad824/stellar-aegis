@@ -18,7 +18,20 @@ engine) → Praesidium Execute (unsigned handoff) → Praesidium Recover
 Status, stated plainly (synchronized 26 Dec 2026 to `b33f299`):
 **no security audit, no independent reviewer, no
 independent validation, customer pilot 0, traction 0, not
-production-ready.** Current tested surfaces include the P0
+production-ready.**
+**Evidence environments — never conflated:**
+
+| Environment | What it proves | Examples |
+|---|---|---|
+| In-process | Logic/durability on one VM (SQLite, child-process SIGKILL) | judge-ready-9 crash/restore, concurrency ladder, benchmark |
+| PostgreSQL CI | Concurrency/failover against real PostgreSQL in GitHub Actions | PG race suites, multihost chaos, two-VM physical chaos |
+| Simulation | Behaviour under injected faults/fixtures, labelled SIMULATION | disk-full ENOSPC, demo:60-7, operator pilot sim, MPP fixtures |
+| Testnet | Real Stellar testnet execution/ledger evidence | operator:100, SDP 7.2.0 ledger 6434451, x402 settle ledger 6443840, Soroban anchor |
+
+Failure-scenario PASS values are computed from actual results (record
+counts, hash-chain verification, duplicate/lost counters) — never set
+manually. A tampered or truncated restore fails verification.
+ Current tested surfaces include the P0
 authenticated surfaces (Ed25519-signed proof certificates,
 authenticated approval/policy, persistent recovery autopilot), the
 P1 surfaces (dual-Horizon corroboration, shared signing-burn
@@ -33,7 +46,7 @@ not a production ceremony), and one physical two-VM chaos PASS
 `5529e69` adds the durable signing authorization registry, pilot
 feedback/timing kit (pilot 0, no data yet), and the MPP/x402
 mapping-only audit (no wire protocol/facilitator/peer interop;
-fixture E2E is simulation-only). Operator-run: JS suite: 512 pass /
+fixture E2E is simulation-only). Operator-run: JS suite: 517 pass /
 0 fail / 18 skipped,
 Rust 62/0, judge:path 4/4, judge 8 PASS / 1 UNVERIFIED / 0 FAIL
 (TEST-RESULTS.md; the earlier clean-clone run at `2c23fd5` was

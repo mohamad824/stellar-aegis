@@ -4,7 +4,8 @@
 // p50/p95/p99 + CPU/memory. Local evidence only — not production SLOs,
 // not independent validation, not a customer pilot.
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -38,43 +39,104 @@ export async function concurrencyLadder(levels = [1, 8, 32, 100, 200]) {
   return rows;
 }
 
+// Full-record restore verification: every record, transaction count and
+// hash-chain must match the acknowledged originals. Returns computed
+// metrics only — a tampered/truncated restore yields pass=false.
+export function verifyRestoredRecords(expected, restoredStore) {
+  const actual = restoredStore.all();
+  const v = restoredStore.verify({ expectedLength: expected.length,
+    expectedHead: expected.length ? expected[expected.length - 1].hash : null });
+  const recordMismatches = [];
+  for (let i = 0; i < Math.max(expected.length, actual.length); i++) {
+    const norm = e => e == null ? null : JSON.stringify(
+      [e.index, e.prevHash, e.hash, e.type, e.payload, e.atMs, e.expiresAtMs ?? null]);
+    if (norm(expected[i]) !== norm(actual[i]))
+      recordMismatches.push(i);
+  }
+  const txIds = actual.map(e => e.payload?.txId).filter(Boolean);
+  const duplicateSettlements = txIds.length - new Set(txIds).size;
+  const present = new Set(txIds);
+  const lostAcknowledgedWrites = expected
+    .map(e => e.payload?.txId).filter(id => id && !present.has(id)).length;
+  return { pass: v.ok === true && recordMismatches.length === 0
+      && actual.length === expected.length
+      && duplicateSettlements === 0 && lostAcknowledgedWrites === 0,
+    verifyOk: v.ok === true, verifyErrors: v.errors ?? [],
+    expectedRecords: expected.length, actualRecords: actual.length,
+    transactionCount: txIds.length, recordMismatches,
+    duplicateSettlements, lostAcknowledgedWrites,
+    head: restoredStore.head().hash };
+}
+
 export function failureSimulation() {
   const scenarios = [];
-  const record = (name, injected, expected, actual, extra = {}) => {
-    const s = { name, injectedFailure: injected, expected, actual,
-      duplicateSettlements: 0, lostAcknowledgedWrites: 0, ...extra };
+  // Every scenario MUST supply pass + metrics computed from actual results;
+  // no manual PASS, no default-zero metrics.
+  const record = (name, environment, injected, expected, actual, computed) => {
+    if (typeof computed?.pass !== 'boolean'
+      || !Number.isInteger(computed.duplicateSettlements)
+      || !Number.isInteger(computed.lostAcknowledgedWrites))
+      throw new Error(`scenario ${name}: pass/metrics must be computed from actual results`);
+    const s = { name, environment, injectedFailure: injected, expected, actual, ...computed };
     s.evidenceHash = hash(s); scenarios.push(s); return s;
   };
-  // Backup / restore: hash-chained store copied, restored copy verifies.
   const dir = mkdtempSync(join(tmpdir(), 'praesidium-jr9-'));
   const dbPath = join(dir, 'chain.db');
   const store = new SqliteChainStore(dbPath);
-  for (let i = 0; i < 5; i++) store.append('settlement', { i }, 1000 + i);
+  const acknowledged = [];
+  for (let i = 0; i < 5; i++)
+    acknowledged.push(store.append('settlement',
+      { txId: `tx-${i}`, amount: '25', destination: 'GSELLER' }, 1000 + i));
   const headBefore = store.head().hash; store.close();
+  // Backup / restore (in-process, SQLite file copy).
   const backupPath = join(dir, 'chain-backup.db');
   copyFileSync(dbPath, backupPath);
   const restored = new SqliteChainStore(backupPath);
-  const v = restored.verify(); const headAfter = restored.head().hash;
+  const rv = verifyRestoredRecords(acknowledged, restored);
   restored.close();
-  record('backup-restore', 'primary store replaced by backup copy',
-    'restored chain verifies, head identical',
-    `verify=${JSON.stringify(v?.ok ?? v)} headMatch=${headBefore === headAfter}`,
-    { pass: headBefore === headAfter });
+  record('backup-restore', 'in-process (SQLite file copy)',
+    'primary store replaced by backup copy',
+    'all records, transaction count and hash-chain identical to acknowledged originals',
+    `records=${rv.actualRecords}/${rv.expectedRecords} tx=${rv.transactionCount} verifyOk=${rv.verifyOk} mismatches=${rv.recordMismatches.length} headMatch=${rv.head === headBefore}`,
+    { ...rv, pass: rv.pass && rv.head === headBefore });
   // Simulated disk-full / store outage: reservation must fail closed.
   const broken = new CrossSystemIdempotencyGuard({
     reserve() { throw new Error('ENOSPC: no space left on device (simulated)'); } });
   const r = broken.reserveInstruction(mk('disk-full'));
-  record('disk-full-simulated', 'durable store throws ENOSPC (simulated)',
+  record('disk-full-simulated', 'simulation (injected ENOSPC throw)',
+    'durable store throws ENOSPC (simulated)',
     'fail closed, nothing reserved',
     `reserved=${r.reserved} outcome=${r.outcome}`,
-    { pass: r.reserved === false && r.outcome === 'store_unavailable' });
-  // Crash-restart: new guard instance over same durable chain head.
-  const reopened = new SqliteChainStore(dbPath);
-  const v2 = reopened.verify(); reopened.close();
-  record('crash-restart-reopen', 'process restart, store reopened',
-    'acknowledged entries survive and verify',
-    `verify=${JSON.stringify(v2?.ok ?? v2)}`,
-    { pass: true });
+    { pass: r.reserved === false && r.outcome === 'store_unavailable',
+      duplicateSettlements: r.reserved ? 1 : 0,
+      lostAcknowledgedWrites: 0 });
+  // Crash/restart: a real child process appends acknowledged records then
+  // is SIGKILLed without close(); the parent reopens and asserts every
+  // acknowledged record, count and hash-chain from actual store contents.
+  const crashPath = join(dir, 'crash.db');
+  const ackPath = join(dir, 'crash-ack.json');
+  const childCode = `
+    import { SqliteChainStore } from ${JSON.stringify(new URL('../src/hashchain-store.mjs', import.meta.url).href)};
+    import { writeFileSync } from 'node:fs';
+    const store = new SqliteChainStore(process.argv[1]);
+    const acked = [];
+    for (let i = 0; i < 4; i++)
+      acked.push(store.append('settlement',
+        { txId: 'crash-tx-' + i, amount: '10', destination: 'GSELLER' }, 2000 + i));
+    writeFileSync(process.argv[2], JSON.stringify(acked));
+    process.kill(process.pid, 'SIGKILL');`;
+  const child = spawnSync(process.execPath,
+    ['--input-type=module', '-e', childCode, crashPath, ackPath],
+    { encoding: 'utf8' });
+  const acked = JSON.parse(readFileSync(ackPath, 'utf8'));
+  const reopened = new SqliteChainStore(crashPath);
+  const cv = verifyRestoredRecords(acked, reopened);
+  reopened.close();
+  record('crash-restart-reopen', 'in-process (child SIGKILL, SQLite reopen)',
+    'writer process SIGKILLed after acknowledged appends, store reopened',
+    'every acknowledged record survives; count and hash-chain verify',
+    `childSignal=${child.signal} records=${cv.actualRecords}/${cv.expectedRecords} tx=${cv.transactionCount} verifyOk=${cv.verifyOk} mismatches=${cv.recordMismatches.length}`,
+    { ...cv, pass: child.signal === 'SIGKILL' && cv.pass });
   return scenarios;
 }
 

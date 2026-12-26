@@ -80,6 +80,19 @@ validation: operator-run
 
 > **Canonical test count (26 Dec 2026, anchor `b33f299`, `npm test` re-run): JS 517 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
 
+**Evidence environments — never conflated:**
+
+| Environment | What it proves | Examples |
+|---|---|---|
+| In-process | Logic/durability on one VM (SQLite, child-process SIGKILL) | judge-ready-9 crash/restore, concurrency ladder, benchmark |
+| PostgreSQL CI | Concurrency/failover against real PostgreSQL in GitHub Actions | PG race suites, multihost chaos, two-VM physical chaos |
+| Simulation | Behaviour under injected faults/fixtures, labelled SIMULATION | disk-full ENOSPC, demo:60-7, operator pilot sim, MPP fixtures |
+| Testnet | Real Stellar testnet execution/ledger evidence | operator:100, SDP 7.2.0 ledger 6434451, x402 settle ledger 6443840, Soroban anchor |
+
+Failure-scenario PASS values are computed from actual results (record
+counts, hash-chain verification, duplicate/lost counters) — never set
+manually. A tampered or truncated restore fails verification.
+
 **Payment Assurance Infrastructure**
 
 **Secure Every Payment. Recover Every Failure.**
