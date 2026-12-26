@@ -2,14 +2,14 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: faad1b1
+commit: 778d38d
 timestamp: 2026-12-25T20:40:00Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
-result: synchronized to anchor faad1b1 (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 519 pass / 0 fail / 19 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
+result: synchronized to anchor 778d38d (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 519 pass / 0 fail / 19 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
-**Canonical current count (26 Dec 2026, anchor `faad1b1`, re-run
+**Canonical current count (26 Dec 2026, anchor `778d38d`, re-run
 `npm test`): JS 519 pass / 0 fail / 19 skipped; Rust 62 pass / 0 fail.**
 Every other count in this file is a dated historical checkpoint,
 labelled as such in its section heading — not the current result.

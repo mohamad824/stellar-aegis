@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: faad1b1
+commit: 778d38d
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && ./verify.sh && npm test
-result: synchronized to anchor faad1b1; JS 519 pass / 0 fail / 19 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, BUIDL not submitted
+result: synchronized to anchor 778d38d; JS 519 pass / 0 fail / 19 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, BUIDL not submitted
 validation: operator-run
 -->
 
@@ -19,7 +19,7 @@ Before (22952bd): closed loop, Rust kernel, RIVF verifier, live testnet
 demo, operator-100 evidence — but no operator CSV import, no signed
 webhook delivery, no MPP adapter, competitive analysis was 8 lines, and
 the five differentiators were not stated in one judge-readable report.
-After (through anchor `646d028`; counts below re-synced to current anchor `faad1b1`): `src/operator.mjs` (RFC4180 CSV,
+After (through anchor `646d028`; counts below re-synced to current anchor `778d38d`): `src/operator.mjs` (RFC4180 CSV,
 explainable SAFE/WARNING/BLOCKED/UNVERIFIED batch risk, HMAC webhooks
 with replay window and bounded retry, 100-row sample), operator CSV
 journey CLI, durable signing authorization registry, pilot feedback +
@@ -57,7 +57,7 @@ parity Rust–JS 10,000 vectors, differential 100,000 zero mismatch;
 PostgreSQL races 8/32/100/200 clients in CI; physical multi-host two
 GitHub VMs 13/13→16/16 (anti-affinity not guaranteed; not production HA).
 
-## Canonical claims at anchor faad1b1 (same wording as the sync set)
+## Canonical claims at anchor 778d38d (same wording as the sync set)
 Operator key rotation/revocation registry shipped: append-only
 hash-chained, pinned registry admin key, proof of possession;
 operator-run ceremony drill with ephemeral keys run 25 Dec 2026
