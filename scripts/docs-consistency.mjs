@@ -126,7 +126,13 @@ export const SYNC_DOCS = [
     semantic: ['key-registry', 'burn', 'signing-auth', 'dual-horizon', 'two-vm', 'honest-status'] },
   { file: 'CLAIMS.md', countScope: 'all', burn: true,
     semantic: ['key-registry', 'burn', 'signing-auth', 'dual-horizon', 'two-vm', 'honest-status'] },
-  { file: 'README.md', countScope: 'all', burn: true,
+  // 26 Dec 2026 (Zul): README shortened for judges; the full semantic
+  // claim set moved with the technical detail to TECHNICAL-REFERENCE,
+  // which now carries the same requirements README used to. README
+  // keeps honest-status here and abc-scope/strict-default in TRUTH_DOCS.
+  { file: 'README.md', countScope: 'all', burn: false,
+    semantic: ['honest-status'] },
+  { file: 'docs/TECHNICAL-REFERENCE.md', countScope: 'all', burn: true,
     semantic: ['key-registry', 'burn', 'signing-auth', 'dual-horizon', 'two-vm', 'honest-status', 'reviewer-package'] },
   { file: 'DEMO.md', countScope: 'all', burn: false,
     semantic: ['two-vm', 'honest-status'] },

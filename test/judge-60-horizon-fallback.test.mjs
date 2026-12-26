@@ -114,7 +114,7 @@ test('judge-60 CLI --offline exits 0 and prints budget + honest labels', () => {
 test('README judge path is at the top and package.json exposes npm run judge', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const judgeAt = readme.indexOf('## Judge path — 60 seconds');
-  assert.ok(judgeAt > 0 && judgeAt < readme.indexOf('## Why Praesidium exists'),
+  assert.ok(judgeAt > 0 && judgeAt < readme.indexOf('## The problem'),
     'judge path documented before positioning');
   assert.match(readme.slice(judgeAt, judgeAt + 1200), /npm run judge/);
   assert.match(readme.slice(judgeAt, judgeAt + 1200), /HORIZON_UNAVAILABLE_STALE/);

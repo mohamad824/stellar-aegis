@@ -56,7 +56,7 @@ layer beside SDP, wallets and x402 facilitators, not a replacement.</p>
 <h2>Technical layer</h2>
 <details><summary>Architecture — internal components mapped to the four stages</summary><ul>
 <li><b>VALIDATE — Praesidium Validate</b> — GO / RISKY / WILL FAIL verdicts with
-reasons, repair plans as unsigned XDR per signer, Sentinel policy
+reasons, repair plans as unsigned XDR per signer, risk-monitoring policy
 firewall (false ALLOW 0 on the adversarial corpus).</li>
 <li><b>PROTECT — Praesidium Execute</b> — exactly-once reservation
 (PostgreSQL-transactional Duplicate Guard), authenticated approval

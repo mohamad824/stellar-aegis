@@ -9,12 +9,26 @@ result: documentation navigation index at anchor 08f82db; JS 576 pass / 0 fail /
 validation: operator-run
 -->
 
-Start with [MODULE-MAP.md](MODULE-MAP.md) (one architecture map),
-[CORE-WORKFLOW.md](CORE-WORKFLOW.md), and
-[PRODUCT-POSITIONING.md](PRODUCT-POSITIONING.md) (canonical metadata).
-Dated reports are historical evidence records, not current claims;
-current claims live in the sync set (`README.md`, `CLAIMS.md`,
-`TEST-RESULTS.md`, `SECURITY.md`, `docs/JUDGE-BRIEFING.md`).
+## Read these five — everything else is archive
+
+Judges and first-time readers need only:
+
+1. [JUDGE-GUIDE.md](JUDGE-GUIDE.md) — the whole product in 60 seconds.
+2. [../compare.html](../compare.html) — interactive Praesidium vs SDP vs Horizon demo (SIMULATION).
+3. [../start.html](../start.html) — plain-language onboarding.
+4. [../SECURITY.md](../SECURITY.md) — security model and non-claims.
+5. [../CLAIMS.md](../CLAIMS.md) — every claim with evidence and limits.
+
+Engineers who want depth: [TECHNICAL-REFERENCE.md](TECHNICAL-REFERENCE.md)
+(the full engineering record moved out of the README),
+[MODULE-MAP.md](MODULE-MAP.md), [CORE-WORKFLOW.md](CORE-WORKFLOW.md).
+
+## Archive / reference (not required reading)
+
+Everything below is dated reports, audits, benchmarks, and market notes
+kept as evidence records — not current claims and not required to judge
+the product. Current claims live in the sync set (`README.md`,
+`CLAIMS.md`, `TEST-RESULTS.md`, `SECURITY.md`, `docs/JUDGE-BRIEFING.md`).
 
 ## Product, architecture, integration (24)
 

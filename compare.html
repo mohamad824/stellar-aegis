@@ -19,6 +19,33 @@
 answers the question none of them answers alone: <b>has this exact payout already been
 reserved, did it really settle, and can we prove it without trusting our own database?</b></p>
 
+<section aria-labelledby="tryit"><h2 id="tryit">Try it: the same payout times out, three ways</h2>
+<p class="lede"><span class="badge">SIMULATION</span> One marketplace payout of 250 USDC to a seller.
+The network times out — did she get paid? Step through the incident and watch what
+each tool can tell the operator. No real money moves; this runs entirely in your browser.</p>
+<div class="tablewrap"><table id="simtable">
+<thead><tr><th scope="col">Moment</th><th scope="col">SDP alone</th><th scope="col">Horizon alone</th><th scope="col">SDP + Praesidium</th></tr></thead>
+<tbody id="simbody"></tbody></table></div>
+<p><button id="simnext" type="button">Step 1: Send the payout</button>
+<button id="simreset" type="button">Reset</button></p>
+<p id="simstatus" role="status" aria-live="polite">Press the button to start the incident.</p>
+<script>
+const steps=[
+ {label:"1. Payout sent",btn:"Step 2: The network times out",sdp:"Disbursement submitted.",hor:"Nothing to read yet.",pra:"Validated and reserved once under reference PAY-1042 before signing.",msg:"Praesidium reserved the payout before SDP sent it. SDP and Horizon have no cross-system reservation."},
+ {label:"2. Timeout — outcome unknown",btn:"Step 3: Operator is tempted to resend",sdp:"Status unclear in its own records.",hor:"No transaction found by the hash you guess — inconclusive.",pra:"Outcome marked UNKNOWN. Blind resend is refused.",msg:"Only Praesidium turns the timeout into a safe state: UNKNOWN, do not resend."},
+ {label:"3. Resend attempt",btn:"Step 4: Investigate the ledger",sdp:"A second disbursement can be created — seller may be paid twice.",hor:"Still just raw data; it cannot stop anyone.",pra:"Duplicate reference PAY-1042 blocked before signing.",msg:"This is the double-pay moment. SDP alone allows it; Praesidium blocks it."},
+ {label:"4. Investigation",btn:"Step 5: Prove it to the seller",sdp:"Operator reconciles spreadsheets by hand.",hor:"Ledger shows the original transaction settled at a specific ledger.",pra:"Ledger evidence checked against the reserved intent: settled, exactly once.",msg:"Horizon holds the evidence; Praesidium binds it to this exact payout and resolves UNKNOWN safely."},
+ {label:"5. Proof",btn:"Done — reset to run again",sdp:"Its own records, take them or leave them.",hor:"Raw ledger data an auditor must interpret.",pra:"Signed receipt anyone can verify offline without trusting Praesidium.",msg:"Difference proven: SDP sends, Horizon records, Praesidium prevents the duplicate and proves settlement."}
+];
+let i=0;const body=document.getElementById('simbody'),next=document.getElementById('simnext'),status=document.getElementById('simstatus');
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+next.addEventListener('click',()=>{if(i>=steps.length){i=0;body.innerHTML='';next.textContent='Step 1: Send the payout';status.textContent='Press the button to start the incident.';return}
+const s=steps[i];const tr=document.createElement('tr');
+tr.innerHTML='<th scope="row">'+esc(s.label)+'</th><td>'+esc(s.sdp)+'</td><td>'+esc(s.hor)+'</td><td><b>'+esc(s.pra)+'</b></td>';
+body.appendChild(tr);status.textContent=s.msg;next.textContent=s.btn;i++;});
+document.getElementById('simreset').addEventListener('click',()=>{i=0;body.innerHTML='';next.textContent='Step 1: Send the payout';status.textContent='Press the button to start the incident.';});
+</script></section>
+
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">Question</th><th>Stellar Disbursement Platform (SDP)</th><th>Horizon</th><th>Praesidium</th></tr></thead>
 <tbody>
