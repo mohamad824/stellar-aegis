@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 4215f5c
+commit: d15bda0
 timestamp: 2026-12-26T07:20:46.809Z
 reproduction: npm run reliability:distributed -- --write
 result: distributed proven/not-proven aggregated from committed evidence; two-VM verdict in body; pilot 0, not production multi-host
