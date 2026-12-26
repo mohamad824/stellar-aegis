@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 769aa72
+commit: 7bc9f5d
 timestamp: 2026-12-26
 reproduction: npm test && node scripts/docs-consistency.mjs
 result: JS 611 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
