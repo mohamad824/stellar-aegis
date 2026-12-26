@@ -4,10 +4,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: aa3185b
+commit: d8b4a51
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor aa3185b; JS 600 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor d8b4a51; JS 602 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -93,7 +93,7 @@ labelled SIMULATION, not real transactions.*
 
 ## Proof and honest status
 
-- **Tests:** JS suite: 600 pass / 0 fail / 31 skipped (PostgreSQL suites
+- **Tests:** JS suite: 602 pass / 0 fail / 31 skipped (PostgreSQL suites
   run in CI); Rust 62 pass / 0 fail.
 - **Real testnet evidence** (operator-run, separate from simulation):
   100-payment operator run, an SDP 7.2.0 disbursement at ledger 6434451,
@@ -145,7 +145,7 @@ claim-by-claim record. Primary docs: [QUICKSTART.md](QUICKSTART.md) ·
 [ARCHITECTURE.md](ARCHITECTURE.md) · [DEMO.md](DEMO.md) ·
 [INTEGRATION.md](INTEGRATION.md).
 
-> **Canonical test count (26 Dec 2026, anchor `aa3185b`, `npm test` re-run): JS 600 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
+> **Canonical test count (26 Dec 2026, anchor `d8b4a51`, `npm test` re-run): JS 602 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
 
 **Signing authorization, in short:** A. In-memory unsigned authorization
 is single-process only. B. File-backed signed authorization and file

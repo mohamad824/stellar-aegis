@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: aa3185b
+commit: d8b4a51
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm run judge:path (plus paths in body)
-result: synchronized to anchor aa3185b; JS 600 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor d8b4a51; JS 602 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -17,11 +17,11 @@ keys, never signs, never submits, never custodies.**
 
 Version 0.2.0 · Repo: https://github.com/mohamad824/stellar-praesidium ·
 Demo: https://mohamad824.github.io/stellar-praesidium/
-JS suite: 600 pass / 0 fail / 31 skipped (PostgreSQL suites run in CI).
+JS suite: 602 pass / 0 fail / 31 skipped (PostgreSQL suites run in CI).
 Rust 62 pass / 0 fail; Rust↔JS parity 10,000 vectors; PostgreSQL races
 8/32/100/200 clients in CI (PostgreSQL multi-process races, separate
 from the in-process concurrency ladder 1/8/32/100/200). Anchor
-`aa3185b`. Canonical workflow:
+`d8b4a51`. Canonical workflow:
 VALIDATE → PROTECT → RECOVER → VERIFY
 (authorize/execute-handoff/monitor-reconcile are stages inside
 PROTECT/RECOVER, not a second headline). Pilot kit now carries structured feedback +
