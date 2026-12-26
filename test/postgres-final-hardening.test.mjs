@@ -384,6 +384,40 @@ maybe('security registries: multi-process exactly-one-winner + receipt + key CAS
   const conflict = sealReceipt({ ...receipt, paymentId: `${tag}-pay-2`,
     integrityDigest: undefined });
   assert.equal((await reg.registerReceipt(conflict)).ok, false);
+  // Critical race (26 Dec 2026): 8 processes register DIFFERENT
+  // receipts (different digests) for the SAME paymentId at once.
+  // Exactly one may succeed; the rest must be rejected, and the
+  // losers must burn nothing (no digest/operation/idempotency rows).
+  const runReceipt = variant => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath,
+      ['scripts/pg-receipt-child.mjs', tag, String(variant)],
+      { env: { ...process.env, AEGIS_PG_URL: url } });
+    let out = '', err = '';
+    child.stdout.on('data', d => { out += d; });
+    child.stderr.on('data', d => { err += d; });
+    child.on('error', reject);
+    child.on('close', code => code === 0
+      ? resolve(JSON.parse(out.trim().split('\n').at(-1)))
+      : reject(new Error(`receipt child exit ${code}: ${out} ${err}`)));
+  });
+  const race = await Promise.all(Array.from({ length: 8 }, (_, i) => runReceipt(i)));
+  assert.equal(race.filter(r => r.ok).length, 1,
+    `exactly one receipt wins the paymentId: ${JSON.stringify(race)}`);
+  assert.equal(race.filter(r => !r.ok).length, 7);
+  const winner = race.find(r => r.ok);
+  const { rows: bound } = await pool.query(
+    `SELECT record->>'owner' AS owner FROM praesidium_security_registry
+      WHERE namespace='receipt-payment' AND registry_key=$1`,
+    [`${tag}-race-pay`]);
+  assert.equal(bound.length, 1);
+  assert.equal(bound[0].owner, winner.digest);
+  const { rows: digests } = await pool.query(
+    `SELECT registry_key FROM praesidium_security_registry
+      WHERE namespace='receipt-digest' AND registry_key = ANY($1)`,
+    [race.map(r => r.digest)]);
+  assert.deepEqual(digests.map(r => r.registry_key), [winner.digest],
+    'losing receipts claimed nothing (rollback)');
+  console.log('JS PG RECEIPT RACE EXECUTED');
   // Operator key-registry CAS: stale writer refused, fresh writer wins.
   const admin = generateOperatorKeyPair();
   const doc = createOperatorKeyRegistry({ registryId: `${tag}-keys`,

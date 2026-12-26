@@ -112,8 +112,27 @@ export class PostgresSecurityRegistries {
   async registerReceipt(r) {
     const verdict = verifyReceipt(r);
     if (!verdict.ok) return verdict;
-    return withTransaction(this.client, async q => {
-      await advisory(q, `praesidium_receipt:${r.integrityDigest}`);
+    // Every identity this receipt claims, computed BEFORE locking.
+    // The advisory locks must cover ALL of them, not just the digest:
+    // two different receipts (different digests) for the same
+    // paymentId previously took different locks, both passed the
+    // owner checks, and the loser's conflicting INSERT ... ON
+    // CONFLICT DO NOTHING was silently ignored (rowCount unchecked),
+    // so BOTH returned ok:true (critical finding, 26 Dec 2026).
+    const opKey = r.transactionHash && Number.isInteger(r.operationIndex)
+      ? `${r.transactionHash}:${r.operationIndex}` : null;
+    const idemKey = r.idempotencyKey ? `${r.sender}\n${r.idempotencyKey}` : null;
+    const claims = [['receipt-digest', r.integrityDigest, r.paymentId],
+      ['receipt-payment', String(r.paymentId), r.integrityDigest]];
+    if (opKey) claims.push(['receipt-operation', opKey, r.paymentId]);
+    if (idemKey) claims.push(['receipt-idempotency', idemKey, r.paymentId]);
+    // One global lock order (sorted identity keys) for every caller:
+    // overlapping claim sets can never deadlock, because no two
+    // transactions ever acquire the same locks in opposite order.
+    const lockKeys = claims.map(([ns, key]) => `praesidium_receipt:${ns}:${key}`).sort();
+    try {
+    return await withTransaction(this.client, async q => {
+      for (const lockKey of lockKeys) await advisory(q, lockKey);
       const ownerOf = async (ns, key) => {
         const { rows } = await q(
           `SELECT record->>'owner' AS owner FROM praesidium_security_registry
@@ -125,30 +144,40 @@ export class PostgresSecurityRegistries {
       const byPayment = await ownerOf('receipt-payment', String(r.paymentId));
       if (byPayment != null && byPayment !== r.integrityDigest)
         return { ok: false, detail: 'conflicting evidence: payment id already bound to a different receipt' };
-      const opKey = r.transactionHash && Number.isInteger(r.operationIndex)
-        ? `${r.transactionHash}:${r.operationIndex}` : null;
       if (opKey) {
         const owner = await ownerOf('receipt-operation', opKey);
         if (owner != null && owner !== r.paymentId)
           return { ok: false, detail: 'duplicate settlement evidence: one ledger operation cannot prove two payments' };
       }
-      const idemKey = r.idempotencyKey ? `${r.sender}\n${r.idempotencyKey}` : null;
       if (idemKey) {
         const owner = await ownerOf('receipt-idempotency', idemKey);
         if (owner != null && owner !== r.paymentId)
           return { ok: false, detail: 'idempotency conflict: one sender+idempotency key cannot prove two payments' };
       }
-      const claims = [['receipt-digest', r.integrityDigest, r.paymentId],
-        ['receipt-payment', String(r.paymentId), r.integrityDigest]];
-      if (opKey) claims.push(['receipt-operation', opKey, r.paymentId]);
-      if (idemKey) claims.push(['receipt-idempotency', idemKey, r.paymentId]);
-      for (const [ns, key, owner] of claims)
-        await q(`INSERT INTO praesidium_security_registry
+      // rowCount is checked for EVERY claim: if any identity was
+      // already taken (e.g. a writer outside the advisory-lock
+      // protocol, or a partial legacy row), throw so withTransaction
+      // rolls back ALL claims — a rejected receipt burns nothing and
+      // never returns ok:true on a conflict it lost.
+      for (const [ns, key, owner] of claims) {
+        const { rowCount } = await q(`INSERT INTO praesidium_security_registry
                    (namespace, registry_key, record, created_at_ms)
                  VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
           [ns, key, JSON.stringify({ owner }), Date.now()]);
+        if (rowCount !== 1) {
+          const e = new Error(`receipt identity already claimed: ${ns}`);
+          e.code = 'RECEIPT_IDENTITY_CONFLICT'; e.namespace = ns;
+          throw e;
+        }
+      }
       return { ok: true, digest: r.integrityDigest };
     });
+    } catch (e) {
+      if (e?.code === 'RECEIPT_IDENTITY_CONFLICT')
+        return { ok: false,
+          detail: `conflicting evidence: ${e.namespace} identity already bound to a different receipt (transaction rolled back, nothing claimed)` };
+      throw e;
+    }
   }
 
   // --- Durable signing authorizations: same pure transitions as the
