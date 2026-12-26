@@ -447,35 +447,40 @@ export const SEMANTIC_CLAIMS = {
     ],
   },
   burn: {
-    canonical: 'duplicate-signing burn shared cross-process on one host/shared filesystem via the locked file registry when supplied; not multi-host',
+    canonical: 'duplicate-signing burn: in-process by default; file registry shared cross-process on one host/shared filesystem (not multi-host); PostgreSQL burn registry shared across hosts sharing one PostgreSQL database; not production HA proof',
     required: [
       [/cross-process/i, 'cross-process'],
-      [/one host|single-host/i, 'one host / single-host'],
-      [/shared filesystem/i, 'shared filesystem'],
-      [/not (?:a )?multi-host/i, 'not multi-host limit'],
+      [/one host|single-host/i, 'one host / single-host (file registry)'],
+      [/shared filesystem/i, 'shared filesystem (file registry)'],
+      [/PostgreSQL[^.]{0,80}burn|burn[^.]{0,80}PostgreSQL/i, 'PostgreSQL burn registry named'],
+      [/shared across hosts|across hosts sharing/i, 'PostgreSQL burn shared across hosts sharing one database'],
+      [/not production HA|not a production/i, 'not production HA limit'],
     ],
     forbidden: [
-      { re: /\bburn\b[^.|]{0,80}\b(?:across hosts|shared across hosts|multi-host registry)\b/i,
-        allowIf: /\b(?:not|never|no)\b[^.]{0,30}\bmulti-host\b/i },
       { re: /\bburn registry\b[^.|]{0,40}\b(?:is|are)\b[^.|]{0,20}\bmulti-host\b/i,
-        allowIf: /\b(?:not|never)\b/i },
+        allowIf: /\b(?:not|never|PostgreSQL)\b/i },
+      { re: /\bfile (?:burn )?registry\b[^.|]{0,80}\b(?:across hosts|multi-host)\b/i,
+        allowIf: /\b(?:not|never|no)\b/i },
     ],
   },
   'signing-auth': {
     // Anchor 5529e69 shipped the durable registry: the old
     // "authorization is in-process only" canonical form is now
     // false for the signed path and must not be stated unqualified.
-    canonical: 'unsigned authorization is in-process only; a signed authorization (pinned authorizer key, nonce + expiry) registered in the durable signing authorization registry may be consumed exactly once cross-process on one host/shared filesystem, not multi-host; a serialized token alone never authorizes signing',
+    canonical: 'A in-memory unsigned authorization is in-process only; B file-backed durable authorization (signed, pinned authorizer key, nonce + expiry) in the durable signing authorization registry is consumed exactly once cross-process on one host/shared filesystem, not multi-host; C PostgreSQL-backed signed authorization is consumed exactly once across hosts sharing one PostgreSQL database, database outage fails closed, not production HA proof; a serialized token alone never authorizes signing',
     required: [
       [/unsigned authorization[^.]{0,80}in-process|in-process[^.]{0,80}unsigned authorization/i, 'unsigned authorization is in-process only'],
       [/durable signing authorization registry/i, 'durable signing authorization registry named'],
       [/pinned authorizer key/i, 'pinned authorizer key'],
       [/seriali[sz]ed (?:verdict|token)[^.]{0,60}(?:never|alone|refused|not)/i, 'serialized token alone never authorizes / is refused'],
+      [/one host\/shared filesystem/i, 'file-backed form: one host/shared filesystem, not multi-host'],
+      [/PostgreSQL-backed signed authorization/i, 'PostgreSQL-backed signed authorization form named'],
+      [/across hosts sharing one PostgreSQL/i, 'PostgreSQL form shared across hosts sharing one database'],
     ],
     forbidden: [
       { re: /\bunsigned authorization\b[^.|]{0,80}\b(?:cross-process|shared across|multi-host)\b/i,
         allowIf: /\b(?:not|never|no)\b/i },
-      { re: /\bsigning authorization\b[^.|]{0,80}\bmulti-host\b/i,
+      { re: /\b(?:unsigned|file-backed|file registry)\b[^.|]{0,80}\bmulti-host\b/i,
         allowIf: /\b(?:not|never|no)\b/i },
       { re: /\bseriali[sz]ed (?:verdict|token)\b[^.|]{0,40}\b(?:authorizes|is accepted|can sign)\b/i,
         allowIf: /\b(?:never|not|refused|does not)\b/i },

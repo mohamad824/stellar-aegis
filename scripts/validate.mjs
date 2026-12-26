@@ -55,7 +55,14 @@ const results = [
         'npm test', parseNodeTest, EXPECTED_JS)]),
   runCounted('Rust kernel (expect 62 pass / 0 fail)', 'cargo test --manifest-path rust/Cargo.toml',
     parseCargo, { pass: 62, fail: 0 }),
-  run('Evidence verifier on sample bundle', 'node bin/aegis-verify.mjs docs/TESTNET-EVIDENCE-10.json'),
+  // The verifier is UNANCHORED (exit 3) without an externally pinned
+  // head — by design, a head taken from the document itself proves
+  // nothing against a fully rewritten chain. Pin the sample bundle's
+  // head/count here, outside the document, as the external anchor.
+  run('Evidence verifier on sample bundle (externally pinned head/count; unanchored run is UNANCHORED by design)',
+    'node bin/aegis-verify.mjs docs/TESTNET-EVIDENCE-10.json'
+    + ' --expected-head 39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467'
+    + ' --expected-count 10'),
   run('Demo (simulated, nothing signed/submitted)', 'node bin/aegis.mjs demo'),
 ];
 const report = { kind: 'stellar-aegis/validation-run', commit, at: new Date().toISOString(),

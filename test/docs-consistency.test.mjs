@@ -37,7 +37,7 @@ function fixtureRepo(t) {
   // Living sync docs must cite the anchor, state the canonical
   // count, keep pilot/reviewer limits, and (where they claim it)
   // state the cross-process one-host burn registry form.
-  const burn = 'Duplicate-signing burn shared cross-process on one host / shared filesystem via the locked file registry; unsigned authorization is in-process only; signed authorization in the durable signing authorization registry (pinned authorizer key) consumable exactly once cross-process on one host/shared filesystem, not multi-host; a serialized token alone never authorizes signing; not multi-host. Pilot 0, no independent reviewer.';
+  const burn = 'Duplicate-signing burn shared cross-process on one host / shared filesystem via the locked file registry, not multi-host; PostgreSQL burn registry shared across hosts sharing one PostgreSQL database; not production HA proof. Unsigned authorization is in-process only; signed authorization in the durable signing authorization registry (pinned authorizer key) consumable exactly once cross-process on one host/shared filesystem, not multi-host; PostgreSQL-backed signed authorization consumable exactly once across hosts sharing one PostgreSQL database; a serialized token alone never authorizes signing. Pilot 0, no independent reviewer.';
   // Canonical semantic claims (SEMANTIC_CLAIMS): every sync doc
   // fixture carries the shipped meaning, so the gate's required
   // patterns pass and only injected contradictions fail.
@@ -235,11 +235,14 @@ test('commit that is not an ancestor of HEAD is rejected', (t) => {
     header({ commit: '4fbcdfa', result: 'JS 344 pass / 0 fail; pilot 0, reviewer 0' })
       + 'JS suite: 344 pass / 0 fail / 18 skipped. Pilot 0, no independent reviewer. '
       + 'Duplicate-signing burn shared cross-process on one host / shared filesystem '
-      + 'via the locked file registry; unsigned authorization is in-process only; '
+      + 'via the locked file registry, not multi-host; PostgreSQL burn registry '
+      + 'shared across hosts sharing one PostgreSQL database; not production HA proof. '
+      + 'Unsigned authorization is in-process only; '
       + 'signed authorization in the durable signing authorization registry '
       + '(pinned authorizer key) consumable exactly once cross-process on one '
-      + 'host/shared filesystem, not multi-host; a serialized token alone '
-      + 'never authorizes signing; not multi-host. '
+      + 'host/shared filesystem, not multi-host; PostgreSQL-backed signed authorization '
+      + 'consumable exactly once across hosts sharing one PostgreSQL database; '
+      + 'a serialized token alone never authorizes signing. '
       + 'Operator key rotation/revocation registry: append-only hash-chained, pinned '
       + 'registry admin key, proof of possession; operator-run ceremony drill with ephemeral keys run 25 Dec 2026, not a production ceremony. '
       + 'Dual-Horizon: two distinct-origin sources must agree exactly, disagreement is '
