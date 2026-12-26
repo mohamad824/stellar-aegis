@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: f817855
+commit: faad1b1
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor f817855; JS 519 pass / 0 fail / 18 skipped operator-run; no security audit, pilot 0, independent reviewer 0
+result: synchronized to anchor faad1b1; JS 519 pass / 0 fail / 19 skipped operator-run; no security audit, pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -15,7 +15,7 @@ GateCheck + SettleBack = Stellar Praesidium. Praesidium Validate (GateCheck
 engine) → Praesidium Execute (unsigned handoff) → Praesidium Recover
 (SettleBack engine) → Praesidium Verify (cryptographic evidence).
 
-Status, stated plainly (synchronized 26 Dec 2026 to `f817855`):
+Status, stated plainly (synchronized 26 Dec 2026 to `faad1b1`):
 **no security audit, no independent reviewer, no independent
 validation, customer pilot 0, traction 0, not production-ready.**
 
@@ -59,8 +59,8 @@ feedback/timing kit (pilot 0, no data yet); since then x402 has a
 live testnet facilitator settle (OpenZeppelin Channels, ledger
 6443840, 26 Dec 2026), while MPP remains mapping-only (fixture E2E
 is simulation-only, no wire protocol/facilitator/peer interop
-claimed). Operator-run at the current anchor `f817855`: JS suite:
-519 pass / 0 fail / 18 skipped, Rust 62/0, judge:path 4/4, judge
+claimed). Operator-run at the current anchor `faad1b1`: JS suite:
+519 pass / 0 fail / 19 skipped, Rust 62/0, judge:path 4/4, judge
 8 PASS / 1 UNVERIFIED / 0 FAIL (TEST-RESULTS.md; the earlier
 clean-clone run at `2c23fd5` was 336/0/18 and is recorded there as
 history). This document describes the security design and its
