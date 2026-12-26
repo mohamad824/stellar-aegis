@@ -1,9 +1,9 @@
 <!-- docs-consistency: v1
 status: current
-commit: 23874ae
+commit: 23be80d
 timestamp: 2026-12-26
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && cd stellar-praesidium && ./verify.sh
-result: review package index; JS 513 pass / 0 fail / 18 skipped operator-run; independent reviewer 0, no audit claimed
+result: review package index; JS 514 pass / 0 fail / 18 skipped operator-run; independent reviewer 0, no audit claimed
 validation: operator-run
 -->
 
@@ -24,7 +24,7 @@ npm ci
 npm run validate:top5  # 12 scenarios, machine-readable JSON, 12/12
 npm run demo:core      # SIMULATED judge demo, labelled
 npm run judge:path     # offline judge path
-npm test               # JS 513 pass / 0 fail / 18 skipped
+npm test               # JS 514 pass / 0 fail / 18 skipped
 ```
 
 ## What to read
