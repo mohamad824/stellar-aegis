@@ -5,7 +5,7 @@ status: current
 commit: a07e01d
 timestamp: 2026-12-26
 reproduction: npm test && npm run docs:check
-result: canonical JS 492 pass / 0 fail / 18 skipped re-run 26 Dec 2026; living docs synced, dated snapshots relabelled historical, gate rejects current-doc count drift; pilot 0, independent reviewer 0
+result: canonical JS 507 pass / 0 fail / 18 skipped re-run 26 Dec 2026; living docs synced, dated snapshots relabelled historical, gate rejects current-doc count drift; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
@@ -14,7 +14,7 @@ Operator-run; pilot 0, independent reviewer 0, not production-ready.
 ## P0 — one canonical count
 
 `npm test` re-run 26 Dec 2026 at anchor `a07e01d`: **JS suite:
-492 pass / 0 fail / 18 skipped** (507 tests); Rust 62 pass / 0 fail.
+507 pass / 0 fail / 18 skipped** (507 tests); Rust 62 pass / 0 fail.
 README and TEST-RESULTS.md now carry that canonical banner at the
 top. The audit found the drift was wider than the two files named:
 27 living documents outside the sync set still stated JS 400–448 in

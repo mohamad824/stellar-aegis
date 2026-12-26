@@ -1,0 +1,49 @@
+{
+  "trustedPublicKeyHex": "19128642288c6421328b34f1f62b10bc5fece0680d5b73ca0681be731ae00d90",
+  "revokedKeyIds": [],
+  "signedIntent": {
+    "intent": {
+      "intentId": "0f1b46f2-ea54-4584-9e9d-d28c20e0355a",
+      "sender": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "destination": "GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "assetCode": "XLM",
+      "assetIssuer": null,
+      "amount": "1.0000000",
+      "network": "testnet",
+      "expiresAt": "2027-12-31T00:00:00Z",
+      "idempotencyKey": "example-1"
+    },
+    "signature": {
+      "algorithm": "Ed25519",
+      "publicKeyHex": "19128642288c6421328b34f1f62b10bc5fece0680d5b73ca0681be731ae00d90",
+      "signatureHex": "1166b97188e1d5d0742d8c673b6419a5a497f5f7b53a416ad415e962ba37a8222a446ca6f8732d387f9f4bd3176961e92f923a47cf985ef368e58cd4d3f26806",
+      "keyId": "84b73ccf06962f61"
+    }
+  },
+  "records": [
+    {
+      "seq": 0,
+      "data": {
+        "intentId": "0f1b46f2-ea54-4584-9e9d-d28c20e0355a",
+        "event": "AUTHORIZED"
+      },
+      "prevHash": "GENESIS",
+      "hash": "34296e0b85653bdae6864a214e8f1869d37e7710b20e263782cf1481a058de65"
+    },
+    {
+      "seq": 1,
+      "data": {
+        "intentId": "0f1b46f2-ea54-4584-9e9d-d28c20e0355a",
+        "event": "FORGED"
+      },
+      "prevHash": "34296e0b85653bdae6864a214e8f1869d37e7710b20e263782cf1481a058de65",
+      "hash": "0785583080b722c209b85f20768fabbde72c0df3737a4ea11e5132da0fdf6de6"
+    }
+  ],
+  "settlement": {
+    "state": "VERIFIED",
+    "txHash": "14b03bbb1f8fb19dcdf002af4c338b6e73fa4350a90a589ad0ef360674c1b051",
+    "ledger": 6443840
+  },
+  "note": "EXAMPLE bundle, illustrative settlement reference from x402 live testnet run; verify tx on Horizon"
+}

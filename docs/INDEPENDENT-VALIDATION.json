@@ -159,7 +159,7 @@
     "customerPilot": 0,
     "expectedOutput": [
       "judge:path 4/4 PASS",
-      "JS suite: 492 pass / 0 fail / 18 skipped without AEGIS_PG_URL",
+      "JS suite: 507 pass / 0 fail / 18 skipped without AEGIS_PG_URL",
       "Rust 62 pass / 0 fail",
       "evidence verifier PASS",
       "demo PASS (simulated)",

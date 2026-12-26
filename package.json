@@ -1,7 +1,7 @@
 {
   "name": "stellar-praesidium",
   "version": "0.2.0",
-  "description": "Stellar Praesidium — Never Lose Track of a Stellar Payout. Payment Assurance Infrastructure for marketplace payout operators: prevent duplicate payouts, recover UNKNOWN outcomes, verify settlement with ledger-backed evidence. Secure Every Payment. Recover Every Failure. Rust decision kernel. No custody, no keys, never signs, never submits.",
+  "description": "Stellar Praesidium \u2014 Never Lose Track of a Stellar Payout. Payment Assurance Infrastructure for marketplace payout operators: prevent duplicate payouts, recover UNKNOWN outcomes, verify settlement with ledger-backed evidence. Secure Every Payment. Recover Every Failure. Rust decision kernel. No custody, no keys, never signs, never submits.",
   "type": "module",
   "bin": {
     "praesidium": "bin/aegis.mjs",
@@ -63,7 +63,8 @@
     "bench:network": "node scripts/benchmark-network.mjs",
     "report:e2e": "node scripts/stellar-e2e-report.mjs --write",
     "readiness:final": "node scripts/final-readiness.mjs",
-    "x402:live": "node scripts/x402-live-testnet.mjs --write"
+    "x402:live": "node scripts/x402-live-testnet.mjs --write",
+    "verify:receipt-standalone": "node scripts/verify-receipt-standalone.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

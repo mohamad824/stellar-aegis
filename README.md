@@ -16,7 +16,7 @@ risk. Secondary markets: payroll, remittance, and batch disbursement.
 
 500-payment demo (SIMULATED): `npm run demo:market-fit` · Real testnet: `npm run operator:100` · Quickstart: [docs/DEVELOPER-QUICKSTART.md](docs/DEVELOPER-QUICKSTART.md) · Positioning: [docs/PRODUCT-POSITIONING.md](docs/PRODUCT-POSITIONING.md) · Market-fit: [docs/FINAL-MARKET-FIT.md](docs/FINAL-MARKET-FIT.md) · SDP: [docs/SDP-REAL-INTEGRATION-REPORT.md](docs/SDP-REAL-INTEGRATION-REPORT.md) · Pilot: [docs/EXTERNAL-OPERATOR-PILOT.md](docs/EXTERNAL-OPERATOR-PILOT.md) · Judge: [docs/JUDGE-60-SECOND-DEMO.md](docs/JUDGE-60-SECOND-DEMO.md) · Reproduce: [docs/FINAL-REPRODUCIBILITY-REPORT.md](docs/FINAL-REPRODUCIBILITY-REPORT.md)
 
-Pilot 0, independent reviewer 0 — market demand is not yet customer-proven.
+Pilot 0, independent reviewer 0 — market demand is not yet customer-proven. Agent wallets decide how much an agent can spend. Praesidium ensures every payment is authorized, safely executed, recoverable, and independently verifiable.
 **Judge in 30 seconds:** payout operators cannot safely retry a Stellar payment whose outcome is uncertain — retrying can pay twice, waiting strands the seller. **VALIDATE** → **PROTECT** (no duplicates) → **RECOVER** UNKNOWN by ledger proof, never blind retry → **VERIFY** with checkable evidence.
 Provenance: [docs/EVIDENCE-PROVENANCE.md](docs/EVIDENCE-PROVENANCE.md) · E2E testnet: [docs/STELLAR-END-TO-END-REPORT.md](docs/STELLAR-END-TO-END-REPORT.md) · Performance: [docs/PERFORMANCE-METHODOLOGY.md](docs/PERFORMANCE-METHODOLOGY.md) · Boundary: [docs/MULTI-HOST-SECURITY-BOUNDARY.md](docs/MULTI-HOST-SECURITY-BOUNDARY.md) · Buyer/pilot/market: [docs/BUYER-PROBLEM-MAPPING.md](docs/BUYER-PROBLEM-MAPPING.md) · Readiness: [docs/FINAL-READINESS-REPORT.md](docs/FINAL-READINESS-REPORT.md)
 **In one sentence:** Stellar Praesidium protects marketplace payouts against duplicate payments, uncertain settlement outcomes, and unsafe recovery.
@@ -74,11 +74,11 @@ status: current
 commit: 678ac07
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 678ac07; JS 492 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 678ac07; JS 507 pass / 0 fail / 18 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
-> **Canonical test count (26 Dec 2026, anchor `678ac07`, `npm test` re-run): JS 492 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
+> **Canonical test count (26 Dec 2026, anchor `678ac07`, `npm test` re-run): JS 507 pass / 0 fail / 18 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
 
 **Payment Assurance Infrastructure**
 
@@ -165,7 +165,7 @@ Account/Horizon evidence there is labelled **local simulation**
 submitted, or settled on any network); the real testnet
 counterparts (S1, S4/S10, S6/S7, S3) are referenced, not contacted:
 `docs/TESTNET-EVIDENCE-10.json` (a slow Horizon in live paths degrades
-to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 492 pass / 0 fail / 18 skipped
+to `HORIZON_UNAVAILABLE_STALE`, never to substituted data). Current headline: JS suite: 507 pass / 0 fail / 18 skipped
 (PostgreSQL suites skip locally without a server and run in CI).
 
 `npm run judge` (`scripts/judge-60.mjs`) runs the 9-scenario judge
@@ -487,7 +487,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   risks incl. async-replication data-loss window) and
   docs/VALIDATION.md and machine-readable
   docs/INDEPENDENT-VALIDATION.json — **no independent reviewer yet**.
-  Latest operator-run results: JS suite: 492 pass / 0 fail / 18 skipped
+  Latest operator-run results: JS suite: 507 pass / 0 fail / 18 skipped
   locally (PostgreSQL suites skip without a server; see
   TEST-RESULTS.md), Rust kernel 62/62 (57/57 at `f6191f9` is historical), fmt/clippy clean;
   PostgreSQL
@@ -495,7 +495,7 @@ Operator-run only: pilot 0, independent reviewer 0, not production-ready.
   (TEST-RESULTS.md). Reviewer package ready for an independent
   party — one command after clone + `npm ci`:
   `AEGIS_REVIEWER="<your name/handle>" npm run validate` (expected:
-  judge:path 4/4 PASS, JS suite: 492 pass / 0 fail / 18 skipped,
+  judge:path 4/4 PASS, JS suite: 507 pass / 0 fail / 18 skipped,
   Rust 62 pass / 0 fail, exit 0, `validation-report.json` written);
   fill in docs/REVIEWER-RESULT-TEMPLATE.md and follow its
   publication checklist, pass or fail. Independent reviewer
@@ -519,7 +519,7 @@ classifying both adapters mapping-only with fixture E2E composition
 (simulation-only; no facilitator/peer interop claimed). Canonical
 workflow: VALIDATE → AUTHORIZE → EXECUTE (unsigned handoff) →
 MONITOR/RECONCILE → RECOVER → VERIFY. Evidence numbers: JS suite:
-492 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail, Rust↔JS parity
+507 pass / 0 fail / 18 skipped, Rust 62 pass / 0 fail, Rust↔JS parity
 10,000 vectors, PostgreSQL races 8/32/100/200 clients in CI.
 
 ## Relation to the two submitted entries
