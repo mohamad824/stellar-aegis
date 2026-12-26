@@ -77,3 +77,43 @@ test('evaluatePolicy carries the same warnings + fail-safe', () => {
   assert.equal(resolveDeploymentMode({ env: cleanEnv }).source,
     'permissive-default');
 });
+
+test('production startup fails closed without mandatory strict mode', async () => {
+  const { assertProductionDeployment } =
+    await import('../src/deployment-mode.mjs');
+  const { createAegisServer } = await import('../src/rest.mjs');
+  // Production declared, mode omitted -> refuse (never permissive).
+  assert.throws(() => assertProductionDeployment(
+    { env: { PRAESIDIUM_PRODUCTION: '1' } }),
+    /refusing production startup/);
+  assert.throws(() => assertProductionDeployment(
+    { env: { NODE_ENV: 'production' } }),
+    /refusing production startup/);
+  // Explicit single-operator is still refused in production.
+  assert.throws(() => assertProductionDeployment(
+    { deploymentMode: 'single-operator',
+      env: { PRAESIDIUM_PRODUCTION: '1' } }),
+    /refusing production startup/);
+  // Unknown mode refused; strict-default alone is not explicit config.
+  assert.throws(() => assertProductionDeployment(
+    { env: { PRAESIDIUM_PRODUCTION: '1',
+      PRAESIDIUM_DEPLOYMENT_MODE: 'banana' } }),
+    /refusing production startup/);
+  assert.throws(() => assertProductionDeployment(
+    { env: { PRAESIDIUM_PRODUCTION: '1',
+      PRAESIDIUM_STRICT_DEFAULT: '1' } }),
+    /refusing production startup/);
+  // Explicit multi-operator/strict passes.
+  for (const mode of ['multi-operator', 'strict']) {
+    const r = assertProductionDeployment(
+      { env: { PRAESIDIUM_PRODUCTION: '1',
+        PRAESIDIUM_DEPLOYMENT_MODE: mode } });
+    assert.equal(r.production, true); assert.equal(r.mode, mode);
+  }
+  // REST server construction enforces it; local stays a no-op.
+  assert.throws(() => createAegisServer(
+    { env: { PRAESIDIUM_PRODUCTION: '1' } }),
+    /refusing production startup/);
+  const server = createAegisServer({ env: {} });
+  server.close();
+});

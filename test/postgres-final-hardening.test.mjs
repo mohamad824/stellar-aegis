@@ -434,4 +434,101 @@ maybe('security registries: multi-process exactly-one-winner + receipt + key CAS
   console.log('JS PG SECURITY REGISTRIES EXECUTED');
 });
 
+maybe('identity conflicts: payment/ledger/idempotency/digest each rejected separately', async () => {
+  const reg = await new PostgresSecurityRegistries(pool).init();
+  const now = Date.now();
+  const base = sealReceipt({ paymentId: `${tag}-ic-pay`, sender: SRC,
+    destination: DST, asset: 'XLM', amount: '2.0000000', memo: 'ic',
+    idempotencyKey: `${tag}-ic-idem`, preflightVerdict: 'GO',
+    finalGateResult: 'READY FOR HUMAN SIGNING', status: 'VERIFIED',
+    transactionHash: hashOf(tag + 'ic-tx'), operationIndex: 0,
+    ledger: 424244, ledgerVerificationResult: 'proven',
+    recoveryActions: [], reconciliationResult: 'SETTLED',
+    issuedAtMs: now, evidenceFetchedAtMs: now, evidenceFreshnessMs: 60000 });
+  assert.equal((await reg.registerReceipt(base)).ok, true);
+  const variant = over => sealReceipt({ ...base, integrityDigest: undefined, ...over });
+  // Only paymentId collides (new digest/tx/idempotency).
+  const byPayment = await reg.registerReceipt(variant({
+    idempotencyKey: `${tag}-ic-idem-2`,
+    transactionHash: hashOf(tag + 'ic-tx-2') }));
+  assert.equal(byPayment.ok, false); assert.match(byPayment.detail, /payment id/);
+  // Only ledger operation collides (new payment/digest/idempotency).
+  const byOperation = await reg.registerReceipt(variant({
+    paymentId: `${tag}-ic-pay-2`, idempotencyKey: `${tag}-ic-idem-3` }));
+  assert.equal(byOperation.ok, false);
+  assert.match(byOperation.detail, /ledger operation/);
+  // Only sender+idempotency collides (new payment/digest/tx).
+  const byIdempotency = await reg.registerReceipt(variant({
+    paymentId: `${tag}-ic-pay-3`,
+    transactionHash: hashOf(tag + 'ic-tx-3') }));
+  assert.equal(byIdempotency.ok, false);
+  assert.match(byIdempotency.detail, /idempotency conflict/);
+  // Exact digest replay (identical receipt) rejected as replay.
+  const byDigest = await reg.registerReceipt(base);
+  assert.equal(byDigest.ok, false); assert.match(byDigest.detail, /replay/);
+  // Rejected variants burned nothing: their fresh identities remain
+  // claimable by a legitimate receipt.
+  const fresh = await reg.registerReceipt(variant({
+    paymentId: `${tag}-ic-pay-2`, idempotencyKey: `${tag}-ic-idem-3`,
+    transactionHash: hashOf(tag + 'ic-tx-9') }));
+  assert.equal(fresh.ok, true, JSON.stringify(fresh));
+  console.log('JS PG IDENTITY CONFLICTS EXECUTED');
+});
+
+maybe('failure: connection terminated, reconnect, restart, tx recovery', async () => {
+  // Committed state on a dedicated pool.
+  const key = `${tag}-fail-reconnect`;
+  const poolA = new pg.Pool({ connectionString: url, max: 4 });
+  poolA.on('error', () => {}); // terminated idle clients surface here
+  const guardA = new AsyncDuplicateGuard(new PostgresGuardStore(poolA));
+  const r = await guardA.reserve(payout(key), 'fail-w',
+    { binding: { network: 'testnet' } });
+  assert.equal(r.reserved, true);
+  // Sever every backend of poolA from the server side (connection
+  // interruption): the next query must fail or transparently
+  // reconnect — never silently succeed on a dead connection, and
+  // committed state must survive either way.
+  const clientA = await poolA.connect();
+  const pid = (await clientA.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+  await pool.query('SELECT pg_terminate_backend($1)', [pid]);
+  await assert.rejects(clientA.query('SELECT 1'));
+  clientA.release(true);
+  // Pool reconnects: duplicate of the committed payout still blocked.
+  const dup = await guardA.reserve(payout(key), 'fail-w2',
+    { binding: { network: 'testnet' } });
+  assert.equal(dup.reserved, false);
+  // Uncommitted transaction on a severed connection rolls back.
+  const clientB = await poolA.connect();
+  await clientB.query('BEGIN');
+  await clientB.query(
+    `INSERT INTO praesidium_security_registry
+       (namespace, registry_key, record, created_at_ms)
+     VALUES ('failure-probe', $1, '{"owner":"x"}', $2)`,
+    [`${tag}-uncommitted`, Date.now()]);
+  const pidB = (await clientB.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+  await pool.query('SELECT pg_terminate_backend($1)', [pidB]);
+  await assert.rejects(clientB.query('COMMIT'));
+  clientB.release(true);
+  const { rows: probe } = await pool.query(
+    `SELECT count(*)::int AS n FROM praesidium_security_registry
+      WHERE namespace='failure-probe' AND registry_key=$1`,
+    [`${tag}-uncommitted`]);
+  assert.equal(probe[0].n, 0, 'uncommitted insert rolled back');
+  await poolA.end();
+  // Restart: a brand-new pool (process restart equivalent) sees the
+  // committed reservation and the chain still verifies.
+  const poolB = new pg.Pool({ connectionString: url, max: 4 });
+  const storeB = new PostgresGuardStore(poolB);
+  const guardB = new AsyncDuplicateGuard(storeB);
+  const dupAfterRestart = await guardB.reserve(payout(key), 'fail-w3',
+    { binding: { network: 'testnet' } });
+  assert.equal(dupAfterRestart.reserved, false);
+  const rec = await guardB.getReservation(r.reservationId);
+  assert.ok(rec && rec.status, 'reservation survives restart');
+  const v = await storeB.verifyChain({ nowMs: Date.now() + 300_000 });
+  assert.equal(v.ok, true, v.errors.join(';'));
+  await poolB.end();
+  console.log('JS PG FAILURE-RECONNECT EXECUTED');
+});
+
 maybe('teardown', async () => { await pool.end(); });

@@ -52,6 +52,7 @@ import { reconcile } from './engines/reconciler.mjs';
 import { verifyReceipt } from './evidence-receipt.mjs';
 import { verifySettlement } from './engines/settlement.mjs';
 import { assertNoSecret } from './integrations.mjs';
+import { assertProductionDeployment } from './deployment-mode.mjs';
 
 export const REST_ROUTES = Object.freeze([
   'GET /health', 'POST /v1/validate', 'POST /v1/reserve', 'POST /v1/gate',
@@ -421,6 +422,12 @@ export function createRestHandler({ guard, provider, apiKey = null,
 }
 
 export function createAegisServer(opts = {}) {
+  // Production deployments fail closed at startup when the mandatory
+  // multi-operator/strict mode is not explicitly configured
+  // (PRAESIDIUM_PRODUCTION=1 / NODE_ENV=production). No-op locally.
+  assertProductionDeployment({
+    deploymentMode: opts.deploymentMode ?? null,
+    env: opts.env ?? process.env });
   const apiKey = validateApiKey(opts.apiKey ?? null);
   const tenantMap = opts.tenants == null ? null : validateTenants(opts.tenants);
   const handle = createRestHandler(opts);

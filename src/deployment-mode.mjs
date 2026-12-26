@@ -64,6 +64,36 @@ export function permissiveWarnings({ mode, source, signedPolicy }) {
   return warnings;
 }
 
+/** Production fail-closed gate (26 Dec 2026): when a deployment
+ *  declares itself production (PRAESIDIUM_PRODUCTION=1 or
+ *  NODE_ENV=production), the permissive single-operator default is
+ *  NOT an option — startup must refuse unless an explicit
+ *  multi-operator/strict mode is configured. Outside production
+ *  this is a no-op (local/demo keep the warned permissive default).
+ *  Throws TypeError with a stable code; returns the resolved mode. */
+export function assertProductionDeployment({
+  deploymentMode = null, env = process.env,
+} = {}) {
+  const production = env.PRAESIDIUM_PRODUCTION === '1'
+    || env.NODE_ENV === 'production';
+  const resolved = resolveDeploymentMode({
+    deploymentMode, requireExplicitDeploymentMode: production, env });
+  if (!production) return { production: false, ...resolved };
+  if (!resolved.ok || !resolved.multiOperator) {
+    const e = new TypeError(
+      'refusing production startup: deployment mode '
+      + (resolved.ok ? `'${resolved.mode}'` : `unresolved (${resolved.reason})`)
+      + ' is not multi-operator/strict. Set '
+      + 'PRAESIDIUM_DEPLOYMENT_MODE=multi-operator (or strict) so '
+      + 'signed policy + persistent approval replay are mandatory; '
+      + 'a production deployment must never run the permissive '
+      + 'single-operator configuration by omission.');
+    e.code = 'PRODUCTION_DEPLOYMENT_MODE_REQUIRED';
+    throw e;
+  }
+  return { production: true, ...resolved };
+}
+
 export function emitWarnings(warnings, onWarning) {
   if (typeof onWarning === 'function')
     for (const w of warnings) { try { onWarning(w); } catch {} }
