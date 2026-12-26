@@ -1,6 +1,6 @@
 # Praesidium Engineering Audit — 25 Dec 2026 (HISTORICAL baseline)
 
-> Current canonical evidence (26 Dec 2026): anchor `6caf79a`,
+> Current canonical evidence (26 Dec 2026): anchor `08f82db`,
 > JS 576 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail — see
 > TEST-RESULTS.md and docs/FINAL-CONSISTENCY-RELEASE-20261226.md.
 > Counts below are the dated 25 Dec baseline, not current results.

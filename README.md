@@ -4,10 +4,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 6caf79a
+commit: 08f82db
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor 6caf79a; JS 576 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor 08f82db; JS 576 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -102,7 +102,7 @@ configuration, and the full claim-by-claim record. Start with
 [CLAIMS.md](CLAIMS.md).
 
 
-> **Canonical test count (26 Dec 2026, anchor `6caf79a`, `npm test` re-run): JS 576 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
+> **Canonical test count (26 Dec 2026, anchor `08f82db`, `npm test` re-run): JS 576 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
 
 **The one demo — one problem, one flow, one proof:**
 *Problem:* a marketplace payout times out; the operator cannot tell whether

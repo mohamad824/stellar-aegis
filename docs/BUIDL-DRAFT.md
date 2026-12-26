@@ -2,10 +2,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 6caf79a
+commit: 08f82db
 timestamp: 2026-12-26
 reproduction: npm run judge:path (judge path); currency checked by node scripts/docs-consistency.mjs
-result: synchronized to anchor 6caf79a; JS 576 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, NOT submitted
+result: synchronized to anchor 08f82db; JS 576 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail operator-run; pilot 0, no independent reviewer; video held, NOT submitted
 validation: operator-run
 -->
 
@@ -74,7 +74,7 @@ Submit only after Zul preview + explicit confirmation.
 - Video: held by Zul, not attached. Submit only after Zul preview +
   explicit confirmation. Deadline 30 Dec 2026 03:00 WIB.
 
-## Final competition hardening update (counts re-synced 26 Dec 2026 to anchor 6caf79a, draft only — NOT submitted)
+## Final competition hardening update (counts re-synced 26 Dec 2026 to anchor 08f82db, draft only — NOT submitted)
 - Canonical workflow: VALIDATE → AUTHORIZE → EXECUTE (unsigned
   handoff) → MONITOR/RECONCILE → RECOVER → VERIFY. GateCheck +
   SettleBack = Stellar Praesidium.

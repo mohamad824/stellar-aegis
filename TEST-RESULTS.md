@@ -2,14 +2,14 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 6caf79a
+commit: 08f82db
 timestamp: 2026-12-25T20:40:00Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
-result: synchronized to anchor 6caf79a (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 576 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
+result: synchronized to anchor 08f82db (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 576 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
-**Canonical current count (26 Dec 2026, anchor `6caf79a`, re-run
+**Canonical current count (26 Dec 2026, anchor `08f82db`, re-run
 `npm test`): JS 576 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.**
 Every other count in this file is a dated historical checkpoint,
 labelled as such in its section heading — not the current result.
@@ -28,7 +28,7 @@ and its publication checklist).
 ## Final consistency & release hardening — 26 Dec 2026 (current)
 
 Operator-run re-verification at baseline `21bc9d7` / anchor
-`6caf79a`: `npm test` JS 576 pass / 0 fail / 31 skipped (skipped =
+`08f82db`: `npm test` JS 576 pass / 0 fail / 31 skipped (skipped =
 PostgreSQL/environment-gated, executed in CI, never counted as
 passed), Rust 62 pass / 0 fail, judge:path 4/4 PASS. PostgreSQL
 regression: CI run 51907077531 all jobs success (required EXECUTED
