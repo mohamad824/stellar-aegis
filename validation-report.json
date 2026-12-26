@@ -1,7 +1,7 @@
 {
   "kind": "stellar-aegis/validation-run",
-  "commit": "2b3951e0de3198ff1797bad7215a0552f34d01fe",
-  "at": "2026-12-26T09:55:10.750Z",
+  "commit": "cd229e1817d07a63b34f1a1d65e963d26b9cfe8d",
+  "at": "2026-12-26T11:33:33.940Z",
   "reviewer": "UNSET — set AEGIS_REVIEWER to your name/handle before publishing",
   "independent": false,
   "note": "Independent only if run and published by someone other than the author. Publish pass or fail with this file.",
@@ -13,31 +13,31 @@
       "tail": [
         "      validate=WILL_FAIL(DESTINATION_NO_TRUSTLINE) repair-plan=[recipient_adds_trustline(unsigned),sender_reissues_payments(unsigned)] plan-alone=not-proof repair-verified(fresh-evidence) revalidate=GO reissue=REISSUE_PROPOSED settlement=SETTLEMENT_VERIFIED",
         "      label: LOCAL SIMULATION; real testnet counterpart: TESTNET-EVIDENCE-10 S3 (referenced, not contacted)",
-        "Result: 4/4 PASS in 0.13s — judge path OK.",
+        "Result: 4/4 PASS in 0.07s — judge path OK.",
         "Repo: https://github.com/mohamad824/stellar-praesidium · Demo: https://mohamad824.github.io/stellar-praesidium/",
         "Testnet evidence (real, not contacted by this run): docs/TESTNET-EVIDENCE-10.json (real testnet, hash-chained, Soroban-anchored; referenced, not contacted by this run — see docs/TESTNET-DEPLOYMENT.md)",
         "Honest limits: pilot 0, no independent reviewer, traction 0, not production-ready; this proves the controls compose and fail closed, not market adoption."
       ]
     },
     {
-      "label": "JS suite (expect 588 pass / 0 fail / 31 skipped without AEGIS_PG_URL; PostgreSQL suites run in CI)",
+      "label": "JS suite (expect 605 pass / 0 fail / 31 skipped without AEGIS_PG_URL; PostgreSQL suites run in CI)",
       "cmd": "npm test",
       "ok": true,
       "tail": [
-        "ℹ pass 588",
+        "ℹ pass 605",
         "ℹ fail 0",
         "ℹ cancelled 0",
         "ℹ skipped 31",
         "ℹ todo 0",
-        "ℹ duration_ms 139124.043175"
+        "ℹ duration_ms 129506.766395"
       ],
       "actual": {
-        "pass": 588,
+        "pass": 605,
         "fail": 0,
         "skipped": 31
       },
       "expected": {
-        "pass": 588,
+        "pass": 605,
         "fail": 0,
         "skipped": 31
       }
@@ -65,7 +65,7 @@
     },
     {
       "label": "Evidence verifier on sample bundle (externally pinned head/count; unanchored run is UNANCHORED by design)",
-      "cmd": "node bin/aegis-verify.mjs docs/TESTNET-EVIDENCE-10.json --expected-head 39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467 --expected-count 10",
+      "cmd": "node bin/praesidium-verify.mjs docs/TESTNET-EVIDENCE-10.json --expected-head 39acb1c496c3f2c4d022d4ad58405c48b802c20b9c949bf29bfb70a3bca29467 --expected-count 10",
       "ok": true,
       "tail": [
         "    \"complete\": true",
@@ -78,7 +78,7 @@
     },
     {
       "label": "Demo (simulated, nothing signed/submitted)",
-      "cmd": "node bin/aegis.mjs demo",
+      "cmd": "node bin/praesidium.mjs demo",
       "ok": true,
       "tail": [
         "[4] failure: diagnosed op_no_trust (paymentNoTrust) from result XDR",

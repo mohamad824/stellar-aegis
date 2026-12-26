@@ -4,10 +4,10 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: d8b4a51
+commit: cd229e1
 timestamp: 2026-12-25T20:40:00Z
 reproduction: npm ci && npm run judge:path && npm test && node scripts/docs-consistency.mjs
-result: synchronized to anchor d8b4a51; JS 602 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
+result: synchronized to anchor cd229e1; JS 605 pass / 0 fail / 31 skipped operator-run; pilot 0, no independent reviewer
 validation: operator-run
 -->
 
@@ -22,7 +22,10 @@ Payment assurance infrastructure for marketplace payout operators. It prevents d
 
 `npm run demo:60` (alias `npm run judge:path`) runs the whole story offline in under a minute:
 duplicate blocked, uncertain outcome held, settlement verified.
-No PostgreSQL, no Rust, no installation beyond `npm ci`. Full validation is one command: `npm run validate:full` (docs gate + counted JS/Rust suites + verifier + demo). Specialist scripts remain for engineering; judges need only these two. If Horizon
+No PostgreSQL, no Rust, no installation beyond `npm ci` — the judge demo
+runs the JavaScript engines only; Rust is the authoritative decision
+specification bound to them by parity/differential tests, and is not
+invoked by the demo (see ARCHITECTURE.md, "Execution paths"). Full validation is one command: `npm run validate:full` (docs gate + counted JS/Rust suites + verifier + demo). Specialist scripts remain for engineering; judges need only these two. If Horizon
 cannot be reached the run says `HORIZON_UNAVAILABLE_STALE` and treats
 the outcome as unverified — never as a pass.
 
@@ -93,7 +96,7 @@ labelled SIMULATION, not real transactions.*
 
 ## Proof and honest status
 
-- **Tests:** JS suite: 602 pass / 0 fail / 31 skipped (PostgreSQL suites
+- **Tests:** JS suite: 605 pass / 0 fail / 31 skipped (PostgreSQL suites
   run in CI); Rust 62 pass / 0 fail.
 - **Real testnet evidence** (operator-run, separate from simulation):
   100-payment operator run, an SDP 7.2.0 disbursement at ledger 6434451,
@@ -145,7 +148,7 @@ claim-by-claim record. Primary docs: [QUICKSTART.md](QUICKSTART.md) ·
 [ARCHITECTURE.md](ARCHITECTURE.md) · [DEMO.md](DEMO.md) ·
 [INTEGRATION.md](INTEGRATION.md).
 
-> **Canonical test count (26 Dec 2026, anchor `d8b4a51`, `npm test` re-run): JS 602 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
+> **Canonical test count (26 Dec 2026, anchor `cd229e1`, `npm test` re-run): JS 605 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.** Any other count anywhere in this repo is a dated historical checkpoint, labelled historical — not the current result.
 
 **Signing authorization, in short:** A. In-memory unsigned authorization
 is single-process only. B. File-backed signed authorization and file

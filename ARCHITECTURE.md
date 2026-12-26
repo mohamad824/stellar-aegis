@@ -75,6 +75,24 @@ Surfaces: SDK `src/index.mjs`, CLI `bin/praesidium.mjs`, MCP stdio
 (simulated fixtures, labelled), benchmarks `src/benchmark.mjs`
 (local, not production capacity).
 
+## Execution paths — exactly what runs where
+
+| Path | Runtime | Rust invoked? | Evidence label |
+|---|---|---|---|
+| Judge demo (`npm run demo:60` / `judge:path`, browser flow) | JavaScript engines in `src/` only, offline | **No** — no cargo, no Rust binary | LOCAL SIMULATION |
+| SDK / CLI / REST / MCP (`src/index.mjs`, `bin/praesidium.mjs`, `src/rest.mjs`) | JavaScript orchestration + Horizon/XDR transport | **No** — JS does not spawn Rust | operator-run / testnet where labelled |
+| Rust kernel (`rust/`, crate `aegis-kernel`) | Standalone Rust library/binary for Rust consumers | It **is** Rust | authoritative decision specification |
+
+"Rust is authoritative" means the kernel is the decision specification:
+parity vectors and differential tests require the JavaScript engines to
+produce identical decisions for identical inputs, and JS must never
+override a kernel decision. It does **not** mean the JavaScript runtime
+calls Rust. The judge demo therefore proves the JS engines' behaviour
+offline; Rust equivalence is proven separately by the parity/differential
+suites in CI, not by the demo. Rust-only consumers still need the
+JavaScript XDR byte-binding step before signing — the kernel does not
+parse XDR.
+
 ## JS / Rust boundary (read this before trusting a verdict)
 
 The Rust kernel (`rust/`, crate `aegis-kernel`, zero mandatory
