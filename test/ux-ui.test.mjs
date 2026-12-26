@@ -40,7 +40,9 @@ test('ux-ui: summary and filtering computed from labelled demo data', () => {
 });
 
 test('ux-ui: dashboard IA, status system, honest environment labels', () => {
-  for (const nav of ['Overview', 'Payments', 'Recovery', 'Settlement Evidence',
+  // Final refinement 26 Dec 2026: primary nav Overview/Protect/Recover/Verify;
+  // Integrations/Security/Documentation/Settings moved to Advanced details.
+  for (const nav of ['Overview', 'Protect', 'Recover', 'Verify',
     'Integrations', 'Security', 'Documentation', 'Settings'])
     assert.ok(dashboard.includes(`>${nav}<`), `nav missing ${nav}`);
   // Three pillars (26 Dec 2026 simplification): validation lives inside Protect.

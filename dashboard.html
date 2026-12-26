@@ -8,14 +8,17 @@
 <header class="topnav"><div class="wrap">
 <a class="brand" href="index.html"><span class="mark" aria-hidden="true">P</span>Stellar Praesidium</a>
 <nav aria-label="Primary">
-<a href="dashboard.html" aria-current="page">Overview</a>
-<a href="#payments">Payments</a>
-<a href="#recovery">Recovery</a>
-<a href="evidence.html">Settlement Evidence</a>
+<a href="#overview" aria-current="page">Overview</a>
+<a href="#protect">Protect</a>
+<a href="#recovery">Recover</a>
+<a href="#verify">Verify</a>
+<details class="nav-advanced"><summary>Advanced details</summary>
 <a href="#integrations">Integrations</a>
 <a href="#security">Security</a>
+<a href="evidence.html">Settlement evidence</a>
 <a href="start.html">Documentation</a>
 <a href="#settings">Settings</a>
+</details>
 </nav>
 <button class="theme-btn" id="theme" type="button" aria-pressed="false">Light theme</button>
 </div></header>
@@ -29,10 +32,10 @@ payment going twice, investigates unclear outcomes instead of resending, and
 proves settlement from Stellar ledger evidence. <b>It never holds keys, never
 signs, and never submits</b> — you approve every payment in your own wallet.</p>
 
-<section aria-labelledby="ov"><h2 id="ov">Overview</h2>
+<section aria-labelledby="ov" id="overview"><h2 id="ov">Overview</h2>
 <div class="grid kpis" id="kpis" aria-live="polite"></div>
 <p class="hint">Counts are computed from the labelled demo dataset below — not production metrics. Pilot 0, independent reviewer 0.</p>
-<p class="hint">Simple statuses: <b>PROTECTED</b> (ready, duplicate-blocked) · <b>PROCESSING</b> · <b>NEEDS REVIEW</b> (attention or UNKNOWN) · <b>RECOVERED</b> · <b>VERIFIED</b> (settled with evidence) · <b>FAILED</b> (blocked/failed, reason shown). Internal safety states are unchanged; these are display labels only.</p>
+<p class="hint">Plain language: <b>Duplicate payment prevented</b> · <b>Payment outcome uncertain</b> · <b>Safe to reconcile</b> · <b>Settlement verified</b> · <b>Operator action required</b>. Simple statuses: <b>PROTECTED</b> (ready, duplicate-blocked) · <b>PROCESSING</b> · <b>NEEDS REVIEW</b> (attention or UNKNOWN) · <b>RECOVERED</b> · <b>VERIFIED</b> (settled with evidence) · <b>FAILED</b> (blocked/failed, reason shown). Internal safety states are unchanged; these are display labels only.</p>
 </section>
 
 <section aria-labelledby="wf"><h2 id="wf">How every payment flows</h2>
@@ -42,7 +45,7 @@ signs, and never submits</b> — you approve every payment in your own wallet.</
 <div class="stage" data-stage="verify"><div class="n">3</div><h3>Verify Settlement</h3><p>Prove settlement with verifiable Stellar ledger evidence and a signed receipt anyone can check.</p></div>
 </div></section>
 
-<section aria-labelledby="pay"><h2 id="pay">Protect Payments — try a payment safely <span class="env">SIMULATION</span></h2>
+<section aria-labelledby="pay" id="protect"><h2 id="pay">Protect Payments — try a payment safely <span class="env">SIMULATION</span></h2>
 <form id="pay-form" novalidate>
 <label class="f" for="recipient">Recipient Stellar address</label>
 <input type="text" id="recipient" name="recipient" autocomplete="off" spellcheck="false"
@@ -75,7 +78,7 @@ labelled; the address checksum check inside it is real.</p>
 <div id="scenario-result" aria-live="polite"></div>
 </section>
 
-<section aria-labelledby="payments-h" id="payments"><h2 id="payments-h">Verify Settlement — recent payment activity <span class="env">SIMULATION</span></h2>
+<section aria-labelledby="payments-h" id="verify"><h2 id="payments-h">Verify Settlement — recent payment activity <span class="env">SIMULATION</span></h2>
 <div class="toolbar">
 <input type="text" id="q" placeholder="Search reference or recipient…" aria-label="Search payments">
 <select id="status-filter" aria-label="Filter by status">
