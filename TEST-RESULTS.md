@@ -2,15 +2,15 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 7bc9f5d
+commit: d95f266
 timestamp: 2026-12-25T20:40:00Z
 reproduction: git clone https://github.com/mohamad824/stellar-praesidium && npm ci && npm run judge:path && npm run judge && npm test && cargo test --manifest-path rust/Cargo.toml
-result: synchronized to anchor 7bc9f5d (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 611 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
+result: synchronized to anchor d95f266 (operator key rotation/revocation registry, append-only hash-chained, pinned registry admin, proof of possession; operator-run ceremony drill 19/19 + multi-host strengthening verdict 16/16 + live dual-Horizon); JS 613 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail; judge:path 4/4 PASS; judge 8 PASS / 1 UNVERIFIED / 0 FAIL; pilot 0, independent reviewer 0
 validation: operator-run
 -->
 
-**Canonical current count (26 Dec 2026, anchor `7bc9f5d`, re-run
-`npm test`): JS 611 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.**
+**Canonical current count (26 Dec 2026, anchor `d95f266`, re-run
+`npm test`): JS 613 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail.**
 Every other count in this file is a dated historical checkpoint,
 labelled as such in its section heading — not the current result.
 
@@ -20,7 +20,7 @@ Machine-readable companion:
 [docs/INDEPENDENT-VALIDATION.json](docs/INDEPENDENT-VALIDATION.json).
 Reviewer package: [docs/INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.md).
 One-command reproduction: `npm run validate` (expected judge:path
-4/4 PASS, JS suite: 611 pass / 0 fail / 31 skipped, Rust 62 pass /
+4/4 PASS, JS suite: 613 pass / 0 fail / 31 skipped, Rust 62 pass /
 0 fail, exit 0, `validation-report.json` written; see
 [docs/REVIEWER-RESULT-TEMPLATE.md](docs/REVIEWER-RESULT-TEMPLATE.md)
 and its publication checklist).
@@ -28,7 +28,7 @@ and its publication checklist).
 ## Final consistency & release hardening — 26 Dec 2026 (current)
 
 Operator-run re-verification at baseline `21bc9d7` / anchor
-`7bc9f5d`: `npm test` JS 611 pass / 0 fail / 31 skipped (skipped =
+`d95f266`: `npm test` JS 613 pass / 0 fail / 31 skipped (skipped =
 PostgreSQL/environment-gated, executed in CI, never counted as
 passed), Rust 62 pass / 0 fail, judge:path 4/4 PASS. PostgreSQL
 regression: CI run 51907077531 all jobs success (required EXECUTED

@@ -2,7 +2,7 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 7bc9f5d
+commit: d95f266
 timestamp: 2026-12-25T20:36:00Z
 reproduction: npm run judge:path && npm test (script segments labelled simulation / fault injection / real testnet below)
 result: 3-5 minute demo script, VALIDATE PROTECT RECOVER VERIFY, segments labelled simulation/fault injection/real testnet; pilot 0, no independent reviewer; video held, BUIDL not submitted
@@ -62,7 +62,7 @@ recompute." Note: no independent reviewer has published a
 reproduction yet; this is the package for one, not the result.
 
 ## 3:45–4:30 Engineering proof — OPERATOR-RUN NUMBERS
-JS suite: 611 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail;
+JS suite: 613 pass / 0 fail / 31 skipped; Rust 62 pass / 0 fail;
 Rust↔JS parity 10,000 vectors; PostgreSQL races 8/32/100/200 clients
 exactly-one-winner in CI (one server, plus one operator-run two-VM
 chaos PASS 16/16, anti-affinity not guaranteed); RIVF adversarial
