@@ -1,0 +1,134 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Start here: a plain-language guide for payout operators. No technical background needed.">
+<title>Start Here — Stellar Praesidium, in plain language</title>
+<style>
+:root{--bg:#070b18;--card:#111833;--line:#27336b;--fg:#e9edfb;--mut:#aab6d8;--acc:#6ee7a0;--acc2:#8ab4ff;--warn:#ffd166;--bad:#ff7b7b}
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);margin:0;font-size:18px;line-height:1.65}
+main{max-width:820px;margin:auto;padding:36px 22px 64px}
+h1{font-size:40px;line-height:1.15;margin:0 0 10px}h2{font-size:26px;margin:40px 0 8px}h3{font-size:20px;margin:0 0 6px}
+p{color:var(--mut)}p b,li b{color:var(--fg)}a{color:var(--acc2)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:14px 0}
+.choice{display:block;width:100%;text-align:left;font-size:19px;font-weight:700;padding:18px;margin:10px 0;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+.choice small{display:block;font-weight:400;color:var(--mut);font-size:16px;margin-top:4px}
+.choice:hover,.choice[aria-pressed="true"]{border-color:var(--acc)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.step{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}.step input{width:26px;height:26px;flex:0 0 auto;margin-top:4px;accent-color:var(--acc)}
+.step .n{font-weight:800;color:var(--acc)}
+.progress{height:14px;background:#1a2348;border-radius:99px;overflow:hidden;margin:10px 0}
+.progress i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+select{font-size:18px;padding:12px;border-radius:10px;width:100%;background:var(--card);color:var(--fg);border:2px solid var(--line)}
+.do{border-left:5px solid var(--acc);padding-left:14px}.dont{border-left:5px solid var(--bad);padding-left:14px}
+code{background:#1a2348;padding:2px 7px;border-radius:6px;font-size:.92em}
+.hidden{display:none}.big{font-size:21px;color:var(--fg)}
+@media(prefers-reduced-motion:reduce){.progress i{transition:none}}
+</style></head><body><main>
+<p><a href="index.html">← Back to the main page</a></p>
+<h1>Start here.<br>No technical background needed.</h1>
+<p class="big">Praesidium is a safety check for people who pay many sellers,
+workers, or customers using Stellar. It answers three questions before
+money moves:</p>
+<div class="card"><p><b>1. Can this person actually receive the payment?</b><br>
+<b>2. Have we already paid this exact payment?</b><br>
+<b>3. If something goes wrong, did the money arrive or not — and can we prove it?</b></p>
+<p>Praesidium never holds your money and never asks for your secret key.
+You always approve and send payments yourself, with your own wallet.</p></div>
+
+<h2>What best describes you?</h2>
+<button class="choice" data-path="look" aria-pressed="false">I just want to see how it works<small>Two minutes, nothing to install, no money involved.</small></button>
+<button class="choice" data-path="pay" aria-pressed="false">I pay sellers or workers and want to try it<small>A short checklist, using test money first — never real money on your first run.</small></button>
+<button class="choice" data-path="wrong" aria-pressed="false">A payment went wrong or is stuck<small>What to do, and the one thing you must not do.</small></button>
+
+<section id="path-look" class="hidden" aria-live="polite">
+<h2>See it work (2 minutes)</h2>
+<div class="card"><p><b>Step 1.</b> Open the <a href="live.html">live demo</a> and press the one-click button. It creates a throwaway test account for you — no wallet, no sign-up, no real money.</p>
+<p><b>Step 2.</b> Watch four things happen: a payment is checked, the same payment sent twice is <b>blocked</b>, a payment with an unclear result is <b>investigated instead of resent</b>, and the final proof is shown.</p>
+<p><b>Step 3.</b> That is the whole product. Everything else on this site is evidence and detail for technical reviewers.</p></div>
+</section>
+
+<section id="path-pay" class="hidden" aria-live="polite">
+<h2>Try it safely — checklist</h2>
+<p>Tick each step as you finish it. The first run always uses
+<b>test money</b> (Stellar testnet), which has no real value.</p>
+<div class="progress" aria-hidden="true"><i id="bar"></i></div>
+<p id="progress-text"><b>0 of 6 done</b></p>
+<div class="card" id="checklist">
+<label class="step"><input type="checkbox"><span><span class="n">1.</span> <b>Prepare your payment list.</b> One row per person: who they are, their Stellar address, how much, and a unique reference number for each payment (for example <code>seller-1042-june</code>). The reference is what stops the same payment going twice — never reuse one.</span></label>
+<label class="step"><input type="checkbox"><span><span class="n">2.</span> <b>Run the safety check.</b> Each row comes back <b>Ready</b>, <b>Needs attention</b>, or <b>Blocked</b>, with the reason in plain words. Blocked rows cannot be sent by accident.</span></label>
+<label class="step"><input type="checkbox"><span><span class="n">3.</span> <b>Fix what is blocked.</b> Usually the person has not set up their account to receive that currency yet, or the address is wrong. The check tells you which, and what to ask them to do.</span></label>
+<label class="step"><input type="checkbox"><span><span class="n">4.</span> <b>Approve and send with your own wallet.</b> Praesidium prepares the payment; only you can approve it. If anyone ever asks for your secret key, stop — that is never us.</span></label>
+<label class="step"><input type="checkbox"><span><span class="n">5.</span> <b>Check the result.</b> Every payment ends as <b>Paid</b>, <b>Failed</b>, or <b>Not sure yet</b>. “Not sure yet” is never resent automatically — it is investigated first (see below).</span></label>
+<label class="step"><input type="checkbox"><span><span class="n">6.</span> <b>Keep the receipt.</b> You get proof for every payment that anyone — your accountant, an auditor, the seller — can check later without trusting us.</span></label>
+</div>
+<p>Ready for the technical steps? Your developer needs about ten minutes:
+<a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/DEVELOPER-QUICKSTART.md">developer quickstart</a>.
+Honest status: no operator pilot has run yet (pilot 0) — you would be the first, on test money.</p>
+</section>
+
+<section id="path-wrong" class="hidden" aria-live="polite">
+<h2>A payment went wrong or is stuck</h2>
+<div class="card dont"><p><b>Do not send it again.</b> If the result is unclear, the first payment may still have arrived. Sending again is how people get paid twice — and that money usually cannot be recovered.</p></div>
+<div class="card do"><p><b>Do this instead:</b> find the payment's reference number or its transaction code (a long string of letters and numbers). Praesidium checks Stellar's public record and tells you one of three things: <b>it arrived</b> (do nothing), <b>it definitely did not arrive</b> (now it is safe to send again), or <b>still not sure</b> (wait and check again — never guess).</p></div>
+</section>
+
+<h2>“It says… what does that mean?”</h2>
+<p>Pick the message you saw. We translate it into plain words.</p>
+<select id="err" aria-label="Choose the message you saw">
+<option value="">Choose a message…</option>
+<option value="trustline">“Destination has no trustline” / WILL FAIL</option>
+<option value="duplicate">“Duplicate blocked”</option>
+<option value="unknown">“UNKNOWN” / outcome uncertain</option>
+<option value="donotsign">“DO NOT SIGN”</option>
+<option value="unverified">“UNVERIFIED”</option>
+<option value="balance">“Insufficient balance”</option>
+<option value="address">“Account not found” / wrong address</option>
+</select>
+<div class="card hidden" id="err-out" aria-live="polite"></div>
+
+<h2>Words we use, in plain language</h2>
+<div class="card">
+<p><b>Test money (testnet)</b> — practice money with no real value. Always try things here first.</p>
+<p><b>Trustline</b> — the receiver's account must first say “I accept this currency.” If they have not, the payment cannot arrive. Ask them to enable it in their wallet.</p>
+<p><b>Reference number (idempotency key)</b> — a unique label you give each payment so the same one can never be sent twice.</p>
+<p><b>UNKNOWN</b> — we honestly do not know yet whether it arrived. The safe move is to check, never to resend.</p>
+<p><b>Receipt / evidence</b> — proof of what happened that anyone can check later, without trusting us.</p>
+<p><b>Secret key</b> — the password to your money. Never share it with anyone, including us. Praesidium never needs it.</p>
+</div>
+
+<h2>Three safety rules</h2>
+<div class="card">
+<p><b>1.</b> First run: test money only.</p>
+<p><b>2.</b> Never resend a payment whose result is unclear.</p>
+<p><b>3.</b> Never share your secret key. Anyone who asks is not us.</p>
+</div>
+<p>Technical reviewers: <a href="judge.html">judge guide</a> ·
+<a href="https://github.com/mohamad824/stellar-praesidium">source code</a> ·
+<a href="evidence.html">evidence</a>. Pilot 0, independent reviewer 0 —
+stated plainly, here and everywhere.</p>
+</main>
+<script>
+const paths=['look','pay','wrong'];
+document.querySelectorAll('.choice').forEach(b=>b.addEventListener('click',()=>{
+  paths.forEach(p=>document.getElementById('path-'+p).classList.toggle('hidden',p!==b.dataset.path));
+  document.querySelectorAll('.choice').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+  document.getElementById('path-'+b.dataset.path).scrollIntoView({behavior:'smooth',block:'start'});
+}));
+const boxes=[...document.querySelectorAll('#checklist input')];
+function progress(){const done=boxes.filter(b=>b.checked).length;
+  document.getElementById('bar').style.width=(done/boxes.length*100)+'%';
+  document.getElementById('progress-text').innerHTML='<b>'+done+' of '+boxes.length+' done</b>'+(done===boxes.length?' — that is a complete safe first run.':'');}
+boxes.forEach(b=>b.addEventListener('change',progress));progress();
+const ERRORS={
+ trustline:['This person cannot receive that currency yet.','Ask them to open their wallet and enable (add a trustline for) that currency, then run the check again. Do not send until it says Ready — the payment would fail.'],
+ duplicate:['Good news: we stopped the same payment going twice.','Check whether the first payment arrived. If it did, you are done. If it definitely did not, use a new reference number and send once.'],
+ unknown:['We honestly do not know yet whether it arrived.','Do not resend. Wait a few minutes and check again with the reference number or transaction code. Resending now is how double payments happen.'],
+ donotsign:['Stop. Something changed between the check and the payment.','Do not approve it in your wallet. Run the safety check again from the beginning so what you approve is exactly what was checked.'],
+ unverified:['We could not get enough proof to be sure.','Treat it as “not sure yet”: do not resend, and check again when the network is reachable. Unverified never means paid.'],
+ balance:['The sending account does not hold enough.','Top up the sending account (including a small amount for network fees), then run the check again.'],
+ address:['That address does not exist or was copied wrong.','Ask the receiver to copy their address again from their wallet — never type it by hand — then re-check.']};
+document.getElementById('err').addEventListener('change',e=>{
+  const out=document.getElementById('err-out'),v=ERRORS[e.target.value];
+  if(!v){out.classList.add('hidden');return;}
+  out.innerHTML='<h3>'+v[0]+'</h3><p>'+v[1]+'</p>';out.classList.remove('hidden');});
+</script></body></html>

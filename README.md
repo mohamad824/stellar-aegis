@@ -2,6 +2,11 @@
 
 ## Never Lose Track of a Stellar Payout.
 
+> **New here, or not technical? Start with the plain-language guide:**
+> https://mohamad824.github.io/stellar-praesidium/start.html — what this
+> does, a safe first-run checklist, and every error message translated
+> into plain words. No jargon, no install, no real money.
+
 **Prevent duplicate marketplace payouts, resolve uncertain payment
 outcomes, and verify every settlement with ledger-backed evidence.**
 
