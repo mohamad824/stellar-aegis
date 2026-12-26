@@ -1,6 +1,6 @@
 <!-- docs-consistency: v1
 status: current
-commit: 9797949
+commit: 4215f5c
 timestamp: 2026-12-26T15:30:00+07:00
 reproduction: npm test; npm run docs:check; node scripts/market-evidence.mjs
 result: JS 573 pass / 0 fail / 31 skipped operator-run; pilot 0, independent reviewer 0, not production-ready
@@ -21,9 +21,8 @@ multi-operator/production shapes:
 
 - Multi-operator/strict approval evaluation (`evaluateFirewall`,
   `evaluatePolicy`) now requires a PostgreSQL-shared approval
-  replay registry. File registries (one host only) and in-memory
-  registries are refused (`POSTGRES_APPROVAL_REPLAY_REGISTRY_REQUIRED`
-  / `policy.postgresApprovalReplayRegistry`); the async APIs
+  replay registry; file and in-memory registries are refused with
+  a PostgreSQL-required reason; the async APIs
   (`evaluateFirewallAsync`, `evaluatePolicyAsync`) are the path.
 - Production REST startup refuses file/SQLite/memory guards; only
   a branded PostgreSQL-shared guard (`AsyncDuplicateGuard` over

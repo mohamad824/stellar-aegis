@@ -2,16 +2,16 @@
 
 <!-- docs-consistency: v1
 status: current
-commit: 9797949
+commit: 4215f5c
 timestamp: 2026-12-26
 reproduction: npm run docs:check && npm test && npm run judge:path && npm run validate
-result: semantic gate V2 at anchor 9797949; JS 569 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail, judge:path 4/4 PASS, validate 5/5 PASS, docs gate 198 checked 0 failed; pilot 0, independent reviewer 0, not production-ready
+result: semantic gate V2 at anchor 4215f5c; JS 573 pass / 0 fail / 31 skipped, Rust 62 pass / 0 fail, judge:path 4/4 PASS, validate 5/5 PASS, docs gate 198 checked 0 failed; pilot 0, independent reviewer 0, not production-ready
 validation: operator-run
 -->
 
 Operator-run. Pilot 0, independent reviewer 0, no security audit,
 not production-ready. Video held; BUIDL not submitted. Baseline
-HEAD `c3beb39`, product anchor `9797949` (gate tooling and docs
+HEAD `c3beb39`, product anchor `4215f5c` (gate tooling and docs
 only; anchor and JS count unchanged).
 
 ## Canonical truth enforced
@@ -56,7 +56,7 @@ proof of production HA.
 - Gate before doc fixes: failed on the real contradictions in
   README/SECURITY/CLAIMS/BUIDL-DRAFT/INDEPENDENT-VALIDATION/
   JUDGE-BRIEFING/TOP5; after fixes docs gate 198 checked, 0 failed.
-- `npm test`: JS 569 pass / 0 fail / 31 skipped (skipped are
+- `npm test`: JS 573 pass / 0 fail / 31 skipped (skipped are
   PostgreSQL/environment-gated, run in CI).
 - `npm run judge:path`: 4/4 PASS. `npm run validate`: 5/5 PASS
   (first run failed the Rust step only because cargo was not on
