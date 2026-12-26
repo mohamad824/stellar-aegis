@@ -119,6 +119,7 @@ the product. Current claims live in the sync set (`README.md`,
 - [MARKET-FIT-VALIDATION.md](MARKET-FIT-VALIDATION.md)
 - [OPERATOR-PILOT-REPORT.md](OPERATOR-PILOT-REPORT.md)
 - [PAIN-EVIDENCE.md](PAIN-EVIDENCE.md)
+- [MARKET-NEED-EVIDENCE.md](MARKET-NEED-EVIDENCE.md) — public-source market-need evidence with explicit non-claims; pilot 0
 - [PILOT-BUSINESS-IMPACT.md](PILOT-BUSINESS-IMPACT.md)
 - [PILOT-EVALUATION-PLAN.md](PILOT-EVALUATION-PLAN.md)
 - [PILOT-EVIDENCE.md](PILOT-EVIDENCE.md)

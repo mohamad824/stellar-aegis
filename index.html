@@ -104,13 +104,11 @@ footer{margin-top:40px;color:var(--mut);font-size:13.5px;line-height:1.7;border-
 </svg>
 <div>
 <h1>Never Lose Track of a <span class="grad">Stellar Payout.</span></h1>
-<p class="lede">A marketplace pays hundreds of sellers. One network timeout creates uncertainty: was the seller paid or not? Payment assurance infrastructure for marketplace payout operators. It prevents duplicate payouts, safely recovers uncertain payment outcomes, and provides verifiable settlement evidence on Stellar.</p>
+<p class="lede">When a network timeout leaves a marketplace unsure whether a seller was paid, Praesidium prevents the duplicate payout, recovers the uncertain outcome without a blind retry, and proves the settlement on Stellar.</p>
 <p><button onclick="location.href='dashboard.html'">Try Interactive Demo</button><button class="alt" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">How It Works</button></p>
 <div class="chips">
-<span class="chip"><span class="dot">●</span> Version <b>0.2.0</b></span>
-<span class="chip">JS suite: <b>611 pass / 0 fail / 31 skipped</b> (PostgreSQL suites run in CI)</span>
+<span class="chip">JS suite: <b>613 pass / 0 fail / 31 skipped</b> (PostgreSQL suites run in CI)</span>
 <span class="chip">Pilot <b>0</b> · independent reviewer <b>0</b> · not production-ready</span>
-<span class="chip">Judge path <b>4/4</b> · judge demo <b>9 scenarios</b></span>
 <span class="chip"><a href="https://github.com/mohamad824/stellar-praesidium">GitHub repo</a></span>
 </div>
 </div></header>
@@ -123,7 +121,9 @@ footer{margin-top:40px;color:var(--mut);font-size:13.5px;line-height:1.7;border-
 <div class="card"><span class="k">Problem 3</span><h3>Unverifiable payments</h3><p>The operator cannot confidently prove to a seller or auditor what settled.</p></div>
 </div>
 
-<h2>Demo scenario: a 500-payment payout</h2>
+<h2>Why this matters — checkable evidence</h2>
+<p class="sub">Bulk payouts on Stellar are real and growing: the Stellar Development Foundation reports SDP partners processed $4.2M year-to-date in Q3 2025 (+50% quarter-over-quarter). Duplicate and erroneous disbursements are a measured operations problem: APQC benchmarking puts the median organization at 1.5% of disbursements duplicate or erroneous. On Stellar mainnet itself, 94–205 payout-class failures appear in every 5,000-transaction window we scanned. None of this is Praesidium adoption — pilot is still 0. Sources, dates, and what each figure does and does not prove: <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/MARKET-NEED-EVIDENCE.md">docs/MARKET-NEED-EVIDENCE.md</a>.</p>
+<details><summary><b>Demo scenario: a 500-payment payout</b> (simulated numbers)</summary>
 <p class="sub"><b>SIMULATED scenario</b> (deterministic, reproducible with
 <code>npm run demo:market-fit</code>): a business pays 500 marketplace sellers
 10 USDC each. Real testnet evidence is separate: <code>npm run operator:100</code>
@@ -136,7 +136,7 @@ and the live demo. Prevented, attempted, failed, and confirmed are never mixed.<
 </div>
 <p class="flow-note">Workflow: <b>PROTECT → RECOVER → VERIFY</b> (validation is the first step inside Protect).
 Developer quickstart (10 minutes): <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/DEVELOPER-QUICKSTART.md">docs/DEVELOPER-QUICKSTART.md</a> ·
-Market-fit report: <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/FINAL-MARKET-FIT-REPORT.md">docs/FINAL-MARKET-FIT-REPORT.md</a></p>
+Market-fit report: <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/FINAL-MARKET-FIT-REPORT.md">docs/FINAL-MARKET-FIT-REPORT.md</a></p></details>
 
 <h2 id="how">How it works — the 60-second judge flow</h2>
 <p class="sub">One click runs the whole closed loop through the production modules
@@ -234,6 +234,7 @@ proven on two separate GitHub-hosted VMs (anti-affinity chassis/AZ not guarantee
 proves commitment, not evidence correctness. Benchmarks are operator-run on one
 machine with synthetic fixtures.</div>
 
+<p class="flow-note">Payment assurance infrastructure for marketplace payout operators. It prevents duplicate payouts, safely recovers uncertain payment outcomes, and provides verifiable settlement evidence on Stellar.</p>
 <footer>Stellar Praesidium 0.2.0 ·
 <a href="https://github.com/mohamad824/stellar-praesidium">Repo</a> ·
 <a href="https://github.com/mohamad824/stellar-praesidium/blob/main/docs/JUDGE-BRIEFING.md">Judge briefing</a> ·

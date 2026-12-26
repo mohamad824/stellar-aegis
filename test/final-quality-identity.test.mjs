@@ -32,7 +32,7 @@ test('judge surfaces carry no active Aegis branding; timeout story first', () =>
   for (const f of ['README.md', 'index.html', 'start.html', 'dashboard.html', 'judge.html', 'compare.html']) {
     assert.doesNotMatch(read(f), /aegis/i, `${f} must not carry active Aegis branding`);
   }
-  const sentence = 'A marketplace pays hundreds of sellers. One network timeout creates uncertainty: was the seller paid or not?';
+  const sentence = 'When a network timeout leaves a marketplace unsure whether a seller was paid';
   assert.ok(read('index.html').includes(sentence));
   assert.ok(read('README.md').includes(sentence));
 });
